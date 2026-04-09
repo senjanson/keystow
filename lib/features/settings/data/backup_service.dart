@@ -176,7 +176,7 @@ class BackupService {
           useCount: item['useCount'] as int? ?? 0,
         );
         final plainJson = item['plainJson'] as String;
-        await repo.create(model, plainJson);
+        await repo.create(model, plainJson, preserveMetadata: true);
         imported++;
       } catch (e) {
         errors.add('条目 $i: $e');

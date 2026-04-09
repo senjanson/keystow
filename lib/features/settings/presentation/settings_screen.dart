@@ -121,7 +121,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       return;
     }
     final ok = await AutoBackupService.backupNow(repo, fieldKey);
-    if (mounted) _showSnack(ok ? '备份完成' : '备份失败，请检查目录是否可写');
+    if (mounted) {
+      _showSnack(ok ? '备份完成' : '备份失败，请检查目录权限或云端连接');
+    }
   }
 
   Future<void> _loadTimeout() async {

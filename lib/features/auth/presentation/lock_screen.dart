@@ -66,7 +66,17 @@ class _LockScreenState extends ConsumerState<LockScreen> {
       _errorText = null;
     });
 
-    final ok = await ref.read(vaultStatusProvider.notifier).unlockWithBiometrics();
+    bool ok = false;
+    try {
+      ok = await ref.read(vaultStatusProvider.notifier).unlockWithBiometrics();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _errorText = e.toString();
+      });
+      return;
+    }
 
     if (!mounted) return;
 
@@ -87,9 +97,20 @@ class _LockScreenState extends ConsumerState<LockScreen> {
       _errorText = null;
     });
 
-    final ok = await ref
-        .read(vaultStatusProvider.notifier)
-        .unlockWithPassword(password);
+    bool ok = false;
+    try {
+      ok = await ref
+          .read(vaultStatusProvider.notifier)
+          .unlockWithPassword(password);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _errorText = e.toString();
+        _passwordCtrl.clear();
+      });
+      return;
+    }
 
     if (!mounted) return;
 

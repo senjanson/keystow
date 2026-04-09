@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/security/session_manager.dart';
@@ -29,7 +30,9 @@ class GeneratorHistoryNotifier extends StateNotifier<List<String>> {
       if (raw != null) {
         state = (jsonDecode(raw) as List).cast<String>();
       }
-    } catch (_) {}
+    } catch (e, st) {
+      debugPrint('Load generator history failed: $e\n$st');
+    }
   }
 
   Future<void> add(String password) async {

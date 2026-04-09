@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../vault/data/vault_repository.dart';
@@ -50,12 +50,18 @@ class AutoBackupService {
     });
   }
 
+  /// 取消尚未开始的自动备份（如用户在防抖期间锁定）
+  static void cancelPendingBackup() {
+    _debounceTimer?.cancel();
+    _debounceTimer = null;
+  }
+
   /// 立即执行一次备份（设置页手动触发用）
   static Future<bool> backupNow(
     VaultRepository repo,
     Uint8List fieldKey,
   ) async {
-    _debounceTimer?.cancel();
+    cancelPendingBackup();
     return _performBackup(repo, fieldKey);
   }
 
@@ -97,12 +103,19 @@ class AutoBackupService {
 
       // 云备份
       if (hasCloud) {
-        await CloudBackupService.uploadIfEnabled(backupJson, fileName);
+        final uploaded = await CloudBackupService.uploadIfEnabled(
+          backupJson,
+          fileName,
+        );
+        if (!uploaded) {
+          debugPrint('Auto backup cloud upload failed for $fileName');
+          return false;
+        }
       }
 
       return true;
-    } catch (_) {
-      // 自动备份失败不影响正常使用
+    } catch (e, st) {
+      debugPrint('Auto backup failed: $e\n$st');
       return false;
     } finally {
       _backingUp = false;

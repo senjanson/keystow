@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:cryptography/cryptography.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../crypto/field_encryptor.dart';
 import '../crypto/key_derivation.dart';
 import '../database/app_database.dart';
+import '../../features/settings/data/auto_backup_service.dart';
 import 'biometric_service.dart';
 
 // compute() 要求顶层函数；将 PBKDF2 推到后台 isolate 以避免阻塞 UI
@@ -16,6 +18,15 @@ const _saltKey = 'vault_salt';
 const _verifyKey = 'vault_verify';
 const _bioKeyAlias = 'vault_master_key';
 const _knownPlaintext = 'vault_ok';
+
+class VaultOperationException implements Exception {
+  final String message;
+
+  const VaultOperationException(this.message);
+
+  @override
+  String toString() => message;
+}
 
 /// App 会话状态
 enum VaultStatus {
@@ -74,18 +85,27 @@ class SessionManager {
   Future<void> setupMasterPassword(String password) async {
     final salt = KeyDerivationService.generateSalt();
     final keys = await compute(_pbkdf2Worker, [password, salt]);
-
-    // 将验证块加密后存入 SharedPreferences
+    final prefs = await SharedPreferences.getInstance();
     final encryptedVerify = await FieldEncryptor.encrypt(
       _knownPlaintext,
       keys.fieldKey,
     );
 
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_saltKey, salt);
-    await prefs.setString(_verifyKey, encryptedVerify);
-
-    await _activateSession(keys);
+    try {
+      await _activateSession(keys);
+      await prefs.setString(_saltKey, salt);
+      await prefs.setString(_verifyKey, encryptedVerify);
+    } catch (e, st) {
+      debugPrint('setupMasterPassword failed: $e\n$st');
+      await prefs.remove(_saltKey);
+      await prefs.remove(_verifyKey);
+      await _database?.close();
+      _database = null;
+      _fieldKey = null;
+      _dbKeyHex = null;
+      _status = VaultStatus.uninitialized;
+      throw const VaultOperationException('初始化密码库失败，请重试');
+    }
   }
 
   // ── 主密码解锁 ─────────────────────────────────────────────────
@@ -109,8 +129,11 @@ class SessionManager {
 
       await _activateSession(keys);
       return true;
-    } catch (_) {
+    } on SecretBoxAuthenticationError {
       return false;
+    } catch (e, st) {
+      debugPrint('unlockWithPassword failed: $e\n$st');
+      throw const VaultOperationException('密码库异常，请稍后重试');
     }
   }
 
@@ -137,8 +160,13 @@ class SessionManager {
       _database = await openEncryptedDatabase(savedDbKeyHex);
       _status = VaultStatus.unlocked;
       return true;
-    } catch (_) {
-      return false;
+    } catch (e, st) {
+      debugPrint('unlockWithBiometrics failed: $e\n$st');
+      _fieldKey = null;
+      _dbKeyHex = null;
+      _database = null;
+      _status = VaultStatus.locked;
+      throw const VaultOperationException('生物识别解锁失败，请使用主密码解锁');
     }
   }
 
@@ -162,6 +190,7 @@ class SessionManager {
 
   /// 锁定 vault，从内存中擦除 key
   Future<void> lock() async {
+    AutoBackupService.cancelPendingBackup();
     _fieldKey?.fillRange(0, _fieldKey!.length, 0);
     _fieldKey = null;
     _dbKeyHex = null;
@@ -179,44 +208,106 @@ class SessionManager {
     String newPassword,
   ) async {
     final ok = await unlockWithPassword(oldPassword);
-    if (!ok) throw Exception('旧密码错误');
+    if (!ok) throw const VaultOperationException('旧密码错误');
 
     final oldFieldKey = Uint8List.fromList(_fieldKey!); // 保存旧 key 副本
     final currentDb = _database!;
+    final oldDbKeyHex = _dbKeyHex!;
 
     final prefs = await SharedPreferences.getInstance();
+    final oldSalt = prefs.getString(_saltKey);
+    final oldVerify = prefs.getString(_verifyKey);
     final newSalt = KeyDerivationService.generateSalt();
     final newKeys = await compute(_pbkdf2Worker, [newPassword, newSalt]);
     final newDbKeyHex = KeyDerivationService.dbKeyToHex(newKeys.dbKey);
+    final originalEncryptedData = <String, String>{};
+    final reEncryptedData = <String, String>{};
 
-    // 1. 用新 fieldKey 重新加密所有 vault 条目
     final allItems = await currentDb.getAllVaultItems();
     for (final item in allItems) {
+      originalEncryptedData[item.id] = item.encryptedData;
       final plainText = await FieldEncryptor.decrypt(item.encryptedData, oldFieldKey);
-      final newEncrypted = await FieldEncryptor.encrypt(plainText, newKeys.fieldKey);
-      await currentDb.reEncryptVaultItem(item.id, newEncrypted);
+      reEncryptedData[item.id] = await FieldEncryptor.encrypt(
+        plainText,
+        newKeys.fieldKey,
+      );
     }
 
-    // 2. 用 PRAGMA rekey 更换 SQLCipher 数据库加密密钥
-    await currentDb.customStatement("PRAGMA rekey = \"x'$newDbKeyHex'\";");
-
-    // 3. 更新存储的 salt 和验证块
     final encryptedVerify = await FieldEncryptor.encrypt(
       _knownPlaintext,
       newKeys.fieldKey,
     );
-    await prefs.setString(_saltKey, newSalt);
-    await prefs.setString(_verifyKey, encryptedVerify);
+    var rowsUpdated = false;
+    var dbRekeyed = false;
 
-    // 4. 清除旧生物识别 key（与旧密码绑定，已失效）
-    await _storage.delete(key: '$_bioKeyAlias.field');
-    await _storage.delete(key: '$_bioKeyAlias.db');
+    try {
+      await currentDb.transaction(() async {
+        for (final entry in reEncryptedData.entries) {
+          await currentDb.reEncryptVaultItem(entry.key, entry.value);
+        }
+      });
+      rowsUpdated = true;
 
-    // 5. 更新内存中的 session 密钥（保持原数据库连接，不重新打开）
-    oldFieldKey.fillRange(0, oldFieldKey.length, 0); // 擦除旧 fieldKey
-    _fieldKey = newKeys.fieldKey;
-    _dbKeyHex = newDbKeyHex;
-    // _database 保持不变，PRAGMA rekey 已在当前连接上生效
+      await currentDb.customStatement("PRAGMA rekey = \"x'$newDbKeyHex'\";");
+      dbRekeyed = true;
+
+      final savedSalt = await prefs.setString(_saltKey, newSalt);
+      final savedVerify = await prefs.setString(_verifyKey, encryptedVerify);
+      if (!savedSalt || !savedVerify) {
+        throw const VaultOperationException('保存新主密码信息失败');
+      }
+
+      await _storage.delete(key: '$_bioKeyAlias.field');
+      await _storage.delete(key: '$_bioKeyAlias.db');
+
+      _fieldKey = newKeys.fieldKey;
+      _dbKeyHex = newDbKeyHex;
+    } catch (e, st) {
+      debugPrint('changeMasterPassword failed: $e\n$st');
+
+      Object? rollbackError;
+
+      try {
+        if (rowsUpdated) {
+          await currentDb.transaction(() async {
+            for (final entry in originalEncryptedData.entries) {
+              await currentDb.reEncryptVaultItem(entry.key, entry.value);
+            }
+          });
+        }
+
+        if (dbRekeyed) {
+          await currentDb.customStatement("PRAGMA rekey = \"x'$oldDbKeyHex'\";");
+        }
+
+        if (oldSalt == null) {
+          await prefs.remove(_saltKey);
+        } else {
+          await prefs.setString(_saltKey, oldSalt);
+        }
+
+        if (oldVerify == null) {
+          await prefs.remove(_verifyKey);
+        } else {
+          await prefs.setString(_verifyKey, oldVerify);
+        }
+      } catch (rollbackE, rollbackSt) {
+        rollbackError = rollbackE;
+        debugPrint('changeMasterPassword rollback failed: $rollbackE\n$rollbackSt');
+      }
+
+      _fieldKey = Uint8List.fromList(oldFieldKey);
+      _dbKeyHex = oldDbKeyHex;
+
+      if (rollbackError != null) {
+        throw const VaultOperationException('修改主密码失败，且回滚未完成，请立即检查数据');
+      }
+
+      if (e is VaultOperationException) rethrow;
+      throw const VaultOperationException('修改主密码失败，数据已回滚');
+    } finally {
+      oldFieldKey.fillRange(0, oldFieldKey.length, 0); // 擦除旧 fieldKey
+    }
   }
 
   // ── 内部 ──────────────────────────────────────────────────────

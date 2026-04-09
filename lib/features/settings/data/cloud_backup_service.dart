@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:extension_google_sign_in_as_googleapis_auth/extension_google_sign_in_as_googleapis_auth.dart';
@@ -52,7 +53,7 @@ class CloudBackupService {
   ///
   /// [backupJson] 加密后的备份 JSON 字符串
   /// [fileName]   备份文件名（如 pv_auto_2026-04-09T12-30-00.pvbak）
-  static Future<void> uploadIfEnabled(
+  static Future<bool> uploadIfEnabled(
     String backupJson,
     String fileName,
   ) async {
@@ -62,7 +63,7 @@ class CloudBackupService {
     await tmpFile.writeAsString(backupJson);
 
     try {
-      final futures = <Future>[];
+      final futures = <Future<bool>>[];
 
       if (isICloudAvailable && await isICloudEnabled()) {
         futures.add(_uploadToICloud(tmpFile.path, fileName));
@@ -71,7 +72,10 @@ class CloudBackupService {
         futures.add(_uploadToGDrive(tmpFile, fileName));
       }
 
-      if (futures.isNotEmpty) await Future.wait(futures);
+      if (futures.isEmpty) return true;
+
+      final results = await Future.wait(futures);
+      return results.every((ok) => ok);
     } finally {
       // 清理临时文件
       if (await tmpFile.exists()) await tmpFile.delete();
@@ -85,7 +89,7 @@ class CloudBackupService {
   // 前提：Xcode 中为 iOS / macOS target 启用 iCloud capability，
   // 并添加容器 iCloud.com.sen.passwordVault。
 
-  static Future<void> _uploadToICloud(
+  static Future<bool> _uploadToICloud(
     String localFilePath,
     String fileName,
   ) async {
@@ -95,8 +99,10 @@ class CloudBackupService {
         destinationRelativePath: 'backups/$fileName',
         containerId: _iCloudContainerId,
       );
-    } catch (_) {
-      // iCloud 上传失败不影响本地备份
+      return true;
+    } catch (e, st) {
+      debugPrint('iCloud upload failed: $e\n$st');
+      return false;
     }
   }
 
@@ -121,7 +127,8 @@ class CloudBackupService {
     try {
       final account = await _signIn.signIn();
       return account != null;
-    } catch (_) {
+    } catch (e, st) {
+      debugPrint('Google sign-in failed: $e\n$st');
       return false;
     }
   }
@@ -130,7 +137,9 @@ class CloudBackupService {
   static Future<void> signOutGoogle() async {
     try {
       await _signIn.signOut();
-    } catch (_) {}
+    } catch (e, st) {
+      debugPrint('Google sign-out failed: $e\n$st');
+    }
   }
 
   /// 检查 Google 是否已登录
@@ -138,20 +147,20 @@ class CloudBackupService {
     return _signIn.currentUser != null || await _signIn.isSignedIn();
   }
 
-  static Future<void> _uploadToGDrive(File localFile, String fileName) async {
+  static Future<bool> _uploadToGDrive(File localFile, String fileName) async {
     var account = _signIn.currentUser;
     account ??= await _signIn.signInSilently();
-    if (account == null) return;
+    if (account == null) return false;
 
     final client = await _signIn.authenticatedClient();
-    if (client == null) return;
+    if (client == null) return false;
 
     try {
       final api = drive.DriveApi(client);
 
       // 查找或创建备份文件夹
       final folderId = await _getOrCreateDriveFolder(api);
-      if (folderId == null) return;
+      if (folderId == null) return false;
 
       // 上传
       final driveFile = drive.File()
@@ -167,8 +176,10 @@ class CloudBackupService {
 
       // 轮转旧备份
       await _rotateDriveBackups(api, folderId);
-    } catch (_) {
-      // Google Drive 上传失败不影响本地备份
+      return true;
+    } catch (e, st) {
+      debugPrint('Google Drive upload failed: $e\n$st');
+      return false;
     } finally {
       client.close();
     }
@@ -213,6 +224,8 @@ class CloudBackupService {
         final id = files[i].id;
         if (id != null) await api.files.delete(id);
       }
-    } catch (_) {}
+    } catch (e, st) {
+      debugPrint('Google Drive backup rotation failed: $e\n$st');
+    }
   }
 }

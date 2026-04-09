@@ -1,4 +1,5 @@
 import 'package:local_auth/local_auth.dart';
+import 'package:flutter/foundation.dart';
 
 /// 生物识别服务封装
 class BiometricService {
@@ -10,7 +11,8 @@ class BiometricService {
       final canCheck = await _auth.canCheckBiometrics;
       final isDeviceSupported = await _auth.isDeviceSupported();
       return canCheck && isDeviceSupported;
-    } catch (_) {
+    } catch (e, st) {
+      debugPrint('Biometric availability check failed: $e\n$st');
       return false;
     }
   }
@@ -19,7 +21,8 @@ class BiometricService {
   static Future<List<BiometricType>> getAvailableBiometrics() async {
     try {
       return await _auth.getAvailableBiometrics();
-    } catch (_) {
+    } catch (e, st) {
+      debugPrint('Get available biometrics failed: $e\n$st');
       return [];
     }
   }
@@ -38,7 +41,8 @@ class BiometricService {
           stickyAuth: true,
         ),
       );
-    } catch (_) {
+    } catch (e, st) {
+      debugPrint('Biometric authentication failed: $e\n$st');
       return false;
     }
   }

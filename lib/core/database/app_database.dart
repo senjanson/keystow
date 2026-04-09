@@ -23,6 +23,16 @@ class AppDatabase extends _$AppDatabase {
       // 写入验证块：用来验证主密码是否正确
       // 实际验证值由 SessionManager 在首次设置主密码时写入
     },
+    onUpgrade: (m, from, to) async {
+      // 后续 schema 升级统一在这里按版本追加迁移步骤，
+      // 避免发布后因缺少 onUpgrade 导致数据库无法平滑升级。
+      if (from < 1) {
+        await m.createAll();
+      }
+    },
+    beforeOpen: (details) async {
+      await customStatement('PRAGMA foreign_keys = ON;');
+    },
   );
 
   // ── Categories ──────────────────────────────────────────────────

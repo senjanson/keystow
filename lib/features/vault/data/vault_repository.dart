@@ -76,11 +76,16 @@ class VaultRepository {
 
   Future<VaultItemModel> create(
     VaultItemModel item,
-    String plainJson,
-  ) async {
+    String plainJson, {
+    bool preserveMetadata = false,
+  }) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final id = item.id.isEmpty ? _uuid.v4() : item.id;
     final encryptedData = await FieldEncryptor.encrypt(plainJson, _fieldKey);
+    final createdAt = preserveMetadata ? item.createdAt : now;
+    final updatedAt = preserveMetadata ? item.updatedAt : now;
+    final lastUsedAt = preserveMetadata ? item.lastUsedAt : null;
+    final useCount = preserveMetadata ? item.useCount : 0;
 
     await _db.insertVaultItem(
       VaultItemsCompanion(
@@ -91,13 +96,21 @@ class VaultRepository {
         subtitle: Value(item.subtitle),
         isFavorite: Value(item.isFavorite ? 1 : 0),
         encryptedData: Value(encryptedData),
-        createdAt: Value(now),
-        updatedAt: Value(now),
+        createdAt: Value(createdAt),
+        updatedAt: Value(updatedAt),
+        lastUsedAt: Value(lastUsedAt),
+        useCount: Value(useCount),
       ),
     );
 
     onChanged?.call();
-    return item.copyWith(id: id, createdAt: now, updatedAt: now);
+    return item.copyWith(
+      id: id,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+      lastUsedAt: lastUsedAt,
+      useCount: useCount,
+    );
   }
 
   Future<void> update(VaultItemModel item, String plainJson) async {

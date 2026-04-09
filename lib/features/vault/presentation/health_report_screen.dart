@@ -58,8 +58,12 @@ class _HealthReport {
   /// 去重计算总问题数（同时为弱密码和重复密码的条目只计一次）
   int get totalIssues {
     final ids = <String>{};
-    for (final i in weak) ids.add(i.id);
-    for (final i in duplicate) ids.add(i.id);
+    for (final i in weak) {
+      ids.add(i.id);
+    }
+    for (final i in duplicate) {
+      ids.add(i.id);
+    }
     return ids.length;
   }
 }
