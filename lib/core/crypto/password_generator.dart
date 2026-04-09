@@ -92,12 +92,17 @@ class PasswordGenerator {
     final pool = charPool.toString();
     final random = Random.secure();
 
+    // 确保长度不小于必须包含的字符数
+    final effectiveLength = options.length < mustInclude.length
+        ? mustInclude.length
+        : options.length;
+
     // 先放必须字符，再随机补满剩余长度
-    final remaining = options.length - mustInclude.length;
+    final remaining = effectiveLength - mustInclude.length;
     final chars = [
       ...mustInclude,
       ...List.generate(
-        remaining > 0 ? remaining : 0,
+        remaining,
         (_) => pool[random.nextInt(pool.length)],
       ),
     ];

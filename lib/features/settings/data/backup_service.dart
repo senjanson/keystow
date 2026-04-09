@@ -96,10 +96,14 @@ class BackupService {
     final file = File('${dir.path}/password_vault_backup_$ts.pvbak');
     await file.writeAsString(backupJson);
 
-    await Share.shareXFiles(
-      [XFile(file.path, mimeType: 'application/octet-stream')],
-      subject: '密码库备份 $ts',
-    );
+    try {
+      await Share.shareXFiles(
+        [XFile(file.path, mimeType: 'application/octet-stream')],
+        subject: '密码库备份 $ts',
+      );
+    } finally {
+      if (await file.exists()) await file.delete();
+    }
   }
 
   /// 从备份文件导入

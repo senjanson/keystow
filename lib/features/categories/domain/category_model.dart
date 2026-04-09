@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+const _sentinel = Object();
+
 class CategoryModel {
   final String id;
   final String name;
@@ -45,17 +47,17 @@ class CategoryModel {
   CategoryModel copyWith({
     String? id,
     String? name,
-    String? icon,
-    int? colorValue,
-    String? parentId,
+    Object? icon = _sentinel,
+    Object? colorValue = _sentinel,
+    Object? parentId = _sentinel,
     int? sortOrder,
   }) {
     return CategoryModel(
       id: id ?? this.id,
       name: name ?? this.name,
-      icon: icon ?? this.icon,
-      colorValue: colorValue ?? this.colorValue,
-      parentId: parentId ?? this.parentId,
+      icon: icon == _sentinel ? this.icon : icon as String?,
+      colorValue: colorValue == _sentinel ? this.colorValue : colorValue as int?,
+      parentId: parentId == _sentinel ? this.parentId : parentId as String?,
       sortOrder: sortOrder ?? this.sortOrder,
     );
   }

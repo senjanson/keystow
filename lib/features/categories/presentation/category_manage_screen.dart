@@ -110,7 +110,7 @@ class CategoryManageScreen extends ConsumerWidget {
   ) async {
     await showDialog(
       context: context,
-      builder: (_) => _CategoryEditDialog(colors: colors, existing: existing, ref: ref),
+      builder: (_) => _CategoryEditDialog(colors: colors, existing: existing),
     );
   }
 
@@ -122,13 +122,13 @@ class CategoryManageScreen extends ConsumerWidget {
   ) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (ctx) => AlertDialog(
         title: const Text('删除分类'),
         content: Text('确定删除分类"${cat.name}"？已归入该分类的密码将移至无分类。'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('取消')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
           TextButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.pop(ctx, true),
             child: Text('删除', style: TextStyle(color: colors.error)),
           ),
         ],
@@ -142,22 +142,20 @@ class CategoryManageScreen extends ConsumerWidget {
 
 // ── 编辑弹窗 ─────────────────────────────────────────────────────────
 
-class _CategoryEditDialog extends StatefulWidget {
+class _CategoryEditDialog extends ConsumerStatefulWidget {
   final dynamic colors;
   final CategoryModel? existing;
-  final WidgetRef ref;
 
   const _CategoryEditDialog({
     required this.colors,
     required this.existing,
-    required this.ref,
   });
 
   @override
-  State<_CategoryEditDialog> createState() => _CategoryEditDialogState();
+  ConsumerState<_CategoryEditDialog> createState() => _CategoryEditDialogState();
 }
 
-class _CategoryEditDialogState extends State<_CategoryEditDialog> {
+class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
   late TextEditingController _nameCtrl;
   String _icon = 'folder';
   Color _color = kCategoryColors.first;
@@ -263,16 +261,20 @@ class _CategoryEditDialogState extends State<_CategoryEditDialog> {
     setState(() => _saving = true);
 
     try {
-      final notifier = widget.ref.read(categoryNotifierProvider.notifier);
+      final notifier = ref.read(categoryNotifierProvider.notifier);
       final ex = widget.existing;
+      final colorInt = ((_color.a * 255).round() << 24) | ((_color.r * 255).round() << 16) | ((_color.g * 255).round() << 8) | (_color.b * 255).round();
       if (ex == null) {
+        // 新分类排到末尾：取当前最大 sortOrder + 1
+        final cats = ref.read(categoryListProvider).valueOrNull ?? [];
+        final maxSort = cats.isEmpty ? -1 : cats.map((c) => c.sortOrder).reduce((a, b) => a > b ? a : b);
         await notifier.create(
           CategoryModel(
             id: _uuid.v4(),
             name: _nameCtrl.text.trim(),
             icon: _icon,
-            colorValue: ((_color.a * 255).round() << 24) | ((_color.r * 255).round() << 16) | ((_color.g * 255).round() << 8) | (_color.b * 255).round(),
-            sortOrder: 0,
+            colorValue: colorInt,
+            sortOrder: maxSort + 1,
           ),
         );
       } else {
@@ -280,7 +282,7 @@ class _CategoryEditDialogState extends State<_CategoryEditDialog> {
           ex.copyWith(
             name: _nameCtrl.text.trim(),
             icon: _icon,
-            colorValue: ((_color.a * 255).round() << 24) | ((_color.r * 255).round() << 16) | ((_color.g * 255).round() << 8) | (_color.b * 255).round(),
+            colorValue: colorInt,
           ),
         );
       }

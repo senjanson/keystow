@@ -494,22 +494,28 @@ class _ListBody extends ConsumerWidget {
             final sections = <Widget>[];
 
             // 收藏区
+            final favoriteIds = <String>{};
             final favorites = allItems.where((i) => i.isFavorite).toList();
             if (favorites.isNotEmpty) {
               sections.add(_SectionHeader(title: '收藏', icon: Icons.star_rounded));
               sections.addAll(favorites.map((i) => _VaultItemTile(item: i)));
+              favoriteIds.addAll(favorites.map((i) => i.id));
             }
 
-            // 分类区
+            // 分类区（排除已在收藏区展示的条目）
             for (final cat in categories) {
-              final catItems = grouped[cat.id] ?? [];
+              final catItems = (grouped[cat.id] ?? [])
+                  .where((i) => !favoriteIds.contains(i.id))
+                  .toList();
               if (catItems.isEmpty) continue;
               sections.add(_SectionHeader(title: cat.name, icon: cat.iconData));
               sections.addAll(catItems.map((i) => _VaultItemTile(item: i)));
             }
 
-            // 无分类区
-            final uncategorized = grouped[null] ?? [];
+            // 无分类区（排除已在收藏区展示的条目）
+            final uncategorized = (grouped[null] ?? [])
+                .where((i) => !favoriteIds.contains(i.id))
+                .toList();
             if (uncategorized.isNotEmpty) {
               sections.add(_SectionHeader(title: '其他', icon: Icons.folder_outlined));
               sections.addAll(uncategorized.map((i) => _VaultItemTile(item: i)));
@@ -601,7 +607,7 @@ class _VaultItemTile extends ConsumerWidget {
 
   // ── Task 10：长按快速复制 ──────────────────────────────────────────
 
-  Future<void> _onLongPress(BuildContext context, WidgetRef ref) async {
+  Future<void> _onLongPress(BuildContext context) async {
     // secureNote 和 identity 没有可快速复制的字段
     if (item.type == VaultItemType.secureNote ||
         item.type == VaultItemType.identity) {
@@ -610,7 +616,7 @@ class _VaultItemTile extends ConsumerWidget {
 
     await showModalBottomSheet<void>(
       context: context,
-      builder: (ctx) => _QuickCopySheet(item: item, ref: ref),
+      builder: (ctx) => _QuickCopySheet(item: item),
     );
   }
 
@@ -698,7 +704,7 @@ class _VaultItemTile extends ConsumerWidget {
             ref.read(vaultRepositoryProvider)?.recordUsage(item.id);
             context.push('/vault/${item.id}');
           },
-          onLongPress: () => _onLongPress(context, ref),
+          onLongPress: () => _onLongPress(context),
         ),
       ),
     );
@@ -707,17 +713,16 @@ class _VaultItemTile extends ConsumerWidget {
 
 // ── 长按快速复制底部弹窗 ──────────────────────────────────────────────
 
-class _QuickCopySheet extends StatefulWidget {
+class _QuickCopySheet extends ConsumerStatefulWidget {
   final VaultItemModel item;
-  final WidgetRef ref;
 
-  const _QuickCopySheet({required this.item, required this.ref});
+  const _QuickCopySheet({required this.item});
 
   @override
-  State<_QuickCopySheet> createState() => _QuickCopySheetState();
+  ConsumerState<_QuickCopySheet> createState() => _QuickCopySheetState();
 }
 
-class _QuickCopySheetState extends State<_QuickCopySheet> {
+class _QuickCopySheetState extends ConsumerState<_QuickCopySheet> {
   VaultItemDetail? _detail;
   bool _loading = true;
   String? _error;
@@ -730,7 +735,7 @@ class _QuickCopySheetState extends State<_QuickCopySheet> {
 
   Future<void> _loadDetail() async {
     try {
-      final repo = widget.ref.read(vaultRepositoryProvider);
+      final repo = ref.read(vaultRepositoryProvider);
       final detail = await repo?.getDetail(widget.item.id);
       if (mounted) setState(() { _detail = detail; _loading = false; });
     } catch (e) {

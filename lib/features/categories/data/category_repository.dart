@@ -75,10 +75,12 @@ class CategoryRepository {
   Future<void> delete(String id) => _db.deleteCategory(id);
 
   Future<void> reorder(List<CategoryModel> ordered) async {
-    for (var i = 0; i < ordered.length; i++) {
-      await (_db.update(_db.categories)
-            ..where((t) => t.id.equals(ordered[i].id)))
-          .write(CategoriesCompanion(sortOrder: Value(i)));
-    }
+    await _db.transaction(() async {
+      for (var i = 0; i < ordered.length; i++) {
+        await (_db.update(_db.categories)
+              ..where((t) => t.id.equals(ordered[i].id)))
+            .write(CategoriesCompanion(sortOrder: Value(i)));
+      }
+    });
   }
 }

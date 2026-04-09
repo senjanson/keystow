@@ -10,11 +10,11 @@ import '../providers/generator_providers.dart';
 
 enum _GenMode { random, passphrase }
 
-final _modeProvider = StateProvider<_GenMode>((_) => _GenMode.random);
-final _optionsProvider = StateProvider<PasswordOptions>((_) => const PasswordOptions());
+final _modeProvider = StateProvider.autoDispose<_GenMode>((_) => _GenMode.random);
+final _optionsProvider = StateProvider.autoDispose<PasswordOptions>((_) => const PasswordOptions());
 final _passphraseOptionsProvider =
-    StateProvider<PassphraseOptions>((_) => const PassphraseOptions());
-final _generatedPasswordProvider = StateProvider<String>((_) => '');
+    StateProvider.autoDispose<PassphraseOptions>((_) => const PassphraseOptions());
+final _generatedPasswordProvider = StateProvider.autoDispose<String>((_) => '');
 
 // ── Screen ────────────────────────────────────────────────────────────────────
 
@@ -154,6 +154,7 @@ class _GeneratorScreenState extends ConsumerState<GeneratorScreen> {
               title: '大写字母 (A-Z)',
               value: opts.useUppercase,
               onChanged: (v) {
+                if (!v && !opts.useLowercase && !opts.useDigits && !opts.useSymbols) return;
                 ref.read(_optionsProvider.notifier).state = opts.copyWith(useUppercase: v);
                 _generate();
               },
@@ -162,6 +163,7 @@ class _GeneratorScreenState extends ConsumerState<GeneratorScreen> {
               title: '小写字母 (a-z)',
               value: opts.useLowercase,
               onChanged: (v) {
+                if (!v && !opts.useUppercase && !opts.useDigits && !opts.useSymbols) return;
                 ref.read(_optionsProvider.notifier).state = opts.copyWith(useLowercase: v);
                 _generate();
               },
@@ -170,6 +172,7 @@ class _GeneratorScreenState extends ConsumerState<GeneratorScreen> {
               title: '数字 (0-9)',
               value: opts.useDigits,
               onChanged: (v) {
+                if (!v && !opts.useUppercase && !opts.useLowercase && !opts.useSymbols) return;
                 ref.read(_optionsProvider.notifier).state = opts.copyWith(useDigits: v);
                 _generate();
               },
@@ -178,6 +181,7 @@ class _GeneratorScreenState extends ConsumerState<GeneratorScreen> {
               title: '符号 (!@#\$...)',
               value: opts.useSymbols,
               onChanged: (v) {
+                if (!v && !opts.useUppercase && !opts.useLowercase && !opts.useDigits) return;
                 ref.read(_optionsProvider.notifier).state = opts.copyWith(useSymbols: v);
                 _generate();
               },

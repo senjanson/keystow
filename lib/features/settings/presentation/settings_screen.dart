@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -320,7 +321,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _showSnack('无法读取文件');
       return;
     }
-    final fileContent = String.fromCharCodes(bytes);
+    final fileContent = utf8.decode(bytes);
 
     if (!mounted) return;
     final password = await _askPassword(title: '输入备份时的主密码');
@@ -362,7 +363,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _showSnack('无法读取文件');
       return;
     }
-    final csvContent = String.fromCharCodes(bytes);
+    final csvContent = utf8.decode(bytes);
 
     final repo = ref.read(vaultRepositoryProvider);
     if (repo == null) {

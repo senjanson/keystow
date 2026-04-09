@@ -11,13 +11,20 @@ import '../../../core/theme/colors.dart';
 import '../domain/vault_item_model.dart';
 import '../providers/vault_providers.dart';
 
-class VaultItemDetailScreen extends ConsumerWidget {
+class VaultItemDetailScreen extends ConsumerStatefulWidget {
   final String itemId;
   const VaultItemDetailScreen({super.key, required this.itemId});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final detailAsync = ref.watch(vaultItemDetailProvider(itemId));
+  ConsumerState<VaultItemDetailScreen> createState() => _VaultItemDetailScreenState();
+}
+
+class _VaultItemDetailScreenState extends ConsumerState<VaultItemDetailScreen> {
+  bool _usageRecorded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final detailAsync = ref.watch(vaultItemDetailProvider(widget.itemId));
 
     return detailAsync.when(
       loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
@@ -32,8 +39,11 @@ class VaultItemDetailScreen extends ConsumerWidget {
             body: const Center(child: Text('密码不存在')),
           );
         }
-        // 打开详情时记录使用
-        ref.read(vaultRepositoryProvider)?.recordUsage(itemId);
+        // 仅首次加载时记录使用，避免每次 rebuild 重复调用
+        if (!_usageRecorded) {
+          _usageRecorded = true;
+          ref.read(vaultRepositoryProvider)?.recordUsage(widget.itemId);
+        }
         return _DetailView(detail: detail);
       },
     );

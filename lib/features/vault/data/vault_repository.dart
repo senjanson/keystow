@@ -136,17 +136,5 @@ class VaultRepository {
 
   /// 记录使用：更新 lastUsedAt 和 useCount（打开详情/复制字段时调用）
   /// 注意：不触发 onChanged，避免每次查看都触发自动备份
-  Future<void> recordUsage(String id) async {
-    final row = await (_db.select(_db.vaultItems)
-          ..where((t) => t.id.equals(id)))
-        .getSingleOrNull();
-    if (row == null) return;
-    final now = DateTime.now().millisecondsSinceEpoch;
-    await (_db.update(_db.vaultItems)..where((t) => t.id.equals(id))).write(
-      VaultItemsCompanion(
-        lastUsedAt: Value(now),
-        useCount: Value(row.useCount + 1),
-      ),
-    );
-  }
+  Future<void> recordUsage(String id) => _db.incrementUseCount(id);
 }

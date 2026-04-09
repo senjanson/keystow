@@ -79,7 +79,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
   }
 
   Future<void> _unlockWithPassword() async {
-    final password = _passwordCtrl.text.trim();
+    final password = _passwordCtrl.text;
     if (password.isEmpty) return;
 
     setState(() {

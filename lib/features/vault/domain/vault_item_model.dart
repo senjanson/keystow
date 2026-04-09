@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+const _sentinel = Object();
+
 enum VaultItemType { login, card, identity, secureNote }
 
 extension VaultItemTypeX on VaultItemType {
@@ -47,26 +49,26 @@ class VaultItemModel {
 
   VaultItemModel copyWith({
     String? id,
-    String? categoryId,
+    Object? categoryId = _sentinel,
     VaultItemType? type,
     String? title,
-    String? subtitle,
+    Object? subtitle = _sentinel,
     bool? isFavorite,
     int? createdAt,
     int? updatedAt,
-    int? lastUsedAt,
+    Object? lastUsedAt = _sentinel,
     int? useCount,
   }) {
     return VaultItemModel(
       id: id ?? this.id,
-      categoryId: categoryId ?? this.categoryId,
+      categoryId: categoryId == _sentinel ? this.categoryId : categoryId as String?,
       type: type ?? this.type,
       title: title ?? this.title,
-      subtitle: subtitle ?? this.subtitle,
+      subtitle: subtitle == _sentinel ? this.subtitle : subtitle as String?,
       isFavorite: isFavorite ?? this.isFavorite,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
-      lastUsedAt: lastUsedAt ?? this.lastUsedAt,
+      lastUsedAt: lastUsedAt == _sentinel ? this.lastUsedAt : lastUsedAt as int?,
       useCount: useCount ?? this.useCount,
     );
   }

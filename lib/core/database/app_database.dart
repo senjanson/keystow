@@ -62,15 +62,34 @@ class AppDatabase extends _$AppDatabase {
             ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
           .watch();
 
-  /// 在 title 和 subtitle 中搜索（简单 LIKE 搜索）
+  /// 在 title 和 subtitle 中搜索（支持 LIKE 通配符转义）
   Future<List<VaultItem>> searchItems(String query) {
-    final pattern = '%$query%';
-    return (select(vaultItems)
-          ..where(
-            (t) => t.title.like(pattern) | t.subtitle.like(pattern),
-          )
-          ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
-        .get();
+    // 转义 LIKE 特殊字符，防止 % 和 _ 被误当作通配符
+    final escaped = query
+        .replaceAll(r'\', r'\\')
+        .replaceAll('%', r'\%')
+        .replaceAll('_', r'\_');
+    final pattern = '%$escaped%';
+    return customSelect(
+      r"SELECT * FROM vault_items WHERE (title LIKE ? ESCAPE '\' OR subtitle LIKE ? ESCAPE '\') ORDER BY updated_at DESC",
+      variables: [Variable.withString(pattern), Variable.withString(pattern)],
+      readsFrom: {vaultItems},
+    ).map((row) {
+      return VaultItem(
+        id: row.data['id'] as String,
+        categoryId: row.data['category_id'] as String?,
+        type: row.data['type'] as int,
+        title: row.data['title'] as String,
+        subtitle: row.data['subtitle'] as String?,
+        isFavorite: row.data['is_favorite'] as int,
+        encryptedData: row.data['encrypted_data'] as String,
+        createdAt: row.data['created_at'] as int,
+        updatedAt: row.data['updated_at'] as int,
+        lastUsedAt: row.data['last_used_at'] as int?,
+        useCount: row.data['use_count'] as int,
+        sortOrder: row.data['sort_order'] as int,
+      );
+    }).get();
   }
 
   Future<int> insertVaultItem(VaultItemsCompanion entry) =>
@@ -82,17 +101,15 @@ class AppDatabase extends _$AppDatabase {
   Future<int> deleteVaultItem(String id) =>
       (delete(vaultItems)..where((t) => t.id.equals(id))).go();
 
+  Future<int> reEncryptVaultItem(String id, String newEncryptedData) =>
+      (update(vaultItems)..where((t) => t.id.equals(id)))
+          .write(VaultItemsCompanion(encryptedData: Value(newEncryptedData)));
+
   Future<void> incrementUseCount(String id) async {
     final now = DateTime.now().millisecondsSinceEpoch;
-    await (update(vaultItems)..where((t) => t.id.equals(id))).write(
-      VaultItemsCompanion(
-        lastUsedAt: Value(now),
-        useCount: const Value.absent(), // 通过原始 SQL 递增
-      ),
-    );
     await customStatement(
-      'UPDATE vault_items SET use_count = use_count + 1 WHERE id = ?',
-      [id],
+      'UPDATE vault_items SET use_count = use_count + 1, last_used_at = ? WHERE id = ?',
+      [now, id],
     );
   }
 

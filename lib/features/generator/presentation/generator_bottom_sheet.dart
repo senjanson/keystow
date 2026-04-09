@@ -145,6 +145,7 @@ class _GeneratorBottomSheetState extends ConsumerState<GeneratorBottomSheet> {
                       title: '大写字母 (A-Z)',
                       value: _opts.useUppercase,
                       onChanged: (v) {
+                        if (!v && !_opts.useLowercase && !_opts.useDigits && !_opts.useSymbols) return;
                         setState(() => _opts = _opts.copyWith(useUppercase: v));
                         _refresh();
                       },
@@ -153,6 +154,7 @@ class _GeneratorBottomSheetState extends ConsumerState<GeneratorBottomSheet> {
                       title: '小写字母 (a-z)',
                       value: _opts.useLowercase,
                       onChanged: (v) {
+                        if (!v && !_opts.useUppercase && !_opts.useDigits && !_opts.useSymbols) return;
                         setState(() => _opts = _opts.copyWith(useLowercase: v));
                         _refresh();
                       },
@@ -161,6 +163,7 @@ class _GeneratorBottomSheetState extends ConsumerState<GeneratorBottomSheet> {
                       title: '数字 (0-9)',
                       value: _opts.useDigits,
                       onChanged: (v) {
+                        if (!v && !_opts.useUppercase && !_opts.useLowercase && !_opts.useSymbols) return;
                         setState(() => _opts = _opts.copyWith(useDigits: v));
                         _refresh();
                       },
@@ -169,6 +172,7 @@ class _GeneratorBottomSheetState extends ConsumerState<GeneratorBottomSheet> {
                       title: '符号 (!@#\$...)',
                       value: _opts.useSymbols,
                       onChanged: (v) {
+                        if (!v && !_opts.useUppercase && !_opts.useLowercase && !_opts.useDigits) return;
                         setState(() => _opts = _opts.copyWith(useSymbols: v));
                         _refresh();
                       },

@@ -45,8 +45,6 @@ class SessionManager {
   String? _dbKeyHex;
   AppDatabase? _database;
 
-  DateTime? _lockedAt;
-
   /// 当前会话状态
   VaultStatus get status => _status;
 
@@ -138,7 +136,6 @@ class SessionManager {
       _dbKeyHex = savedDbKeyHex;
       _database = await openEncryptedDatabase(savedDbKeyHex);
       _status = VaultStatus.unlocked;
-      _lockedAt = null;
       return true;
     } catch (_) {
       return false;
@@ -171,22 +168,12 @@ class SessionManager {
     await _database?.close();
     _database = null;
     _status = VaultStatus.locked;
-    _lockedAt = DateTime.now();
-  }
-
-  /// 检查是否因后台超时需要自动锁定
-  ///
-  /// [timeoutSeconds] 超时秒数，0 表示不自动锁定
-  Future<void> checkAutoLock({int timeoutSeconds = 30}) async {
-    if (_status != VaultStatus.unlocked || timeoutSeconds == 0) return;
-    if (_lockedAt == null) return;
-    final elapsed = DateTime.now().difference(_lockedAt!).inSeconds;
-    if (elapsed >= timeoutSeconds) {
-      await lock();
-    }
   }
 
   /// 修改主密码
+  ///
+  /// 完整流程：用旧密码解锁 → 用新 fieldKey 重加密所有条目 →
+  /// PRAGMA rekey 更换 SQLCipher 数据库密钥 → 更新存储的 salt/验证块
   Future<void> changeMasterPassword(
     String oldPassword,
     String newPassword,
@@ -194,23 +181,42 @@ class SessionManager {
     final ok = await unlockWithPassword(oldPassword);
     if (!ok) throw Exception('旧密码错误');
 
+    final oldFieldKey = Uint8List.fromList(_fieldKey!); // 保存旧 key 副本
+    final currentDb = _database!;
+
     final prefs = await SharedPreferences.getInstance();
     final newSalt = KeyDerivationService.generateSalt();
     final newKeys = await compute(_pbkdf2Worker, [newPassword, newSalt]);
+    final newDbKeyHex = KeyDerivationService.dbKeyToHex(newKeys.dbKey);
 
+    // 1. 用新 fieldKey 重新加密所有 vault 条目
+    final allItems = await currentDb.getAllVaultItems();
+    for (final item in allItems) {
+      final plainText = await FieldEncryptor.decrypt(item.encryptedData, oldFieldKey);
+      final newEncrypted = await FieldEncryptor.encrypt(plainText, newKeys.fieldKey);
+      await currentDb.reEncryptVaultItem(item.id, newEncrypted);
+    }
+
+    // 2. 用 PRAGMA rekey 更换 SQLCipher 数据库加密密钥
+    await currentDb.customStatement("PRAGMA rekey = \"x'$newDbKeyHex'\";");
+
+    // 3. 更新存储的 salt 和验证块
     final encryptedVerify = await FieldEncryptor.encrypt(
       _knownPlaintext,
       newKeys.fieldKey,
     );
-
     await prefs.setString(_saltKey, newSalt);
     await prefs.setString(_verifyKey, encryptedVerify);
 
-    // 清除旧生物识别 key
+    // 4. 清除旧生物识别 key（与旧密码绑定，已失效）
     await _storage.delete(key: '$_bioKeyAlias.field');
     await _storage.delete(key: '$_bioKeyAlias.db');
 
-    await _activateSession(newKeys);
+    // 5. 更新内存中的 session 密钥（保持原数据库连接，不重新打开）
+    oldFieldKey.fillRange(0, oldFieldKey.length, 0); // 擦除旧 fieldKey
+    _fieldKey = newKeys.fieldKey;
+    _dbKeyHex = newDbKeyHex;
+    // _database 保持不变，PRAGMA rekey 已在当前连接上生效
   }
 
   // ── 内部 ──────────────────────────────────────────────────────
@@ -220,6 +226,5 @@ class SessionManager {
     _dbKeyHex = KeyDerivationService.dbKeyToHex(keys.dbKey);
     _database = await openEncryptedDatabase(_dbKeyHex!);
     _status = VaultStatus.unlocked;
-    _lockedAt = null;
   }
 }

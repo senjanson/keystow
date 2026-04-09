@@ -138,21 +138,16 @@ class CloudBackupService {
     return _signIn.currentUser != null || await _signIn.isSignedIn();
   }
 
-  static Future<drive.DriveApi?> _getDriveApi() async {
+  static Future<void> _uploadToGDrive(File localFile, String fileName) async {
     var account = _signIn.currentUser;
     account ??= await _signIn.signInSilently();
-    if (account == null) return null;
+    if (account == null) return;
 
     final client = await _signIn.authenticatedClient();
-    if (client == null) return null;
+    if (client == null) return;
 
-    return drive.DriveApi(client);
-  }
-
-  static Future<void> _uploadToGDrive(File localFile, String fileName) async {
     try {
-      final api = await _getDriveApi();
-      if (api == null) return;
+      final api = drive.DriveApi(client);
 
       // 查找或创建备份文件夹
       final folderId = await _getOrCreateDriveFolder(api);
@@ -174,6 +169,8 @@ class CloudBackupService {
       await _rotateDriveBackups(api, folderId);
     } catch (_) {
       // Google Drive 上传失败不影响本地备份
+    } finally {
+      client.close();
     }
   }
 

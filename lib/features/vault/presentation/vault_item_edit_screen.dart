@@ -392,12 +392,18 @@ class _CategoryPicker extends ConsumerWidget {
       loading: () => const SizedBox.shrink(),
       error: (_, __) => const SizedBox.shrink(),
       data: (cats) {
+        // 如果当前选中的分类已被删除，重置为 null
+        final effectiveValue =
+            (value != null && cats.any((c) => c.id == value)) ? value : null;
+        if (effectiveValue != value) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => onChanged(null));
+        }
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(12)),
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String?>(
-              value: value,
+              value: effectiveValue,
               isExpanded: true,
               hint: const Text('无分类'),
               items: [

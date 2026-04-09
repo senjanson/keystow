@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/crypto/password_generator.dart';
 import '../domain/vault_item_model.dart';
@@ -54,7 +55,13 @@ class _HealthReport {
 
   const _HealthReport({required this.weak, required this.duplicate});
 
-  int get totalIssues => weak.length + duplicate.length;
+  /// 去重计算总问题数（同时为弱密码和重复密码的条目只计一次）
+  int get totalIssues {
+    final ids = <String>{};
+    for (final i in weak) ids.add(i.id);
+    for (final i in duplicate) ids.add(i.id);
+    return ids.length;
+  }
 }
 
 // ── Screen ────────────────────────────────────────────────────────────────────
@@ -241,7 +248,9 @@ class _ItemTile extends StatelessWidget {
       leading: const Icon(Icons.lock_outline),
       title: Text(item.title),
       subtitle: item.subtitle != null ? Text(item.subtitle!) : null,
+      trailing: const Icon(Icons.chevron_right, size: 18),
       dense: true,
+      onTap: () => context.push('/vault/${item.id}'),
     );
   }
 }

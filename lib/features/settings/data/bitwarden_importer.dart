@@ -32,11 +32,7 @@ class BwImporter {
     VaultRepository repo, {
     void Function(int current, int total)? onProgress,
   }) async {
-    final lines = csvContent
-        .split('\n')
-        .map((l) => l.trimRight())
-        .where((l) => l.isNotEmpty)
-        .toList();
+    final lines = _splitCsvRows(csvContent);
 
     if (lines.isEmpty) {
       return const ImportResult(imported: 0, skipped: 0);
@@ -134,6 +130,38 @@ class BwImporter {
 
   static String? _nonEmpty(String? s) =>
       (s == null || s.trim().isEmpty) ? null : s.trim();
+
+  /// RFC 4180 兼容的 CSV 行拆分（支持引号内换行）
+  static List<String> _splitCsvRows(String content) {
+    final rows = <String>[];
+    final buf = StringBuffer();
+    bool inQuote = false;
+
+    for (int i = 0; i < content.length; i++) {
+      final c = content[i];
+      if (c == '"') {
+        buf.write(c);
+        if (inQuote && i + 1 < content.length && content[i + 1] == '"') {
+          buf.write('"');
+          i++;
+        } else {
+          inQuote = !inQuote;
+        }
+      } else if ((c == '\n' || c == '\r') && !inQuote) {
+        final row = buf.toString().trimRight();
+        if (row.isNotEmpty) rows.add(row);
+        buf.clear();
+        if (c == '\r' && i + 1 < content.length && content[i + 1] == '\n') {
+          i++;
+        }
+      } else {
+        buf.write(c);
+      }
+    }
+    final last = buf.toString().trimRight();
+    if (last.isNotEmpty) rows.add(last);
+    return rows;
+  }
 
   /// RFC 4180 兼容的 CSV 行解析（支持引号内逗号和双引号转义）
   static List<String> _parseCsvLine(String line) {
