@@ -1,0 +1,166 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'core/router/app_router.dart';
+import 'core/security/clipboard_service.dart';
+import 'core/security/session_manager.dart';
+import 'core/theme/app_theme.dart';
+import 'features/auth/providers/auth_provider.dart';
+import 'features/vault/providers/vault_providers.dart';
+
+class App extends ConsumerStatefulWidget {
+  const App({super.key});
+
+  @override
+  ConsumerState<App> createState() => _AppState();
+}
+
+class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
+  DateTime? _pausedAt;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+
+    if (state == AppLifecycleState.paused) {
+      _pausedAt = DateTime.now();
+      ClipboardService.onAppPaused();
+    } else if (state == AppLifecycleState.resumed) {
+      _checkAutoLock();
+    }
+  }
+
+  Future<void> _checkAutoLock() async {
+    if (_pausedAt == null) return;
+    final elapsed = DateTime.now().difference(_pausedAt!).inSeconds;
+    _pausedAt = null;
+
+    final manager = ref.read(sessionManagerProvider);
+    final db = manager.database;
+    int timeoutSeconds = 30; // 默认 30 秒
+    if (db != null) {
+      final setting = await db.getSetting('lockTimeout');
+      timeoutSeconds = int.tryParse(setting ?? '30') ?? 30;
+    }
+
+    if (timeoutSeconds == 0) return; // 不锁定
+
+    if (elapsed >= timeoutSeconds) {
+      final vaultStatus = ref.read(vaultStatusProvider);
+      if (vaultStatus == VaultStatus.unlocked) {
+        ref.read(vaultStatusProvider.notifier).lock();
+      }
+    }
+  }
+
+  // ── macOS 菜单回调 ────────────────────────────────────────────────
+
+  void _menuNewItem() {
+    if (ref.read(vaultStatusProvider) != VaultStatus.unlocked) return;
+    ref.read(routerProvider).push('/vault/edit');
+  }
+
+  void _menuSearch() {
+    if (ref.read(vaultStatusProvider) != VaultStatus.unlocked) return;
+    ref.read(searchActivateProvider.notifier).state++;
+  }
+
+  void _menuLock() {
+    if (ref.read(vaultStatusProvider) != VaultStatus.unlocked) return;
+    ClipboardService.clear();
+    ref.read(vaultStatusProvider.notifier).lock();
+  }
+
+  // ── macOS PlatformMenuBar ─────────────────────────────────────────
+
+  Widget _withMacosMenuBar(Widget child) {
+    return PlatformMenuBar(
+      menus: [
+        PlatformMenu(
+          label: 'Password Vault',
+          menus: [
+            const PlatformProvidedMenuItem(
+              type: PlatformProvidedMenuItemType.about,
+            ),
+            const PlatformProvidedMenuItem(
+              type: PlatformProvidedMenuItemType.quit,
+            ),
+          ],
+        ),
+        PlatformMenu(
+          label: 'File',
+          menus: [
+            PlatformMenuItem(
+              label: 'New Item',
+              shortcut: const SingleActivator(
+                LogicalKeyboardKey.keyN,
+                meta: true,
+              ),
+              onSelected: _menuNewItem,
+            ),
+            PlatformMenuItemGroup(
+              members: [
+                PlatformMenuItem(
+                  label: 'Lock Vault',
+                  shortcut: const SingleActivator(
+                    LogicalKeyboardKey.keyL,
+                    meta: true,
+                  ),
+                  onSelected: _menuLock,
+                ),
+              ],
+            ),
+          ],
+        ),
+        PlatformMenu(
+          label: 'View',
+          menus: [
+            PlatformMenuItem(
+              label: 'Search',
+              shortcut: const SingleActivator(
+                LogicalKeyboardKey.keyF,
+                meta: true,
+              ),
+              onSelected: _menuSearch,
+            ),
+          ],
+        ),
+      ],
+      child: child,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final router = ref.watch(routerProvider);
+
+    Widget app = MaterialApp.router(
+      title: 'Password Vault',
+      theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      themeMode: ThemeMode.system,
+      routerConfig: router,
+      debugShowCheckedModeBanner: false,
+    );
+
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
+      app = _withMacosMenuBar(app);
+    }
+
+    return app;
+  }
+}

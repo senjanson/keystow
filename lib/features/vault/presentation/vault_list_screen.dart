@@ -1,0 +1,928 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/security/clipboard_service.dart';
+import '../../../core/theme/colors.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../../categories/providers/category_provider.dart';
+import '../domain/vault_item_model.dart';
+import '../providers/vault_providers.dart';
+
+class VaultListScreen extends ConsumerStatefulWidget {
+  const VaultListScreen({super.key});
+
+  @override
+  ConsumerState<VaultListScreen> createState() => _VaultListScreenState();
+}
+
+class _VaultListScreenState extends ConsumerState<VaultListScreen> {
+  bool _searching = false;
+  final _searchCtrl = TextEditingController();
+  String? _filterCategoryId; // null = 全部
+  bool _integrityChecked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // 首次进入页面时执行数据库完整性校验
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _runIntegrityCheck();
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  // ── Task 11：数据库完整性校验 ──────────────────────────────────────
+
+  Future<void> _runIntegrityCheck() async {
+    if (_integrityChecked) return;
+    _integrityChecked = true;
+    final db = ref.read(sessionManagerProvider).database;
+    if (db == null) return;
+    final ok = await db.integrityCheck();
+    if (!ok && mounted) {
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('数据库完整性校验失败'),
+          content: const Text(
+            '检测到数据库可能已损坏。\n\n'
+            '建议立即从备份中恢复数据，或联系开发者获取帮助。',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('忽略'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                context.push('/settings');
+              },
+              child: const Text('去恢复备份'),
+            ),
+          ],
+        ),
+      );
+    }
+  }
+
+  // ── 搜索控制 ──────────────────────────────────────────────────────
+
+  void _startSearch() {
+    setState(() => _searching = true);
+  }
+
+  void _stopSearch() {
+    setState(() {
+      _searching = false;
+      _searchCtrl.clear();
+    });
+    ref.read(searchNotifierProvider.notifier).clear();
+  }
+
+  // ── 排序菜单 ──────────────────────────────────────────────────────
+
+  void _showSortMenu(BuildContext context) {
+    final current = ref.read(vaultSortOrderProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = isDark ? AppColors.dark : AppColors.light;
+
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Text(
+                '排序方式',
+                style: Theme.of(ctx).textTheme.titleSmall?.copyWith(
+                  color: colors.onSurface.withValues(alpha: 0.55),
+                ),
+              ),
+            ),
+            _SortOption(
+              label: '分组显示',
+              icon: Icons.folder_outlined,
+              selected: current == VaultSortOrder.grouped,
+              onTap: () {
+                ref.read(vaultSortOrderProvider.notifier).state =
+                    VaultSortOrder.grouped;
+                Navigator.pop(ctx);
+              },
+            ),
+            _SortOption(
+              label: '字母排序',
+              icon: Icons.sort_by_alpha,
+              selected: current == VaultSortOrder.alphabetical,
+              onTap: () {
+                ref.read(vaultSortOrderProvider.notifier).state =
+                    VaultSortOrder.alphabetical;
+                Navigator.pop(ctx);
+              },
+            ),
+            _SortOption(
+              label: '最近使用',
+              icon: Icons.history,
+              selected: current == VaultSortOrder.recentlyUsed,
+              onTap: () {
+                ref.read(vaultSortOrderProvider.notifier).state =
+                    VaultSortOrder.recentlyUsed;
+                Navigator.pop(ctx);
+              },
+            ),
+            _SortOption(
+              label: '添加时间',
+              icon: Icons.calendar_today_outlined,
+              selected: current == VaultSortOrder.addedTime,
+              onTap: () {
+                ref.read(vaultSortOrderProvider.notifier).state =
+                    VaultSortOrder.addedTime;
+                Navigator.pop(ctx);
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // 监听 Cmd+F（macOS 菜单栏）触发的搜索激活信号
+    ref.listen<int>(searchActivateProvider, (prev, next) {
+      if ((prev ?? 0) != next && !_searching) _startSearch();
+    });
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = isDark ? AppColors.dark : AppColors.light;
+    final sortOrder = ref.watch(vaultSortOrderProvider);
+
+    return Scaffold(
+      backgroundColor: colors.background,
+      appBar: _buildAppBar(colors, sortOrder),
+      body: _searching
+          ? _SearchBody(ctrl: _searchCtrl)
+          : Column(
+              children: [
+                _CategoryFilterBar(
+                  selectedId: _filterCategoryId,
+                  onSelected: (id) => setState(() => _filterCategoryId = id),
+                ),
+                Expanded(
+                  child: _ListBody(
+                    filterCategoryId: _filterCategoryId,
+                    sortOrder: sortOrder,
+                  ),
+                ),
+              ],
+            ),
+      floatingActionButton: _searching
+          ? null
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FloatingActionButton.small(
+                  heroTag: 'generator',
+                  onPressed: () => context.push('/generator'),
+                  tooltip: '密码生成器',
+                  backgroundColor: colors.surface,
+                  foregroundColor: colors.primary,
+                  child: const Icon(Icons.casino_outlined),
+                ),
+                const SizedBox(height: 12),
+                FloatingActionButton(
+                  heroTag: 'add',
+                  onPressed: () => context.push('/vault/edit'),
+                  child: const Icon(Icons.add),
+                ),
+              ],
+            ),
+    );
+  }
+
+  AppBar _buildAppBar(dynamic colors, VaultSortOrder sortOrder) {
+    if (_searching) {
+      return AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: _stopSearch,
+        ),
+        title: TextField(
+          controller: _searchCtrl,
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText: '搜索标题或用户名…',
+            border: InputBorder.none,
+          ),
+          onChanged: (q) =>
+              ref.read(searchNotifierProvider.notifier).search(q),
+        ),
+      );
+    }
+
+    // 排序图标：非默认分组时高亮
+    final sortActive = sortOrder != VaultSortOrder.grouped;
+
+    return AppBar(
+      title: const Text('密码库'),
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.search),
+          onPressed: _startSearch,
+        ),
+        // Task 9：排序按钮
+        IconButton(
+          icon: Icon(
+            Icons.sort,
+            color: sortActive ? colors.primary : null,
+          ),
+          tooltip: '排序方式',
+          onPressed: () => _showSortMenu(context),
+        ),
+        IconButton(
+          icon: const Icon(Icons.lock_outline),
+          onPressed: () async {
+            await ClipboardService.clear();
+            await ref.read(vaultStatusProvider.notifier).lock();
+          },
+        ),
+        PopupMenuButton<String>(
+          onSelected: (value) {
+            if (value == 'settings') context.push('/settings');
+            if (value == 'categories') context.push('/categories');
+          },
+          itemBuilder: (_) => [
+            const PopupMenuItem(value: 'categories', child: Text('管理分类')),
+            const PopupMenuItem(value: 'settings', child: Text('设置')),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+// ── 排序选项行 ────────────────────────────────────────────────────────
+
+class _SortOption extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _SortOption({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return ListTile(
+      leading: Icon(icon, color: selected ? primary : null),
+      title: Text(
+        label,
+        style: selected
+            ? TextStyle(color: primary, fontWeight: FontWeight.w600)
+            : null,
+      ),
+      trailing: selected ? Icon(Icons.check, color: primary) : null,
+      onTap: onTap,
+    );
+  }
+}
+
+// ── 分类过滤 Chip 栏 ─────────────────────────────────────────────────
+
+class _CategoryFilterBar extends ConsumerWidget {
+  final String? selectedId;
+  final ValueChanged<String?> onSelected;
+
+  const _CategoryFilterBar({
+    required this.selectedId,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final categoriesAsync = ref.watch(categoryListProvider);
+    final allAsync = ref.watch(vaultListProvider);
+
+    return categoriesAsync.when(
+      loading: () => const SizedBox.shrink(),
+      error: (_, __) => const SizedBox.shrink(),
+      data: (categories) {
+        // 只展示有条目的分类
+        final itemsWithCategory = allAsync.valueOrNull
+                ?.where((i) => i.categoryId != null)
+                .map((i) => i.categoryId!)
+                .toSet() ??
+            {};
+        final visibleCats = categories
+            .where((c) => itemsWithCategory.contains(c.id))
+            .toList();
+
+        if (visibleCats.isEmpty) return const SizedBox.shrink();
+
+        return SizedBox(
+          height: 44,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            children: [
+              _FilterChip(
+                label: '全部',
+                icon: Icons.apps_outlined,
+                selected: selectedId == null,
+                onTap: () => onSelected(null),
+              ),
+              for (final cat in visibleCats)
+                _FilterChip(
+                  label: cat.name,
+                  icon: cat.iconData,
+                  selected: selectedId == cat.id,
+                  onTap: () => onSelected(cat.id == selectedId ? null : cat.id),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _FilterChip({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = isDark ? AppColors.dark : AppColors.light;
+
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        margin: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        decoration: BoxDecoration(
+          color: selected ? colors.primary : colors.surface,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 14,
+              color: selected
+                  ? Colors.white
+                  : colors.onSurface.withValues(alpha: 0.6),
+            ),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight:
+                    selected ? FontWeight.w600 : FontWeight.normal,
+                color: selected
+                    ? Colors.white
+                    : colors.onSurface.withValues(alpha: 0.8),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── 普通列表 ─────────────────────────────────────────────────────────
+
+class _ListBody extends ConsumerWidget {
+  final String? filterCategoryId;
+  final VaultSortOrder sortOrder;
+
+  const _ListBody({this.filterCategoryId, required this.sortOrder});
+
+  /// 对列表应用排序
+  List<VaultItemModel> _sorted(List<VaultItemModel> items) {
+    final list = List<VaultItemModel>.from(items);
+    switch (sortOrder) {
+      case VaultSortOrder.grouped:
+        return list; // 分组视图由下方逻辑处理
+      case VaultSortOrder.alphabetical:
+        list.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+      case VaultSortOrder.recentlyUsed:
+        list.sort((a, b) {
+          final at = a.lastUsedAt ?? 0;
+          final bt = b.lastUsedAt ?? 0;
+          return bt.compareTo(at); // 降序（最近在前）
+        });
+      case VaultSortOrder.addedTime:
+        list.sort((a, b) => b.createdAt.compareTo(a.createdAt)); // 降序（最新在前）
+    }
+    return list;
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final categoriesAsync = ref.watch(categoryListProvider);
+    final allAsync = ref.watch(vaultListProvider);
+
+    return categoriesAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => Center(child: Text('错误: $e')),
+      data: (categories) {
+        return allAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => Center(child: Text('错误: $e')),
+          data: (allItems) {
+            if (allItems.isEmpty) return const _EmptyHint();
+
+            // 选中某个分类时，展示该分类的平铺列表（应用排序）
+            if (filterCategoryId != null) {
+              final filtered = _sorted(
+                allItems.where((i) => i.categoryId == filterCategoryId).toList(),
+              );
+              if (filtered.isEmpty) return const _EmptyHint();
+              return ListView.builder(
+                padding: const EdgeInsets.only(bottom: 100),
+                itemCount: filtered.length,
+                itemBuilder: (_, i) => _VaultItemTile(item: filtered[i]),
+              );
+            }
+
+            // 非分组排序：平铺展示
+            if (sortOrder != VaultSortOrder.grouped) {
+              final sorted = _sorted(allItems);
+              return ListView.builder(
+                padding: const EdgeInsets.only(bottom: 100),
+                itemCount: sorted.length,
+                itemBuilder: (_, i) => _VaultItemTile(item: sorted[i]),
+              );
+            }
+
+            // 分组视图：收藏 → 分类 → 其他
+            final Map<String?, List<VaultItemModel>> grouped = {};
+            for (final item in allItems) {
+              grouped.putIfAbsent(item.categoryId, () => []).add(item);
+            }
+
+            final sections = <Widget>[];
+
+            // 收藏区
+            final favorites = allItems.where((i) => i.isFavorite).toList();
+            if (favorites.isNotEmpty) {
+              sections.add(_SectionHeader(title: '收藏', icon: Icons.star_rounded));
+              sections.addAll(favorites.map((i) => _VaultItemTile(item: i)));
+            }
+
+            // 分类区
+            for (final cat in categories) {
+              final catItems = grouped[cat.id] ?? [];
+              if (catItems.isEmpty) continue;
+              sections.add(_SectionHeader(title: cat.name, icon: cat.iconData));
+              sections.addAll(catItems.map((i) => _VaultItemTile(item: i)));
+            }
+
+            // 无分类区
+            final uncategorized = grouped[null] ?? [];
+            if (uncategorized.isNotEmpty) {
+              sections.add(_SectionHeader(title: '其他', icon: Icons.folder_outlined));
+              sections.addAll(uncategorized.map((i) => _VaultItemTile(item: i)));
+            }
+
+            return ListView(
+              padding: const EdgeInsets.only(bottom: 100),
+              children: sections,
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+// ── 搜索结果 ─────────────────────────────────────────────────────────
+
+class _SearchBody extends ConsumerWidget {
+  final TextEditingController ctrl;
+  const _SearchBody({required this.ctrl});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(searchNotifierProvider);
+    return state.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => Center(child: Text('搜索失败: $e')),
+      data: (items) {
+        if (ctrl.text.isEmpty) {
+          return const Center(child: Text('输入关键词开始搜索'));
+        }
+        if (items.isEmpty) {
+          return const Center(child: Text('未找到匹配的密码'));
+        }
+        return ListView.builder(
+          itemCount: items.length,
+          itemBuilder: (_, i) => _VaultItemTile(item: items[i]),
+        );
+      },
+    );
+  }
+}
+
+// ── 组件 ─────────────────────────────────────────────────────────────
+
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  const _SectionHeader({required this.title, required this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 6),
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
+          const SizedBox(width: 6),
+          Text(
+            title,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: Theme.of(context).colorScheme.primary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VaultItemTile extends ConsumerWidget {
+  final VaultItemModel item;
+  const _VaultItemTile({required this.item});
+
+  IconData _typeIcon(VaultItemType t) {
+    switch (t) {
+      case VaultItemType.login:
+        return Icons.language_outlined;
+      case VaultItemType.card:
+        return Icons.credit_card_outlined;
+      case VaultItemType.identity:
+        return Icons.person_outline;
+      case VaultItemType.secureNote:
+        return Icons.note_outlined;
+    }
+  }
+
+  // ── Task 10：长按快速复制 ──────────────────────────────────────────
+
+  Future<void> _onLongPress(BuildContext context, WidgetRef ref) async {
+    // secureNote 和 identity 没有可快速复制的字段
+    if (item.type == VaultItemType.secureNote ||
+        item.type == VaultItemType.identity) {
+      return;
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => _QuickCopySheet(item: item, ref: ref),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = isDark ? AppColors.dark : AppColors.light;
+
+    return Dismissible(
+      key: ValueKey(item.id),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 20),
+        color: colors.error,
+        child: const Icon(Icons.delete_outline, color: Colors.white),
+      ),
+      confirmDismiss: (_) => showDialog<bool>(
+        context: context,
+        builder: (_) => AlertDialog(
+          title: const Text('删除密码'),
+          content: Text('确定删除"${item.title}"？此操作不可恢复。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text('删除', style: TextStyle(color: colors.error)),
+            ),
+          ],
+        ),
+      ),
+      onDismissed: (_) async {
+        final repo = ref.read(vaultRepositoryProvider);
+        await repo?.delete(item.id);
+      },
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: ListTile(
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          leading: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: colors.primary.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child:
+                Icon(_typeIcon(item.type), color: colors.primary, size: 20),
+          ),
+          title: Text(
+            item.title,
+            style: const TextStyle(fontWeight: FontWeight.w500),
+          ),
+          subtitle: item.subtitle != null
+              ? Text(
+                  item.subtitle!,
+                  style: TextStyle(
+                    color: colors.onSurface.withValues(alpha: 0.55),
+                    fontSize: 13,
+                  ),
+                )
+              : null,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (item.isFavorite)
+                Icon(Icons.star_rounded, color: colors.primary, size: 18),
+              const SizedBox(width: 4),
+              Icon(
+                Icons.chevron_right,
+                color: colors.onSurface.withValues(alpha: 0.3),
+                size: 20,
+              ),
+            ],
+          ),
+          onTap: () {
+            ref.read(vaultRepositoryProvider)?.recordUsage(item.id);
+            context.push('/vault/${item.id}');
+          },
+          onLongPress: () => _onLongPress(context, ref),
+        ),
+      ),
+    );
+  }
+}
+
+// ── 长按快速复制底部弹窗 ──────────────────────────────────────────────
+
+class _QuickCopySheet extends StatefulWidget {
+  final VaultItemModel item;
+  final WidgetRef ref;
+
+  const _QuickCopySheet({required this.item, required this.ref});
+
+  @override
+  State<_QuickCopySheet> createState() => _QuickCopySheetState();
+}
+
+class _QuickCopySheetState extends State<_QuickCopySheet> {
+  VaultItemDetail? _detail;
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDetail();
+  }
+
+  Future<void> _loadDetail() async {
+    try {
+      final repo = widget.ref.read(vaultRepositoryProvider);
+      final detail = await repo?.getDetail(widget.item.id);
+      if (mounted) setState(() { _detail = detail; _loading = false; });
+    } catch (e) {
+      if (mounted) setState(() { _error = '$e'; _loading = false; });
+    }
+  }
+
+  Future<void> _copy(String value, String label) async {
+    await ClipboardService.copyWithAutoClear(value);
+    if (mounted) {
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('已复制$label（30 秒后自动清除）'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // 标题
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.item.title,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (widget.item.subtitle != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  widget.item.subtitle!,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.55),
+                  ),
+                ),
+              ),
+            ),
+          const Divider(height: 1),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: CircularProgressIndicator(),
+            )
+          else if (_error != null)
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text('加载失败：$_error', style: const TextStyle(color: Colors.red)),
+            )
+          else
+            _buildActions(),
+          const SizedBox(height: 8),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActions() {
+    final detail = _detail;
+    if (detail == null) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: Text('无法加载数据'),
+      );
+    }
+
+    final actions = <Widget>[];
+
+    if (detail.loginData != null) {
+      final login = detail.loginData!;
+      if (login.username != null && login.username!.isNotEmpty) {
+        actions.add(ListTile(
+          leading: const Icon(Icons.person_outline),
+          title: const Text('复制用户名'),
+          subtitle: Text(
+            login.username!,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+          ),
+          onTap: () => _copy(login.username!, '用户名'),
+        ));
+      }
+      if (login.password != null && login.password!.isNotEmpty) {
+        actions.add(ListTile(
+          leading: const Icon(Icons.lock_outline),
+          title: const Text('复制密码'),
+          subtitle: const Text('••••••••', style: TextStyle(fontSize: 13)),
+          onTap: () => _copy(login.password!, '密码'),
+        ));
+      }
+      if (login.totp != null && login.totp!.isNotEmpty) {
+        actions.add(ListTile(
+          leading: const Icon(Icons.timer_outlined),
+          title: const Text('复制 TOTP 密钥'),
+          onTap: () => _copy(login.totp!, 'TOTP 密钥'),
+        ));
+      }
+    }
+
+    if (detail.cardData != null) {
+      final card = detail.cardData!;
+      if (card.number != null && card.number!.isNotEmpty) {
+        final masked = card.number!.length > 4
+            ? '•••• ${card.number!.substring(card.number!.length - 4)}'
+            : card.number!;
+        actions.add(ListTile(
+          leading: const Icon(Icons.credit_card_outlined),
+          title: const Text('复制卡号'),
+          subtitle: Text(masked, style: const TextStyle(fontSize: 13)),
+          onTap: () => _copy(card.number!, '卡号'),
+        ));
+      }
+      if (card.cvv != null && card.cvv!.isNotEmpty) {
+        actions.add(ListTile(
+          leading: const Icon(Icons.pin_outlined),
+          title: const Text('复制 CVV'),
+          subtitle: const Text('•••', style: TextStyle(fontSize: 13)),
+          onTap: () => _copy(card.cvv!, 'CVV'),
+        ));
+      }
+    }
+
+    if (actions.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: Text('该类型没有可快速复制的字段'),
+      );
+    }
+
+    return Column(children: actions);
+  }
+}
+
+class _EmptyHint extends StatelessWidget {
+  const _EmptyHint();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.lock_outline,
+            size: 64,
+            color: Theme.of(context)
+                .colorScheme
+                .primary
+                .withValues(alpha: 0.3),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            '还没有密码',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              color: Theme.of(context)
+                  .colorScheme
+                  .onSurface
+                  .withValues(alpha: 0.5),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '点击右下角 + 添加第一条',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context)
+                  .colorScheme
+                  .onSurface
+                  .withValues(alpha: 0.35),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,152 @@
+import 'dart:ui';
+
+import 'package:drift/drift.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/crypto/field_encryptor.dart';
+import '../../../core/database/app_database.dart';
+import '../domain/vault_item_model.dart';
+
+const _uuid = Uuid();
+
+class VaultRepository {
+  final AppDatabase _db;
+  final Uint8List _fieldKey;
+
+  /// 数据变更回调（create / update / delete / toggleFavorite 后触发）
+  VoidCallback? onChanged;
+
+  VaultRepository({required AppDatabase db, required Uint8List fieldKey})
+    : _db = db,
+      _fieldKey = fieldKey;
+
+  // ── 私有转换 ─────────────────────────────────────────────────────
+
+  VaultItemModel _toModel(VaultItem row) => VaultItemModel(
+    id: row.id,
+    categoryId: row.categoryId,
+    type: VaultItemTypeX.fromDb(row.type),
+    title: row.title,
+    subtitle: row.subtitle,
+    isFavorite: row.isFavorite == 1,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    lastUsedAt: row.lastUsedAt,
+    useCount: row.useCount,
+  );
+
+  Future<VaultItemDetail> _toDetail(VaultItem row) async {
+    final model = _toModel(row);
+    final plainJson = await FieldEncryptor.decrypt(row.encryptedData, _fieldKey);
+    return VaultItemDetail.fromDecryptedJson(model, plainJson);
+  }
+
+  // ── 读取（流） ─────────────────────────────────────────────────
+
+  Stream<List<VaultItemModel>> watchAll() =>
+      _db.watchAllVaultItems().map((rows) => rows.map(_toModel).toList());
+
+  Stream<List<VaultItemModel>> watchFavorites() =>
+      _db.watchFavoriteItems().map((rows) => rows.map(_toModel).toList());
+
+  Stream<List<VaultItemModel>> watchByCategory(String categoryId) =>
+      _db.watchItemsByCategory(categoryId).map((rows) => rows.map(_toModel).toList());
+
+  // ── 读取（单次） ──────────────────────────────────────────────
+
+  Future<List<VaultItemModel>> getAll() async {
+    final rows = await _db.select(_db.vaultItems).get();
+    return rows.map(_toModel).toList();
+  }
+
+  Future<List<VaultItemModel>> search(String query) async {
+    final rows = await _db.searchItems(query);
+    return rows.map(_toModel).toList();
+  }
+
+  Future<VaultItemDetail?> getDetail(String id) async {
+    final row = await (_db.select(_db.vaultItems)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (row == null) return null;
+    return _toDetail(row);
+  }
+
+  // ── 写入 ──────────────────────────────────────────────────────
+
+  Future<VaultItemModel> create(
+    VaultItemModel item,
+    String plainJson,
+  ) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final id = item.id.isEmpty ? _uuid.v4() : item.id;
+    final encryptedData = await FieldEncryptor.encrypt(plainJson, _fieldKey);
+
+    await _db.insertVaultItem(
+      VaultItemsCompanion(
+        id: Value(id),
+        categoryId: Value(item.categoryId),
+        type: Value(item.type.dbValue),
+        title: Value(item.title),
+        subtitle: Value(item.subtitle),
+        isFavorite: Value(item.isFavorite ? 1 : 0),
+        encryptedData: Value(encryptedData),
+        createdAt: Value(now),
+        updatedAt: Value(now),
+      ),
+    );
+
+    onChanged?.call();
+    return item.copyWith(id: id, createdAt: now, updatedAt: now);
+  }
+
+  Future<void> update(VaultItemModel item, String plainJson) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final encryptedData = await FieldEncryptor.encrypt(plainJson, _fieldKey);
+
+    await _db.updateVaultItem(
+      VaultItemsCompanion(
+        id: Value(item.id),
+        categoryId: Value(item.categoryId),
+        type: Value(item.type.dbValue),
+        title: Value(item.title),
+        subtitle: Value(item.subtitle),
+        isFavorite: Value(item.isFavorite ? 1 : 0),
+        encryptedData: Value(encryptedData),
+        createdAt: Value(item.createdAt),
+        updatedAt: Value(now),
+        lastUsedAt: Value(item.lastUsedAt),
+        useCount: Value(item.useCount),
+      ),
+    );
+    onChanged?.call();
+  }
+
+  Future<void> delete(String id) async {
+    await _db.deleteVaultItem(id);
+    onChanged?.call();
+  }
+
+  Future<void> toggleFavorite(VaultItemModel item) async {
+    await (_db.update(_db.vaultItems)..where((t) => t.id.equals(item.id))).write(
+      VaultItemsCompanion(isFavorite: Value(item.isFavorite ? 0 : 1)),
+    );
+    onChanged?.call();
+  }
+
+  /// 记录使用：更新 lastUsedAt 和 useCount（打开详情/复制字段时调用）
+  /// 注意：不触发 onChanged，避免每次查看都触发自动备份
+  Future<void> recordUsage(String id) async {
+    final row = await (_db.select(_db.vaultItems)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (row == null) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await (_db.update(_db.vaultItems)..where((t) => t.id.equals(id))).write(
+      VaultItemsCompanion(
+        lastUsedAt: Value(now),
+        useCount: Value(row.useCount + 1),
+      ),
+    );
+  }
+}

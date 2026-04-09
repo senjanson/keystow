@@ -1,0 +1,84 @@
+import 'package:drift/drift.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/database/app_database.dart';
+import '../domain/category_model.dart';
+
+const _uuid = Uuid();
+
+class CategoryRepository {
+  final AppDatabase _db;
+
+  CategoryRepository({required AppDatabase db}) : _db = db;
+
+  // ── 转换 ─────────────────────────────────────────────────────────
+
+  CategoryModel _toModel(Category row) => CategoryModel(
+    id: row.id,
+    name: row.name,
+    icon: row.icon,
+    colorValue: row.colorValue,
+    parentId: row.parentId,
+    sortOrder: row.sortOrder,
+  );
+
+  // ── 流 ───────────────────────────────────────────────────────────
+
+  Stream<List<CategoryModel>> watchAll() =>
+      _db.watchAllCategories().map((rows) => rows.map(_toModel).toList());
+
+  // ── 单次读取 ─────────────────────────────────────────────────────
+
+  Future<List<CategoryModel>> getAll() async {
+    final rows = await _db.getAllCategories();
+    return rows.map(_toModel).toList();
+  }
+
+  // ── 写入 ─────────────────────────────────────────────────────────
+
+  Future<CategoryModel> create(CategoryModel model) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final id = model.id.isEmpty ? _uuid.v4() : model.id;
+
+    await _db.insertCategory(
+      CategoriesCompanion(
+        id: Value(id),
+        name: Value(model.name),
+        icon: Value(model.icon),
+        colorValue: Value(model.colorValue),
+        parentId: Value(model.parentId),
+        sortOrder: Value(model.sortOrder),
+        createdAt: Value(now),
+        updatedAt: Value(now),
+      ),
+    );
+
+    return model.copyWith(id: id);
+  }
+
+  Future<void> update(CategoryModel model) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await _db.updateCategory(
+      CategoriesCompanion(
+        id: Value(model.id),
+        name: Value(model.name),
+        icon: Value(model.icon),
+        colorValue: Value(model.colorValue),
+        parentId: Value(model.parentId),
+        sortOrder: Value(model.sortOrder),
+        createdAt: const Value.absent(),
+        updatedAt: Value(now),
+      ),
+    );
+  }
+
+  Future<void> delete(String id) => _db.deleteCategory(id);
+
+  Future<void> reorder(List<CategoryModel> ordered) async {
+    for (var i = 0; i < ordered.length; i++) {
+      await (_db.update(_db.categories)
+            ..where((t) => t.id.equals(ordered[i].id)))
+          .write(CategoriesCompanion(sortOrder: Value(i)));
+    }
+  }
+}

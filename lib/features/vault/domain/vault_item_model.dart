@@ -1,0 +1,282 @@
+import 'dart:convert';
+
+enum VaultItemType { login, card, identity, secureNote }
+
+extension VaultItemTypeX on VaultItemType {
+  int get dbValue => index;
+  static VaultItemType fromDb(int v) => VaultItemType.values[v];
+  String get label {
+    switch (this) {
+      case VaultItemType.login:
+        return '登录';
+      case VaultItemType.card:
+        return '银行卡';
+      case VaultItemType.identity:
+        return '身份';
+      case VaultItemType.secureNote:
+        return '安全备注';
+    }
+  }
+}
+
+/// 密码条目列表展示模型（不含解密内容）
+class VaultItemModel {
+  final String id;
+  final String? categoryId;
+  final VaultItemType type;
+  final String title;
+  final String? subtitle;
+  final bool isFavorite;
+  final int createdAt;
+  final int updatedAt;
+  final int? lastUsedAt;
+  final int useCount;
+
+  const VaultItemModel({
+    required this.id,
+    this.categoryId,
+    required this.type,
+    required this.title,
+    this.subtitle,
+    required this.isFavorite,
+    required this.createdAt,
+    required this.updatedAt,
+    this.lastUsedAt,
+    required this.useCount,
+  });
+
+  VaultItemModel copyWith({
+    String? id,
+    String? categoryId,
+    VaultItemType? type,
+    String? title,
+    String? subtitle,
+    bool? isFavorite,
+    int? createdAt,
+    int? updatedAt,
+    int? lastUsedAt,
+    int? useCount,
+  }) {
+    return VaultItemModel(
+      id: id ?? this.id,
+      categoryId: categoryId ?? this.categoryId,
+      type: type ?? this.type,
+      title: title ?? this.title,
+      subtitle: subtitle ?? this.subtitle,
+      isFavorite: isFavorite ?? this.isFavorite,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      lastUsedAt: lastUsedAt ?? this.lastUsedAt,
+      useCount: useCount ?? this.useCount,
+    );
+  }
+}
+
+/// 密码条目完整详情（含解密内容）
+class VaultItemDetail {
+  final VaultItemModel item;
+  final LoginData? loginData;
+  final CardData? cardData;
+  final IdentityData? identityData;
+  final SecureNoteData? secureNoteData;
+
+  const VaultItemDetail({
+    required this.item,
+    this.loginData,
+    this.cardData,
+    this.identityData,
+    this.secureNoteData,
+  });
+
+  String toEncryptedJson() {
+    switch (item.type) {
+      case VaultItemType.login:
+        return jsonEncode(loginData?.toJson() ?? {});
+      case VaultItemType.card:
+        return jsonEncode(cardData?.toJson() ?? {});
+      case VaultItemType.identity:
+        return jsonEncode(identityData?.toJson() ?? {});
+      case VaultItemType.secureNote:
+        return jsonEncode(secureNoteData?.toJson() ?? {});
+    }
+  }
+
+  static VaultItemDetail fromDecryptedJson(VaultItemModel item, String json) {
+    final map = jsonDecode(json) as Map<String, dynamic>;
+    switch (item.type) {
+      case VaultItemType.login:
+        return VaultItemDetail(item: item, loginData: LoginData.fromJson(map));
+      case VaultItemType.card:
+        return VaultItemDetail(item: item, cardData: CardData.fromJson(map));
+      case VaultItemType.identity:
+        return VaultItemDetail(
+          item: item,
+          identityData: IdentityData.fromJson(map),
+        );
+      case VaultItemType.secureNote:
+        return VaultItemDetail(
+          item: item,
+          secureNoteData: SecureNoteData.fromJson(map),
+        );
+    }
+  }
+}
+
+// ── Login ─────────────────────────────────────────────────────────────
+
+class CustomField {
+  final String name;
+  final String value;
+  final bool hidden;
+
+  const CustomField({
+    required this.name,
+    required this.value,
+    this.hidden = false,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'value': value,
+    'hidden': hidden,
+  };
+
+  factory CustomField.fromJson(Map<String, dynamic> json) => CustomField(
+    name: json['name'] as String? ?? '',
+    value: json['value'] as String? ?? '',
+    hidden: json['hidden'] as bool? ?? false,
+  );
+}
+
+class LoginData {
+  final List<String> urls;
+  final String? username;
+  final String? password;
+  final String? totp;
+  final String? notes;
+  final List<CustomField> customFields;
+
+  const LoginData({
+    this.urls = const [],
+    this.username,
+    this.password,
+    this.totp,
+    this.notes,
+    this.customFields = const [],
+  });
+
+  Map<String, dynamic> toJson() => {
+    'urls': urls,
+    'username': username,
+    'password': password,
+    'totp': totp,
+    'notes': notes,
+    'customFields': customFields.map((f) => f.toJson()).toList(),
+  };
+
+  factory LoginData.fromJson(Map<String, dynamic> json) => LoginData(
+    urls: (json['urls'] as List<dynamic>?)?.cast<String>() ?? [],
+    username: json['username'] as String?,
+    password: json['password'] as String?,
+    totp: json['totp'] as String?,
+    notes: json['notes'] as String?,
+    customFields:
+        (json['customFields'] as List<dynamic>?)
+            ?.map((e) => CustomField.fromJson(e as Map<String, dynamic>))
+            .toList() ??
+        [],
+  );
+}
+
+// ── Card ─────────────────────────────────────────────────────────────
+
+class CardData {
+  final String? cardholderName;
+  final String? number;
+  final String? brand;
+  final String? expMonth;
+  final String? expYear;
+  final String? cvv;
+  final String? notes;
+
+  const CardData({
+    this.cardholderName,
+    this.number,
+    this.brand,
+    this.expMonth,
+    this.expYear,
+    this.cvv,
+    this.notes,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'cardholderName': cardholderName,
+    'number': number,
+    'brand': brand,
+    'expMonth': expMonth,
+    'expYear': expYear,
+    'cvv': cvv,
+    'notes': notes,
+  };
+
+  factory CardData.fromJson(Map<String, dynamic> json) => CardData(
+    cardholderName: json['cardholderName'] as String?,
+    number: json['number'] as String?,
+    brand: json['brand'] as String?,
+    expMonth: json['expMonth'] as String?,
+    expYear: json['expYear'] as String?,
+    cvv: json['cvv'] as String?,
+    notes: json['notes'] as String?,
+  );
+}
+
+// ── Identity ─────────────────────────────────────────────────────────
+
+class IdentityData {
+  final String? firstName;
+  final String? lastName;
+  final String? email;
+  final String? phone;
+  final String? address;
+  final String? notes;
+
+  const IdentityData({
+    this.firstName,
+    this.lastName,
+    this.email,
+    this.phone,
+    this.address,
+    this.notes,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'firstName': firstName,
+    'lastName': lastName,
+    'email': email,
+    'phone': phone,
+    'address': address,
+    'notes': notes,
+  };
+
+  factory IdentityData.fromJson(Map<String, dynamic> json) => IdentityData(
+    firstName: json['firstName'] as String?,
+    lastName: json['lastName'] as String?,
+    email: json['email'] as String?,
+    phone: json['phone'] as String?,
+    address: json['address'] as String?,
+    notes: json['notes'] as String?,
+  );
+}
+
+// ── SecureNote ────────────────────────────────────────────────────────
+
+class SecureNoteData {
+  final String notes;
+
+  const SecureNoteData({required this.notes});
+
+  Map<String, dynamic> toJson() => {'notes': notes};
+
+  factory SecureNoteData.fromJson(Map<String, dynamic> json) =>
+      SecureNoteData(notes: json['notes'] as String? ?? '');
+}

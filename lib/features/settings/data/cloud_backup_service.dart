@@ -1,0 +1,221 @@
+import 'dart:io';
+
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:googleapis/drive/v3.dart' as drive;
+import 'package:extension_google_sign_in_as_googleapis_auth/extension_google_sign_in_as_googleapis_auth.dart';
+import 'package:icloud_storage/icloud_storage.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+const _iCloudEnabledKey = 'cloud_icloud_enabled';
+const _gDriveEnabledKey = 'cloud_gdrive_enabled';
+const _iCloudContainerId = 'iCloud.com.sen.passwordVault';
+const _gDriveFolderName = 'PasswordVault';
+const _maxCloudBackups = 5;
+
+/// 云备份服务（iCloud Drive + Google Drive）
+///
+/// 默认关闭，用户在设置中手动开启。
+/// 开启后，每次自动备份完成时同步上传加密 .pvbak 到云端。
+/// 备份文件本身已用 AES-256-GCM 加密，上传到云端也是安全的。
+class CloudBackupService {
+  // ── 平台检测 ────────────────────────────────────────────────────────
+
+  /// iCloud 仅在 iOS / macOS 上可用
+  static bool get isICloudAvailable => Platform.isIOS || Platform.isMacOS;
+
+  // ── 配置读写 ────────────────────────────────────────────────────────
+
+  static Future<bool> isICloudEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_iCloudEnabledKey) ?? false;
+  }
+
+  static Future<void> setICloudEnabled(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_iCloudEnabledKey, enabled);
+  }
+
+  static Future<bool> isGDriveEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_gDriveEnabledKey) ?? false;
+  }
+
+  static Future<void> setGDriveEnabled(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_gDriveEnabledKey, enabled);
+  }
+
+  // ── 统一上传入口 ────────────────────────────────────────────────────
+
+  /// 将备份内容上传到已启用的云服务
+  ///
+  /// [backupJson] 加密后的备份 JSON 字符串
+  /// [fileName]   备份文件名（如 pv_auto_2026-04-09T12-30-00.pvbak）
+  static Future<void> uploadIfEnabled(
+    String backupJson,
+    String fileName,
+  ) async {
+    // 写入临时文件供上传使用
+    final tmpDir = await getTemporaryDirectory();
+    final tmpFile = File('${tmpDir.path}/$fileName');
+    await tmpFile.writeAsString(backupJson);
+
+    try {
+      final futures = <Future>[];
+
+      if (isICloudAvailable && await isICloudEnabled()) {
+        futures.add(_uploadToICloud(tmpFile.path, fileName));
+      }
+      if (await isGDriveEnabled()) {
+        futures.add(_uploadToGDrive(tmpFile, fileName));
+      }
+
+      if (futures.isNotEmpty) await Future.wait(futures);
+    } finally {
+      // 清理临时文件
+      if (await tmpFile.exists()) await tmpFile.delete();
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════════════
+  // iCloud Drive
+  // ═══════════════════════════════════════════════════════════════════
+  //
+  // 前提：Xcode 中为 iOS / macOS target 启用 iCloud capability，
+  // 并添加容器 iCloud.com.sen.passwordVault。
+
+  static Future<void> _uploadToICloud(
+    String localFilePath,
+    String fileName,
+  ) async {
+    try {
+      await ICloudStorage.upload(
+        filePath: localFilePath,
+        destinationRelativePath: 'backups/$fileName',
+        containerId: _iCloudContainerId,
+      );
+    } catch (_) {
+      // iCloud 上传失败不影响本地备份
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════════════
+  // Google Drive
+  // ═══════════════════════════════════════════════════════════════════
+  //
+  // 前提：
+  // 1. Google Cloud Console 创建项目并启用 Drive API
+  // 2. 创建 OAuth 2.0 客户端 ID（Android / iOS）
+  // 3. Android: google-services.json 放入 android/app/
+  // 4. iOS: GoogleService-Info.plist + URL scheme 配置
+
+  static GoogleSignIn? _googleSignIn;
+
+  static GoogleSignIn get _signIn => _googleSignIn ??= GoogleSignIn(
+        scopes: [drive.DriveApi.driveFileScope],
+      );
+
+  /// 登录 Google 账号（设置页开启 Google Drive 时调用）
+  static Future<bool> signInGoogle() async {
+    try {
+      final account = await _signIn.signIn();
+      return account != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 登出 Google 账号
+  static Future<void> signOutGoogle() async {
+    try {
+      await _signIn.signOut();
+    } catch (_) {}
+  }
+
+  /// 检查 Google 是否已登录
+  static Future<bool> isGoogleSignedIn() async {
+    return _signIn.currentUser != null || await _signIn.isSignedIn();
+  }
+
+  static Future<drive.DriveApi?> _getDriveApi() async {
+    var account = _signIn.currentUser;
+    account ??= await _signIn.signInSilently();
+    if (account == null) return null;
+
+    final client = await _signIn.authenticatedClient();
+    if (client == null) return null;
+
+    return drive.DriveApi(client);
+  }
+
+  static Future<void> _uploadToGDrive(File localFile, String fileName) async {
+    try {
+      final api = await _getDriveApi();
+      if (api == null) return;
+
+      // 查找或创建备份文件夹
+      final folderId = await _getOrCreateDriveFolder(api);
+      if (folderId == null) return;
+
+      // 上传
+      final driveFile = drive.File()
+        ..name = fileName
+        ..parents = [folderId];
+
+      final media = drive.Media(
+        localFile.openRead(),
+        await localFile.length(),
+      );
+
+      await api.files.create(driveFile, uploadMedia: media);
+
+      // 轮转旧备份
+      await _rotateDriveBackups(api, folderId);
+    } catch (_) {
+      // Google Drive 上传失败不影响本地备份
+    }
+  }
+
+  static Future<String?> _getOrCreateDriveFolder(drive.DriveApi api) async {
+    // 查找已有文件夹
+    final query =
+        "name = '$_gDriveFolderName' and mimeType = 'application/vnd.google-apps.folder' and trashed = false";
+    final result = await api.files.list(q: query, spaces: 'drive');
+    final files = result.files;
+    if (files != null && files.isNotEmpty) {
+      return files.first.id;
+    }
+
+    // 创建
+    final folder = drive.File()
+      ..name = _gDriveFolderName
+      ..mimeType = 'application/vnd.google-apps.folder';
+    final created = await api.files.create(folder);
+    return created.id;
+  }
+
+  static Future<void> _rotateDriveBackups(
+    drive.DriveApi api,
+    String folderId,
+  ) async {
+    try {
+      final query =
+          "'$folderId' in parents and name contains 'pv_auto_' and trashed = false";
+      final result = await api.files.list(
+        q: query,
+        orderBy: 'name',
+        spaces: 'drive',
+      );
+
+      final files = result.files ?? [];
+      if (files.length <= _maxCloudBackups) return;
+
+      // 按名称排序（时间戳递增），删除最旧的
+      for (int i = 0; i < files.length - _maxCloudBackups; i++) {
+        final id = files[i].id;
+        if (id != null) await api.files.delete(id);
+      }
+    } catch (_) {}
+  }
+}
