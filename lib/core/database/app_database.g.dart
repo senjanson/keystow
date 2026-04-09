@@ -514,6 +514,26 @@ class $VaultItemsTable extends VaultItems
       type: DriftSqlType.int,
       requiredDuringInsert: false,
       defaultValue: const Constant(0));
+  static const VerificationMeta _deletedAtMeta =
+      const VerificationMeta('deletedAt');
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+      'deleted_at', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _iconTypeMeta =
+      const VerificationMeta('iconType');
+  @override
+  late final GeneratedColumn<int> iconType = GeneratedColumn<int>(
+      'icon_type', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _iconValueMeta =
+      const VerificationMeta('iconValue');
+  @override
+  late final GeneratedColumn<String> iconValue = GeneratedColumn<String>(
+      'icon_value', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -527,7 +547,10 @@ class $VaultItemsTable extends VaultItems
         updatedAt,
         lastUsedAt,
         useCount,
-        sortOrder
+        sortOrder,
+        deletedAt,
+        iconType,
+        iconValue
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -604,6 +627,18 @@ class $VaultItemsTable extends VaultItems
       context.handle(_sortOrderMeta,
           sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta));
     }
+    if (data.containsKey('deleted_at')) {
+      context.handle(_deletedAtMeta,
+          deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta));
+    }
+    if (data.containsKey('icon_type')) {
+      context.handle(_iconTypeMeta,
+          iconType.isAcceptableOrUnknown(data['icon_type']!, _iconTypeMeta));
+    }
+    if (data.containsKey('icon_value')) {
+      context.handle(_iconValueMeta,
+          iconValue.isAcceptableOrUnknown(data['icon_value']!, _iconValueMeta));
+    }
     return context;
   }
 
@@ -637,6 +672,12 @@ class $VaultItemsTable extends VaultItems
           .read(DriftSqlType.int, data['${effectivePrefix}use_count'])!,
       sortOrder: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}sort_order'])!,
+      deletedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}deleted_at']),
+      iconType: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}icon_type'])!,
+      iconValue: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}icon_value']),
     );
   }
 
@@ -663,6 +704,15 @@ class VaultItem extends DataClass implements Insertable<VaultItem> {
   final int? lastUsedAt;
   final int useCount;
   final int sortOrder;
+
+  /// 软删除时间戳（ms），null 表示未删除，非 null 表示在废纸篓中
+  final int? deletedAt;
+
+  /// 图标类型：0=自动(按条目类型), 1=内置品牌, 2=自定义图片
+  final int iconType;
+
+  /// 图标值：内置品牌名称（如 "google"）或自定义图片文件名（如 "uuid.png"）
+  final String? iconValue;
   const VaultItem(
       {required this.id,
       this.categoryId,
@@ -675,7 +725,10 @@ class VaultItem extends DataClass implements Insertable<VaultItem> {
       required this.updatedAt,
       this.lastUsedAt,
       required this.useCount,
-      required this.sortOrder});
+      required this.sortOrder,
+      this.deletedAt,
+      required this.iconType,
+      this.iconValue});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -697,6 +750,13 @@ class VaultItem extends DataClass implements Insertable<VaultItem> {
     }
     map['use_count'] = Variable<int>(useCount);
     map['sort_order'] = Variable<int>(sortOrder);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
+    }
+    map['icon_type'] = Variable<int>(iconType);
+    if (!nullToAbsent || iconValue != null) {
+      map['icon_value'] = Variable<String>(iconValue);
+    }
     return map;
   }
 
@@ -720,6 +780,13 @@ class VaultItem extends DataClass implements Insertable<VaultItem> {
           : Value(lastUsedAt),
       useCount: Value(useCount),
       sortOrder: Value(sortOrder),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      iconType: Value(iconType),
+      iconValue: iconValue == null && nullToAbsent
+          ? const Value.absent()
+          : Value(iconValue),
     );
   }
 
@@ -739,6 +806,9 @@ class VaultItem extends DataClass implements Insertable<VaultItem> {
       lastUsedAt: serializer.fromJson<int?>(json['lastUsedAt']),
       useCount: serializer.fromJson<int>(json['useCount']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
+      iconType: serializer.fromJson<int>(json['iconType']),
+      iconValue: serializer.fromJson<String?>(json['iconValue']),
     );
   }
   @override
@@ -757,6 +827,9 @@ class VaultItem extends DataClass implements Insertable<VaultItem> {
       'lastUsedAt': serializer.toJson<int?>(lastUsedAt),
       'useCount': serializer.toJson<int>(useCount),
       'sortOrder': serializer.toJson<int>(sortOrder),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
+      'iconType': serializer.toJson<int>(iconType),
+      'iconValue': serializer.toJson<String?>(iconValue),
     };
   }
 
@@ -772,7 +845,10 @@ class VaultItem extends DataClass implements Insertable<VaultItem> {
           int? updatedAt,
           Value<int?> lastUsedAt = const Value.absent(),
           int? useCount,
-          int? sortOrder}) =>
+          int? sortOrder,
+          Value<int?> deletedAt = const Value.absent(),
+          int? iconType,
+          Value<String?> iconValue = const Value.absent()}) =>
       VaultItem(
         id: id ?? this.id,
         categoryId: categoryId.present ? categoryId.value : this.categoryId,
@@ -786,6 +862,9 @@ class VaultItem extends DataClass implements Insertable<VaultItem> {
         lastUsedAt: lastUsedAt.present ? lastUsedAt.value : this.lastUsedAt,
         useCount: useCount ?? this.useCount,
         sortOrder: sortOrder ?? this.sortOrder,
+        deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+        iconType: iconType ?? this.iconType,
+        iconValue: iconValue.present ? iconValue.value : this.iconValue,
       );
   VaultItem copyWithCompanion(VaultItemsCompanion data) {
     return VaultItem(
@@ -806,6 +885,9 @@ class VaultItem extends DataClass implements Insertable<VaultItem> {
           data.lastUsedAt.present ? data.lastUsedAt.value : this.lastUsedAt,
       useCount: data.useCount.present ? data.useCount.value : this.useCount,
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      iconType: data.iconType.present ? data.iconType.value : this.iconType,
+      iconValue: data.iconValue.present ? data.iconValue.value : this.iconValue,
     );
   }
 
@@ -823,7 +905,10 @@ class VaultItem extends DataClass implements Insertable<VaultItem> {
           ..write('updatedAt: $updatedAt, ')
           ..write('lastUsedAt: $lastUsedAt, ')
           ..write('useCount: $useCount, ')
-          ..write('sortOrder: $sortOrder')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('iconType: $iconType, ')
+          ..write('iconValue: $iconValue')
           ..write(')'))
         .toString();
   }
@@ -841,7 +926,10 @@ class VaultItem extends DataClass implements Insertable<VaultItem> {
       updatedAt,
       lastUsedAt,
       useCount,
-      sortOrder);
+      sortOrder,
+      deletedAt,
+      iconType,
+      iconValue);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -857,7 +945,10 @@ class VaultItem extends DataClass implements Insertable<VaultItem> {
           other.updatedAt == this.updatedAt &&
           other.lastUsedAt == this.lastUsedAt &&
           other.useCount == this.useCount &&
-          other.sortOrder == this.sortOrder);
+          other.sortOrder == this.sortOrder &&
+          other.deletedAt == this.deletedAt &&
+          other.iconType == this.iconType &&
+          other.iconValue == this.iconValue);
 }
 
 class VaultItemsCompanion extends UpdateCompanion<VaultItem> {
@@ -873,6 +964,9 @@ class VaultItemsCompanion extends UpdateCompanion<VaultItem> {
   final Value<int?> lastUsedAt;
   final Value<int> useCount;
   final Value<int> sortOrder;
+  final Value<int?> deletedAt;
+  final Value<int> iconType;
+  final Value<String?> iconValue;
   final Value<int> rowid;
   const VaultItemsCompanion({
     this.id = const Value.absent(),
@@ -887,6 +981,9 @@ class VaultItemsCompanion extends UpdateCompanion<VaultItem> {
     this.lastUsedAt = const Value.absent(),
     this.useCount = const Value.absent(),
     this.sortOrder = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.iconType = const Value.absent(),
+    this.iconValue = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   VaultItemsCompanion.insert({
@@ -902,6 +999,9 @@ class VaultItemsCompanion extends UpdateCompanion<VaultItem> {
     this.lastUsedAt = const Value.absent(),
     this.useCount = const Value.absent(),
     this.sortOrder = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.iconType = const Value.absent(),
+    this.iconValue = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : id = Value(id),
         title = Value(title),
@@ -921,6 +1021,9 @@ class VaultItemsCompanion extends UpdateCompanion<VaultItem> {
     Expression<int>? lastUsedAt,
     Expression<int>? useCount,
     Expression<int>? sortOrder,
+    Expression<int>? deletedAt,
+    Expression<int>? iconType,
+    Expression<String>? iconValue,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -936,6 +1039,9 @@ class VaultItemsCompanion extends UpdateCompanion<VaultItem> {
       if (lastUsedAt != null) 'last_used_at': lastUsedAt,
       if (useCount != null) 'use_count': useCount,
       if (sortOrder != null) 'sort_order': sortOrder,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (iconType != null) 'icon_type': iconType,
+      if (iconValue != null) 'icon_value': iconValue,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -953,6 +1059,9 @@ class VaultItemsCompanion extends UpdateCompanion<VaultItem> {
       Value<int?>? lastUsedAt,
       Value<int>? useCount,
       Value<int>? sortOrder,
+      Value<int?>? deletedAt,
+      Value<int>? iconType,
+      Value<String?>? iconValue,
       Value<int>? rowid}) {
     return VaultItemsCompanion(
       id: id ?? this.id,
@@ -967,6 +1076,9 @@ class VaultItemsCompanion extends UpdateCompanion<VaultItem> {
       lastUsedAt: lastUsedAt ?? this.lastUsedAt,
       useCount: useCount ?? this.useCount,
       sortOrder: sortOrder ?? this.sortOrder,
+      deletedAt: deletedAt ?? this.deletedAt,
+      iconType: iconType ?? this.iconType,
+      iconValue: iconValue ?? this.iconValue,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1010,6 +1122,15 @@ class VaultItemsCompanion extends UpdateCompanion<VaultItem> {
     if (sortOrder.present) {
       map['sort_order'] = Variable<int>(sortOrder.value);
     }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
+    if (iconType.present) {
+      map['icon_type'] = Variable<int>(iconType.value);
+    }
+    if (iconValue.present) {
+      map['icon_value'] = Variable<String>(iconValue.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1031,6 +1152,9 @@ class VaultItemsCompanion extends UpdateCompanion<VaultItem> {
           ..write('lastUsedAt: $lastUsedAt, ')
           ..write('useCount: $useCount, ')
           ..write('sortOrder: $sortOrder, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('iconType: $iconType, ')
+          ..write('iconValue: $iconValue, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1643,6 +1767,9 @@ typedef $$VaultItemsTableCreateCompanionBuilder = VaultItemsCompanion Function({
   Value<int?> lastUsedAt,
   Value<int> useCount,
   Value<int> sortOrder,
+  Value<int?> deletedAt,
+  Value<int> iconType,
+  Value<String?> iconValue,
   Value<int> rowid,
 });
 typedef $$VaultItemsTableUpdateCompanionBuilder = VaultItemsCompanion Function({
@@ -1658,6 +1785,9 @@ typedef $$VaultItemsTableUpdateCompanionBuilder = VaultItemsCompanion Function({
   Value<int?> lastUsedAt,
   Value<int> useCount,
   Value<int> sortOrder,
+  Value<int?> deletedAt,
+  Value<int> iconType,
+  Value<String?> iconValue,
   Value<int> rowid,
 });
 
@@ -1723,6 +1853,15 @@ class $$VaultItemsTableFilterComposer
   ColumnFilters<int> get sortOrder => $composableBuilder(
       column: $table.sortOrder, builder: (column) => ColumnFilters(column));
 
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+      column: $table.deletedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get iconType => $composableBuilder(
+      column: $table.iconType, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get iconValue => $composableBuilder(
+      column: $table.iconValue, builder: (column) => ColumnFilters(column));
+
   $$CategoriesTableFilterComposer get categoryId {
     final $$CategoriesTableFilterComposer composer = $composerBuilder(
         composer: this,
@@ -1787,6 +1926,15 @@ class $$VaultItemsTableOrderingComposer
   ColumnOrderings<int> get sortOrder => $composableBuilder(
       column: $table.sortOrder, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+      column: $table.deletedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get iconType => $composableBuilder(
+      column: $table.iconType, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get iconValue => $composableBuilder(
+      column: $table.iconValue, builder: (column) => ColumnOrderings(column));
+
   $$CategoriesTableOrderingComposer get categoryId {
     final $$CategoriesTableOrderingComposer composer = $composerBuilder(
         composer: this,
@@ -1850,6 +1998,15 @@ class $$VaultItemsTableAnnotationComposer
   GeneratedColumn<int> get sortOrder =>
       $composableBuilder(column: $table.sortOrder, builder: (column) => column);
 
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get iconType =>
+      $composableBuilder(column: $table.iconType, builder: (column) => column);
+
+  GeneratedColumn<String> get iconValue =>
+      $composableBuilder(column: $table.iconValue, builder: (column) => column);
+
   $$CategoriesTableAnnotationComposer get categoryId {
     final $$CategoriesTableAnnotationComposer composer = $composerBuilder(
         composer: this,
@@ -1906,6 +2063,9 @@ class $$VaultItemsTableTableManager extends RootTableManager<
             Value<int?> lastUsedAt = const Value.absent(),
             Value<int> useCount = const Value.absent(),
             Value<int> sortOrder = const Value.absent(),
+            Value<int?> deletedAt = const Value.absent(),
+            Value<int> iconType = const Value.absent(),
+            Value<String?> iconValue = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               VaultItemsCompanion(
@@ -1921,6 +2081,9 @@ class $$VaultItemsTableTableManager extends RootTableManager<
             lastUsedAt: lastUsedAt,
             useCount: useCount,
             sortOrder: sortOrder,
+            deletedAt: deletedAt,
+            iconType: iconType,
+            iconValue: iconValue,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -1936,6 +2099,9 @@ class $$VaultItemsTableTableManager extends RootTableManager<
             Value<int?> lastUsedAt = const Value.absent(),
             Value<int> useCount = const Value.absent(),
             Value<int> sortOrder = const Value.absent(),
+            Value<int?> deletedAt = const Value.absent(),
+            Value<int> iconType = const Value.absent(),
+            Value<String?> iconValue = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               VaultItemsCompanion.insert(
@@ -1951,6 +2117,9 @@ class $$VaultItemsTableTableManager extends RootTableManager<
             lastUsedAt: lastUsedAt,
             useCount: useCount,
             sortOrder: sortOrder,
+            deletedAt: deletedAt,
+            iconType: iconType,
+            iconValue: iconValue,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0

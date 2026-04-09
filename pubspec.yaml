@@ -37,6 +37,9 @@ dependencies:
   shared_preferences: ^2.3.0
   otp: ^3.1.4
   url_launcher: ^6.3.0
+  image: ^4.5.0
+  image_picker: ^1.1.2
+  image_cropper: ^9.1.0
 
   # 应用信息
   package_info_plus: ^8.1.0
@@ -51,6 +54,9 @@ dependencies:
   googleapis: ^13.2.0
   extension_google_sign_in_as_googleapis_auth: ^2.0.0
 
+dependency_overrides:
+  image_cropper_platform_interface: 7.1.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -61,7 +67,8 @@ dev_dependencies:
   custom_lint: ^0.7.0
   riverpod_lint: ^2.6.0
   flutter_launcher_icons: ^0.14.1
-  image: ^4.5.0
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/icons/brands/

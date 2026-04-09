@@ -13,6 +13,7 @@ import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/generator/presentation/generator_screen.dart';
 import '../../features/categories/presentation/category_manage_screen.dart';
 import '../../features/vault/presentation/health_report_screen.dart';
+import '../../features/vault/presentation/trash_screen.dart';
 import '../../core/security/session_manager.dart';
 
 /// 桥接 Riverpod → GoRouter 的 ChangeNotifier
@@ -102,6 +103,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/health',
         builder: (_, __) => const HealthReportScreen(),
+      ),
+      GoRoute(
+        path: '/trash',
+        builder: (_, __) => const TrashScreen(),
       ),
     ],
     errorBuilder: (context, state) => Scaffold(

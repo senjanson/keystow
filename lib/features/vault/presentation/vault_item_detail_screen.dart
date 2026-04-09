@@ -10,6 +10,7 @@ import '../../../core/security/clipboard_service.dart';
 import '../../../core/theme/colors.dart';
 import '../domain/vault_item_model.dart';
 import '../providers/vault_providers.dart';
+import '../presentation/widgets/vault_item_icon.dart';
 
 class VaultItemDetailScreen extends ConsumerStatefulWidget {
   final String itemId;
@@ -63,7 +64,20 @@ class _DetailView extends ConsumerWidget {
     return Scaffold(
       backgroundColor: colors.background,
       appBar: AppBar(
-        title: Text(item.title),
+        title: Row(
+          children: [
+            VaultItemIcon(
+              iconType: item.iconType,
+              iconValue: item.iconValue,
+              itemType: item.type,
+              size: 32,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(item.title, overflow: TextOverflow.ellipsis),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             icon: Icon(item.isFavorite ? Icons.star_rounded : Icons.star_outline),

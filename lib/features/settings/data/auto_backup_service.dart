@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../vault/data/vault_repository.dart';
@@ -24,7 +26,19 @@ class AutoBackupService {
 
   // ── 配置 ──────────────────────────────────────────────────────────
 
-  /// 获取已配置的备份目录路径（null 表示未配置）
+  /// 根据当前平台返回默认备份目录路径
+  ///
+  /// - iOS / Android：应用 Documents 目录
+  /// - macOS / Windows / Linux：~/Documents/PasswordVault Backups
+  static Future<String> getDefaultBackupDirectory() async {
+    final docsDir = await getApplicationDocumentsDirectory();
+    if (Platform.isIOS || Platform.isAndroid) {
+      return docsDir.path;
+    }
+    return p.join(docsDir.path, 'PasswordVault Backups');
+  }
+
+  /// 获取已配置的备份目录路径（null 表示未配置，用户未主动开启自动备份）
   static Future<String?> getBackupDirectory() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString(_backupDirKey);

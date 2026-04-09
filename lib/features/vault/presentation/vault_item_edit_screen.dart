@@ -8,6 +8,8 @@ import '../../categories/providers/category_provider.dart';
 import '../../generator/presentation/generator_bottom_sheet.dart';
 import '../domain/vault_item_model.dart';
 import '../providers/vault_providers.dart';
+import '../presentation/vault_icon_picker.dart';
+import '../presentation/widgets/vault_item_icon.dart';
 
 const _uuid = Uuid();
 
@@ -29,6 +31,8 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
   late VaultItemType _type;
   late TextEditingController _titleCtrl;
   String? _categoryId;
+  VaultIconType _iconType = VaultIconType.auto;
+  String? _iconValue;
 
   // Login
   final List<TextEditingController> _urlCtrls = [];
@@ -65,6 +69,8 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
     _type = ex?.item.type ?? VaultItemType.login;
     _titleCtrl = TextEditingController(text: ex?.item.title ?? '');
     _categoryId = ex?.item.categoryId;
+    _iconType = ex?.item.iconType ?? VaultIconType.auto;
+    _iconValue = ex?.item.iconValue;
 
     if (ex != null) {
       switch (ex.item.type) {
@@ -203,6 +209,8 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
         updatedAt: now,
         lastUsedAt: ex?.item.lastUsedAt,
         useCount: ex?.item.useCount ?? 0,
+        iconType: _iconType,
+        iconValue: _iconValue,
       );
 
       if (ex == null) {
@@ -254,6 +262,29 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
               _TypeSelector(value: _type, onChanged: (t) => setState(() => _type = t), colors: colors),
               const SizedBox(height: 16),
             ],
+
+            // 图标
+            _SectionLabel('图标'),
+            _IconPickerTile(
+              iconType: _iconType,
+              iconValue: _iconValue,
+              itemType: _type,
+              colors: colors,
+              onTap: () async {
+                final result = await showIconPicker(
+                  context,
+                  currentType: _iconType,
+                  currentValue: _iconValue,
+                );
+                if (result != null) {
+                  setState(() {
+                    _iconType = result.iconType;
+                    _iconValue = result.iconValue;
+                  });
+                }
+              },
+            ),
+            const SizedBox(height: 16),
 
             // 标题
             _SectionLabel('标题'),
@@ -576,6 +607,82 @@ class _LoginForm extends StatelessWidget {
         const SizedBox(height: 8),
         _InputCard(controller: notesCtrl, hintText: '备注（可选）', colors: colors, maxLines: 4),
       ],
+    );
+  }
+}
+
+// ── 图标选择 Tile ────────────────────────────────────────────────────
+
+class _IconPickerTile extends StatelessWidget {
+  final VaultIconType iconType;
+  final String? iconValue;
+  final VaultItemType itemType;
+  final dynamic colors;
+  final VoidCallback onTap;
+
+  const _IconPickerTile({
+    required this.iconType,
+    required this.iconValue,
+    required this.itemType,
+    required this.colors,
+    required this.onTap,
+  });
+
+  String get _label {
+    switch (iconType) {
+      case VaultIconType.auto:
+        return '默认图标';
+      case VaultIconType.preset:
+        return iconValue ?? '内置图标';
+      case VaultIconType.custom:
+        return '自定义图片';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            VaultItemIcon(
+              iconType: iconType,
+              iconValue: iconValue,
+              itemType: itemType,
+              size: 44,
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _label,
+                    style: const TextStyle(fontWeight: FontWeight.w500),
+                  ),
+                  Text(
+                    '点击更换图标',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: colors.onSurface.withValues(alpha: 0.5),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.chevron_right,
+              color: colors.onSurface.withValues(alpha: 0.3),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

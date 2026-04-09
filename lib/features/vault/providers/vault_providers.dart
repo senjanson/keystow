@@ -56,6 +56,13 @@ final vaultItemDetailProvider = FutureProvider.family<VaultItemDetail?, String>(
   return repo.getDetail(id);
 });
 
+/// 废纸篓列表流
+final trashListProvider = StreamProvider<List<VaultItemModel>>((ref) {
+  final repo = ref.watch(vaultRepositoryProvider);
+  if (repo == null) return const Stream.empty();
+  return repo.watchTrash();
+});
+
 /// Cmd+F 搜索激活信号（每次递增，VaultListScreen 监听后激活搜索栏）
 final searchActivateProvider = StateProvider<int>((ref) => 0);
 

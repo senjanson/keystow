@@ -2,6 +2,22 @@ import 'dart:convert';
 
 const _sentinel = Object();
 
+// ── 图标类型 ──────────────────────────────────────────────────────────
+
+enum VaultIconType {
+  auto,   // 0：根据条目类型显示 Material 图标（默认）
+  preset, // 1：内置品牌图标（assets/icons/brands/）
+  custom, // 2：用户自定义图片（存于 app support dir）
+}
+
+extension VaultIconTypeX on VaultIconType {
+  int get dbValue => index;
+  static VaultIconType fromDb(int v) =>
+      v >= 0 && v < VaultIconType.values.length ? VaultIconType.values[v] : VaultIconType.auto;
+}
+
+// ── 条目类型 ──────────────────────────────────────────────────────────
+
 enum VaultItemType { login, card, identity, secureNote }
 
 extension VaultItemTypeX on VaultItemType {
@@ -34,6 +50,15 @@ class VaultItemModel {
   final int? lastUsedAt;
   final int useCount;
 
+  /// 软删除时间戳（ms），null 表示正常条目，非 null 表示在废纸篓中
+  final int? deletedAt;
+
+  /// 图标类型
+  final VaultIconType iconType;
+
+  /// 图标值：品牌名（如 "google"）或自定义图片文件名
+  final String? iconValue;
+
   const VaultItemModel({
     required this.id,
     this.categoryId,
@@ -45,6 +70,9 @@ class VaultItemModel {
     required this.updatedAt,
     this.lastUsedAt,
     required this.useCount,
+    this.deletedAt,
+    this.iconType = VaultIconType.auto,
+    this.iconValue,
   });
 
   VaultItemModel copyWith({
@@ -58,6 +86,9 @@ class VaultItemModel {
     int? updatedAt,
     Object? lastUsedAt = _sentinel,
     int? useCount,
+    Object? deletedAt = _sentinel,
+    VaultIconType? iconType,
+    Object? iconValue = _sentinel,
   }) {
     return VaultItemModel(
       id: id ?? this.id,
@@ -70,6 +101,9 @@ class VaultItemModel {
       updatedAt: updatedAt ?? this.updatedAt,
       lastUsedAt: lastUsedAt == _sentinel ? this.lastUsedAt : lastUsedAt as int?,
       useCount: useCount ?? this.useCount,
+      deletedAt: deletedAt == _sentinel ? this.deletedAt : deletedAt as int?,
+      iconType: iconType ?? this.iconType,
+      iconValue: iconValue == _sentinel ? this.iconValue : iconValue as String?,
     );
   }
 }

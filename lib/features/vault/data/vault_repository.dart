@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/crypto/field_encryptor.dart';
 import '../../../core/database/app_database.dart';
 import '../domain/vault_item_model.dart';
+import 'icon_storage.dart';
 
 const _uuid = Uuid();
 
@@ -33,6 +34,9 @@ class VaultRepository {
     updatedAt: row.updatedAt,
     lastUsedAt: row.lastUsedAt,
     useCount: row.useCount,
+    deletedAt: row.deletedAt,
+    iconType: VaultIconTypeX.fromDb(row.iconType),
+    iconValue: row.iconValue,
   );
 
   Future<VaultItemDetail> _toDetail(VaultItem row) async {
@@ -100,6 +104,8 @@ class VaultRepository {
         updatedAt: Value(updatedAt),
         lastUsedAt: Value(lastUsedAt),
         useCount: Value(useCount),
+        iconType: Value(item.iconType.dbValue),
+        iconValue: Value(item.iconValue),
       ),
     );
 
@@ -130,13 +136,48 @@ class VaultRepository {
         updatedAt: Value(now),
         lastUsedAt: Value(item.lastUsedAt),
         useCount: Value(item.useCount),
+        iconType: Value(item.iconType.dbValue),
+        iconValue: Value(item.iconValue),
       ),
     );
     onChanged?.call();
   }
 
+  /// 软删除：移入废纸篓
   Future<void> delete(String id) async {
+    await _db.softDeleteVaultItem(id);
+    onChanged?.call();
+  }
+
+  // ── 废纸篓 ────────────────────────────────────────────────────────
+
+  Stream<List<VaultItemModel>> watchTrash() =>
+      _db.watchTrashedItems().map((rows) => rows.map(_toModel).toList());
+
+  /// 从废纸篓恢复条目
+  Future<void> restore(String id) async {
+    await _db.restoreVaultItem(id);
+    onChanged?.call();
+  }
+
+  /// 彻底删除单条（废纸篓中永久删除），同时清理自定义图标文件
+  Future<void> deletePermanently(String id) async {
+    // 先检查是否有自定义图标需要清理
+    final row = await (_db.select(_db.vaultItems)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (row != null &&
+        row.iconType == VaultIconType.custom.dbValue &&
+        row.iconValue != null) {
+      await IconStorage.delete(row.iconValue!);
+    }
     await _db.deleteVaultItem(id);
+    onChanged?.call();
+  }
+
+  /// 清空废纸篓
+  Future<void> emptyTrash() async {
+    await _db.emptyTrash();
     onChanged?.call();
   }
 

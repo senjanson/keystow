@@ -8,6 +8,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../categories/providers/category_provider.dart';
 import '../domain/vault_item_model.dart';
 import '../providers/vault_providers.dart';
+import '../presentation/widgets/vault_item_icon.dart';
 
 class VaultListScreen extends ConsumerStatefulWidget {
   const VaultListScreen({super.key});
@@ -260,9 +261,20 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
           onSelected: (value) {
             if (value == 'settings') context.push('/settings');
             if (value == 'categories') context.push('/categories');
+            if (value == 'trash') context.push('/trash');
           },
           itemBuilder: (_) => [
             const PopupMenuItem(value: 'categories', child: Text('管理分类')),
+            const PopupMenuItem(
+              value: 'trash',
+              child: Row(
+                children: [
+                  Icon(Icons.delete_outline, size: 18),
+                  SizedBox(width: 8),
+                  Text('废纸篓'),
+                ],
+              ),
+            ),
             const PopupMenuItem(value: 'settings', child: Text('设置')),
           ],
         ),
@@ -592,19 +604,6 @@ class _VaultItemTile extends ConsumerWidget {
   final VaultItemModel item;
   const _VaultItemTile({required this.item});
 
-  IconData _typeIcon(VaultItemType t) {
-    switch (t) {
-      case VaultItemType.login:
-        return Icons.language_outlined;
-      case VaultItemType.card:
-        return Icons.credit_card_outlined;
-      case VaultItemType.identity:
-        return Icons.person_outline;
-      case VaultItemType.secureNote:
-        return Icons.note_outlined;
-    }
-  }
-
   // ── Task 10：长按快速复制 ──────────────────────────────────────────
 
   Future<void> _onLongPress(BuildContext context) async {
@@ -637,8 +636,8 @@ class _VaultItemTile extends ConsumerWidget {
       confirmDismiss: (_) => showDialog<bool>(
         context: context,
         builder: (_) => AlertDialog(
-          title: const Text('删除密码'),
-          content: Text('确定删除"${item.title}"？此操作不可恢复。'),
+          title: const Text('移入废纸篓'),
+          content: Text('"${item.title}" 将移入废纸篓，可在废纸篓中恢复或彻底删除。'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -646,7 +645,7 @@ class _VaultItemTile extends ConsumerWidget {
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, true),
-              child: Text('删除', style: TextStyle(color: colors.error)),
+              child: Text('移入废纸篓', style: TextStyle(color: colors.error)),
             ),
           ],
         ),
@@ -664,15 +663,11 @@ class _VaultItemTile extends ConsumerWidget {
         child: ListTile(
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          leading: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: colors.primary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child:
-                Icon(_typeIcon(item.type), color: colors.primary, size: 20),
+          leading: VaultItemIcon(
+            iconType: item.iconType,
+            iconValue: item.iconValue,
+            itemType: item.type,
+            size: 40,
           ),
           title: Text(
             item.title,

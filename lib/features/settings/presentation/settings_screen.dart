@@ -91,18 +91,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  String? _defaultBackupDir;
+
   Future<void> _loadAutoBackupDir() async {
     final dir = await AutoBackupService.getBackupDirectory();
-    if (mounted) setState(() => _autoBackupDir = dir);
+    final defaultDir = await AutoBackupService.getDefaultBackupDirectory();
+    if (mounted) {
+      setState(() {
+        _autoBackupDir = dir;
+        _defaultBackupDir = defaultDir;
+      });
+    }
   }
 
   Future<void> _pickAutoBackupDir() async {
-    final path = await FilePicker.platform.getDirectoryPath(
+    final picked = await FilePicker.platform.getDirectoryPath(
       dialogTitle: '选择自动备份目录',
+      initialDirectory: _autoBackupDir ?? _defaultBackupDir,
     );
-    if (path == null) return;
-    await AutoBackupService.setBackupDirectory(path);
-    if (mounted) setState(() => _autoBackupDir = path);
+    if (picked == null) return;
+    await AutoBackupService.setBackupDirectory(picked);
+    if (mounted) setState(() => _autoBackupDir = picked);
     _showSnack('已设置自动备份目录');
   }
 
@@ -538,7 +547,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ListTile(
             title: const Text('备份目录'),
             subtitle: Text(
-              _autoBackupDir ?? '未设置（数据变更时不会自动备份）',
+              _autoBackupDir ??
+                  (_defaultBackupDir != null
+                      ? '默认：$_defaultBackupDir'
+                      : '未设置（数据变更时不会自动备份）'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),

@@ -45,6 +45,15 @@ class VaultItems extends Table {
   IntColumn get useCount => integer().withDefault(const Constant(0))();
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
 
+  /// 软删除时间戳（ms），null 表示未删除，非 null 表示在废纸篓中
+  IntColumn get deletedAt => integer().nullable()();
+
+  /// 图标类型：0=自动(按条目类型), 1=内置品牌, 2=自定义图片
+  IntColumn get iconType => integer().withDefault(const Constant(0))();
+
+  /// 图标值：内置品牌名称（如 "google"）或自定义图片文件名（如 "uuid.png"）
+  TextColumn get iconValue => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }

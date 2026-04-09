@@ -14,7 +14,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -24,10 +24,19 @@ class AppDatabase extends _$AppDatabase {
       // 实际验证值由 SessionManager 在首次设置主密码时写入
     },
     onUpgrade: (m, from, to) async {
-      // 后续 schema 升级统一在这里按版本追加迁移步骤，
-      // 避免发布后因缺少 onUpgrade 导致数据库无法平滑升级。
       if (from < 1) {
         await m.createAll();
+      }
+      if (from < 2) {
+        await m.addColumn(vaultItems, vaultItems.deletedAt);
+      }
+      if (from < 3) {
+        await customStatement(
+          'ALTER TABLE vault_items ADD COLUMN icon_type INTEGER NOT NULL DEFAULT 0',
+        );
+        await customStatement(
+          'ALTER TABLE vault_items ADD COLUMN icon_value TEXT',
+        );
       }
     },
     beforeOpen: (details) async {
@@ -55,24 +64,50 @@ class AppDatabase extends _$AppDatabase {
   // ── VaultItems ───────────────────────────────────────────────────
 
   Future<List<VaultItem>> getAllVaultItems() =>
-      (select(vaultItems)..orderBy([(t) => OrderingTerm.desc(t.updatedAt)])).get();
+      (select(vaultItems)
+            ..where((t) => t.deletedAt.isNull())
+            ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
+          .get();
 
   Stream<List<VaultItem>> watchAllVaultItems() =>
-      (select(vaultItems)..orderBy([(t) => OrderingTerm.desc(t.updatedAt)])).watch();
+      (select(vaultItems)
+            ..where((t) => t.deletedAt.isNull())
+            ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
+          .watch();
 
   Stream<List<VaultItem>> watchFavoriteItems() =>
       (select(vaultItems)
-            ..where((t) => t.isFavorite.equals(1))
+            ..where((t) => t.isFavorite.equals(1) & t.deletedAt.isNull())
             ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
           .watch();
 
   Stream<List<VaultItem>> watchItemsByCategory(String categoryId) =>
       (select(vaultItems)
-            ..where((t) => t.categoryId.equals(categoryId))
+            ..where(
+              (t) => t.categoryId.equals(categoryId) & t.deletedAt.isNull(),
+            )
             ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
           .watch();
 
-  /// 在 title 和 subtitle 中搜索（支持 LIKE 通配符转义）
+  VaultItem _rowToVaultItem(Map<String, dynamic> d) => VaultItem(
+        id: d['id'] as String,
+        categoryId: d['category_id'] as String?,
+        type: d['type'] as int,
+        title: d['title'] as String,
+        subtitle: d['subtitle'] as String?,
+        isFavorite: d['is_favorite'] as int,
+        encryptedData: d['encrypted_data'] as String,
+        createdAt: d['created_at'] as int,
+        updatedAt: d['updated_at'] as int,
+        lastUsedAt: d['last_used_at'] as int?,
+        useCount: d['use_count'] as int,
+        sortOrder: d['sort_order'] as int,
+        deletedAt: d['deleted_at'] as int?,
+        iconType: d['icon_type'] as int? ?? 0,
+        iconValue: d['icon_value'] as String?,
+      );
+
+  /// 在 title 和 subtitle 中搜索（支持 LIKE 通配符转义），排除废纸篓条目
   Future<List<VaultItem>> searchItems(String query) {
     // 转义 LIKE 特殊字符，防止 % 和 _ 被误当作通配符
     final escaped = query
@@ -81,25 +116,10 @@ class AppDatabase extends _$AppDatabase {
         .replaceAll('_', r'\_');
     final pattern = '%$escaped%';
     return customSelect(
-      r"SELECT * FROM vault_items WHERE (title LIKE ? ESCAPE '\' OR subtitle LIKE ? ESCAPE '\') ORDER BY updated_at DESC",
+      r"SELECT * FROM vault_items WHERE deleted_at IS NULL AND (title LIKE ? ESCAPE '\' OR subtitle LIKE ? ESCAPE '\') ORDER BY updated_at DESC",
       variables: [Variable.withString(pattern), Variable.withString(pattern)],
       readsFrom: {vaultItems},
-    ).map((row) {
-      return VaultItem(
-        id: row.data['id'] as String,
-        categoryId: row.data['category_id'] as String?,
-        type: row.data['type'] as int,
-        title: row.data['title'] as String,
-        subtitle: row.data['subtitle'] as String?,
-        isFavorite: row.data['is_favorite'] as int,
-        encryptedData: row.data['encrypted_data'] as String,
-        createdAt: row.data['created_at'] as int,
-        updatedAt: row.data['updated_at'] as int,
-        lastUsedAt: row.data['last_used_at'] as int?,
-        useCount: row.data['use_count'] as int,
-        sortOrder: row.data['sort_order'] as int,
-      );
-    }).get();
+    ).map((row) => _rowToVaultItem(row.data)).get();
   }
 
   Future<int> insertVaultItem(VaultItemsCompanion entry) =>
@@ -108,8 +128,32 @@ class AppDatabase extends _$AppDatabase {
   Future<bool> updateVaultItem(VaultItemsCompanion entry) =>
       update(vaultItems).replace(entry);
 
+  /// 硬删除（彻底删除，仅废纸篓清空时使用）
   Future<int> deleteVaultItem(String id) =>
       (delete(vaultItems)..where((t) => t.id.equals(id))).go();
+
+  /// 软删除：移入废纸篓
+  Future<int> softDeleteVaultItem(String id) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return (update(vaultItems)..where((t) => t.id.equals(id)))
+        .write(VaultItemsCompanion(deletedAt: Value(now)));
+  }
+
+  /// 从废纸篓恢复
+  Future<int> restoreVaultItem(String id) =>
+      (update(vaultItems)..where((t) => t.id.equals(id)))
+          .write(const VaultItemsCompanion(deletedAt: Value(null)));
+
+  /// 监听废纸篓（deletedAt 非 null 的条目）
+  Stream<List<VaultItem>> watchTrashedItems() =>
+      (select(vaultItems)
+            ..where((t) => t.deletedAt.isNotNull())
+            ..orderBy([(t) => OrderingTerm.desc(t.deletedAt)]))
+          .watch();
+
+  /// 彻底清空废纸篓
+  Future<int> emptyTrash() =>
+      (delete(vaultItems)..where((t) => t.deletedAt.isNotNull())).go();
 
   Future<int> reEncryptVaultItem(String id, String newEncryptedData) =>
       (update(vaultItems)..where((t) => t.id.equals(id)))
