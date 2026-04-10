@@ -5,7 +5,12 @@ import '../data/category_repository.dart';
 import '../domain/category_model.dart';
 
 /// CategoryRepository 单例（解锁状态下有效）
+///
+/// 必须同时 watch [vaultStatusProvider]：SessionManager 是单例，
+/// 只 watch sessionManagerProvider 的话，lock→unlock 循环后本 provider
+/// 不会重建，会持有已关闭的旧 AppDatabase 引用。
 final categoryRepositoryProvider = Provider<CategoryRepository?>((ref) {
+  ref.watch(vaultStatusProvider);
   final manager = ref.watch(sessionManagerProvider);
   final db = manager.database;
   if (db == null) return null;

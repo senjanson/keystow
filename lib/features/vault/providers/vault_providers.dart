@@ -19,7 +19,13 @@ final vaultSortOrderProvider = StateProvider<VaultSortOrder>(
 );
 
 /// VaultRepository 单例（解锁状态下有效）
+///
+/// 必须同时 watch [vaultStatusProvider]：SessionManager 是单例，
+/// 只 watch sessionManagerProvider 的话，lock→unlock 循环后本 provider
+/// 不会重建，会持有已关闭的旧 AppDatabase 引用，导致后续 DB 操作报
+/// "isolate channel closed"。
 final vaultRepositoryProvider = Provider<VaultRepository?>((ref) {
+  ref.watch(vaultStatusProvider);
   final manager = ref.watch(sessionManagerProvider);
   final db = manager.database;
   final fieldKey = manager.fieldKey;
