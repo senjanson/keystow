@@ -8,6 +8,7 @@ import 'core/security/clipboard_service.dart';
 import 'core/security/session_manager.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/providers/auth_provider.dart';
+import 'features/settings/data/auto_backup_service.dart';
 import 'features/vault/providers/vault_providers.dart';
 
 class App extends ConsumerStatefulWidget {
@@ -24,6 +25,9 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // 启动时清理上次进程被 kill 时残留的备份临时文件
+    // fire-and-forget：不阻塞 UI，失败只记日志
+    AutoBackupService.cleanupStaleTempFiles();
   }
 
   @override

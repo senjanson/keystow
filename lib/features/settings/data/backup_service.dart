@@ -1,52 +1,66 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 
+import 'package:archive/archive.dart';
+import 'package:drift/drift.dart' as drift;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../../core/crypto/field_encryptor.dart';
 import '../../../core/crypto/key_derivation.dart';
+import '../../../core/database/app_database.dart';
+import '../../categories/data/category_repository.dart';
+import '../../vault/data/icon_storage.dart';
 import '../../vault/data/vault_repository.dart';
 import '../../vault/domain/vault_item_model.dart';
 import 'bitwarden_importer.dart';
 
-const _uuid = Uuid();
 const _saltPrefKey = 'vault_salt';
 
 /// 备份文件格式版本
-const _backupVersion = 1;
+///
+/// v1：纯 JSON 文件（无图标数据，无分类数据，无废纸篓）—— 仅用于兼容老备份
+/// v2：zip 包，含 data.json（条目加密 payload）和 icons/；无分类、不备份废纸篓
+/// v3：zip 包，新增 categories（分类元数据）和 includeTrash 字段，payload 含 deletedAt
+const _backupVersion = 3;
 
 /// 加密备份服务
 ///
-/// 备份格式（JSON）：
-/// {
-///   "version": 1,
-///   "createdAt": (ms timestamp),
-///   "pbkdf2SaltBase64": "(用于导出时的 PBKDF2 salt)",
-///   "encryptedPayload": "(AES-256-GCM encrypted payload)"
-/// }
+/// 备份格式（v3）：zip 包
+///   data.json  →  {
+///     version, createdAt, pbkdf2SaltBase64,
+///     encryptedPayload   (AES-256-GCM(fieldKey) of {items, categories}),
+///   }
+///   icons/     →  自定义图标 PNG（仅 iconType == custom 时存在）
 ///
-/// plainPayload 是 JSON 数组，每个元素包含密码条目的明文数据。
-/// 导入时用主密码 + salt 重新派生 fieldKey，解密后批量写入。
+/// encryptedPayload 解密后为 {"items": [...], "categories": [...]}：
+///   - items 覆盖全部条目（含废纸篓，通过 deletedAt 区分）
+///   - categories 保留分类元数据，确保导入时外键完整，避免静默丢失带分类的条目
+///
+/// 导入时用主密码 + salt 重新派生 fieldKey，解密后在单个事务内批量写入：
+/// 先分类、再条目，按原 id 去重（同 id 跳过），失败回滚全库状态。
 class BackupService {
-  /// 生成备份 JSON 字符串（不写入文件）
+  /// 生成备份 zip 字节（data.json + icons/）
   ///
   /// 供 [export] 和 AutoBackupService 共用。
-  static Future<String> generateBackupJson(
-    VaultRepository repo,
+  static Future<Uint8List> generateBackupBytes(
+    VaultRepository vaultRepo,
+    CategoryRepository categoryRepo,
     Uint8List fieldKey,
   ) async {
-    // 1. 读取所有条目并解密
-    final allItems = await repo.watchAll().first;
-    final payload = <Map<String, dynamic>>[];
+    // 一次 DB 查询读取所有条目（含废纸篓）并解密，消除 N+1
+    final allDetails = await vaultRepo.getAllDetails(includeTrash: true);
+    final allCategories = await categoryRepo.getAll();
 
-    for (final item in allItems) {
-      final detail = await repo.getDetail(item.id);
-      if (detail == null) continue;
-      payload.add({
+    final itemsPayload = <Map<String, dynamic>>[];
+    final archive = Archive();
+
+    for (final detail in allDetails) {
+      final item = detail.item;
+
+      itemsPayload.add({
         'id': item.id,
         'categoryId': item.categoryId,
         'type': item.type.dbValue,
@@ -57,44 +71,89 @@ class BackupService {
         'updatedAt': item.updatedAt,
         'lastUsedAt': item.lastUsedAt,
         'useCount': item.useCount,
+        'deletedAt': item.deletedAt,
+        'iconType': item.iconType.dbValue,
+        'iconValue': item.iconValue,
         'plainJson': detail.toEncryptedJson(),
+      });
+
+      // 仅 custom 图标需要打包文件；auto/preset 只存字符串值，不打包文件
+      if (item.iconType == VaultIconType.custom && item.iconValue != null) {
+        try {
+          final iconFile = await IconStorage.getFile(item.iconValue!);
+          if (await iconFile.exists()) {
+            final iconBytes = await iconFile.readAsBytes();
+            archive.addFile(
+              ArchiveFile(
+                'icons/${item.iconValue}',
+                iconBytes.length,
+                iconBytes,
+              ),
+            );
+          }
+        } catch (e) {
+          // 图标文件不存在，跳过；恢复时该条目降级为默认图标
+          debugPrint('[BackupService] 图标读取失败，已跳过: ${item.iconValue} ($e)');
+        }
+      }
+    }
+
+    final categoriesPayload = <Map<String, dynamic>>[];
+    for (final cat in allCategories) {
+      categoriesPayload.add({
+        'id': cat.id,
+        'name': cat.name,
+        'icon': cat.icon,
+        'colorValue': cat.colorValue,
+        'parentId': cat.parentId,
+        'sortOrder': cat.sortOrder,
       });
     }
 
-    // 2. 加密 payload
-    final payloadStr = jsonEncode(payload);
+    // 加密 payload（条目 + 分类一起加密，便于分类信息也受主密码保护）
+    final payloadStr = jsonEncode({
+      'items': itemsPayload,
+      'categories': categoriesPayload,
+    });
     final encrypted = await FieldEncryptor.encrypt(payloadStr, fieldKey);
 
-    // 3. 读取 PBKDF2 salt（用于 import 时重新派生 fieldKey）
+    // 读取 PBKDF2 salt（用于 import 时重新派生 fieldKey）
     final prefs = await SharedPreferences.getInstance();
     final pbkdf2Salt = prefs.getString(_saltPrefKey) ?? '';
 
-    return jsonEncode({
+    final dataJson = jsonEncode({
       'version': _backupVersion,
       'createdAt': DateTime.now().millisecondsSinceEpoch,
       'pbkdf2SaltBase64': pbkdf2Salt,
       'encryptedPayload': encrypted,
     });
+
+    final dataBytes = utf8.encode(dataJson);
+    archive.addFile(ArchiveFile('data.json', dataBytes.length, dataBytes));
+
+    return Uint8List.fromList(ZipEncoder().encode(archive));
   }
 
   /// 导出加密备份并通过系统分享
-  ///
-  /// [repo]      已解锁的 VaultRepository
-  /// [fieldKey]  当前 session 的字段加密密钥
   static Future<void> export(
-    VaultRepository repo,
+    VaultRepository vaultRepo,
+    CategoryRepository categoryRepo,
     Uint8List fieldKey,
   ) async {
-    final backupJson = await generateBackupJson(repo, fieldKey);
+    final zipBytes = await generateBackupBytes(vaultRepo, categoryRepo, fieldKey);
 
     final dir = await getTemporaryDirectory();
-    final ts = DateTime.now()
-        .toIso8601String()
+    final now = DateTime.now();
+    // 文件名含微秒，避免用户连续两次导出时临时文件互相覆盖
+    final ts = now.toIso8601String()
         .replaceAll(':', '-')
         .replaceAll('.', '-')
         .substring(0, 19);
-    final file = File('${dir.path}/password_vault_backup_$ts.pvbak');
-    await file.writeAsString(backupJson);
+    final uniqueSuffix = now.microsecondsSinceEpoch.toString();
+    final file = File(
+      '${dir.path}/password_vault_backup_${ts}_$uniqueSuffix.pvbak',
+    );
+    await file.writeAsBytes(zipBytes);
 
     try {
       await Share.shareXFiles(
@@ -108,13 +167,119 @@ class BackupService {
 
   /// 从备份文件导入
   ///
-  /// [fileContent]  .pvbak 文件内容（JSON 字符串）
-  /// [password]     备份时使用的主密码
-  /// [repo]         当前已解锁的 VaultRepository
+  /// 自动检测格式：
+  ///   - zip（以 PK 魔数开头）→ v2 / v3 格式
+  ///   - 其他 → v1 旧 JSON 格式，无图标/分类/废纸篓
+  ///
+  /// 整个导入在单个 DB 事务内完成：任一步失败整体回滚。
+  /// 同时按原 id 去重：已存在的条目/分类跳过，支持幂等重复导入。
   static Future<ImportResult> import(
+    Uint8List fileBytes,
+    String password,
+    VaultRepository vaultRepo,
+    CategoryRepository categoryRepo,
+  ) async {
+    // zip 文件以 PK（0x50 0x4B）开头
+    final isZip = fileBytes.length > 2 &&
+        fileBytes[0] == 0x50 &&
+        fileBytes[1] == 0x4B;
+
+    if (isZip) {
+      return _importZip(fileBytes, password, vaultRepo, categoryRepo);
+    } else {
+      return _importLegacyJson(
+        utf8.decode(fileBytes),
+        password,
+        vaultRepo,
+        categoryRepo,
+      );
+    }
+  }
+
+  // ── zip 格式（v2 / v3）────────────────────────────────────────────
+
+  static Future<ImportResult> _importZip(
+    Uint8List zipBytes,
+    String password,
+    VaultRepository vaultRepo,
+    CategoryRepository categoryRepo,
+  ) async {
+    final Archive archive;
+    try {
+      archive = ZipDecoder().decodeBytes(zipBytes);
+    } catch (_) {
+      throw Exception('文件格式错误，无法解析备份');
+    }
+
+    final dataFile = archive.findFile('data.json');
+    if (dataFile == null) throw Exception('备份文件不完整（缺少 data.json）');
+
+    final Map<String, dynamic> map;
+    try {
+      map = jsonDecode(
+        utf8.decode(dataFile.content as List<int>),
+      ) as Map<String, dynamic>;
+    } catch (_) {
+      throw Exception('备份文件格式错误');
+    }
+
+    final version = map['version'] as int? ?? 0;
+    if (version != 2 && version != 3) {
+      throw Exception('不支持的备份版本: $version');
+    }
+
+    final pbkdf2Salt = map['pbkdf2SaltBase64'] as String? ?? '';
+    final encryptedPayload = map['encryptedPayload'] as String? ?? '';
+    if (pbkdf2Salt.isEmpty || encryptedPayload.isEmpty) {
+      throw Exception('备份文件不完整');
+    }
+
+    // 派生密钥并解密
+    final keys = await KeyDerivationService.deriveKeys(
+      password: password,
+      saltBase64: pbkdf2Salt,
+    );
+    final String payloadStr;
+    try {
+      payloadStr = await FieldEncryptor.decrypt(encryptedPayload, keys.fieldKey);
+    } catch (_) {
+      throw Exception('密码错误或备份文件损坏');
+    }
+
+    // 同时兼容 v2（List）和 v3（Map）两种 payload 形态
+    List<dynamic> itemsRaw;
+    List<dynamic> categoriesRaw;
+    try {
+      final parsed = jsonDecode(payloadStr);
+      if (parsed is List) {
+        itemsRaw = parsed;
+        categoriesRaw = const [];
+      } else if (parsed is Map<String, dynamic>) {
+        itemsRaw = (parsed['items'] as List<dynamic>?) ?? const [];
+        categoriesRaw = (parsed['categories'] as List<dynamic>?) ?? const [];
+      } else {
+        throw const FormatException('unexpected payload shape');
+      }
+    } catch (_) {
+      throw Exception('备份内容解析失败');
+    }
+
+    return _writeImport(
+      itemsRaw: itemsRaw,
+      categoriesRaw: categoriesRaw,
+      archive: archive,
+      vaultRepo: vaultRepo,
+      categoryRepo: categoryRepo,
+    );
+  }
+
+  // ── v1 旧 JSON 格式（向后兼容）────────────────────────────────────────
+
+  static Future<ImportResult> _importLegacyJson(
     String fileContent,
     String password,
-    VaultRepository repo,
+    VaultRepository vaultRepo,
+    CategoryRepository categoryRepo,
   ) async {
     final Map<String, dynamic> map;
     try {
@@ -124,24 +289,20 @@ class BackupService {
     }
 
     final version = map['version'] as int? ?? 0;
-    if (version != _backupVersion) {
+    if (version != 1) {
       throw Exception('不支持的备份版本: $version');
     }
 
     final pbkdf2Salt = map['pbkdf2SaltBase64'] as String? ?? '';
     final encryptedPayload = map['encryptedPayload'] as String? ?? '';
-
     if (pbkdf2Salt.isEmpty || encryptedPayload.isEmpty) {
       throw Exception('备份文件不完整');
     }
 
-    // 1. 用主密码重新派生 fieldKey
     final keys = await KeyDerivationService.deriveKeys(
       password: password,
       saltBase64: pbkdf2Salt,
     );
-
-    // 2. 解密 payload（密码错误会抛出异常）
     final String payloadStr;
     try {
       payloadStr = await FieldEncryptor.decrypt(encryptedPayload, keys.fieldKey);
@@ -149,7 +310,6 @@ class BackupService {
       throw Exception('密码错误或备份文件损坏');
     }
 
-    // 3. 解析并导入条目
     final List<dynamic> items;
     try {
       items = jsonDecode(payloadStr) as List<dynamic>;
@@ -157,35 +317,167 @@ class BackupService {
       throw Exception('备份内容解析失败');
     }
 
+    return _writeImport(
+      itemsRaw: items,
+      categoriesRaw: const [],
+      archive: null,
+      vaultRepo: vaultRepo,
+      categoryRepo: categoryRepo,
+    );
+  }
+
+  // ── 统一写入 ──────────────────────────────────────────────────────
+  //
+  // 在单个事务内：先写分类、再写条目；按原 id 去重；
+  // 导入期间禁用 VaultRepository.onChanged，避免每条触发自动备份；
+  // 全部成功后手动触发一次 onChanged，交由自动备份完成一次整库备份。
+
+  static Future<ImportResult> _writeImport({
+    required List<dynamic> itemsRaw,
+    required List<dynamic> categoriesRaw,
+    required Archive? archive,
+    required VaultRepository vaultRepo,
+    required CategoryRepository categoryRepo,
+  }) async {
+    final fieldKey = vaultRepo.fieldKey;
+    final db = vaultRepo.db;
+
+    final prevOnChanged = vaultRepo.onChanged;
+    vaultRepo.onChanged = null;
+
     int imported = 0;
+    int skipped = 0;
+    int categoriesImported = 0;
+    int categoriesSkipped = 0;
     final errors = <String>[];
 
-    for (int i = 0; i < items.length; i++) {
-      try {
-        final item = items[i] as Map<String, dynamic>;
-        final model = VaultItemModel(
-          id: _uuid.v4(), // 新 ID 避免与现有条目冲突
-          categoryId: item['categoryId'] as String?,
-          type: VaultItemTypeX.fromDb(item['type'] as int),
-          title: item['title'] as String,
-          subtitle: item['subtitle'] as String?,
-          isFavorite: item['isFavorite'] as bool? ?? false,
-          createdAt: item['createdAt'] as int,
-          updatedAt: item['updatedAt'] as int,
-          lastUsedAt: item['lastUsedAt'] as int?,
-          useCount: item['useCount'] as int? ?? 0,
-        );
-        final plainJson = item['plainJson'] as String;
-        await repo.create(model, plainJson, preserveMetadata: true);
-        imported++;
-      } catch (e) {
-        errors.add('条目 $i: $e');
-      }
+    try {
+      await db.transaction(() async {
+        // 预加载现有 id，做幂等去重
+        final existingItemIds = (await db.select(db.vaultItems).get())
+            .map((r) => r.id)
+            .toSet();
+        final existingCategoryIds =
+            (await db.getAllCategories()).map((c) => c.id).toSet();
+
+        // 先插入分类（被条目外键引用）
+        final now = DateTime.now().millisecondsSinceEpoch;
+        for (int i = 0; i < categoriesRaw.length; i++) {
+          try {
+            final cat = categoriesRaw[i] as Map<String, dynamic>;
+            final id = cat['id'] as String?;
+            if (id == null || id.isEmpty) {
+              errors.add('分类 $i: 缺少 id');
+              continue;
+            }
+            if (existingCategoryIds.contains(id)) {
+              categoriesSkipped++;
+              continue;
+            }
+            await db.insertCategory(
+              CategoriesCompanion(
+                id: drift.Value(id),
+                name: drift.Value(cat['name'] as String? ?? '未命名'),
+                icon: drift.Value(cat['icon'] as String?),
+                colorValue: drift.Value(cat['colorValue'] as int?),
+                parentId: drift.Value(cat['parentId'] as String?),
+                sortOrder: drift.Value(cat['sortOrder'] as int? ?? 0),
+                createdAt: drift.Value(now),
+                updatedAt: drift.Value(now),
+              ),
+            );
+            existingCategoryIds.add(id);
+            categoriesImported++;
+          } catch (e) {
+            errors.add('分类 $i: $e');
+          }
+        }
+
+        // 再插入条目（preserveMetadata + 原 id 去重）
+        for (int i = 0; i < itemsRaw.length; i++) {
+          try {
+            final item = itemsRaw[i] as Map<String, dynamic>;
+            final originalId = item['id'] as String?;
+            if (originalId == null || originalId.isEmpty) {
+              errors.add('条目 $i: 缺少 id');
+              continue;
+            }
+            if (existingItemIds.contains(originalId)) {
+              skipped++;
+              continue;
+            }
+
+            // 读取图标信息
+            var iconType = VaultIconTypeX.fromDb(item['iconType'] as int? ?? 0);
+            var iconValue = item['iconValue'] as String?;
+
+            // 恢复 custom 图标文件
+            if (iconType == VaultIconType.custom && iconValue != null) {
+              final iconEntry = archive?.findFile('icons/$iconValue');
+              if (iconEntry != null) {
+                try {
+                  final iconBytes =
+                      Uint8List.fromList(iconEntry.content as List<int>);
+                  await IconStorage.saveImage(iconBytes, iconValue);
+                } catch (_) {
+                  iconType = VaultIconType.auto;
+                  iconValue = null;
+                }
+              } else {
+                iconType = VaultIconType.auto;
+                iconValue = null;
+              }
+            }
+
+            // 校验外键：若引用了不存在的分类则降级为无分类
+            var categoryId = item['categoryId'] as String?;
+            if (categoryId != null &&
+                !existingCategoryIds.contains(categoryId)) {
+              categoryId = null;
+            }
+
+            final plainJson = item['plainJson'] as String;
+            final encryptedData =
+                await FieldEncryptor.encrypt(plainJson, fieldKey);
+
+            await db.insertVaultItem(
+              VaultItemsCompanion(
+                id: drift.Value(originalId),
+                categoryId: drift.Value(categoryId),
+                type: drift.Value(item['type'] as int),
+                title: drift.Value(item['title'] as String),
+                subtitle: drift.Value(item['subtitle'] as String?),
+                isFavorite:
+                    drift.Value((item['isFavorite'] as bool? ?? false) ? 1 : 0),
+                encryptedData: drift.Value(encryptedData),
+                createdAt: drift.Value(item['createdAt'] as int),
+                updatedAt: drift.Value(item['updatedAt'] as int),
+                lastUsedAt: drift.Value(item['lastUsedAt'] as int?),
+                useCount: drift.Value(item['useCount'] as int? ?? 0),
+                deletedAt: drift.Value(item['deletedAt'] as int?),
+                iconType: drift.Value(iconType.dbValue),
+                iconValue: drift.Value(iconValue),
+              ),
+            );
+            existingItemIds.add(originalId);
+            imported++;
+          } catch (e) {
+            errors.add('条目 $i: $e');
+          }
+        }
+      });
+    } finally {
+      vaultRepo.onChanged = prevOnChanged;
+    }
+
+    // 整库发生变更，手动触发一次 onChanged（由防抖合并为单次自动备份）
+    if (imported > 0 || categoriesImported > 0) {
+      prevOnChanged?.call();
     }
 
     return ImportResult(
       imported: imported,
-      skipped: 0,
+      skipped: skipped + categoriesSkipped,
       errors: errors,
     );
   }

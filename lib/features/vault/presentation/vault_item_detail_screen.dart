@@ -43,7 +43,7 @@ class _VaultItemDetailScreenState extends ConsumerState<VaultItemDetailScreen> {
         // 仅首次加载时记录使用，避免每次 rebuild 重复调用
         if (!_usageRecorded) {
           _usageRecorded = true;
-          ref.read(vaultRepositoryProvider)?.recordUsage(widget.itemId);
+          ref.read(vaultRepositoryProvider)?.recordUsage(widget.itemId).catchError((_) {});
         }
         return _DetailView(detail: detail);
       },

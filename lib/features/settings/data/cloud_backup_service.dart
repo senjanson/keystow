@@ -51,16 +51,19 @@ class CloudBackupService {
 
   /// 将备份内容上传到已启用的云服务
   ///
-  /// [backupJson] 加密后的备份 JSON 字符串
-  /// [fileName]   备份文件名（如 pv_auto_2026-04-09T12-30-00.pvbak）
+  /// [zipBytes]  加密备份 zip 字节
+  /// [fileName]  备份文件名（如 pv_auto_2026-04-09T12-30-00.pvbak）
   static Future<bool> uploadIfEnabled(
-    String backupJson,
+    Uint8List zipBytes,
     String fileName,
   ) async {
     // 写入临时文件供上传使用
+    // 前缀 microseconds 防止同一 fileName 的并发上传互相覆盖
     final tmpDir = await getTemporaryDirectory();
-    final tmpFile = File('${tmpDir.path}/$fileName');
-    await tmpFile.writeAsString(backupJson);
+    final tmpFile = File(
+      '${tmpDir.path}/cloud_${DateTime.now().microsecondsSinceEpoch}_$fileName',
+    );
+    await tmpFile.writeAsBytes(zipBytes);
 
     try {
       final futures = <Future<bool>>[];
@@ -99,10 +102,54 @@ class CloudBackupService {
         destinationRelativePath: 'backups/$fileName',
         containerId: _iCloudContainerId,
       );
+      await _rotateICloudBackups();
       return true;
     } catch (e, st) {
       debugPrint('iCloud upload failed: $e\n$st');
       return false;
+    }
+  }
+
+  /// 验证 iCloud 容器是否可用（账号已登录、capability 已配置）
+  ///
+  /// 用于开启开关前的快速可达性检查，避免用户打开后备份静默失败。
+  static Future<bool> verifyICloudAvailable() async {
+    if (!isICloudAvailable) return false;
+    try {
+      await ICloudStorage.gather(containerId: _iCloudContainerId);
+      return true;
+    } catch (e, st) {
+      debugPrint('iCloud container unavailable: $e\n$st');
+      return false;
+    }
+  }
+
+  /// 保留最近 [_maxCloudBackups] 份 iCloud 自动备份，删除更早的
+  static Future<void> _rotateICloudBackups() async {
+    try {
+      final files = await ICloudStorage.gather(
+        containerId: _iCloudContainerId,
+      );
+      final backups = files
+          .where(
+            (f) =>
+                f.relativePath.startsWith('backups/pv_auto_') &&
+                f.relativePath.endsWith('.pvbak'),
+          )
+          .toList();
+      if (backups.length <= _maxCloudBackups) return;
+
+      // 按相对路径排序（路径内含时间戳，最旧的在前）
+      backups.sort((a, b) => a.relativePath.compareTo(b.relativePath));
+      final toDelete = backups.sublist(0, backups.length - _maxCloudBackups);
+      for (final f in toDelete) {
+        await ICloudStorage.delete(
+          containerId: _iCloudContainerId,
+          relativePath: f.relativePath,
+        );
+      }
+    } catch (e, st) {
+      debugPrint('iCloud backup rotation failed: $e\n$st');
     }
   }
 
@@ -145,6 +192,21 @@ class CloudBackupService {
   /// 检查 Google 是否已登录
   static Future<bool> isGoogleSignedIn() async {
     return _signIn.currentUser != null || await _signIn.isSignedIn();
+  }
+
+  /// 静默验证 Google 登录态是否仍然有效
+  ///
+  /// 用于启动时检测用户是否在外部（系统设置/网页）登出，
+  /// 或 token 已失效。调用不会弹出登录 UI。
+  static Future<bool> verifyGoogleSession() async {
+    try {
+      final account =
+          _signIn.currentUser ?? await _signIn.signInSilently();
+      return account != null;
+    } catch (e, st) {
+      debugPrint('Google silent sign-in failed: $e\n$st');
+      return false;
+    }
   }
 
   static Future<bool> _uploadToGDrive(File localFile, String fileName) async {
@@ -208,8 +270,10 @@ class CloudBackupService {
     String folderId,
   ) async {
     try {
+      // 限定 mimeType 为非 folder，避免误删文件夹
       final query =
-          "'$folderId' in parents and name contains 'pv_auto_' and trashed = false";
+          "'$folderId' in parents and name contains 'pv_auto_' "
+          "and mimeType != 'application/vnd.google-apps.folder' and trashed = false";
       final result = await api.files.list(
         q: query,
         orderBy: 'name',

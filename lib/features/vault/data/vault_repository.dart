@@ -21,6 +21,12 @@ class VaultRepository {
     : _db = db,
       _fieldKey = fieldKey;
 
+  /// 暴露底层数据库（供备份服务等基础设施直接操作表/事务；普通业务代码请勿使用）
+  AppDatabase get db => _db;
+
+  /// 暴露字段加密密钥（供备份服务等基础设施复用，不得对外传递）
+  Uint8List get fieldKey => _fieldKey;
+
   // ── 私有转换 ─────────────────────────────────────────────────────
 
   VaultItemModel _toModel(VaultItem row) => VaultItemModel(
@@ -50,12 +56,6 @@ class VaultRepository {
   Stream<List<VaultItemModel>> watchAll() =>
       _db.watchAllVaultItems().map((rows) => rows.map(_toModel).toList());
 
-  Stream<List<VaultItemModel>> watchFavorites() =>
-      _db.watchFavoriteItems().map((rows) => rows.map(_toModel).toList());
-
-  Stream<List<VaultItemModel>> watchByCategory(String categoryId) =>
-      _db.watchItemsByCategory(categoryId).map((rows) => rows.map(_toModel).toList());
-
   // ── 读取（单次） ──────────────────────────────────────────────
 
   Future<List<VaultItemModel>> getAll() async {
@@ -74,6 +74,23 @@ class VaultRepository {
         .getSingleOrNull();
     if (row == null) return null;
     return _toDetail(row);
+  }
+
+  /// 一次性读取所有条目并解密（供备份导出用）
+  ///
+  /// 相比循环调用 [getDetail]，只做一次 DB 查询，消除 N+1；
+  /// 解密串行执行避免在低端设备上同时占满 CPU。
+  ///
+  /// [includeTrash] 为 true 时同时返回废纸篓中的条目，供备份导出使用。
+  Future<List<VaultItemDetail>> getAllDetails({bool includeTrash = false}) async {
+    final rows = includeTrash
+        ? await _db.getAllVaultItemsIncludingTrash()
+        : await _db.getAllVaultItems();
+    final results = <VaultItemDetail>[];
+    for (final row in rows) {
+      results.add(await _toDetail(row));
+    }
+    return results;
   }
 
   // ── 写入 ──────────────────────────────────────────────────────

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/providers/auth_provider.dart';
+import '../../categories/providers/category_provider.dart';
 import '../../settings/data/auto_backup_service.dart';
 import '../data/vault_repository.dart';
 import '../domain/vault_item_model.dart';
@@ -24,29 +25,24 @@ final vaultRepositoryProvider = Provider<VaultRepository?>((ref) {
   final fieldKey = manager.fieldKey;
   if (db == null || fieldKey == null) return null;
   final repo = VaultRepository(db: db, fieldKey: fieldKey);
-  repo.onChanged = () => AutoBackupService.scheduleBackup(repo, fieldKey);
+  repo.onChanged = () {
+    // 延迟 read：避免在构造 vaultRepositoryProvider 期间读取另一个 provider
+    final categoryRepo = ref.read(categoryRepositoryProvider);
+    if (categoryRepo == null) return;
+    AutoBackupService.scheduleBackup(repo, categoryRepo, fieldKey);
+  };
   return repo;
 });
 
 /// 全量密码列表流
+///
+/// 唯一的 DB 列表监听入口。若需要"收藏"或"按分类"的派生视图，
+/// 在消费端基于此 provider 本地过滤即可（参见 vault_list_screen 中
+/// 的分组和分类过滤逻辑），避免为每种过滤维度都开一条 DB stream。
 final vaultListProvider = StreamProvider<List<VaultItemModel>>((ref) {
   final repo = ref.watch(vaultRepositoryProvider);
   if (repo == null) return const Stream.empty();
   return repo.watchAll();
-});
-
-/// 收藏列表流
-final vaultFavoritesProvider = StreamProvider<List<VaultItemModel>>((ref) {
-  final repo = ref.watch(vaultRepositoryProvider);
-  if (repo == null) return const Stream.empty();
-  return repo.watchFavorites();
-});
-
-/// 按分类过滤的列表流
-final vaultByCategoryProvider = StreamProvider.family<List<VaultItemModel>, String>((ref, categoryId) {
-  final repo = ref.watch(vaultRepositoryProvider);
-  if (repo == null) return const Stream.empty();
-  return repo.watchByCategory(categoryId);
 });
 
 /// 单条密码详情（解密）

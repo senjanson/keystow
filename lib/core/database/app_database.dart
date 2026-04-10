@@ -69,23 +69,15 @@ class AppDatabase extends _$AppDatabase {
             ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
           .get();
 
+  /// 读取全部条目（含废纸篓），供备份导出使用。
+  Future<List<VaultItem>> getAllVaultItemsIncludingTrash() =>
+      (select(vaultItems)
+            ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
+          .get();
+
   Stream<List<VaultItem>> watchAllVaultItems() =>
       (select(vaultItems)
             ..where((t) => t.deletedAt.isNull())
-            ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
-          .watch();
-
-  Stream<List<VaultItem>> watchFavoriteItems() =>
-      (select(vaultItems)
-            ..where((t) => t.isFavorite.equals(1) & t.deletedAt.isNull())
-            ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
-          .watch();
-
-  Stream<List<VaultItem>> watchItemsByCategory(String categoryId) =>
-      (select(vaultItems)
-            ..where(
-              (t) => t.categoryId.equals(categoryId) & t.deletedAt.isNull(),
-            )
             ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
           .watch();
 
@@ -190,6 +182,25 @@ class AppDatabase extends _$AppDatabase {
     await into(appSettings).insertOnConflictUpdate(
       AppSettingsCompanion(key: Value(key), value: Value(value)),
     );
+  }
+}
+
+/// 删除加密数据库文件及相关 WAL/SHM/journal 附属文件
+///
+/// 供 [SessionManager.setupMasterPassword] 在初始化失败时调用，
+/// 避免遗留一个用过期 key 加密的空库，导致下次设置主密码时文件冲突。
+Future<void> deleteEncryptedDatabaseFile() async {
+  final dir = await getApplicationSupportDirectory();
+  final dbPath = p.join(dir.path, 'vault.db');
+  for (final suffix in ['', '-wal', '-shm', '-journal']) {
+    final f = File('$dbPath$suffix');
+    if (await f.exists()) {
+      try {
+        await f.delete();
+      } catch (_) {
+        // 忽略个别附属文件删除失败，主文件已被删即可
+      }
+    }
   }
 }
 

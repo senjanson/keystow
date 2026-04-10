@@ -11,6 +11,9 @@ class CategoryRepository {
 
   CategoryRepository({required AppDatabase db}) : _db = db;
 
+  /// 暴露底层数据库（供备份服务等基础设施直接操作）
+  AppDatabase get db => _db;
+
   // ── 转换 ─────────────────────────────────────────────────────────
 
   CategoryModel _toModel(Category row) => CategoryModel(

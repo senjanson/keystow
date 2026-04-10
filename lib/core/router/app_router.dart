@@ -15,6 +15,7 @@ import '../../features/categories/presentation/category_manage_screen.dart';
 import '../../features/vault/presentation/health_report_screen.dart';
 import '../../features/vault/presentation/trash_screen.dart';
 import '../../core/security/session_manager.dart';
+import 'main_shell.dart';
 
 /// 桥接 Riverpod → GoRouter 的 ChangeNotifier
 /// GoRouter 的 refreshListenable 需要 ChangeNotifier，
@@ -53,7 +54,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: '/',
-        builder: (_, __) => const SizedBox.shrink(), // redirect 会在到达前跳走
+        builder: (_, __) => const SizedBox.shrink(),
       ),
       GoRoute(
         path: '/setup',
@@ -63,42 +64,29 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/lock',
         builder: (_, __) => const LockScreen(),
       ),
+      // 全屏页面（不带底部导航）
       GoRoute(
-        path: '/vault',
-        builder: (_, __) => const VaultListScreen(),
+        path: '/vault/edit',
+        builder: (_, __) => const VaultItemEditScreen(),
+      ),
+      GoRoute(
+        path: '/vault/:id',
+        builder: (_, state) => VaultItemDetailScreen(
+          itemId: state.pathParameters['id']!,
+        ),
         routes: [
           GoRoute(
             path: 'edit',
-            builder: (_, __) => const VaultItemEditScreen(),
-          ),
-          GoRoute(
-            path: ':id',
-            builder: (_, state) => VaultItemDetailScreen(
-              itemId: state.pathParameters['id']!,
-            ),
-            routes: [
-              GoRoute(
-                path: 'edit',
-                builder: (_, state) {
-                  final detail = state.extra as VaultItemDetail?;
-                  return VaultItemEditScreen(existing: detail);
-                },
-              ),
-            ],
+            builder: (_, state) {
+              final detail = state.extra as VaultItemDetail?;
+              return VaultItemEditScreen(existing: detail);
+            },
           ),
         ],
       ),
       GoRoute(
-        path: '/generator',
-        builder: (_, __) => const GeneratorScreen(),
-      ),
-      GoRoute(
         path: '/categories',
         builder: (_, __) => const CategoryManageScreen(),
-      ),
-      GoRoute(
-        path: '/settings',
-        builder: (_, __) => const SettingsScreen(),
       ),
       GoRoute(
         path: '/health',
@@ -107,6 +95,24 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/trash',
         builder: (_, __) => const TrashScreen(),
+      ),
+      // 带底部导航的 Shell
+      ShellRoute(
+        builder: (_, __, child) => MainShell(child: child),
+        routes: [
+          GoRoute(
+            path: '/vault',
+            builder: (_, __) => const VaultListScreen(),
+          ),
+          GoRoute(
+            path: '/generator',
+            builder: (_, __) => const GeneratorScreen(),
+          ),
+          GoRoute(
+            path: '/settings',
+            builder: (_, __) => const SettingsScreen(),
+          ),
+        ],
       ),
     ],
     errorBuilder: (context, state) => Scaffold(

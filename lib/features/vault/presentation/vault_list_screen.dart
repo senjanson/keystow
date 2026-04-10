@@ -189,24 +189,18 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
             ),
       floatingActionButton: _searching
           ? null
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                FloatingActionButton.small(
-                  heroTag: 'generator',
-                  onPressed: () => context.push('/generator'),
-                  tooltip: '密码生成器',
-                  backgroundColor: colors.surface,
-                  foregroundColor: colors.primary,
-                  child: const Icon(Icons.casino_outlined),
-                ),
-                const SizedBox(height: 12),
-                FloatingActionButton(
-                  heroTag: 'add',
-                  onPressed: () => context.push('/vault/edit'),
-                  child: const Icon(Icons.add),
-                ),
-              ],
+          : Padding(
+              // Scaffold 用 viewPadding 定位 FAB，而非 MainShell 覆盖的 padding，
+              // 需要手动补偿浮动导航栏的固定高度（92px）。
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).padding.bottom -
+                    MediaQuery.of(context).viewPadding.bottom,
+              ),
+              child: FloatingActionButton(
+                heroTag: 'add',
+                onPressed: () => context.push('/vault/edit'),
+                child: const Icon(Icons.add),
+              ),
             ),
     );
   }
@@ -259,7 +253,6 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
         ),
         PopupMenuButton<String>(
           onSelected: (value) {
-            if (value == 'settings') context.push('/settings');
             if (value == 'categories') context.push('/categories');
             if (value == 'trash') context.push('/trash');
           },
@@ -275,7 +268,6 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
                 ],
               ),
             ),
-            const PopupMenuItem(value: 'settings', child: Text('设置')),
           ],
         ),
       ],
@@ -481,7 +473,7 @@ class _ListBody extends ConsumerWidget {
               );
               if (filtered.isEmpty) return const _EmptyHint();
               return ListView.builder(
-                padding: const EdgeInsets.only(bottom: 100),
+                padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom),
                 itemCount: filtered.length,
                 itemBuilder: (_, i) => _VaultItemTile(item: filtered[i]),
               );
@@ -491,27 +483,29 @@ class _ListBody extends ConsumerWidget {
             if (sortOrder != VaultSortOrder.grouped) {
               final sorted = _sorted(allItems);
               return ListView.builder(
-                padding: const EdgeInsets.only(bottom: 100),
+                padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom),
                 itemCount: sorted.length,
                 itemBuilder: (_, i) => _VaultItemTile(item: sorted[i]),
               );
             }
 
-            // 分组视图：收藏 → 分类 → 其他
+            // 分组视图：构造扁平 entry 列表（header / item 交错），
+            // 交给 ListView.builder 惰性构造，避免一次性 new 出上千个 Widget。
+            final entries = <_GroupEntry>[];
             final Map<String?, List<VaultItemModel>> grouped = {};
             for (final item in allItems) {
               grouped.putIfAbsent(item.categoryId, () => []).add(item);
             }
 
-            final sections = <Widget>[];
-
             // 收藏区
             final favoriteIds = <String>{};
             final favorites = allItems.where((i) => i.isFavorite).toList();
             if (favorites.isNotEmpty) {
-              sections.add(_SectionHeader(title: '收藏', icon: Icons.star_rounded));
-              sections.addAll(favorites.map((i) => _VaultItemTile(item: i)));
-              favoriteIds.addAll(favorites.map((i) => i.id));
+              entries.add(const _HeaderEntry(title: '收藏', icon: Icons.star_rounded));
+              for (final f in favorites) {
+                entries.add(_ItemEntry(f));
+                favoriteIds.add(f.id);
+              }
             }
 
             // 分类区（排除已在收藏区展示的条目）
@@ -520,8 +514,10 @@ class _ListBody extends ConsumerWidget {
                   .where((i) => !favoriteIds.contains(i.id))
                   .toList();
               if (catItems.isEmpty) continue;
-              sections.add(_SectionHeader(title: cat.name, icon: cat.iconData));
-              sections.addAll(catItems.map((i) => _VaultItemTile(item: i)));
+              entries.add(_HeaderEntry(title: cat.name, icon: cat.iconData));
+              for (final i in catItems) {
+                entries.add(_ItemEntry(i));
+              }
             }
 
             // 无分类区（排除已在收藏区展示的条目）
@@ -529,13 +525,27 @@ class _ListBody extends ConsumerWidget {
                 .where((i) => !favoriteIds.contains(i.id))
                 .toList();
             if (uncategorized.isNotEmpty) {
-              sections.add(_SectionHeader(title: '其他', icon: Icons.folder_outlined));
-              sections.addAll(uncategorized.map((i) => _VaultItemTile(item: i)));
+              entries.add(const _HeaderEntry(
+                title: '其他',
+                icon: Icons.folder_outlined,
+              ));
+              for (final i in uncategorized) {
+                entries.add(_ItemEntry(i));
+              }
             }
 
-            return ListView(
-              padding: const EdgeInsets.only(bottom: 100),
-              children: sections,
+            return ListView.builder(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).padding.bottom,
+              ),
+              itemCount: entries.length,
+              itemBuilder: (_, index) {
+                final entry = entries[index];
+                if (entry is _HeaderEntry) {
+                  return _SectionHeader(title: entry.title, icon: entry.icon);
+                }
+                return _VaultItemTile(item: (entry as _ItemEntry).item);
+              },
             );
           },
         );
@@ -570,6 +580,26 @@ class _SearchBody extends ConsumerWidget {
       },
     );
   }
+}
+
+// ── 分组视图的扁平 entry 类型 ─────────────────────────────────────────
+//
+// 用于分组 ListView.builder：把 section header 和 item 摆到同一个
+// 扁平列表里，按 index 懒加载 widget，避免一次性构造所有子 Widget。
+
+sealed class _GroupEntry {
+  const _GroupEntry();
+}
+
+class _HeaderEntry extends _GroupEntry {
+  final String title;
+  final IconData icon;
+  const _HeaderEntry({required this.title, required this.icon});
+}
+
+class _ItemEntry extends _GroupEntry {
+  final VaultItemModel item;
+  const _ItemEntry(this.item);
 }
 
 // ── 组件 ─────────────────────────────────────────────────────────────

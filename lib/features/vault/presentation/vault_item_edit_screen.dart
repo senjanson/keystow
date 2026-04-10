@@ -10,6 +10,7 @@ import '../domain/vault_item_model.dart';
 import '../providers/vault_providers.dart';
 import '../presentation/vault_icon_picker.dart';
 import '../presentation/widgets/vault_item_icon.dart';
+import '../presentation/totp_scanner_screen.dart';
 
 const _uuid = Uuid();
 
@@ -26,6 +27,7 @@ class VaultItemEditScreen extends ConsumerStatefulWidget {
 class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
   final _formKey = GlobalKey<FormState>();
   bool _saving = false;
+  bool _isDirty = false;
 
   // 通用字段
   late VaultItemType _type;
@@ -105,6 +107,43 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
       }
     }
     if (_urlCtrls.isEmpty) _urlCtrls.add(TextEditingController());
+
+    // 所有初始值设置完毕后，再注册监听，避免初始化触发 dirty
+    for (final c in _urlCtrls) { c.addListener(_markDirty); }
+    for (final c in [
+      _titleCtrl, _usernameCtrl, _passwordCtrl, _totpCtrl, _loginNotesCtrl,
+      _cardholderCtrl, _cardNumberCtrl, _brandCtrl, _expMonthCtrl, _expYearCtrl,
+      _cvvCtrl, _cardNotesCtrl, _firstNameCtrl, _lastNameCtrl, _emailCtrl,
+      _phoneCtrl, _addressCtrl, _identityNotesCtrl, _noteCtrl,
+    ]) {
+      c.addListener(_markDirty);
+    }
+  }
+
+  void _markDirty() {
+    if (!_isDirty && mounted) setState(() => _isDirty = true);
+  }
+
+  Future<bool> _showDiscardDialog() async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('放弃更改？'),
+        content: const Text('您有未保存的内容，确定要放弃并返回吗？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('继续编辑'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('放弃'),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
   }
 
   @override
@@ -238,77 +277,89 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
     final colors = isDark ? AppColors.dark : AppColors.light;
     final isNew = widget.existing == null;
 
-    return Scaffold(
-      backgroundColor: colors.background,
-      appBar: AppBar(
-        title: Text(isNew ? '新建密码' : '编辑密码'),
-        actions: [
-          TextButton(
-            onPressed: _saving ? null : _save,
-            child: _saving
-                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Text('保存'),
-          ),
-        ],
-      ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            // 类型选择
-            if (isNew) ...[
-              _SectionLabel('类型'),
-              _TypeSelector(value: _type, onChanged: (t) => setState(() => _type = t), colors: colors),
-              const SizedBox(height: 16),
-            ],
-
-            // 图标
-            _SectionLabel('图标'),
-            _IconPickerTile(
-              iconType: _iconType,
-              iconValue: _iconValue,
-              itemType: _type,
-              colors: colors,
-              onTap: () async {
-                final result = await showIconPicker(
-                  context,
-                  currentType: _iconType,
-                  currentValue: _iconValue,
-                );
-                if (result != null) {
-                  setState(() {
-                    _iconType = result.iconType;
-                    _iconValue = result.iconValue;
-                  });
-                }
-              },
+    return PopScope(
+      canPop: !_isDirty,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final discard = await _showDiscardDialog();
+        if (discard && mounted) {
+          // ignore: use_build_context_synchronously
+          context.pop();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: colors.background,
+        appBar: AppBar(
+          title: Text(isNew ? '新建密码' : '编辑密码'),
+          actions: [
+            TextButton(
+              onPressed: _saving ? null : _save,
+              child: _saving
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('保存'),
             ),
-            const SizedBox(height: 16),
-
-            // 标题
-            _SectionLabel('标题'),
-            _InputCard(
-              controller: _titleCtrl,
-              hintText: '例：GitHub',
-              colors: colors,
-              validator: (v) => (v?.trim().isEmpty ?? true) ? '请输入标题' : null,
-            ),
-            const SizedBox(height: 16),
-
-            // 分类
-            _SectionLabel('分类'),
-            _CategoryPicker(
-              value: _categoryId,
-              colors: colors,
-              onChanged: (v) => setState(() => _categoryId = v),
-            ),
-            const SizedBox(height: 16),
-
-            // 类型专属字段
-            _SectionLabel('详细信息'),
-            _buildTypeFields(colors),
           ],
+        ),
+        body: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              // 类型选择
+              if (isNew) ...[
+                _SectionLabel('类型'),
+                _TypeSelector(value: _type, onChanged: (t) => setState(() { _type = t; _isDirty = true; }), colors: colors),
+                const SizedBox(height: 16),
+              ],
+
+              // 图标
+              _SectionLabel('图标'),
+              _IconPickerTile(
+                iconType: _iconType,
+                iconValue: _iconValue,
+                itemType: _type,
+                colors: colors,
+                onTap: () async {
+                  final result = await showIconPicker(
+                    context,
+                    currentType: _iconType,
+                    currentValue: _iconValue,
+                  );
+                  if (result != null) {
+                    setState(() {
+                      _iconType = result.iconType;
+                      _iconValue = result.iconValue;
+                      _isDirty = true;
+                    });
+                  }
+                },
+              ),
+              const SizedBox(height: 16),
+
+              // 标题
+              _SectionLabel('标题'),
+              _InputCard(
+                controller: _titleCtrl,
+                hintText: '例：GitHub',
+                colors: colors,
+                validator: (v) => (v?.trim().isEmpty ?? true) ? '请输入标题' : null,
+              ),
+              const SizedBox(height: 16),
+
+              // 分类
+              _SectionLabel('分类'),
+              _CategoryPicker(
+                value: _categoryId,
+                colors: colors,
+                onChanged: (v) => setState(() { _categoryId = v; _isDirty = true; }),
+              ),
+              const SizedBox(height: 16),
+
+              // 类型专属字段
+              _SectionLabel('详细信息'),
+              _buildTypeFields(colors),
+            ],
+          ),
         ),
       ),
     );
@@ -319,10 +370,16 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
       case VaultItemType.login:
         return _LoginForm(
           urlCtrls: _urlCtrls,
-          onAddUrl: () => setState(() => _urlCtrls.add(TextEditingController())),
+          onAddUrl: () => setState(() {
+            final ctrl = TextEditingController();
+            ctrl.addListener(_markDirty);
+            _urlCtrls.add(ctrl);
+            _isDirty = true;
+          }),
           onRemoveUrl: (i) => setState(() {
             _urlCtrls[i].dispose();
             _urlCtrls.removeAt(i);
+            _isDirty = true;
           }),
           usernameCtrl: _usernameCtrl,
           passwordCtrl: _passwordCtrl,
@@ -333,6 +390,21 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
           onGeneratorTap: () async {
             final pwd = await GeneratorBottomSheet.show(context);
             if (pwd != null) _passwordCtrl.text = pwd;
+          },
+          onScanTotp: () async {
+            final result = await Navigator.of(context).push<TotpScanResult>(
+              MaterialPageRoute(builder: (_) => const TotpScannerScreen()),
+            );
+            if (result != null) {
+              _totpCtrl.text = result.secret;
+              // 若标题为空，用 issuer 或 account 自动填入
+              if (_titleCtrl.text.trim().isEmpty) {
+                _titleCtrl.text = result.issuer ?? result.account ?? '';
+              }
+              if (_usernameCtrl.text.trim().isEmpty && result.account != null) {
+                _usernameCtrl.text = result.account!;
+              }
+            }
           },
           colors: colors,
         );
@@ -526,6 +598,7 @@ class _LoginForm extends StatelessWidget {
   final bool showPassword;
   final VoidCallback onTogglePassword;
   final VoidCallback onGeneratorTap;
+  final VoidCallback onScanTotp;
   final dynamic colors;
 
   const _LoginForm({
@@ -539,6 +612,7 @@ class _LoginForm extends StatelessWidget {
     required this.showPassword,
     required this.onTogglePassword,
     required this.onGeneratorTap,
+    required this.onScanTotp,
     required this.colors,
   });
 
@@ -603,7 +677,16 @@ class _LoginForm extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        _InputCard(controller: totpCtrl, hintText: 'TOTP 密钥（可选）', colors: colors),
+        _InputCard(
+          controller: totpCtrl,
+          hintText: 'TOTP 密钥（可选）',
+          colors: colors,
+          suffix: IconButton(
+            icon: const Icon(Icons.qr_code_scanner_outlined),
+            tooltip: '扫描二维码',
+            onPressed: onScanTotp,
+          ),
+        ),
         const SizedBox(height: 8),
         _InputCard(controller: notesCtrl, hintText: '备注（可选）', colors: colors, maxLines: 4),
       ],

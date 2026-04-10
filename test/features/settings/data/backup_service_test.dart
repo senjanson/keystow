@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:password_vault/core/crypto/key_derivation.dart';
 import 'package:password_vault/core/database/app_database.dart';
+import 'package:password_vault/features/categories/data/category_repository.dart';
 import 'package:password_vault/features/settings/data/backup_service.dart';
 import 'package:password_vault/features/vault/data/vault_repository.dart';
 import 'package:password_vault/features/vault/domain/vault_item_model.dart';
@@ -34,6 +35,7 @@ void main() {
         db: sourceDb,
         fieldKey: exportKeys.fieldKey,
       );
+      final sourceCategoryRepo = CategoryRepository(db: sourceDb);
 
       await sourceRepo.create(
         const VaultItemModel(
@@ -56,8 +58,9 @@ void main() {
         preserveMetadata: true,
       );
 
-      final backupJson = await BackupService.generateBackupJson(
+      final backupBytes = await BackupService.generateBackupBytes(
         sourceRepo,
+        sourceCategoryRepo,
         exportKeys.fieldKey,
       );
       await sourceDb.close();
@@ -67,11 +70,13 @@ void main() {
         db: restoreDb,
         fieldKey: Uint8List.fromList(List<int>.filled(32, 7)),
       );
+      final restoreCategoryRepo = CategoryRepository(db: restoreDb);
 
       final result = await BackupService.import(
-        backupJson,
+        backupBytes,
         password,
         restoreRepo,
+        restoreCategoryRepo,
       );
 
       final restoredRows = await restoreDb.getAllVaultItems();
@@ -83,7 +88,19 @@ void main() {
       expect(restoredRows.single.updatedAt, updatedAt);
       expect(restoredRows.single.lastUsedAt, lastUsedAt);
       expect(restoredRows.single.useCount, useCount);
-      expect(restoredRows.single.id, isNot('source-id'));
+      // 新版本保留原 id，支持幂等重复导入
+      expect(restoredRows.single.id, 'source-id');
+
+      // 再次导入同一份备份：已有 id 应被跳过
+      final duplicateResult = await BackupService.import(
+        backupBytes,
+        password,
+        restoreRepo,
+        restoreCategoryRepo,
+      );
+      expect(duplicateResult.imported, 0);
+      expect(duplicateResult.skipped, 1);
+      expect(await restoreDb.getAllVaultItems(), hasLength(1));
 
       await restoreDb.close();
     });

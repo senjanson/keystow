@@ -39,6 +39,26 @@ class VaultAutofillService : AutofillService() {
         cancellationSignal: CancellationSignal,
         callback: FillCallback,
     ) {
+        // 顶层兜底：DbHelper 可能因 SQLCipher 密钥读取失败、数据库文件损坏、
+        // EncryptedSharedPreferences Keystore 不可用等原因抛出异常。
+        // 若异常未被捕获，系统会把 AutofillService 标记为不稳定并暂停调用，
+        // 需要用户重新在系统设置里启用。故此处所有异常都降级为 null 响应。
+        try {
+            handleFillRequest(request, callback)
+        } catch (e: Throwable) {
+            Log.e(TAG, "onFillRequest failed: ${e.message}", e)
+            try {
+                callback.onSuccess(null)
+            } catch (inner: Throwable) {
+                Log.e(TAG, "Failed to report null fill response: ${inner.message}", inner)
+            }
+        }
+    }
+
+    private fun handleFillRequest(
+        request: FillRequest,
+        callback: FillCallback,
+    ) {
         val structure = request.fillContexts.lastOrNull()?.structure ?: run {
             callback.onSuccess(null)
             return
@@ -51,9 +71,14 @@ class VaultAutofillService : AutofillService() {
             return
         }
 
-        // 查询数据库
+        // 查询数据库（DbHelper 可能抛异常，由外层 try-catch 兜底）
         val dbHelper = DbHelper(applicationContext)
-        val credentials = dbHelper.findCredentials(parsed.packageName, parsed.webDomain)
+        val credentials = try {
+            dbHelper.findCredentials(parsed.packageName, parsed.webDomain)
+        } catch (e: Throwable) {
+            Log.w(TAG, "findCredentials failed, falling back to auth prompt: ${e.message}")
+            emptyList()
+        }
 
         if (credentials.isEmpty()) {
             // 未找到凭据或 Vault 锁定：提示用户打开 App 解锁后再试
@@ -76,7 +101,11 @@ class VaultAutofillService : AutofillService() {
 
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
         // Phase 5 后续：检测新密码并提示保存
-        callback.onSuccess()
+        try {
+            callback.onSuccess()
+        } catch (e: Throwable) {
+            Log.e(TAG, "onSaveRequest failed: ${e.message}", e)
+        }
     }
 
     // ── Dataset 构建 ───────────────────────────────────────────────

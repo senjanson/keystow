@@ -20,8 +20,9 @@ ARCHIVE_PATH="$BUILD_DIR/$APP_NAME.xcarchive"
 EXPORT_PATH="$BUILD_DIR/ipa"
 EXPORT_PLIST="$BUILD_DIR/ExportOptions.plist"
 
-# 导出方式: app-store | ad-hoc | development | enterprise
-EXPORT_METHOD="${1:-app-store}"
+# 导出方式: development | ad-hoc | app-store | enterprise
+# 个人账号（Personal Team）只支持 development
+EXPORT_METHOD="${1:-development}"
 
 echo "=============================="
 echo "  iOS 打包脚本"
@@ -78,6 +79,7 @@ xcodebuild archive \
   -configuration Release \
   -archivePath "$ARCHIVE_PATH" \
   -destination "generic/platform=iOS" \
+  -allowProvisioningUpdates \
   CODE_SIGN_STYLE=Automatic \
   DEVELOPMENT_TEAM="$TEAM_ID" \
   | xcpretty 2>/dev/null || true

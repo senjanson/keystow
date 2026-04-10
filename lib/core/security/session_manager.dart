@@ -99,11 +99,20 @@ class SessionManager {
       debugPrint('setupMasterPassword failed: $e\n$st');
       await prefs.remove(_saltKey);
       await prefs.remove(_verifyKey);
-      await _database?.close();
+      try {
+        await _database?.close();
+      } catch (_) {}
       _database = null;
       _fieldKey = null;
       _dbKeyHex = null;
       _status = VaultStatus.uninitialized;
+      // 清理残留的数据库文件：_activateSession 可能已用旧 key 创建了 vault.db，
+      // 若不删除，下次用户重新设置主密码会因密钥不匹配而无法打开
+      try {
+        await deleteEncryptedDatabaseFile();
+      } catch (e, st) {
+        debugPrint('Failed to delete leftover db file: $e\n$st');
+      }
       throw const VaultOperationException('初始化密码库失败，请重试');
     }
   }
@@ -189,8 +198,12 @@ class SessionManager {
   // ── 锁定 ─────────────────────────────────────────────────────
 
   /// 锁定 vault，从内存中擦除 key
+  ///
+  /// 必须先等待在途自动备份完成，否则备份正在使用的 fieldKey 会被清零、
+  /// 数据库会被关闭，导致备份损坏。[AutoBackupService.waitForIdle] 会
+  /// 同时取消尚未触发的防抖 timer 和 pending 调度。
   Future<void> lock() async {
-    AutoBackupService.cancelPendingBackup();
+    await AutoBackupService.waitForIdle();
     _fieldKey?.fillRange(0, _fieldKey!.length, 0);
     _fieldKey = null;
     _dbKeyHex = null;

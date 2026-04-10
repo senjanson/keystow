@@ -11,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../auth/providers/auth_provider.dart';
 import '../../../core/security/biometric_service.dart';
+import '../../categories/providers/category_provider.dart';
 import '../../vault/providers/vault_providers.dart';
 import '../data/auto_backup_service.dart';
 import '../data/backup_service.dart';
@@ -92,14 +93,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   String? _defaultBackupDir;
+  bool _autoBackupDirInsideSandbox = false;
 
   Future<void> _loadAutoBackupDir() async {
     final dir = await AutoBackupService.getBackupDirectory();
     final defaultDir = await AutoBackupService.getDefaultBackupDirectory();
+    final insideSandbox =
+        dir != null ? await AutoBackupService.isInsideSandbox(dir) : false;
     if (mounted) {
       setState(() {
         _autoBackupDir = dir;
         _defaultBackupDir = defaultDir;
+        _autoBackupDirInsideSandbox = insideSandbox;
       });
     }
   }
@@ -110,26 +115,69 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       initialDirectory: _autoBackupDir ?? _defaultBackupDir,
     );
     if (picked == null) return;
+
+    // 检查是否在 APP 沙盒内，若是则警告用户该位置卸载后会丢失
+    final insideSandbox = await AutoBackupService.isInsideSandbox(picked);
+    if (insideSandbox && mounted) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('警告：目录位于 APP 沙盒内'),
+          content: const Text(
+            '你选择的目录位于当前 APP 的沙盒范围内，卸载或重装 APP 时系统会一并删除'
+            '其中的所有备份文件，导致备份永久丢失。\n\n'
+            '建议选择一个 APP 之外的目录，例如：\n'
+            '• macOS：~/Documents、外接硬盘、iCloud Drive\n'
+            '• Android：外部存储（如 /storage/emulated/0）\n'
+            '• iOS：通过"文件"App 选择 iCloud Drive 或"我的 iPhone"下的外部文件夹\n\n'
+            '仍要使用此目录吗？',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('仍然使用'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+    }
+
     await AutoBackupService.setBackupDirectory(picked);
-    if (mounted) setState(() => _autoBackupDir = picked);
+    if (mounted) {
+      setState(() {
+        _autoBackupDir = picked;
+        _autoBackupDirInsideSandbox = insideSandbox;
+      });
+    }
     _showSnack('已设置自动备份目录');
   }
 
   Future<void> _clearAutoBackupDir() async {
     await AutoBackupService.setBackupDirectory(null);
-    if (mounted) setState(() => _autoBackupDir = null);
-    _showSnack('已关闭自动备份');
+    if (mounted) {
+      setState(() {
+        _autoBackupDir = null;
+        _autoBackupDirInsideSandbox = false;
+      });
+    }
+    _showSnack('已恢复默认备份目录');
   }
 
   Future<void> _triggerAutoBackupNow() async {
     final manager = ref.read(sessionManagerProvider);
     final fieldKey = manager.fieldKey;
     final repo = ref.read(vaultRepositoryProvider);
-    if (fieldKey == null || repo == null) {
+    final categoryRepo = ref.read(categoryRepositoryProvider);
+    if (fieldKey == null || repo == null || categoryRepo == null) {
       _showSnack('请先解锁密码库');
       return;
     }
-    final ok = await AutoBackupService.backupNow(repo, fieldKey);
+    final ok = await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
     if (mounted) {
       _showSnack(ok ? '备份完成' : '备份失败，请检查目录权限或云端连接');
     }
@@ -305,14 +353,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final manager = ref.read(sessionManagerProvider);
     final fieldKey = manager.fieldKey;
     final repo = ref.read(vaultRepositoryProvider);
+    final categoryRepo = ref.read(categoryRepositoryProvider);
 
-    if (fieldKey == null || repo == null) {
+    if (fieldKey == null || repo == null || categoryRepo == null) {
       _showSnack('请先解锁密码库');
       return;
     }
 
     try {
-      await BackupService.export(repo, fieldKey);
+      await BackupService.export(repo, categoryRepo, fieldKey);
     } catch (e) {
       if (mounted) _showSnack('导出失败：$e');
     }
@@ -332,20 +381,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _showSnack('无法读取文件');
       return;
     }
-    final fileContent = utf8.decode(bytes);
 
     if (!mounted) return;
     final password = await _askPassword(title: '输入备份时的主密码');
     if (password == null) return;
 
     final repo = ref.read(vaultRepositoryProvider);
-    if (repo == null) {
+    final categoryRepo = ref.read(categoryRepositoryProvider);
+    if (repo == null || categoryRepo == null) {
       _showSnack('请先解锁密码库');
       return;
     }
 
     try {
-      final importResult = await BackupService.import(fileContent, password, repo);
+      final importResult =
+          await BackupService.import(bytes, password, repo, categoryRepo);
       if (mounted) {
         _showSnack(
           '已导入 ${importResult.imported} 条，'
@@ -544,33 +594,51 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           const Divider(),
           const _SectionHeader('自动备份'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              _autoBackupDir == null
+                  ? '未手动配置目录时，备份会写入默认位置。默认位置在 APP 可访问的'
+                      '外部空间内，但仍可能随卸载或重装 APP 被系统清理；'
+                      '建议同时开启云备份，或选择一个 APP 之外的目录长期保存。'
+                  : (_autoBackupDirInsideSandbox
+                      ? '⚠️ 当前备份目录位于 APP 沙盒内，卸载或重装 APP 会导致备份全部丢失，'
+                          '强烈建议尽快切换到沙盒以外的目录或开启云备份。'
+                      : '当前使用自定义目录。'),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: (_autoBackupDir != null &&
+                            _autoBackupDirInsideSandbox)
+                        ? Theme.of(context).colorScheme.error
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
+          ),
           ListTile(
             title: const Text('备份目录'),
             subtitle: Text(
               _autoBackupDir ??
                   (_defaultBackupDir != null
                       ? '默认：$_defaultBackupDir'
-                      : '未设置（数据变更时不会自动备份）'),
-              maxLines: 1,
+                      : '加载中…'),
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
             leading: const Icon(Icons.folder_outlined),
             trailing: const Icon(Icons.chevron_right),
             onTap: _pickAutoBackupDir,
           ),
-          if (_autoBackupDir != null) ...[
+          ListTile(
+            title: const Text('立即备份'),
+            leading: const Icon(Icons.backup),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: _triggerAutoBackupNow,
+          ),
+          if (_autoBackupDir != null)
             ListTile(
-              title: const Text('立即备份'),
-              leading: const Icon(Icons.backup),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: _triggerAutoBackupNow,
-            ),
-            ListTile(
-              title: const Text('关闭自动备份'),
-              leading: const Icon(Icons.close),
+              title: const Text('恢复默认目录'),
+              leading: const Icon(Icons.restart_alt),
               onTap: _clearAutoBackupDir,
             ),
-          ],
           const Divider(),
           const _SectionHeader('云备份'),
           if (CloudBackupService.isICloudAvailable)
