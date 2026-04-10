@@ -7,16 +7,23 @@ final sessionManagerProvider = Provider<SessionManager>((ref) {
   return SessionManager();
 });
 
+/// 会话密钥版本号
+///
+/// 当主密码变更但 vault 状态仍保持 unlocked 时，依赖数据库/fieldKey 的
+/// provider 需要显式重建以拿到新的密钥和数据库句柄。
+final sessionRevisionProvider = StateProvider<int>((ref) => 0);
+
 /// Vault 状态 provider
 final vaultStatusProvider = StateNotifierProvider<VaultStatusNotifier, VaultStatus>((ref) {
   final manager = ref.watch(sessionManagerProvider);
-  return VaultStatusNotifier(manager);
+  return VaultStatusNotifier(ref, manager);
 });
 
 class VaultStatusNotifier extends StateNotifier<VaultStatus> {
+  final Ref _ref;
   final SessionManager _manager;
 
-  VaultStatusNotifier(this._manager) : super(VaultStatus.uninitialized) {
+  VaultStatusNotifier(this._ref, this._manager) : super(VaultStatus.uninitialized) {
     _init();
   }
 
@@ -51,6 +58,13 @@ class VaultStatusNotifier extends StateNotifier<VaultStatus> {
   /// 保存 key 到 Keychain 以供生物识别使用
   Future<void> saveBiometricKey() async {
     await _manager.saveMasterKeyForBiometrics();
+  }
+
+  /// 修改主密码后刷新依赖当前 session key 的 provider。
+  Future<void> changeMasterPassword(String oldPassword, String newPassword) async {
+    await _manager.changeMasterPassword(oldPassword, newPassword);
+    _ref.read(sessionRevisionProvider.notifier).state++;
+    state = _manager.status;
   }
 
   /// 锁定

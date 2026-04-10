@@ -236,7 +236,7 @@ class SessionManager {
     final originalEncryptedData = <String, String>{};
     final reEncryptedData = <String, String>{};
 
-    final allItems = await currentDb.getAllVaultItems();
+    final allItems = await currentDb.getAllVaultItemsIncludingTrash();
     for (final item in allItems) {
       originalEncryptedData[item.id] = item.encryptedData;
       final plainText = await FieldEncryptor.decrypt(item.encryptedData, oldFieldKey);

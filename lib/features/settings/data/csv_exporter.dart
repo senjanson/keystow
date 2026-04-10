@@ -5,16 +5,15 @@ import '../../vault/domain/vault_item_model.dart';
 class CsvExporter {
   /// 生成 CSV 字符串（仅含 login 和 note 类型）
   static Future<String> generate(VaultRepository repo) async {
-    final items = await repo.getAll();
+    final details = await repo.getAllDetails();
     final buf = StringBuffer();
     buf.writeln(
       'folder,favorite,type,name,notes,fields,reprompt,'
       'login_uri,login_username,login_password,login_totp',
     );
 
-    for (final model in items) {
-      final detail = await repo.getDetail(model.id);
-      if (detail == null) continue;
+    for (final detail in details) {
+      final model = detail.item;
 
       final fav = model.isFavorite ? '1' : '0';
 

@@ -337,7 +337,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         setDialogState(() => submitting = true);
                         try {
                           await ref
-                              .read(sessionManagerProvider)
+                              .read(vaultStatusProvider.notifier)
                               .changeMasterPassword(
                                 oldCtrl.text,
                                 newCtrl.text,

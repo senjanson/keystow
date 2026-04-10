@@ -40,7 +40,8 @@ const _backupVersion = 3;
 ///   - categories 保留分类元数据，确保导入时外键完整，避免静默丢失带分类的条目
 ///
 /// 导入时用主密码 + salt 重新派生 fieldKey，解密后在单个事务内批量写入：
-/// 先分类、再条目，按原 id 去重（同 id 跳过），失败回滚全库状态。
+/// 先分类、再条目，按原 id 去重（同 id 跳过）。
+/// 单条数据格式错误会被记录到 errors，其余合法数据继续导入。
 class BackupService {
   /// 生成备份 zip 字节（data.json + icons/）
   ///
@@ -171,8 +172,9 @@ class BackupService {
   ///   - zip（以 PK 魔数开头）→ v2 / v3 格式
   ///   - 其他 → v1 旧 JSON 格式，无图标/分类/废纸篓
   ///
-  /// 整个导入在单个 DB 事务内完成：任一步失败整体回滚。
-  /// 同时按原 id 去重：已存在的条目/分类跳过，支持幂等重复导入。
+  /// 整个导入在单个 DB 事务内完成。
+  /// 若某条分类/条目本身格式非法，会记录到 errors 并跳过该条；
+  /// 其余合法数据仍会提交。已存在的条目/分类按原 id 跳过，支持幂等重复导入。
   static Future<ImportResult> import(
     Uint8List fileBytes,
     String password,
@@ -413,19 +415,25 @@ class BackupService {
 
             // 恢复 custom 图标文件
             if (iconType == VaultIconType.custom && iconValue != null) {
-              final iconEntry = archive?.findFile('icons/$iconValue');
-              if (iconEntry != null) {
-                try {
-                  final iconBytes =
-                      Uint8List.fromList(iconEntry.content as List<int>);
-                  await IconStorage.saveImage(iconBytes, iconValue);
-                } catch (_) {
+              if (!IconStorage.isSafeFilename(iconValue)) {
+                errors.add('条目 $i: 非法图标文件名，已跳过自定义图标');
+                iconType = VaultIconType.auto;
+                iconValue = null;
+              } else {
+                final iconEntry = archive?.findFile('icons/$iconValue');
+                if (iconEntry != null) {
+                  try {
+                    final iconBytes =
+                        Uint8List.fromList(iconEntry.content as List<int>);
+                    await IconStorage.saveImage(iconBytes, iconValue);
+                  } catch (_) {
+                    iconType = VaultIconType.auto;
+                    iconValue = null;
+                  }
+                } else {
                   iconType = VaultIconType.auto;
                   iconValue = null;
                 }
-              } else {
-                iconType = VaultIconType.auto;
-                iconValue = null;
               }
             }
 

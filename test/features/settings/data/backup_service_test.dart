@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:password_vault/core/crypto/field_encryptor.dart';
 import 'package:password_vault/core/crypto/key_derivation.dart';
 import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/features/categories/data/category_repository.dart';
@@ -101,6 +103,78 @@ void main() {
       expect(duplicateResult.imported, 0);
       expect(duplicateResult.skipped, 1);
       expect(await restoreDb.getAllVaultItems(), hasLength(1));
+
+      await restoreDb.close();
+    });
+
+    test('遇到非法自定义图标文件名时降级为自动图标', () async {
+      const password = 'correct horse battery staple';
+      const salt = 'MDEyMzQ1Njc4OWFiY2RlZg==';
+
+      final exportKeys = await KeyDerivationService.deriveKeys(
+        password: password,
+        saltBase64: salt,
+      );
+      final encryptedPayload = await FieldEncryptor.encrypt(
+        jsonEncode({
+          'items': [
+            {
+              'id': 'item-with-bad-icon',
+              'categoryId': null,
+              'type': VaultItemType.login.dbValue,
+              'title': 'Bad Icon',
+              'subtitle': 'octocat',
+              'isFavorite': false,
+              'createdAt': 1,
+              'updatedAt': 1,
+              'lastUsedAt': null,
+              'useCount': 0,
+              'deletedAt': null,
+              'iconType': VaultIconType.custom.dbValue,
+              'iconValue': '../escape.png',
+              'plainJson': jsonEncode({
+                'urls': ['https://example.com'],
+                'username': 'octocat',
+                'password': 'secret',
+              }),
+            },
+          ],
+          'categories': const [],
+        }),
+        exportKeys.fieldKey,
+      );
+
+      final dataJson = jsonEncode({
+        'version': 3,
+        'createdAt': DateTime.now().millisecondsSinceEpoch,
+        'pbkdf2SaltBase64': salt,
+        'encryptedPayload': encryptedPayload,
+      });
+      final archive = Archive()
+        ..addFile(
+          ArchiveFile('data.json', dataJson.length, utf8.encode(dataJson)),
+        );
+      final backupBytes = Uint8List.fromList(ZipEncoder().encode(archive));
+
+      final restoreDb = AppDatabase(NativeDatabase.memory());
+      final restoreRepo = VaultRepository(
+        db: restoreDb,
+        fieldKey: Uint8List.fromList(List<int>.filled(32, 9)),
+      );
+      final restoreCategoryRepo = CategoryRepository(db: restoreDb);
+
+      final result = await BackupService.import(
+        backupBytes,
+        password,
+        restoreRepo,
+        restoreCategoryRepo,
+      );
+      final restored = await restoreDb.getAllVaultItems();
+
+      expect(result.imported, 1);
+      expect(result.errors, isNotEmpty);
+      expect(restored.single.iconType, VaultIconType.auto.dbValue);
+      expect(restored.single.iconValue, isNull);
 
       await restoreDb.close();
     });

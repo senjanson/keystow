@@ -59,7 +59,7 @@ class VaultRepository {
   // ── 读取（单次） ──────────────────────────────────────────────
 
   Future<List<VaultItemModel>> getAll() async {
-    final rows = await _db.select(_db.vaultItems).get();
+    final rows = await _db.getAllVaultItems();
     return rows.map(_toModel).toList();
   }
 

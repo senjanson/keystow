@@ -13,6 +13,7 @@ import '../domain/category_model.dart';
 /// 不会重建，会持有已关闭的旧 AppDatabase 引用。
 final categoryRepositoryProvider = Provider<CategoryRepository?>((ref) {
   ref.watch(vaultStatusProvider);
+  ref.watch(sessionRevisionProvider);
   final manager = ref.watch(sessionManagerProvider);
   final db = manager.database;
   final fieldKey = manager.fieldKey;

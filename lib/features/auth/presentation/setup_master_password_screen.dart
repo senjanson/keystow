@@ -48,7 +48,18 @@ class _SetupMasterPasswordScreenState
       await notifier.setup(_passwordCtrl.text);
 
       if (_enableBiometrics) {
-        await notifier.saveBiometricKey();
+        final authenticated = await BiometricService.authenticate(
+          reason: '验证身份以启用生物识别解锁',
+        );
+        if (!authenticated) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('未完成生物识别验证，本次未启用生物识别解锁')),
+            );
+          }
+        } else {
+          await notifier.saveBiometricKey();
+        }
       }
     } catch (e) {
       if (mounted) {

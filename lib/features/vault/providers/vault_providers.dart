@@ -26,6 +26,7 @@ final vaultSortOrderProvider = StateProvider<VaultSortOrder>(
 /// "isolate channel closed"。
 final vaultRepositoryProvider = Provider<VaultRepository?>((ref) {
   ref.watch(vaultStatusProvider);
+  ref.watch(sessionRevisionProvider);
   final manager = ref.watch(sessionManagerProvider);
   final db = manager.database;
   final fieldKey = manager.fieldKey;
