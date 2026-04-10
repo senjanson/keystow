@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show VoidCallback;
 import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart';
@@ -8,6 +9,7 @@ const _uuid = Uuid();
 
 class CategoryRepository {
   final AppDatabase _db;
+  VoidCallback? onChanged;
 
   CategoryRepository({required AppDatabase db}) : _db = db;
 
@@ -17,13 +19,13 @@ class CategoryRepository {
   // ── 转换 ─────────────────────────────────────────────────────────
 
   CategoryModel _toModel(Category row) => CategoryModel(
-    id: row.id,
-    name: row.name,
-    icon: row.icon,
-    colorValue: row.colorValue,
-    parentId: row.parentId,
-    sortOrder: row.sortOrder,
-  );
+        id: row.id,
+        name: row.name,
+        icon: row.icon,
+        colorValue: row.colorValue,
+        parentId: row.parentId,
+        sortOrder: row.sortOrder,
+      );
 
   // ── 流 ───────────────────────────────────────────────────────────
 
@@ -56,11 +58,15 @@ class CategoryRepository {
       ),
     );
 
+    onChanged?.call();
     return model.copyWith(id: id);
   }
 
   Future<void> update(CategoryModel model) async {
     final now = DateTime.now().millisecondsSinceEpoch;
+    final existing = await (_db.select(_db.categories)
+          ..where((t) => t.id.equals(model.id)))
+        .getSingle();
     await _db.updateCategory(
       CategoriesCompanion(
         id: Value(model.id),
@@ -69,13 +75,17 @@ class CategoryRepository {
         colorValue: Value(model.colorValue),
         parentId: Value(model.parentId),
         sortOrder: Value(model.sortOrder),
-        createdAt: const Value.absent(),
+        createdAt: Value(existing.createdAt),
         updatedAt: Value(now),
       ),
     );
+    onChanged?.call();
   }
 
-  Future<void> delete(String id) => _db.deleteCategory(id);
+  Future<void> delete(String id) async {
+    await _db.deleteCategory(id);
+    onChanged?.call();
+  }
 
   Future<void> reorder(List<CategoryModel> ordered) async {
     await _db.transaction(() async {
@@ -85,5 +95,6 @@ class CategoryRepository {
             .write(CategoriesCompanion(sortOrder: Value(i)));
       }
     });
+    onChanged?.call();
   }
 }

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -15,6 +16,7 @@ import 'cloud_backup_service.dart';
 const _backupDirKey = 'auto_backup_directory';
 const _maxBackups = 5;
 const _debounceDuration = Duration(seconds: 5);
+const _androidPublicBackupSubdir = 'PasswordVault Backups';
 
 /// 自动备份服务
 ///
@@ -30,9 +32,13 @@ const _debounceDuration = Duration(seconds: 5);
 ///   - `SessionManager.lock()` 调用 [waitForIdle] 以等待在途备份完成，
 ///     防止 fieldKey 被清零 / db 被关闭导致备份使用已失效资源。
 class AutoBackupService {
+  static const MethodChannel _backupChannel = MethodChannel(
+    'com.sen.password_vault/backup_storage',
+  );
   static Timer? _debounceTimer;
   static Future<bool>? _currentBackup;
   static _PendingBackup? _pending;
+  static _PendingBackup? _scheduled;
   // 自增序号，保证同一毫秒内多次写入文件名也不冲突
   static int _fileNameSeq = 0;
 
@@ -42,9 +48,8 @@ class AutoBackupService {
   ///
   /// 策略：尽量选择对用户可见、便于手动拷走的位置，同时无需额外权限请求。
   ///
-  /// - **Android**：`getExternalStorageDirectory()` → `/storage/emulated/0/Android/data/<pkg>/files/PasswordVault Backups`
-  ///   通过文件管理器可见，无需权限；该路径仍随 APP 卸载被系统清理，
-  ///   用户如需卸载前保留备份，应手动拷贝走或选择公共存储。
+  /// - **Android**：系统公共下载目录 `Downloads/PasswordVault Backups`
+  ///   通过原生 MediaStore 写入公共存储，已生成的备份文件不会随 APP 卸载被清理。
   /// - **iOS**：`getApplicationDocumentsDirectory()/PasswordVault Backups`
   ///   由于 Info.plist 设置了 `UIFileSharingEnabled` + `LSSupportsOpeningDocumentsInPlace`，
   ///   该目录在"文件"App 下的"我的 iPhone / Password Vault"可见，可手动导出。
@@ -54,18 +59,27 @@ class AutoBackupService {
   /// - **Windows / Linux**：`~/Documents/PasswordVault Backups`，不受 APP 生命周期影响。
   static Future<String> getDefaultBackupDirectory() async {
     if (Platform.isAndroid) {
-      // Android 首选外部储存（文件管理器可见，用户易于访问）
+      try {
+        final dir = await _backupChannel.invokeMethod<String>(
+          'getAndroidPublicBackupDir',
+        );
+        if (dir != null && dir.isNotEmpty) {
+          return dir;
+        }
+      } catch (_) {
+        // fallback 到 app-specific external，至少保持可写
+      }
       try {
         final externalDir = await getExternalStorageDirectory();
         if (externalDir != null) {
-          return p.join(externalDir.path, 'PasswordVault Backups');
+          return p.join(externalDir.path, _androidPublicBackupSubdir);
         }
       } catch (_) {
         // fallback 到 documents
       }
     }
     final docsDir = await getApplicationDocumentsDirectory();
-    return p.join(docsDir.path, 'PasswordVault Backups');
+    return p.join(docsDir.path, _androidPublicBackupSubdir);
   }
 
   /// 判断指定目录是否位于 APP 沙盒内（卸载会被系统删除）
@@ -77,6 +91,8 @@ class AutoBackupService {
       final docsDir = await getApplicationDocumentsDirectory();
       final cacheDir = await getApplicationCacheDirectory();
       final tmpDir = await getTemporaryDirectory();
+      final externalDir = await getExternalStorageDirectory();
+      final externalDirs = await getExternalStorageDirectories();
       final normalized = p.normalize(path);
       bool under(Directory dir) =>
           p.isWithin(p.normalize(dir.path), normalized) ||
@@ -84,7 +100,9 @@ class AutoBackupService {
       return under(supportDir) ||
           under(docsDir) ||
           under(cacheDir) ||
-          under(tmpDir);
+          under(tmpDir) ||
+          (externalDir != null && under(externalDir)) ||
+          (externalDirs?.any(under) ?? false);
     } catch (_) {
       return false;
     }
@@ -94,6 +112,24 @@ class AutoBackupService {
   static Future<String?> getBackupDirectory() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString(_backupDirKey);
+  }
+
+  /// iOS 上是否已完成自动备份的安全配置
+  ///
+  /// 满足以下任一条件即视为已配置：
+  /// - 开启 iCloud 备份
+  /// - 选择了一个 APP 沙盒外的目录
+  ///
+  /// Android/macOS/Windows/Linux 默认返回 true。
+  static Future<bool> isAutoBackupConfigured() async {
+    if (!Platform.isIOS) return true;
+    if (CloudBackupService.isICloudAvailable &&
+        await CloudBackupService.isICloudEnabled()) {
+      return true;
+    }
+    final dir = await getBackupDirectory();
+    if (dir == null || dir.isEmpty) return false;
+    return !(await isInsideSandbox(dir));
   }
 
   /// 设置备份目录路径（传 null 清除配置）
@@ -112,6 +148,11 @@ class AutoBackupService {
   ///
   /// 若当前已有备份在途，此次调度被缓存到 [_pending]，等在途备份完成后
   /// 自动重新走防抖调度，保证最后一次数据变更必定会被备份。
+  ///
+  /// 必须同步设置 [_scheduled] / [_debounceTimer] / [_pending]，否则
+  /// [SessionManager.lock] 随后调用的 [waitForIdle] 会看不到这次调度，
+  /// 等 lock 清零 fieldKey 之后调度才落地，触发已释放资源的使用。
+  /// `isAutoBackupConfigured()` 的异步检查挪到 timer 回调内部。
   static void scheduleBackup(
     VaultRepository repo,
     CategoryRepository categoryRepo,
@@ -121,9 +162,30 @@ class AutoBackupService {
       _pending = _PendingBackup(repo, categoryRepo, fieldKey);
       return;
     }
+    _scheduled = _PendingBackup(repo, categoryRepo, fieldKey);
     _debounceTimer?.cancel();
     _debounceTimer = Timer(_debounceDuration, () {
-      _startBackup(repo, categoryRepo, fieldKey);
+      final scheduled = _scheduled;
+      _scheduled = null;
+      _debounceTimer = null;
+      if (scheduled == null) return;
+      Future<void>(() async {
+        if (!await isAutoBackupConfigured()) {
+          debugPrint('[AutoBackup] 当前平台未完成安全配置，跳过自动备份');
+          return;
+        }
+        // 二次检查：等 isAutoBackupConfigured 异步返回时，可能已经有
+        // 新的备份在途（例如 backupNow 手动触发），避免并发启动。
+        if (_currentBackup != null) {
+          _pending = scheduled;
+          return;
+        }
+        _startBackup(
+          scheduled.repo,
+          scheduled.categoryRepo,
+          scheduled.fieldKey,
+        );
+      });
     });
   }
 
@@ -134,22 +196,60 @@ class AutoBackupService {
   static void cancelPendingBackup() {
     _debounceTimer?.cancel();
     _debounceTimer = null;
+    _scheduled = null;
     _pending = null;
   }
 
   /// 等待在途备份完成并清空所有待处理调度
   ///
-  /// 供 [SessionManager.lock] 调用：锁定流程会清零 fieldKey 并关闭数据库，
-  /// 若此时有备份在途会访问已失效的资源，必须先等它跑完。
+  /// 供 [SessionManager.lock] 调用：若防抖计时器里还积压着最后一次修改，
+  /// 这里会先强制执行，再等待所有在途/排队中的备份完成，避免锁库前丢最后一次数据。
   static Future<void> waitForIdle() async {
-    cancelPendingBackup();
-    final inFlight = _currentBackup;
-    if (inFlight != null) {
-      try {
-        await inFlight;
-      } catch (_) {
-        // 在途备份的异常已在 _performBackup 内部 debugPrint，忽略
+    // 调度路径可能未完成安全配置检查；lock 前这里兜底一次。
+    // 未配置时直接清空所有待处理调度，避免用 lock 后的零化 fieldKey
+    // 写入错误目录。
+    final configured = await isAutoBackupConfigured();
+    if (!configured) {
+      cancelPendingBackup();
+    }
+
+    while (true) {
+      final scheduled = _scheduled;
+      if (_currentBackup == null && scheduled != null) {
+        _debounceTimer?.cancel();
+        _debounceTimer = null;
+        _scheduled = null;
+        try {
+          await _startBackup(
+            scheduled.repo,
+            scheduled.categoryRepo,
+            scheduled.fieldKey,
+          );
+        } catch (_) {}
+        continue;
       }
+
+      final inFlight = _currentBackup;
+      if (inFlight != null) {
+        try {
+          await inFlight;
+        } catch (_) {
+          // 在途备份的异常已在 _performBackup 内部 debugPrint，忽略
+        }
+        continue;
+      }
+
+      if (_pending != null) {
+        final pending = _pending!;
+        _pending = null;
+        try {
+          await _startBackup(
+              pending.repo, pending.categoryRepo, pending.fieldKey);
+        } catch (_) {}
+        continue;
+      }
+
+      break;
     }
   }
 
@@ -161,6 +261,10 @@ class AutoBackupService {
     CategoryRepository categoryRepo,
     Uint8List fieldKey,
   ) async {
+    if (!await isAutoBackupConfigured()) {
+      debugPrint('[AutoBackup] 当前平台未完成安全配置，拒绝立即备份');
+      return false;
+    }
     cancelPendingBackup();
     final inFlight = _currentBackup;
     if (inFlight != null) {
@@ -201,10 +305,6 @@ class AutoBackupService {
     try {
       final savedDir = await getBackupDirectory();
       final hasCloud = await _hasCloudEnabled();
-      // 用户未手动配置目录时，fallback 到默认目录（详见 getDefaultBackupDirectory）。
-      // 默认目录为 APP 可访问的外部位置（Android external / iOS Files app 可见），
-      // 但仍可能随 APP 卸载被系统清理。设置页已向用户清晰告知此限制，
-      // 云备份（iCloud / Google Drive）是抵御卸载场景的正解。
       final dir = savedDir ?? await getDefaultBackupDirectory();
 
       // 生成加密备份 zip（复用 BackupService 逻辑）
@@ -230,27 +330,30 @@ class AutoBackupService {
           '-${pad4(_fileNameSeq)}';
       final fileName = 'pv_auto_$ts.pvbak';
 
-      // 本地备份：先写 .tmp，flush 落盘后再原子 rename，最后验证落盘内容。
-      // 整个过程任一环节失败都不会影响已有备份文件。
-      // 未显式配置目录时走默认目录（自动创建）；用户选的外部目录若被系统侧
-      // 移除则直接放弃，避免在挂载点原位置创建同名空目录。
+      // 本地备份：
+      // - Android 默认目录：走原生 MediaStore，写入公共 Downloads，卸载后文件仍保留。
+      // - 其他平台或用户自定义目录：继续走 .tmp -> flush -> rename 的原子写入。
       bool localOk = false;
       try {
-        final directory = Directory(dir);
-        final existed = await directory.exists();
-        if (!existed) {
-          if (savedDir != null) {
-            // 用户显式选的目录已消失（外部盘弹出 / 路径被删），放弃
-            debugPrint('[AutoBackup] 已配置目录不存在，跳过本地备份: $dir');
-          } else {
-            // 默认目录：允许自动创建
-            await directory.create(recursive: true);
+        if (savedDir == null && Platform.isAndroid) {
+          localOk = await _writeAndroidPublicBackup(fileName, zipBytes);
+        } else {
+          final directory = Directory(dir);
+          final existed = await directory.exists();
+          if (!existed) {
+            if (savedDir != null) {
+              // 用户显式选的目录已消失（外部盘弹出 / 路径被删），放弃
+              debugPrint('[AutoBackup] 已配置目录不存在，跳过本地备份: $dir');
+            } else {
+              // 默认目录：允许自动创建
+              await directory.create(recursive: true);
+            }
           }
-        }
-        if (await directory.exists()) {
-          localOk = await _writeAtomicAndVerify(dir, fileName, zipBytes);
-          if (localOk) {
-            await _rotateBackups(directory);
+          if (await directory.exists()) {
+            localOk = await _writeAtomicAndVerify(dir, fileName, zipBytes);
+            if (localOk) {
+              await _rotateBackups(directory);
+            }
           }
         }
       } catch (e, st) {
@@ -393,6 +496,28 @@ class AutoBackupService {
     }
   }
 
+  /// Android 默认目录：写入系统公共 Downloads/PasswordVault Backups
+  ///
+  /// 通过原生 MediaStore / 旧版公开目录实现，避免继续落在 `/Android/data/...`
+  /// 这类会随卸载被删除的位置。
+  static Future<bool> _writeAndroidPublicBackup(
+    String fileName,
+    Uint8List zipBytes,
+  ) async {
+    try {
+      final ok = await _backupChannel
+          .invokeMethod<bool>('writeAndroidPublicAutoBackup', {
+        'fileName': fileName,
+        'bytes': zipBytes,
+        'maxBackups': _maxBackups,
+      });
+      return ok ?? false;
+    } catch (e, st) {
+      debugPrint('[AutoBackup] Android 公共目录写入失败: $e\n$st');
+      return false;
+    }
+  }
+
   static Future<bool> _hasCloudEnabled() async {
     if (CloudBackupService.isICloudAvailable &&
         await CloudBackupService.isICloudEnabled()) {
@@ -404,13 +529,10 @@ class AutoBackupService {
   /// 保留最近 [_maxBackups] 份自动备份，删除更早的
   static Future<void> _rotateBackups(Directory dir) async {
     final entities = await dir.list().toList();
-    final backups = entities
-        .whereType<File>()
-        .where((f) {
-          final name = f.uri.pathSegments.last;
-          return name.startsWith('pv_auto_') && name.endsWith('.pvbak');
-        })
-        .toList();
+    final backups = entities.whereType<File>().where((f) {
+      final name = f.uri.pathSegments.last;
+      return name.startsWith('pv_auto_') && name.endsWith('.pvbak');
+    }).toList();
 
     if (backups.length <= _maxBackups) return;
 

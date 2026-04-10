@@ -32,6 +32,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   String? _autoBackupDir;
   bool _iCloudEnabled = false;
   bool _gDriveEnabled = false;
+  bool _autoBackupConfigured = !Platform.isIOS;
   String _appVersion = '…';
 
   static const _timeoutOptions = [
@@ -63,14 +64,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ? await CloudBackupService.isICloudEnabled()
         : false;
     final gDrive = await CloudBackupService.isGDriveEnabled();
-    if (mounted) setState(() { _iCloudEnabled = iCloud; _gDriveEnabled = gDrive; });
+    final configured = await AutoBackupService.isAutoBackupConfigured();
+    if (mounted) {
+      setState(() {
+        _iCloudEnabled = iCloud;
+        _gDriveEnabled = gDrive;
+        _autoBackupConfigured = configured;
+      });
+    }
   }
 
   Future<void> _toggleICloud(bool value) async {
+    if (value) {
+      final ok = await CloudBackupService.verifyICloudAvailable();
+      if (!ok) {
+        if (mounted) {
+          _showSnack('iCloud 当前不可用，请先确认系统已登录 iCloud Drive');
+        }
+        return;
+      }
+    }
     await CloudBackupService.setICloudEnabled(value);
+    final configured = await AutoBackupService.isAutoBackupConfigured();
     if (mounted) {
-      setState(() => _iCloudEnabled = value);
-      _showSnack(value ? 'iCloud Drive 备份已开启' : 'iCloud Drive 备份已关闭');
+      setState(() {
+        _iCloudEnabled = value;
+        _autoBackupConfigured = configured;
+      });
+      _showSnack(
+        value
+            ? 'iCloud Drive 备份已开启'
+            : (Platform.isIOS && !configured
+                ? 'iCloud Drive 备份已关闭，iOS 自动备份现已暂停'
+                : 'iCloud Drive 备份已关闭'),
+      );
     }
   }
 
@@ -100,11 +127,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final defaultDir = await AutoBackupService.getDefaultBackupDirectory();
     final insideSandbox =
         dir != null ? await AutoBackupService.isInsideSandbox(dir) : false;
+    final configured = await AutoBackupService.isAutoBackupConfigured();
     if (mounted) {
       setState(() {
         _autoBackupDir = dir;
         _defaultBackupDir = defaultDir;
         _autoBackupDirInsideSandbox = insideSandbox;
+        _autoBackupConfigured = configured;
       });
     }
   }
@@ -128,7 +157,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             '其中的所有备份文件，导致备份永久丢失。\n\n'
             '建议选择一个 APP 之外的目录，例如：\n'
             '• macOS：~/Documents、外接硬盘、iCloud Drive\n'
-            '• Android：外部存储（如 /storage/emulated/0）\n'
+            '• Android：Downloads、Documents、SD 卡中的公开目录\n'
             '• iOS：通过"文件"App 选择 iCloud Drive 或"我的 iPhone"下的外部文件夹\n\n'
             '仍要使用此目录吗？',
           ),
@@ -148,24 +177,71 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
 
     await AutoBackupService.setBackupDirectory(picked);
+    final configured = await AutoBackupService.isAutoBackupConfigured();
     if (mounted) {
       setState(() {
         _autoBackupDir = picked;
         _autoBackupDirInsideSandbox = insideSandbox;
+        _autoBackupConfigured = configured;
       });
     }
-    _showSnack('已设置自动备份目录');
+    _showSnack(
+      Platform.isIOS && configured ? '已设置自动备份目录，iOS 自动备份已启用' : '已设置自动备份目录',
+    );
   }
 
   Future<void> _clearAutoBackupDir() async {
     await AutoBackupService.setBackupDirectory(null);
+    final configured = await AutoBackupService.isAutoBackupConfigured();
     if (mounted) {
       setState(() {
         _autoBackupDir = null;
         _autoBackupDirInsideSandbox = false;
+        _autoBackupConfigured = configured;
       });
     }
-    _showSnack('已恢复默认备份目录');
+    _showSnack(
+      Platform.isIOS && !configured
+          ? '已恢复默认目录，iOS 自动备份现需重新完成安全配置'
+          : '已恢复默认备份目录',
+    );
+  }
+
+  Future<void> _showIosAutoBackupSetupDialog() async {
+    if (!Platform.isIOS) return;
+    final action = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('开启 iOS 自动备份'),
+        content: const Text(
+          '为了避免卸载或重装 APP 后默认文稿目录被系统清理，'
+          'iOS 自动备份在首次启用前必须先完成安全配置。\n\n'
+          '请选择以下任一方式：\n'
+          '1. 选择一个 APP 沙盒外目录（推荐 iCloud Drive）\n'
+          '2. 开启 iCloud Drive 云备份',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('稍后再说'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'icloud'),
+            child: const Text('开启 iCloud'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'dir'),
+            child: const Text('选择目录'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || action == null) return;
+    if (action == 'icloud') {
+      await _toggleICloud(true);
+      return;
+    }
+    await _pickAutoBackupDir();
   }
 
   Future<void> _triggerAutoBackupNow() async {
@@ -175,6 +251,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final categoryRepo = ref.read(categoryRepositoryProvider);
     if (fieldKey == null || repo == null || categoryRepo == null) {
       _showSnack('请先解锁密码库');
+      return;
+    }
+    if (Platform.isIOS && !_autoBackupConfigured) {
+      await _showIosAutoBackupSetupDialog();
       return;
     }
     final ok = await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
@@ -239,8 +319,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     controller: confirmCtrl,
                     obscureText: true,
                     decoration: const InputDecoration(labelText: '确认新密码'),
-                    validator: (v) =>
-                        v != newCtrl.text ? '两次输入不一致' : null,
+                    validator: (v) => v != newCtrl.text ? '两次输入不一致' : null,
                   ),
                 ],
               ),
@@ -597,29 +676,47 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Text(
-              _autoBackupDir == null
-                  ? '未手动配置目录时，备份会写入默认位置。默认位置在 APP 可访问的'
-                      '外部空间内，但仍可能随卸载或重装 APP 被系统清理；'
-                      '建议同时开启云备份，或选择一个 APP 之外的目录长期保存。'
-                  : (_autoBackupDirInsideSandbox
-                      ? '⚠️ 当前备份目录位于 APP 沙盒内，卸载或重装 APP 会导致备份全部丢失，'
-                          '强烈建议尽快切换到沙盒以外的目录或开启云备份。'
-                      : '当前使用自定义目录。'),
+              Platform.isIOS && !_autoBackupConfigured
+                  ? 'iOS 自动备份尚未启用。首次启用时，必须先选择一个 APP 沙盒外目录，'
+                      '或开启 iCloud Drive 备份；否则自动备份不会执行。'
+                  : _autoBackupDir == null
+                      ? (Platform.isAndroid
+                          ? '未手动配置目录时，自动备份会默认写入系统 Downloads 下的'
+                              '"PasswordVault Backups" 目录；已生成的备份文件不会随卸载 APP 一起删除。'
+                              '建议同时开启云备份，进一步防止设备损坏或丢失。'
+                          : '未手动配置目录时，备份会写入默认位置。该位置在当前平台可访问，'
+                              '但在 iOS 上仍属于 APP 文稿目录，卸载或重装 APP 时会被系统清理；'
+                              '建议同时开启云备份，或选择一个 APP 之外的目录长期保存。')
+                      : (_autoBackupDirInsideSandbox
+                          ? '⚠️ 当前备份目录位于 APP 沙盒内，卸载或重装 APP 会导致备份全部丢失，'
+                              '强烈建议尽快切换到沙盒以外的目录或开启云备份。'
+                          : '当前使用自定义目录。'),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: (_autoBackupDir != null &&
-                            _autoBackupDirInsideSandbox)
+                    color: ((Platform.isIOS && !_autoBackupConfigured) ||
+                            (_autoBackupDir != null &&
+                                _autoBackupDirInsideSandbox))
                         ? Theme.of(context).colorScheme.error
                         : Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
             ),
           ),
+          if (Platform.isIOS && !_autoBackupConfigured)
+            ListTile(
+              title: const Text('完成自动备份安全配置'),
+              subtitle: const Text('选择外部目录或开启 iCloud Drive 后才会启用'),
+              leading: const Icon(Icons.shield_outlined),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _showIosAutoBackupSetupDialog,
+            ),
           ListTile(
             title: const Text('备份目录'),
             subtitle: Text(
               _autoBackupDir ??
-                  (_defaultBackupDir != null
-                      ? '默认：$_defaultBackupDir'
-                      : '加载中…'),
+                  (Platform.isIOS && !_autoBackupConfigured
+                      ? '未配置（需先选择沙盒外目录或开启 iCloud）'
+                      : _defaultBackupDir != null
+                          ? '默认：$_defaultBackupDir'
+                          : '加载中…'),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),

@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/providers/auth_provider.dart';
+import '../../settings/data/auto_backup_service.dart';
+import '../../vault/data/vault_repository.dart';
 import '../data/category_repository.dart';
 import '../domain/category_model.dart';
 
@@ -13,8 +15,15 @@ final categoryRepositoryProvider = Provider<CategoryRepository?>((ref) {
   ref.watch(vaultStatusProvider);
   final manager = ref.watch(sessionManagerProvider);
   final db = manager.database;
+  final fieldKey = manager.fieldKey;
   if (db == null) return null;
-  return CategoryRepository(db: db);
+  final repo = CategoryRepository(db: db);
+  repo.onChanged = () {
+    if (fieldKey == null) return;
+    final vaultRepo = VaultRepository(db: db, fieldKey: fieldKey);
+    AutoBackupService.scheduleBackup(vaultRepo, repo, fieldKey);
+  };
+  return repo;
 });
 
 /// 全量分类列表流
