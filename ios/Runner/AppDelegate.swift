@@ -1,13 +1,276 @@
 import Flutter
 import UIKit
+import UniformTypeIdentifiers
 
 @main
-@objc class AppDelegate: FlutterAppDelegate {
+@objc class AppDelegate: FlutterAppDelegate, UIDocumentPickerDelegate {
+  private let bookmarkKey = "pv_backup_dir_bookmark"
+  private let displayNameKey = "pv_backup_dir_display_name"
+  private var pickResult: FlutterResult?
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
     GeneratedPluginRegistrant.register(with: self)
+
+    let controller = window?.rootViewController as! FlutterViewController
+    let channel = FlutterMethodChannel(
+      name: "com.sen.password_vault/backup_storage",
+      binaryMessenger: controller.binaryMessenger
+    )
+    channel.setMethodCallHandler { [weak self] call, result in
+      self?.handle(call: call, result: result)
+    }
+
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  // MARK: - Method dispatch
+
+  private func handle(call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "iosPickBackupDirectory":
+      pickDirectory(result: result)
+    case "iosHasBackupDirectory":
+      result(UserDefaults.standard.data(forKey: bookmarkKey) != nil)
+    case "iosGetBackupDirectoryDisplayName":
+      result(UserDefaults.standard.string(forKey: displayNameKey))
+    case "iosClearBackupDirectory":
+      UserDefaults.standard.removeObject(forKey: bookmarkKey)
+      UserDefaults.standard.removeObject(forKey: displayNameKey)
+      result(true)
+    case "iosWriteBackupFile":
+      guard let args = call.arguments as? [String: Any],
+            let fileName = args["fileName"] as? String,
+            let typed = args["bytes"] as? FlutterStandardTypedData,
+            let maxBackups = args["maxBackups"] as? Int else {
+        result(false)
+        return
+      }
+      writeBackupFile(fileName: fileName, bytes: typed.data, maxBackups: maxBackups, result: result)
+    case "iosListBackupFiles":
+      listBackupFiles(result: result)
+    case "iosCleanupTempFiles":
+      cleanupTempFiles(result: result)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  // MARK: - Directory picker
+
+  private func pickDirectory(result: @escaping FlutterResult) {
+    // 拒绝并发 pick：pickResult 是实例变量，若被覆盖会导致上一次的 Flutter
+    // callback 永远不触发，Dart 侧 await 永久挂起。
+    if pickResult != nil {
+      result(FlutterError(
+        code: "PICKER_BUSY",
+        message: "another directory picker is already active",
+        details: nil
+      ))
+      return
+    }
+    guard let rootVC = window?.rootViewController else {
+      result(nil)
+      return
+    }
+    let picker = UIDocumentPickerViewController(
+      forOpeningContentTypes: [UTType.folder],
+      asCopy: false
+    )
+    picker.delegate = self
+    picker.allowsMultipleSelection = false
+    pickResult = result
+
+    var top = rootVC
+    while let presented = top.presentedViewController { top = presented }
+    top.present(picker, animated: true)
+  }
+
+  func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+    let cb = pickResult
+    pickResult = nil
+    guard let url = urls.first, let callback = cb else {
+      cb?(nil)
+      return
+    }
+    let started = url.startAccessingSecurityScopedResource()
+    defer { if started { url.stopAccessingSecurityScopedResource() } }
+    do {
+      let bookmark = try url.bookmarkData(
+        options: [],
+        includingResourceValuesForKeys: nil,
+        relativeTo: nil
+      )
+      UserDefaults.standard.set(bookmark, forKey: bookmarkKey)
+      let display = url.lastPathComponent.isEmpty ? url.path : url.lastPathComponent
+      UserDefaults.standard.set(display, forKey: displayNameKey)
+      callback(["displayName": display, "path": url.path])
+    } catch {
+      NSLog("[BackupStorage] bookmark 创建失败: \(error.localizedDescription)")
+      callback(FlutterError(
+        code: "BOOKMARK_FAILED",
+        message: error.localizedDescription,
+        details: nil
+      ))
+    }
+  }
+
+  func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+    let cb = pickResult
+    pickResult = nil
+    cb?(nil)
+  }
+
+  // MARK: - Bookmark resolution
+
+  /// 解析 bookmark 为 URL；若 bookmark 已损坏 / 指向的目录被用户在"文件"App 里
+  /// 删除或移动无法恢复，**自动清除持久化 bookmark 与显示名**，避免 APP 长期
+  /// 处于"已配置但每次写入都失败"的假状态。下次启动 Dart 侧 isAutoBackupConfigured
+  /// 会返回 false，重新引导用户选择目录。
+  private func resolveBookmarkURL() -> URL? {
+    guard let data = UserDefaults.standard.data(forKey: bookmarkKey) else { return nil }
+    var isStale = false
+    do {
+      let url = try URL(
+        resolvingBookmarkData: data,
+        options: [],
+        relativeTo: nil,
+        bookmarkDataIsStale: &isStale
+      )
+      if isStale {
+        let started = url.startAccessingSecurityScopedResource()
+        defer { if started { url.stopAccessingSecurityScopedResource() } }
+        do {
+          let refreshed = try url.bookmarkData(
+            options: [],
+            includingResourceValuesForKeys: nil,
+            relativeTo: nil
+          )
+          UserDefaults.standard.set(refreshed, forKey: bookmarkKey)
+        } catch {
+          NSLog("[BackupStorage] stale bookmark 无法刷新，自动清除: \(error.localizedDescription)")
+          UserDefaults.standard.removeObject(forKey: bookmarkKey)
+          UserDefaults.standard.removeObject(forKey: displayNameKey)
+          return nil
+        }
+      }
+      return url
+    } catch {
+      NSLog("[BackupStorage] bookmark 解析失败，自动清除: \(error.localizedDescription)")
+      UserDefaults.standard.removeObject(forKey: bookmarkKey)
+      UserDefaults.standard.removeObject(forKey: displayNameKey)
+      return nil
+    }
+  }
+
+  // MARK: - File operations (scoped)
+
+  private func writeBackupFile(
+    fileName: String,
+    bytes: Data,
+    maxBackups: Int,
+    result: @escaping FlutterResult
+  ) {
+    guard let url = resolveBookmarkURL() else {
+      NSLog("[BackupStorage] 无可用 bookmark")
+      result(false)
+      return
+    }
+    let started = url.startAccessingSecurityScopedResource()
+    defer { if started { url.stopAccessingSecurityScopedResource() } }
+
+    do {
+      try? FileManager.default.createDirectory(
+        at: url,
+        withIntermediateDirectories: true
+      )
+
+      let targetURL = url.appendingPathComponent(fileName)
+      let tmpURL = url.appendingPathComponent(fileName + ".tmp")
+
+      if FileManager.default.fileExists(atPath: tmpURL.path) {
+        try? FileManager.default.removeItem(at: tmpURL)
+      }
+
+      try bytes.write(to: tmpURL, options: .atomic)
+
+      // 读回校验：字节长度 + 全量比对
+      let readBack = try Data(contentsOf: tmpURL)
+      guard readBack == bytes else {
+        NSLog("[BackupStorage] tmp 读回校验失败")
+        try? FileManager.default.removeItem(at: tmpURL)
+        result(false)
+        return
+      }
+
+      if FileManager.default.fileExists(atPath: targetURL.path) {
+        try FileManager.default.removeItem(at: targetURL)
+      }
+      try FileManager.default.moveItem(at: tmpURL, to: targetURL)
+
+      // 轮转：保留最近 maxBackups 份
+      let contents = (try? FileManager.default.contentsOfDirectory(
+        at: url,
+        includingPropertiesForKeys: nil
+      )) ?? []
+      let backups = contents.filter { f in
+        let n = f.lastPathComponent
+        return n.hasPrefix("pv_auto_") && n.hasSuffix(".pvbak")
+      }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+
+      if backups.count > maxBackups {
+        let excess = backups.count - maxBackups
+        for f in backups.prefix(excess) {
+          try? FileManager.default.removeItem(at: f)
+        }
+      }
+
+      result(true)
+    } catch {
+      NSLog("[BackupStorage] 写入失败: \(error.localizedDescription)")
+      result(false)
+    }
+  }
+
+  private func listBackupFiles(result: @escaping FlutterResult) {
+    guard let url = resolveBookmarkURL() else {
+      result([String]())
+      return
+    }
+    let started = url.startAccessingSecurityScopedResource()
+    defer { if started { url.stopAccessingSecurityScopedResource() } }
+
+    let contents = (try? FileManager.default.contentsOfDirectory(
+      at: url,
+      includingPropertiesForKeys: nil
+    )) ?? []
+    let names = contents
+      .map { $0.lastPathComponent }
+      .filter { $0.hasPrefix("pv_auto_") && $0.hasSuffix(".pvbak") }
+      .sorted()
+    result(names)
+  }
+
+  private func cleanupTempFiles(result: @escaping FlutterResult) {
+    guard let url = resolveBookmarkURL() else {
+      result(true)
+      return
+    }
+    let started = url.startAccessingSecurityScopedResource()
+    defer { if started { url.stopAccessingSecurityScopedResource() } }
+
+    let contents = (try? FileManager.default.contentsOfDirectory(
+      at: url,
+      includingPropertiesForKeys: nil
+    )) ?? []
+    for f in contents {
+      let n = f.lastPathComponent
+      if n.hasPrefix("pv_auto_") && n.hasSuffix(".pvbak.tmp") {
+        try? FileManager.default.removeItem(at: f)
+      }
+    }
+    result(true)
   }
 }

@@ -57,7 +57,10 @@ class AutoBackupService {
   /// - **macOS（sandbox）**：`~/Library/Containers/<bundle>/Data/Documents/PasswordVault Backups`
   ///   在 Finder 里通过"前往 > 前往文件夹"可访问，也在设置里可替换为任意外部目录。
   /// - **Windows / Linux**：`~/Documents/PasswordVault Backups`，不受 APP 生命周期影响。
-  static Future<String> getDefaultBackupDirectory() async {
+  static Future<String?> getDefaultBackupDirectory() async {
+    // iOS 上不再维护"默认备份目录"：自动备份必须通过 UIDocumentPicker 选一个
+    // 外部目录（或仅依赖 iCloud），不再在沙盒内创建 PasswordVault Backups 目录。
+    if (Platform.isIOS) return null;
     if (Platform.isAndroid) {
       try {
         final dir = await _backupChannel.invokeMethod<String>(
@@ -85,7 +88,11 @@ class AutoBackupService {
   /// 判断指定目录是否位于 APP 沙盒内（卸载会被系统删除）
   ///
   /// 用于设置页向用户展示警告：选了一个沙盒内目录时提示"卸载 APP 会丢失"。
+  /// iOS 上总是返回 false：目录由 UIDocumentPicker 选出并通过 bookmark 访问，
+  /// 指向的是"文件"App 暴露的外部位置（iCloud Drive / 其他 App 容器等），不在
+  /// 当前 APP 沙盒内。
   static Future<bool> isInsideSandbox(String path) async {
+    if (Platform.isIOS) return false;
     try {
       final supportDir = await getApplicationSupportDirectory();
       final docsDir = await getApplicationDocumentsDirectory();
@@ -109,16 +116,57 @@ class AutoBackupService {
   }
 
   /// 获取已配置的备份目录路径（null 表示未配置，用户未主动开启自动备份）
+  ///
+  /// iOS 上返回的是 security-scoped bookmark 指向目录的显示名，仅供 UI 展示；
+  /// 真正的读写必须走 [_backupChannel] 的原生通道。
   static Future<String?> getBackupDirectory() async {
+    if (Platform.isIOS) {
+      try {
+        final name = await _backupChannel
+            .invokeMethod<String>('iosGetBackupDirectoryDisplayName');
+        if (name != null && name.isNotEmpty) return name;
+      } catch (_) {}
+      return null;
+    }
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString(_backupDirKey);
+  }
+
+  /// iOS 专用：弹出系统目录选择器，创建并持久化 security-scoped bookmark
+  ///
+  /// 返回用户可见的目录显示名；用户取消或失败返回 null。
+  /// 选中的目录由原生侧负责维护 bookmark，后续写入/列目录/轮转全部通过通道。
+  static Future<String?> iosPickBackupDirectory() async {
+    if (!Platform.isIOS) return null;
+    try {
+      final res = await _backupChannel
+          .invokeMapMethod<String, dynamic>('iosPickBackupDirectory');
+      if (res == null) return null;
+      final name = res['displayName'] as String?;
+      return (name == null || name.isEmpty) ? null : name;
+    } catch (e, st) {
+      debugPrint('[AutoBackup] iOS 选择目录失败: $e\n$st');
+      return null;
+    }
+  }
+
+  /// iOS 专用：检测原生侧是否已存在可用 bookmark
+  static Future<bool> _iosHasBookmark() async {
+    if (!Platform.isIOS) return false;
+    try {
+      final has =
+          await _backupChannel.invokeMethod<bool>('iosHasBackupDirectory');
+      return has ?? false;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// iOS 上是否已完成自动备份的安全配置
   ///
   /// 满足以下任一条件即视为已配置：
   /// - 开启 iCloud 备份
-  /// - 选择了一个 APP 沙盒外的目录
+  /// - 通过系统目录选择器选了一个外部目录（原生侧已持久化 bookmark）
   ///
   /// Android/macOS/Windows/Linux 默认返回 true。
   static Future<bool> isAutoBackupConfigured() async {
@@ -127,13 +175,24 @@ class AutoBackupService {
         await CloudBackupService.isICloudEnabled()) {
       return true;
     }
-    final dir = await getBackupDirectory();
-    if (dir == null || dir.isEmpty) return false;
-    return !(await isInsideSandbox(dir));
+    return _iosHasBookmark();
   }
 
   /// 设置备份目录路径（传 null 清除配置）
+  ///
+  /// iOS 上传 null 会同步清除原生侧持久化的 bookmark；非 null 路径仅在非 iOS
+  /// 平台生效（iOS 的目录必须通过 [iosPickBackupDirectory] 走系统 Picker 选取）。
   static Future<void> setBackupDirectory(String? path) async {
+    if (Platform.isIOS) {
+      if (path == null) {
+        try {
+          await _backupChannel.invokeMethod<bool>('iosClearBackupDirectory');
+        } catch (e, st) {
+          debugPrint('[AutoBackup] iOS 清除 bookmark 失败: $e\n$st');
+        }
+      }
+      return;
+    }
     final prefs = await SharedPreferences.getInstance();
     if (path == null) {
       await prefs.remove(_backupDirKey);
@@ -305,7 +364,8 @@ class AutoBackupService {
     try {
       final savedDir = await getBackupDirectory();
       final hasCloud = await _hasCloudEnabled();
-      final dir = savedDir ?? await getDefaultBackupDirectory();
+      // iOS 下没有"默认备份目录"，dir 只给非 iOS 分支使用
+      final dir = savedDir ?? (await getDefaultBackupDirectory() ?? '');
 
       // 生成加密备份 zip（复用 BackupService 逻辑）
       final zipBytes =
@@ -323,7 +383,10 @@ class AutoBackupService {
       String pad3(int v) => v.toString().padLeft(3, '0');
       String pad4(int v) => v.toString().padLeft(4, '0');
       final now = DateTime.now();
-      _fileNameSeq = (_fileNameSeq + 1) & 0xFFFF;
+      // 必须用 % 10000 而不是 & 0xFFFF：后者范围 0..65535，超过 9999 后
+      // toString() 变成 5 位，pad4 只补最短 4 位不会截断，导致文件名长度
+      // 变化、字符串字典序与时间序错位，_rotateBackups 会删错文件。
+      _fileNameSeq = (_fileNameSeq + 1) % 10000;
       final ts = '${now.year}-${pad2(now.month)}-${pad2(now.day)}'
           'T${pad2(now.hour)}-${pad2(now.minute)}-${pad2(now.second)}'
           '-${pad3(now.millisecond)}'
@@ -331,11 +394,25 @@ class AutoBackupService {
       final fileName = 'pv_auto_$ts.pvbak';
 
       // 本地备份：
+      // - iOS：只要原生侧有持久化 bookmark，就通过 MethodChannel 写入
+      //   security-scoped 目录，原子写 + 读回校验 + 轮转全部在 Swift 侧完成。
+      //   没有 bookmark（仅开启了 iCloud）则跳过本地，localOk 置 true 不阻塞云上传。
       // - Android 默认目录：走原生 MediaStore，写入公共 Downloads，卸载后文件仍保留。
       // - 其他平台或用户自定义目录：继续走 .tmp -> flush -> rename 的原子写入。
       bool localOk = false;
       try {
-        if (savedDir == null && Platform.isAndroid) {
+        if (Platform.isIOS) {
+          if (await _iosHasBookmark()) {
+            localOk = await _iosWriteBackupFile(fileName, zipBytes);
+            if (!localOk) {
+              debugPrint('[AutoBackup] iOS 原生写入返回 false: $fileName');
+            }
+          } else if (hasCloud) {
+            localOk = true;
+          } else {
+            debugPrint('[AutoBackup] iOS 未配置 bookmark 且未开启云备份，跳过');
+          }
+        } else if (savedDir == null && Platform.isAndroid) {
           localOk = await _writeAndroidPublicBackup(fileName, zipBytes);
         } else {
           final directory = Directory(dir);
@@ -391,11 +468,22 @@ class AutoBackupService {
   /// 供启动时调用，避免上次进程被 kill 时遗留的 .tmp 积累。
   /// 同时清理用户已配置目录与默认目录（可能都用过）。
   static Future<void> cleanupStaleTempFiles() async {
+    if (Platform.isIOS) {
+      if (await _iosHasBookmark()) {
+        try {
+          await _backupChannel.invokeMethod<bool>('iosCleanupTempFiles');
+        } catch (e, st) {
+          debugPrint('[AutoBackup] iOS 清理临时文件失败: $e\n$st');
+        }
+      }
+      return;
+    }
     final seen = <String>{};
     final savedDir = await getBackupDirectory();
     if (savedDir != null) seen.add(savedDir);
     try {
-      seen.add(await getDefaultBackupDirectory());
+      final def = await getDefaultBackupDirectory();
+      if (def != null) seen.add(def);
     } catch (_) {}
     for (final dir in seen) {
       try {
@@ -492,6 +580,27 @@ class AutoBackupService {
       final content = data.content as List<int>;
       return content.isNotEmpty;
     } catch (_) {
+      return false;
+    }
+  }
+
+  /// iOS：通过原生通道写入 security-scoped 目录（内部完成原子写 + 读回校验 + 轮转）
+  static Future<bool> _iosWriteBackupFile(
+    String fileName,
+    Uint8List zipBytes,
+  ) async {
+    try {
+      final ok = await _backupChannel.invokeMethod<bool>(
+        'iosWriteBackupFile',
+        {
+          'fileName': fileName,
+          'bytes': zipBytes,
+          'maxBackups': _maxBackups,
+        },
+      );
+      return ok ?? false;
+    } catch (e, st) {
+      debugPrint('[AutoBackup] iOS 写入异常: $e\n$st');
       return false;
     }
   }

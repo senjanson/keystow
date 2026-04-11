@@ -1,11 +1,16 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/security/clipboard_service.dart';
 import '../../../core/theme/colors.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../categories/providers/category_provider.dart';
+import '../../settings/data/auto_backup_service.dart';
+import '../../settings/data/cloud_backup_service.dart';
 import '../domain/vault_item_model.dart';
 import '../providers/vault_providers.dart';
 import '../presentation/widgets/vault_item_icon.dart';
@@ -22,13 +27,19 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
   final _searchCtrl = TextEditingController();
   String? _filterCategoryId; // null = 全部
   bool _integrityChecked = false;
+  bool _iosBackupGuideChecked = false;
+
+  static const _iosBackupGuideShownKey = 'ios_backup_guide_shown_v1';
 
   @override
   void initState() {
     super.initState();
     // 首次进入页面时执行数据库完整性校验
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _runIntegrityCheck();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await _runIntegrityCheck();
+      if (!mounted) return;
+      await _maybeShowIosBackupGuide();
     });
   }
 
@@ -71,6 +82,96 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
         ),
       );
     }
+  }
+
+  // ── iOS 首次启动：引导配置外部备份目录 ──────────────────────────────
+  //
+  // iOS 沙盒限制：必须用户主动通过"文件"App 授权一个外部目录（或开启 iCloud
+  // Drive），APP 才能在卸载后仍然保有备份。本 APP 首次启动时弹一次引导，
+  // 展示给用户两条路径；用户选"稍后"则持久化一个标记，下次不再弹（但设置页
+  // 顶部的红色警告仍会持续提醒未配置状态）。
+  Future<void> _maybeShowIosBackupGuide() async {
+    if (_iosBackupGuideChecked) return;
+    _iosBackupGuideChecked = true;
+    if (!Platform.isIOS) return;
+
+    // 已完成任一安全配置 → 不弹
+    if (await AutoBackupService.isAutoBackupConfigured()) return;
+
+    // 已经弹过一次 → 不弹（避免骚扰）
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_iosBackupGuideShownKey) ?? false) return;
+    if (!mounted) return;
+
+    final action = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('请先配置自动备份'),
+        content: const Text(
+          '为了避免 APP 异常或被卸载时密码丢失，强烈建议你现在就启用自动备份。\n\n'
+          'iOS 上必须满足以下任一条件才能启用：\n'
+          '1. 通过"文件"App 选择一个外部目录（推荐 iCloud Drive 或第三方云盘文件夹）\n'
+          '2. 开启 iCloud Drive 云备份\n\n'
+          '你可以稍后在设置页随时更改。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'later'),
+            child: const Text('稍后再说'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'icloud'),
+            child: const Text('开启 iCloud'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, 'dir'),
+            child: const Text('选择目录'),
+          ),
+        ],
+      ),
+    );
+
+    // 用户主动选"稍后再说"才永久关闭引导；直接 dismiss (不可能，因为
+    // barrierDismissible=false，但防御性处理) 或点了动作按钮却未完成配置
+    // （如 Picker 里取消、iCloud 不可用）都保留下次再弹的机会，避免用户
+    // 误操作后永久丢失引导入口。
+    if (!mounted) return;
+    if (action == null) return;
+    if (action == 'later') {
+      await prefs.setBool(_iosBackupGuideShownKey, true);
+      return;
+    }
+
+    if (action == 'icloud') {
+      if (!CloudBackupService.isICloudAvailable) {
+        _showSnack('当前设备 iCloud 不可用，请改为选择外部目录');
+        return;
+      }
+      final ok = await CloudBackupService.verifyICloudAvailable();
+      if (!ok) {
+        if (mounted) _showSnack('iCloud 不可用，请先在系统设置登录 iCloud Drive');
+        return;
+      }
+      await CloudBackupService.setICloudEnabled(true);
+      await prefs.setBool(_iosBackupGuideShownKey, true);
+      if (mounted) _showSnack('iCloud Drive 备份已开启');
+      return;
+    }
+
+    // action == 'dir'
+    final displayName = await AutoBackupService.iosPickBackupDirectory();
+    if (!mounted) return;
+    if (displayName == null) {
+      _showSnack('未选择目录，下次启动还会再提醒');
+      return;
+    }
+    await prefs.setBool(_iosBackupGuideShownKey, true);
+    _showSnack('已启用自动备份目录：$displayName');
+  }
+
+  void _showSnack(String msg) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   // ── 搜索控制 ──────────────────────────────────────────────────────

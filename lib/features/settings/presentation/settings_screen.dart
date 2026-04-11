@@ -139,6 +139,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _pickAutoBackupDir() async {
+    // iOS：走原生 UIDocumentPickerViewController，并持久化 security-scoped bookmark。
+    // Flutter 的 file_picker 在 iOS 上返回的路径即便看起来有效，dart:io 也无法
+    // 在没有 startAccessingSecurityScopedResource 的前提下写入，必须由原生侧处理。
+    if (Platform.isIOS) {
+      final displayName = await AutoBackupService.iosPickBackupDirectory();
+      if (displayName == null) return;
+      final configured = await AutoBackupService.isAutoBackupConfigured();
+      if (mounted) {
+        setState(() {
+          _autoBackupDir = displayName;
+          _autoBackupDirInsideSandbox = false;
+          _autoBackupConfigured = configured;
+        });
+      }
+      _showSnack('已设置自动备份目录，iOS 自动备份已启用');
+      return;
+    }
+
     final picked = await FilePicker.platform.getDirectoryPath(
       dialogTitle: '选择自动备份目录',
       initialDirectory: _autoBackupDir ?? _defaultBackupDir,
@@ -684,9 +702,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           ? '未手动配置目录时，自动备份会默认写入系统 Downloads 下的'
                               '"PasswordVault Backups" 目录；已生成的备份文件不会随卸载 APP 一起删除。'
                               '建议同时开启云备份，进一步防止设备损坏或丢失。'
-                          : '未手动配置目录时，备份会写入默认位置。该位置在当前平台可访问，'
-                              '但在 iOS 上仍属于 APP 文稿目录，卸载或重装 APP 时会被系统清理；'
-                              '建议同时开启云备份，或选择一个 APP 之外的目录长期保存。')
+                          : Platform.isIOS
+                              ? 'iOS 上本地自动备份必须通过系统"文件"App 选择一个外部目录，'
+                                  '当前仅开启了云备份；若云服务异常将没有本地副本，'
+                                  '强烈建议再选择一个外部目录做双保险。'
+                              : '未手动配置目录时，备份会写入默认位置。该位置在当前平台可访问，'
+                                  '建议同时开启云备份，或选择一个 APP 之外的目录长期保存。')
                       : (_autoBackupDirInsideSandbox
                           ? '⚠️ 当前备份目录位于 APP 沙盒内，卸载或重装 APP 会导致备份全部丢失，'
                               '强烈建议尽快切换到沙盒以外的目录或开启云备份。'
@@ -712,8 +733,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             title: const Text('备份目录'),
             subtitle: Text(
               _autoBackupDir ??
-                  (Platform.isIOS && !_autoBackupConfigured
-                      ? '未配置（需先选择沙盒外目录或开启 iCloud）'
+                  (Platform.isIOS
+                      ? (_autoBackupConfigured
+                          ? '未选择本地目录（当前仅云备份生效）'
+                          : '未配置（需先选择外部目录或开启 iCloud）')
                       : _defaultBackupDir != null
                           ? '默认：$_defaultBackupDir'
                           : '加载中…'),
