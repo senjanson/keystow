@@ -179,21 +179,23 @@ class BackupService {
     Uint8List fileBytes,
     String password,
     VaultRepository vaultRepo,
-    CategoryRepository categoryRepo,
-  ) async {
+    CategoryRepository categoryRepo, {
+    BackupImportMode mode = BackupImportMode.overwrite,
+  }) async {
     // zip 文件以 PK（0x50 0x4B）开头
     final isZip = fileBytes.length > 2 &&
         fileBytes[0] == 0x50 &&
         fileBytes[1] == 0x4B;
 
     if (isZip) {
-      return _importZip(fileBytes, password, vaultRepo, categoryRepo);
+      return _importZip(fileBytes, password, vaultRepo, categoryRepo, mode);
     } else {
       return _importLegacyJson(
         utf8.decode(fileBytes),
         password,
         vaultRepo,
         categoryRepo,
+        mode,
       );
     }
   }
@@ -205,6 +207,7 @@ class BackupService {
     String password,
     VaultRepository vaultRepo,
     CategoryRepository categoryRepo,
+    BackupImportMode mode,
   ) async {
     final Archive archive;
     try {
@@ -272,6 +275,7 @@ class BackupService {
       archive: archive,
       vaultRepo: vaultRepo,
       categoryRepo: categoryRepo,
+      mode: mode,
     );
   }
 
@@ -282,6 +286,7 @@ class BackupService {
     String password,
     VaultRepository vaultRepo,
     CategoryRepository categoryRepo,
+    BackupImportMode mode,
   ) async {
     final Map<String, dynamic> map;
     try {
@@ -325,12 +330,16 @@ class BackupService {
       archive: null,
       vaultRepo: vaultRepo,
       categoryRepo: categoryRepo,
+      mode: mode,
     );
   }
 
   // ── 统一写入 ──────────────────────────────────────────────────────
   //
-  // 在单个事务内：先写分类、再写条目；按原 id 去重；
+  // 在单个事务内：先写分类、再写条目。
+  //  - merge 模式：相同 id 跳过（保留当前数据）
+  //  - overwrite 模式：相同 id 用备份覆盖（恢复语义），并清理被覆盖
+  //    条目残留的旧自定义图标文件
   // 导入期间禁用 VaultRepository.onChanged，避免每条触发自动备份；
   // 全部成功后手动触发一次 onChanged，交由自动备份完成一次整库备份。
 
@@ -340,6 +349,7 @@ class BackupService {
     required Archive? archive,
     required VaultRepository vaultRepo,
     required CategoryRepository categoryRepo,
+    required BackupImportMode mode,
   }) async {
     final fieldKey = vaultRepo.fieldKey;
     final db = vaultRepo.db;
@@ -349,16 +359,19 @@ class BackupService {
 
     int imported = 0;
     int skipped = 0;
+    int replaced = 0;
     int categoriesImported = 0;
     int categoriesSkipped = 0;
     final errors = <String>[];
 
+    // overwrite 模式下被覆盖的旧自定义图标文件名，事务提交后再删除
+    final iconsToCleanup = <String>{};
+
     try {
       await db.transaction(() async {
-        // 预加载现有 id，做幂等去重
-        final existingItemIds = (await db.select(db.vaultItems).get())
-            .map((r) => r.id)
-            .toSet();
+        // 预加载现有条目（含图标信息），用于覆盖判断与旧图标清理
+        final existingItems = await db.select(db.vaultItems).get();
+        final existingItemMap = {for (final r in existingItems) r.id: r};
         final existingCategoryIds =
             (await db.getAllCategories()).map((c) => c.id).toSet();
 
@@ -372,23 +385,27 @@ class BackupService {
               errors.add('分类 $i: 缺少 id');
               continue;
             }
-            if (existingCategoryIds.contains(id)) {
+            final exists = existingCategoryIds.contains(id);
+            if (exists && mode == BackupImportMode.merge) {
               categoriesSkipped++;
               continue;
             }
-            await db.insertCategory(
-              CategoriesCompanion(
-                id: drift.Value(id),
-                name: drift.Value(cat['name'] as String? ?? '未命名'),
-                icon: drift.Value(cat['icon'] as String?),
-                colorValue: drift.Value(cat['colorValue'] as int?),
-                parentId: drift.Value(cat['parentId'] as String?),
-                sortOrder: drift.Value(cat['sortOrder'] as int? ?? 0),
-                createdAt: drift.Value(now),
-                updatedAt: drift.Value(now),
-              ),
+            final companion = CategoriesCompanion(
+              id: drift.Value(id),
+              name: drift.Value(cat['name'] as String? ?? '未命名'),
+              icon: drift.Value(cat['icon'] as String?),
+              colorValue: drift.Value(cat['colorValue'] as int?),
+              parentId: drift.Value(cat['parentId'] as String?),
+              sortOrder: drift.Value(cat['sortOrder'] as int? ?? 0),
+              createdAt: drift.Value(now),
+              updatedAt: drift.Value(now),
             );
-            existingCategoryIds.add(id);
+            if (exists) {
+              await db.updateCategory(companion);
+            } else {
+              await db.insertCategory(companion);
+              existingCategoryIds.add(id);
+            }
             categoriesImported++;
           } catch (e) {
             errors.add('分类 $i: $e');
@@ -404,7 +421,8 @@ class BackupService {
               errors.add('条目 $i: 缺少 id');
               continue;
             }
-            if (existingItemIds.contains(originalId)) {
+            final existingRow = existingItemMap[originalId];
+            if (existingRow != null && mode == BackupImportMode.merge) {
               skipped++;
               continue;
             }
@@ -448,27 +466,44 @@ class BackupService {
             final encryptedData =
                 await FieldEncryptor.encrypt(plainJson, fieldKey);
 
-            await db.insertVaultItem(
-              VaultItemsCompanion(
-                id: drift.Value(originalId),
-                categoryId: drift.Value(categoryId),
-                type: drift.Value(item['type'] as int),
-                title: drift.Value(item['title'] as String),
-                subtitle: drift.Value(item['subtitle'] as String?),
-                isFavorite:
-                    drift.Value((item['isFavorite'] as bool? ?? false) ? 1 : 0),
-                encryptedData: drift.Value(encryptedData),
-                createdAt: drift.Value(item['createdAt'] as int),
-                updatedAt: drift.Value(item['updatedAt'] as int),
-                lastUsedAt: drift.Value(item['lastUsedAt'] as int?),
-                useCount: drift.Value(item['useCount'] as int? ?? 0),
-                deletedAt: drift.Value(item['deletedAt'] as int?),
-                iconType: drift.Value(iconType.dbValue),
-                iconValue: drift.Value(iconValue),
-              ),
+            final companion = VaultItemsCompanion(
+              id: drift.Value(originalId),
+              categoryId: drift.Value(categoryId),
+              type: drift.Value(item['type'] as int),
+              title: drift.Value(item['title'] as String),
+              subtitle: drift.Value(item['subtitle'] as String?),
+              isFavorite:
+                  drift.Value((item['isFavorite'] as bool? ?? false) ? 1 : 0),
+              encryptedData: drift.Value(encryptedData),
+              createdAt: drift.Value(item['createdAt'] as int),
+              updatedAt: drift.Value(item['updatedAt'] as int),
+              lastUsedAt: drift.Value(item['lastUsedAt'] as int?),
+              useCount: drift.Value(item['useCount'] as int? ?? 0),
+              deletedAt: drift.Value(item['deletedAt'] as int?),
+              iconType: drift.Value(iconType.dbValue),
+              iconValue: drift.Value(iconValue),
             );
-            existingItemIds.add(originalId);
-            imported++;
+
+            if (existingRow != null) {
+              // overwrite：若旧条目持有 custom 图标且文件名不同，
+              // 标记旧文件待删除（避免磁盘残留与潜在的明文/品牌信息泄漏）
+              if (existingRow.iconType == VaultIconType.custom.dbValue &&
+                  existingRow.iconValue != null &&
+                  existingRow.iconValue != iconValue) {
+                iconsToCleanup.add(existingRow.iconValue!);
+              }
+              await db.updateVaultItem(companion);
+              existingItemMap[originalId] = await (db.select(db.vaultItems)
+                    ..where((t) => t.id.equals(originalId)))
+                  .getSingle();
+              replaced++;
+            } else {
+              await db.insertVaultItem(companion);
+              existingItemMap[originalId] = await (db.select(db.vaultItems)
+                    ..where((t) => t.id.equals(originalId)))
+                  .getSingle();
+              imported++;
+            }
           } catch (e) {
             errors.add('条目 $i: $e');
           }
@@ -478,14 +513,24 @@ class BackupService {
       vaultRepo.onChanged = prevOnChanged;
     }
 
+    // 事务提交后再清理被覆盖条目残留的旧自定义图标文件
+    for (final filename in iconsToCleanup) {
+      try {
+        await IconStorage.delete(filename);
+      } catch (_) {
+        // 单个图标删除失败不影响导入结果
+      }
+    }
+
     // 整库发生变更，手动触发一次 onChanged（由防抖合并为单次自动备份）
-    if (imported > 0 || categoriesImported > 0) {
+    if (imported > 0 || replaced > 0 || categoriesImported > 0) {
       prevOnChanged?.call();
     }
 
     return ImportResult(
       imported: imported,
       skipped: skipped + categoriesSkipped,
+      replaced: replaced,
       errors: errors,
     );
   }

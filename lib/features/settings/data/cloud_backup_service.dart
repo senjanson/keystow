@@ -10,8 +10,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const _iCloudEnabledKey = 'cloud_icloud_enabled';
 const _gDriveEnabledKey = 'cloud_gdrive_enabled';
+const _gDriveFolderIdKey = 'cloud_gdrive_folder_id';
 const _iCloudContainerId = 'iCloud.com.sen.passwordVault';
 const _gDriveFolderName = 'PasswordVault';
+// 创建文件夹时打的私有标记，便于识别"我们自己创建的文件夹"，
+// 避免与用户云盘里已有的同名目录混淆
+const _gDriveAppMarker = 'com.sen.passwordVault';
 const _maxCloudBackups = 5;
 
 /// 云备份服务（iCloud Drive + Google Drive）
@@ -187,6 +191,9 @@ class CloudBackupService {
     } catch (e, st) {
       debugPrint('Google sign-out failed: $e\n$st');
     }
+    // 切换账号后，缓存的 folder id 属于上一个账号，必须清掉
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_gDriveFolderIdKey);
   }
 
   /// 检查 Google 是否已登录
@@ -248,21 +255,59 @@ class CloudBackupService {
   }
 
   static Future<String?> _getOrCreateDriveFolder(drive.DriveApi api) async {
-    // 查找已有文件夹
-    final query =
-        "name = '$_gDriveFolderName' and mimeType = 'application/vnd.google-apps.folder' and trashed = false";
-    final result = await api.files.list(q: query, spaces: 'drive');
-    final files = result.files;
-    if (files != null && files.isNotEmpty) {
-      return files.first.id;
+    final prefs = await SharedPreferences.getInstance();
+
+    // 1. 优先复用本地缓存的 folder id（首次创建时存入），
+    //    避免按名称全局查找误命中用户云盘里已有的同名目录
+    final cachedId = prefs.getString(_gDriveFolderIdKey);
+    if (cachedId != null && cachedId.isNotEmpty) {
+      try {
+        final existing = await api.files.get(
+          cachedId,
+          $fields: 'id,trashed,mimeType',
+        ) as drive.File;
+        final isFolder =
+            existing.mimeType == 'application/vnd.google-apps.folder';
+        if (isFolder && existing.trashed != true) {
+          return existing.id;
+        }
+      } catch (e, st) {
+        debugPrint('cached drive folder lookup failed: $e\n$st');
+      }
+      // 缓存失效（被删除/移入回收站/不再是文件夹），清掉走重建分支
+      await prefs.remove(_gDriveFolderIdKey);
     }
 
-    // 创建
+    // 2. 兼容老用户：通过 appProperties 私有标记定位之前由本应用创建的文件夹。
+    //    appProperties 仅创建它的应用可见，不会与同名用户目录冲突。
+    try {
+      final markerQuery =
+          "mimeType = 'application/vnd.google-apps.folder' and trashed = false "
+          "and appProperties has { key='app' and value='$_gDriveAppMarker' }";
+      final result = await api.files.list(q: markerQuery, spaces: 'drive');
+      final files = result.files;
+      if (files != null && files.isNotEmpty) {
+        final id = files.first.id;
+        if (id != null) {
+          await prefs.setString(_gDriveFolderIdKey, id);
+          return id;
+        }
+      }
+    } catch (e, st) {
+      debugPrint('marker query failed: $e\n$st');
+    }
+
+    // 3. 都没找到，创建新文件夹（带 appProperties 标记），id 写入缓存
     final folder = drive.File()
       ..name = _gDriveFolderName
-      ..mimeType = 'application/vnd.google-apps.folder';
+      ..mimeType = 'application/vnd.google-apps.folder'
+      ..appProperties = {'app': _gDriveAppMarker};
     final created = await api.files.create(folder);
-    return created.id;
+    final newId = created.id;
+    if (newId != null) {
+      await prefs.setString(_gDriveFolderIdKey, newId);
+    }
+    return newId;
   }
 
   static Future<void> _rotateDriveBackups(

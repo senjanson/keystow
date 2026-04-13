@@ -8,6 +8,7 @@ import '../../features/auth/providers/auth_provider.dart';
 import '../../features/vault/domain/vault_item_model.dart';
 import '../../features/vault/presentation/vault_item_detail_screen.dart';
 import '../../features/vault/presentation/vault_item_edit_screen.dart';
+import '../../features/vault/providers/vault_providers.dart';
 import '../../features/vault/presentation/vault_list_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/generator/presentation/generator_screen.dart';
@@ -23,6 +24,35 @@ import 'main_shell.dart';
 class _RouterRefreshNotifier extends ChangeNotifier {
   _RouterRefreshNotifier(Ref ref) {
     ref.listen(vaultStatusProvider, (_, __) => notifyListeners());
+  }
+}
+
+/// extra 丢失时按 id 异步加载详情，再交给 [VaultItemEditScreen]
+class _EditScreenLoader extends ConsumerWidget {
+  final String itemId;
+  const _EditScreenLoader({required this.itemId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final detailAsync = ref.watch(vaultItemDetailProvider(itemId));
+    return detailAsync.when(
+      loading: () => const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      ),
+      error: (e, _) => Scaffold(
+        appBar: AppBar(),
+        body: Center(child: Text('加载失败：$e')),
+      ),
+      data: (detail) {
+        if (detail == null) {
+          return Scaffold(
+            appBar: AppBar(),
+            body: const Center(child: Text('条目不存在或已删除')),
+          );
+        }
+        return VaultItemEditScreen(existing: detail);
+      },
+    );
   }
 }
 
@@ -79,7 +109,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: 'edit',
             builder: (_, state) {
               final detail = state.extra as VaultItemDetail?;
-              return VaultItemEditScreen(existing: detail);
+              if (detail != null) {
+                return VaultItemEditScreen(existing: detail);
+              }
+              // 深链 / 进程恢复时 extra 丢失，按路径 id 异步加载
+              return _EditScreenLoader(itemId: state.pathParameters['id']!);
             },
           ),
         ],

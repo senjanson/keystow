@@ -430,10 +430,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
     if (confirmed != true) return;
 
+    File? file;
     try {
       final csv = await CsvExporter.generate(repo);
       final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/passwords_export.csv');
+      // 文件名含微秒，避免连续两次导出互相覆盖
+      final ts = DateTime.now().microsecondsSinceEpoch;
+      file = File('${dir.path}/passwords_export_$ts.csv');
       await file.writeAsString(csv);
       await Share.shareXFiles(
         [XFile(file.path, mimeType: 'text/csv')],
@@ -441,6 +444,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       );
     } catch (e) {
       if (mounted) _showSnack('导出失败：$e');
+    } finally {
+      // 明文 CSV 必须立即清理临时文件，避免残留
+      if (file != null && await file.exists()) {
+        try {
+          await file.delete();
+        } catch (_) {}
+      }
     }
   }
 
@@ -480,6 +490,35 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
 
     if (!mounted) return;
+    // 让用户明确选择导入语义，避免误以为追加导入是恢复
+    final mode = await showDialog<BackupImportMode>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('选择导入方式'),
+        content: const Text(
+          '覆盖恢复：备份中存在的条目会用备份内容覆盖当前数据，'
+          '当前库独有的条目保留。\n\n'
+          '追加合并：仅导入当前库不存在的条目，已存在的条目跳过。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, BackupImportMode.merge),
+            child: const Text('追加合并'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, BackupImportMode.overwrite),
+            child: const Text('覆盖恢复'),
+          ),
+        ],
+      ),
+    );
+    if (mode == null) return;
+
+    if (!mounted) return;
     final password = await _askPassword(title: '输入备份时的主密码');
     if (password == null) return;
 
@@ -491,13 +530,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
 
     try {
-      final importResult =
-          await BackupService.import(bytes, password, repo, categoryRepo);
+      final importResult = await BackupService.import(
+        bytes,
+        password,
+        repo,
+        categoryRepo,
+        mode: mode,
+      );
       if (mounted) {
-        _showSnack(
-          '已导入 ${importResult.imported} 条，'
-          '${importResult.errors.isNotEmpty ? "失败 ${importResult.errors.length} 条" : ""}',
-        );
+        final parts = <String>[
+          '新增 ${importResult.imported} 条',
+          if (importResult.replaced > 0) '覆盖 ${importResult.replaced} 条',
+          if (importResult.skipped > 0) '跳过 ${importResult.skipped} 条',
+          if (importResult.errors.isNotEmpty)
+            '失败 ${importResult.errors.length} 条',
+        ];
+        _showSnack(parts.join('，'));
       }
     } catch (e) {
       if (mounted) {

@@ -10,14 +10,23 @@ const _uuid = Uuid();
 class ImportResult {
   final int imported;
   final int skipped;
+  final int replaced;
   final List<String> errors;
 
   const ImportResult({
     required this.imported,
     required this.skipped,
+    this.replaced = 0,
     this.errors = const [],
   });
 }
+
+/// 备份导入模式
+///
+/// - [merge]：遇到相同 id 跳过（追加导入，保留当前数据）
+/// - [overwrite]：遇到相同 id 用备份内容覆盖（恢复语义，确保导入后
+///   备份中存在的条目都回到备份时刻的状态；当前库独有的条目保留不动）
+enum BackupImportMode { merge, overwrite }
 
 /// Bitwarden CSV 导入器
 ///
