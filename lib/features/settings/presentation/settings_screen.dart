@@ -545,7 +545,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           if (importResult.errors.isNotEmpty)
             '失败 ${importResult.errors.length} 条',
         ];
-        _showSnack(parts.join('，'));
+        _showSnack('恢复备份完成：${parts.join('，')}');
       }
     } catch (e) {
       if (mounted) {
