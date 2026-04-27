@@ -174,7 +174,7 @@ class MainActivity : FlutterActivity() {
 
     private companion object {
         const val PUBLIC_BACKUP_SUBDIR = "PasswordVault Backups"
-        const val PUBLIC_BACKUP_RELATIVE_PATH =
+        val PUBLIC_BACKUP_RELATIVE_PATH =
             "${Environment.DIRECTORY_DOWNLOADS}/$PUBLIC_BACKUP_SUBDIR"
     }
 }

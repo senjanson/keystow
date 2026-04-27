@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.sen.password_vault"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -24,7 +24,7 @@ android {
         applicationId = "com.sen.password_vault"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        minSdk = 23
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -44,8 +44,8 @@ flutter {
 }
 
 dependencies {
-    // SQLCipher Java API（原生 .so 已由 sqlcipher_flutter_libs 提供，此处只补 Java 层 API）
-    implementation("net.zetetic:android-database-sqlcipher:4.5.4@aar")
+    // SQLCipher Java API（与 sqlcipher_flutter_libs 提供的 .so 同版本，新包名 net.zetetic.database.sqlcipher）
+    implementation("net.zetetic:sqlcipher-android:4.10.0")
     implementation("androidx.sqlite:sqlite:2.4.0")
 
     // EncryptedSharedPreferences（读取 flutter_secure_storage 写入的密钥）
