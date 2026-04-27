@@ -123,10 +123,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, __) => const CategoryManageScreen(),
       ),
       GoRoute(
-        path: '/health',
-        builder: (_, __) => const HealthReportScreen(),
-      ),
-      GoRoute(
         path: '/trash',
         builder: (_, __) => const TrashScreen(),
       ),
@@ -141,6 +137,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/generator',
             builder: (_, __) => const GeneratorScreen(),
+          ),
+          GoRoute(
+            path: '/health',
+            builder: (_, __) => const HealthReportScreen(),
           ),
           GoRoute(
             path: '/settings',

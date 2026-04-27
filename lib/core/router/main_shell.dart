@@ -1,14 +1,20 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
+import '../theme/glass.dart';
 
 class MainShell extends StatelessWidget {
   final Widget child;
   const MainShell({super.key, required this.child});
 
-  static const _tabs = [
-    _TabItem(label: '我的密码库', icon: Icons.grid_view_rounded, path: '/vault'),
-    _TabItem(label: '生成器', icon: Icons.stars_rounded, path: '/generator'),
-    _TabItem(label: '设置', icon: Icons.settings_outlined, path: '/settings'),
+  static const _tabs = <_TabItem>[
+    _TabItem(label: 'Vault', icon: Icons.lock_outline, path: '/vault'),
+    _TabItem(label: 'Gen', icon: Icons.auto_awesome_outlined, path: '/generator'),
+    _TabItem(label: 'Health', icon: Icons.shield_outlined, path: '/health'),
+    _TabItem(label: 'Settings', icon: Icons.settings_outlined, path: '/settings'),
   ];
 
   int _currentIndex(BuildContext context) {
@@ -23,77 +29,46 @@ class MainShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final index = _currentIndex(context);
     final mq = MediaQuery.of(context);
-    // 浮动导航栏总高：上间距8 + 胶囊72 + 下间距12 + 系统安全区
-    final navBarHeight = 92.0 + mq.viewPadding.bottom;
+    // tab bar 距屏幕底部：iPhone 用 viewPadding.bottom-24（紧贴 home indicator
+    // 上方约 10px），其他设备 16 兜底。
+    final baseNavBottom = math.max(16.0, mq.viewPadding.bottom - 24);
+    // 键盘弹起时，tab bar 跟着上移到键盘上方
+    final navBottom = baseNavBottom + mq.viewInsets.bottom;
+    // 给内容留出的下边距：tab bar 高度 + 距底间距 + 一点呼吸
+    const navPillHeight = 44.0;
+    final navContentPadding = baseNavBottom + navPillHeight + 8;
 
+    // resizeToAvoidBottomInset: false —— 让嵌套的子 Scaffold（如 vault_list）
+    // 自己处理键盘，避免双重 resize 露出 window 后的黑底。
+    // 用 Stack + Positioned 做绝对定位，避免 Scaffold.bottomNavigationBar
+    // slot 在 ScreenAdapter 缩放下表现异常（曾出现 tab bar 被推到屏幕中间）。
     return Scaffold(
-      extendBody: true,
-      body: MediaQuery(
-        data: mq.copyWith(
-          padding: mq.padding.copyWith(bottom: navBarHeight),
-        ),
-        child: child,
-      ),
-      bottomNavigationBar: _FloatingNavBar(
-        currentIndex: index,
-        tabs: _tabs,
-        onTap: (i) => context.go(_tabs[i].path),
-      ),
-    );
-  }
-}
-
-class _FloatingNavBar extends StatelessWidget {
-  final int currentIndex;
-  final List<_TabItem> tabs;
-  final ValueChanged<int> onTap;
-
-  const _FloatingNavBar({
-    required this.currentIndex,
-    required this.tabs,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-        child: Container(
-          height: 72,
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
-            borderRadius: BorderRadius.circular(36),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.12),
-                blurRadius: 24,
-                spreadRadius: 0,
-                offset: const Offset(0, 4),
+      backgroundColor: Colors.transparent,
+      resizeToAvoidBottomInset: false,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: MediaQuery(
+              data: mq.copyWith(
+                padding: mq.padding.copyWith(bottom: navContentPadding),
               ),
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.06),
-                blurRadius: 8,
-                spreadRadius: 0,
-                offset: const Offset(0, 1),
+              child: child,
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: navBottom,
+            child: Center(
+              child: _FloatingNavBar(
+                currentIndex: index,
+                tabs: _tabs,
+                onTap: (i) => context.go(_tabs[i].path),
+                onPlus: () => context.push('/vault/edit'),
               ),
-            ],
+            ),
           ),
-          child: Row(
-            children: List.generate(tabs.length, (i) {
-              return Expanded(
-                child: _NavItem(
-                  tab: tabs[i],
-                  selected: i == currentIndex,
-                  onTap: () => onTap(i),
-                ),
-              );
-            }),
-          ),
-        ),
+        ],
       ),
     );
   }
@@ -103,7 +78,69 @@ class _TabItem {
   final String label;
   final IconData icon;
   final String path;
-  const _TabItem({required this.label, required this.icon, required this.path});
+  const _TabItem({
+    required this.label,
+    required this.icon,
+    required this.path,
+  });
+}
+
+class _FloatingNavBar extends StatelessWidget {
+  final int currentIndex;
+  final List<_TabItem> tabs;
+  final ValueChanged<int> onTap;
+  final VoidCallback onPlus;
+
+  const _FloatingNavBar({
+    required this.currentIndex,
+    required this.tabs,
+    required this.onTap,
+    required this.onPlus,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(kPillRadius),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+        child: Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: const Color(0xC7FFFFFF), // ≈ rgba(255,255,255,0.78)
+            borderRadius: BorderRadius.circular(kPillRadius),
+            border: Border.all(color: GlassColors.ink06, width: 0.5),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x2E000000),
+                blurRadius: 30,
+                offset: Offset(0, 10),
+                spreadRadius: -8,
+              ),
+              BoxShadow(
+                color: Color(0x0A000000),
+                blurRadius: 6,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (int i = 0; i < tabs.length; i++)
+                _NavItem(
+                  tab: tabs[i],
+                  selected: i == currentIndex,
+                  onTap: () => onTap(i),
+                ),
+              const SizedBox(width: 2),
+              _PlusButton(onTap: onPlus),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _NavItem extends StatelessWidget {
@@ -119,41 +156,65 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
-    final unselectedColor = Theme.of(context).colorScheme.onSurfaceVariant;
-    final color = selected ? primary : unselectedColor;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeInOut,
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
-            decoration: BoxDecoration(
-              color: selected
-                  ? (isDark
-                      ? Colors.white.withValues(alpha: 0.12)
-                      : Colors.black.withValues(alpha: 0.07))
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(24),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        padding: EdgeInsets.symmetric(
+          horizontal: selected ? 14 : 12,
+          vertical: 8,
+        ),
+        decoration: BoxDecoration(
+          color: selected ? GlassColors.ink : Colors.transparent,
+          borderRadius: BorderRadius.circular(kPillRadius),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              tab.icon,
+              size: 18,
+              color: selected ? Colors.white : GlassColors.ink50,
             ),
-            child: Icon(tab.icon, size: 22, color: color),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            tab.label,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-              color: color,
-            ),
-          ),
-        ],
+            if (selected) ...[
+              const SizedBox(width: 5),
+              Text(
+                tab.label,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.white,
+                  letterSpacing: -0.1,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PlusButton extends StatelessWidget {
+  final VoidCallback onTap;
+  const _PlusButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: const BoxDecoration(
+          color: GlassColors.ink,
+          shape: BoxShape.circle,
+        ),
+        alignment: Alignment.center,
+        child: const Icon(Icons.add_rounded, size: 20, color: Colors.white),
       ),
     );
   }

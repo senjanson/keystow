@@ -7,6 +7,7 @@ import 'core/router/app_router.dart';
 import 'core/security/clipboard_service.dart';
 import 'core/security/session_manager.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/screen_adapter.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/settings/data/auto_backup_service.dart';
 import 'features/vault/providers/vault_providers.dart';
@@ -156,9 +157,16 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
       title: 'Password Vault',
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.system,
+      // Liquid Glass 设计为 light-only：白色玻璃 + 黑色文字，深色模式下
+      // Scaffold/InputDecoration 默认深色会把毛玻璃 BackdropFilter 透出黑底，
+      // 输入框和文字会全部不可见。强制 light，等设计系统补齐 dark 变体再放开。
+      themeMode: ThemeMode.light,
       routerConfig: router,
       debugShowCheckedModeBanner: false,
+      // 把 MediaQuery 的 size/padding 同步按 ScreenAdapter scale 缩，
+      // 让业务读到的 MediaQuery 跟 binding 改过的渲染坐标系一致。
+      builder: (context, child) =>
+          ScreenAdapterMediaQuery(child: child ?? const SizedBox.shrink()),
     );
 
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {

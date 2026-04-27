@@ -4,6 +4,8 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:sqlcipher_flutter_libs/sqlcipher_flutter_libs.dart';
+import 'package:sqlite3/open.dart';
 
 import 'tables.dart';
 
@@ -214,6 +216,14 @@ Future<AppDatabase> openEncryptedDatabase(String dbKeyHex) async {
   return AppDatabase(
     NativeDatabase.createInBackground(
       File(dbPath),
+      isolateSetup: () async {
+        // 后台 isolate 里也要把 open 重定向到 SQLCipher，否则 drift 仍会尝试
+        // 加载不存在的 libsqlite3.so（主 isolate 设置的 override 不会传过来）。
+        if (Platform.isAndroid) {
+          await applyWorkaroundToOpenSqlCipherOnOldAndroidVersions();
+          open.overrideFor(OperatingSystem.android, openCipherOnAndroid);
+        }
+      },
       setup: (db) {
         // 使用 PRAGMA key 解锁 SQLCipher 数据库
         db.execute("PRAGMA key = \"x'$dbKeyHex'\";");

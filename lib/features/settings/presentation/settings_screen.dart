@@ -11,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../auth/providers/auth_provider.dart';
 import '../../../core/security/biometric_service.dart';
+import '../../../core/theme/glass.dart';
 import '../../categories/providers/category_provider.dart';
 import '../../vault/providers/vault_providers.dart';
 import '../data/auto_backup_service.dart';
@@ -59,6 +60,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _loadCloudSettings();
   }
 
+  // ── 业务逻辑（保持不变） ──────────────────────────────────────────
+
   Future<void> _loadCloudSettings() async {
     final iCloud = CloudBackupService.isICloudAvailable
         ? await CloudBackupService.isICloudEnabled()
@@ -103,7 +106,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _toggleGDrive(bool value) async {
     if (value) {
-      // 开启前先登录
       final ok = await CloudBackupService.signInGoogle();
       if (!ok) {
         if (mounted) _showSnack('Google 登录失败，请重试');
@@ -139,9 +141,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _pickAutoBackupDir() async {
-    // iOS：走原生 UIDocumentPickerViewController，并持久化 security-scoped bookmark。
-    // Flutter 的 file_picker 在 iOS 上返回的路径即便看起来有效，dart:io 也无法
-    // 在没有 startAccessingSecurityScopedResource 的前提下写入，必须由原生侧处理。
     if (Platform.isIOS) {
       final displayName = await AutoBackupService.iosPickBackupDirectory();
       if (displayName == null) return;
@@ -163,7 +162,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
     if (picked == null) return;
 
-    // 检查是否在 APP 沙盒内，若是则警告用户该位置卸载后会丢失
     final insideSandbox = await AutoBackupService.isInsideSandbox(picked);
     if (insideSandbox && mounted) {
       final confirmed = await showDialog<bool>(
@@ -295,6 +293,55 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     setState(() => _selectedTimeout = value);
   }
 
+  Future<void> _showTimeoutPicker() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(kHPadding, 8, kHPadding, 12),
+          child: GlassCard(
+            margin: EdgeInsets.zero,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 14, 16, 8),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'AUTO-LOCK  ·  自动锁定',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.8,
+                        color: GlassColors.ink40,
+                      ),
+                    ),
+                  ),
+                ),
+                for (var i = 0; i < _timeoutOptions.length; i++)
+                  GlassRow(
+                    en: _timeoutOptions[i].$2,
+                    cn: null,
+                    isLast: i == _timeoutOptions.length - 1,
+                    trailing: _selectedTimeout == _timeoutOptions[i].$1
+                        ? const Icon(Icons.check_rounded,
+                            size: 18, color: GlassColors.ink)
+                        : null,
+                    onTap: () {
+                      _saveTimeout(_timeoutOptions[i].$1);
+                      Navigator.pop(ctx);
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _showChangeMasterPasswordDialog() async {
     final oldCtrl = TextEditingController();
     final newCtrl = TextEditingController();
@@ -398,8 +445,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     confirmCtrl.dispose();
   }
 
-  // ── 导出 CSV ──────────────────────────────────────────────────────
-
   Future<void> _exportCsv() async {
     final repo = ref.read(vaultRepositoryProvider);
     if (repo == null) {
@@ -434,7 +479,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     try {
       final csv = await CsvExporter.generate(repo);
       final dir = await getTemporaryDirectory();
-      // 文件名含微秒，避免连续两次导出互相覆盖
       final ts = DateTime.now().microsecondsSinceEpoch;
       file = File('${dir.path}/passwords_export_$ts.csv');
       await file.writeAsString(csv);
@@ -445,7 +489,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     } catch (e) {
       if (mounted) _showSnack('导出失败：$e');
     } finally {
-      // 明文 CSV 必须立即清理临时文件，避免残留
       if (file != null && await file.exists()) {
         try {
           await file.delete();
@@ -453,8 +496,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       }
     }
   }
-
-  // ── 导出备份 ─────────────────────────────────────────────────────
 
   Future<void> _exportBackup() async {
     final manager = ref.read(sessionManagerProvider);
@@ -474,8 +515,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  // ── 导入备份 ─────────────────────────────────────────────────────
-
   Future<void> _importBackup() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.any,
@@ -490,7 +529,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
 
     if (!mounted) return;
-    // 让用户明确选择导入语义，避免误以为追加导入是恢复
     final mode = await showDialog<BackupImportMode>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -554,8 +592,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  // ── 导入 Bitwarden CSV ───────────────────────────────────────────
-
   Future<void> _importBitwardenCsv() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
@@ -577,10 +613,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       return;
     }
 
-    // Task 13：显示进度对话框
     final progress = ValueNotifier<(int, int)>((0, 0));
 
-    // 先启动导入 Future（执行到第一个 await 时会暂停，让 showDialog 先运行）
     final importFuture = BwImporter.importCsv(
       csvContent,
       repo,
@@ -642,8 +676,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  // ── 工具方法 ──────────────────────────────────────────────────────
-
   Future<String?> _askPassword({required String title}) async {
     final ctrl = TextEditingController();
     final result = await showDialog<String>(
@@ -673,6 +705,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return (result == null || result.isEmpty) ? null : result;
   }
 
+  Future<void> _rebindBiometric() async {
+    final ok = await BiometricService.authenticate();
+    if (ok) {
+      await ref.read(vaultStatusProvider.notifier).saveBiometricKey();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('生物识别已绑定')),
+        );
+      }
+    }
+  }
+
   void _showSnack(String msg, {Duration? duration}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -683,211 +727,258 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  // ── UI ───────────────────────────────────────────────────────────
+
+  String get _timeoutLabel {
+    return _timeoutOptions
+        .firstWhere(
+          (e) => e.$1 == _selectedTimeout,
+          orElse: () => _timeoutOptions.first,
+        )
+        .$2;
+  }
+
+  String? get _autoBackupBanner {
+    if (Platform.isIOS && !_autoBackupConfigured) {
+      return 'iOS 自动备份尚未启用。首次启用必须先选择 APP 沙盒外目录或开启 iCloud Drive 备份，否则不会执行。';
+    }
+    if (_autoBackupDir == null) {
+      if (Platform.isAndroid) {
+        return '未手动配置目录时，自动备份会写入系统 Downloads 下的 "PasswordVault Backups"，'
+            'APP 卸载后仍可保留。建议同时开启云备份。';
+      }
+      if (Platform.isIOS) {
+        return 'iOS 上本地自动备份必须通过"文件"App 选择外部目录。当前仅开启了云备份；'
+            '建议再选择一个外部目录做双保险。';
+      }
+      return '未手动配置目录时，备份会写入默认位置；建议同时开启云备份或选择 APP 之外的目录。';
+    }
+    if (_autoBackupDirInsideSandbox) {
+      return '⚠️ 当前备份目录位于 APP 沙盒内，卸载或重装会导致备份全部丢失，'
+          '请尽快切换到沙盒以外的目录或开启云备份。';
+    }
+    return null;
+  }
+
+  bool get _autoBackupBannerIsWarning =>
+      (Platform.isIOS && !_autoBackupConfigured) ||
+      (_autoBackupDir != null && _autoBackupDirInsideSandbox);
+
+  String get _backupDirDetail {
+    if (_autoBackupDir != null) return _autoBackupDir!;
+    if (Platform.isIOS) {
+      return _autoBackupConfigured
+          ? '未选择本地目录'
+          : '未配置';
+    }
+    return _defaultBackupDir != null ? '默认' : '加载中…';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final bottomPad = MediaQuery.of(context).padding.bottom + 24;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('设置')),
-      body: ListView(
-        children: [
-          const _SectionHeader('安全'),
-          ListTile(
-            title: const Text('自动锁定时间'),
-            leading: const Icon(Icons.lock_clock),
-            trailing: DropdownButton<String>(
-              value: _selectedTimeout,
-              underline: const SizedBox.shrink(),
-              items: _timeoutOptions
-                  .map(
-                    (e) => DropdownMenuItem(value: e.$1, child: Text(e.$2)),
-                  )
-                  .toList(),
-              onChanged: (v) {
-                if (v != null) _saveTimeout(v);
-              },
-            ),
-          ),
-          ListTile(
-            title: const Text('密码库健康报告'),
-            leading: const Icon(Icons.health_and_safety_outlined),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push('/health'),
-          ),
-          ListTile(
-            title: const Text('修改主密码'),
-            leading: const Icon(Icons.password),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: _showChangeMasterPasswordDialog,
-          ),
-          if (_biometricAvailable)
-            ListTile(
-              title: const Text('重新绑定生物识别'),
-              leading: const Icon(Icons.fingerprint),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () async {
-                final ok = await BiometricService.authenticate();
-                if (ok) {
-                  await ref
-                      .read(vaultStatusProvider.notifier)
-                      .saveBiometricKey();
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('生物识别已绑定')),
-                    );
-                  }
-                }
-              },
-            ),
-          const Divider(),
-          const _SectionHeader('自动备份'),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text(
-              Platform.isIOS && !_autoBackupConfigured
-                  ? 'iOS 自动备份尚未启用。首次启用时，必须先选择一个 APP 沙盒外目录，'
-                      '或开启 iCloud Drive 备份；否则自动备份不会执行。'
-                  : _autoBackupDir == null
-                      ? (Platform.isAndroid
-                          ? '未手动配置目录时，自动备份会默认写入系统 Downloads 下的'
-                              '"PasswordVault Backups" 目录；已生成的备份文件不会随卸载 APP 一起删除。'
-                              '建议同时开启云备份，进一步防止设备损坏或丢失。'
-                          : Platform.isIOS
-                              ? 'iOS 上本地自动备份必须通过系统"文件"App 选择一个外部目录，'
-                                  '当前仅开启了云备份；若云服务异常将没有本地副本，'
-                                  '强烈建议再选择一个外部目录做双保险。'
-                              : '未手动配置目录时，备份会写入默认位置。该位置在当前平台可访问，'
-                                  '建议同时开启云备份，或选择一个 APP 之外的目录长期保存。')
-                      : (_autoBackupDirInsideSandbox
-                          ? '⚠️ 当前备份目录位于 APP 沙盒内，卸载或重装 APP 会导致备份全部丢失，'
-                              '强烈建议尽快切换到沙盒以外的目录或开启云备份。'
-                          : '当前使用自定义目录。'),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: ((Platform.isIOS && !_autoBackupConfigured) ||
-                            (_autoBackupDir != null &&
-                                _autoBackupDirInsideSandbox))
-                        ? Theme.of(context).colorScheme.error
-                        : Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-            ),
-          ),
-          if (Platform.isIOS && !_autoBackupConfigured)
-            ListTile(
-              title: const Text('完成自动备份安全配置'),
-              subtitle: const Text('选择外部目录或开启 iCloud Drive 后才会启用'),
-              leading: const Icon(Icons.shield_outlined),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: _showIosAutoBackupSetupDialog,
-            ),
-          ListTile(
-            title: const Text('备份目录'),
-            subtitle: Text(
-              _autoBackupDir ??
-                  (Platform.isIOS
-                      ? (_autoBackupConfigured
-                          ? '未选择本地目录（当前仅云备份生效）'
-                          : '未配置（需先选择外部目录或开启 iCloud）')
-                      : _defaultBackupDir != null
-                          ? '默认：$_defaultBackupDir'
-                          : '加载中…'),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            leading: const Icon(Icons.folder_outlined),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: _pickAutoBackupDir,
-          ),
-          ListTile(
-            title: const Text('立即备份'),
-            leading: const Icon(Icons.backup),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: _triggerAutoBackupNow,
-          ),
-          if (_autoBackupDir != null)
-            ListTile(
-              title: const Text('恢复默认目录'),
-              leading: const Icon(Icons.restart_alt),
-              onTap: _clearAutoBackupDir,
-            ),
-          const Divider(),
-          const _SectionHeader('云备份'),
-          if (CloudBackupService.isICloudAvailable)
-            SwitchListTile(
-              title: const Text('iCloud Drive'),
-              subtitle: const Text('自动同步加密备份到 iCloud'),
-              secondary: const Icon(Icons.cloud_outlined),
-              value: _iCloudEnabled,
-              onChanged: (v) => _toggleICloud(v),
-            ),
-          SwitchListTile(
-            title: const Text('Google Drive'),
-            subtitle: Text(_gDriveEnabled ? '已连接' : '需要登录 Google 账号'),
-            secondary: const Icon(Icons.add_to_drive_outlined),
-            value: _gDriveEnabled,
-            onChanged: (v) => _toggleGDrive(v),
-          ),
-          if (!CloudBackupService.isICloudAvailable && !_gDriveEnabled)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                '开启后，每次数据变更会自动将加密备份上传到云端，防止设备丢失导致数据丢失。',
-                style: Theme.of(context).textTheme.bodySmall,
+      backgroundColor: Colors.transparent,
+      extendBodyBehindAppBar: true,
+      body: GlassBackground(
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(kHPadding + 4, 14, kHPadding + 4, 0),
+                child: GlassLargeTitle(en: 'Settings', cn: '设置'),
               ),
-            ),
-          const Divider(),
-          const _SectionHeader('数据管理'),
-          ListTile(
-            title: const Text('导出加密备份'),
-            subtitle: const Text('用主密码保护，可跨设备恢复'),
-            leading: const Icon(Icons.backup_outlined),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: _exportBackup,
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.fromLTRB(0, 8, 0, bottomPad),
+                  children: [
+                    // 安全
+                    GlassSectionTitle(en: 'Security', cn: '安全'),
+                    GlassCard(
+                      child: Column(
+                        children: [
+                          GlassRow(
+                            icon: Icons.lock_clock_outlined,
+                            en: 'Auto-lock',
+                            cn: '自动锁定',
+                            detail: _timeoutLabel,
+                            showChevron: true,
+                            onTap: _showTimeoutPicker,
+                          ),
+                          GlassRow(
+                            icon: Icons.health_and_safety_outlined,
+                            en: 'Health report',
+                            cn: '密码健康报告',
+                            showChevron: true,
+                            onTap: () => context.push('/health'),
+                          ),
+                          GlassRow(
+                            icon: Icons.password_rounded,
+                            en: 'Change master password',
+                            cn: '修改主密码',
+                            showChevron: true,
+                            onTap: _showChangeMasterPasswordDialog,
+                          ),
+                          if (_biometricAvailable)
+                            GlassRow(
+                              icon: Icons.fingerprint_rounded,
+                              en: 'Rebind biometrics',
+                              cn: '重新绑定生物识别',
+                              showChevron: true,
+                              isLast: true,
+                              onTap: _rebindBiometric,
+                            )
+                          else
+                            // 占位用，保证最后一行没分割线
+                            const SizedBox.shrink(),
+                        ],
+                      ),
+                    ),
+
+                    // 自动备份
+                    GlassSectionTitle(en: 'Backup', cn: '自动备份'),
+                    if (_autoBackupBanner != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                            kHPadding + 4, 0, kHPadding + 4, 8),
+                        child: Text(
+                          _autoBackupBanner!,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            height: 1.5,
+                            color: _autoBackupBannerIsWarning
+                                ? GlassColors.warn
+                                : GlassColors.ink50,
+                          ),
+                        ),
+                      ),
+                    GlassCard(
+                      child: Column(
+                        children: [
+                          if (Platform.isIOS && !_autoBackupConfigured)
+                            GlassRow(
+                              icon: Icons.shield_outlined,
+                              en: 'Complete iOS setup',
+                              cn: '完成自动备份安全配置',
+                              showChevron: true,
+                              onTap: _showIosAutoBackupSetupDialog,
+                            ),
+                          GlassRow(
+                            icon: Icons.folder_outlined,
+                            en: 'Backup folder',
+                            cn: '备份目录',
+                            detail: _backupDirDetail,
+                            showChevron: true,
+                            onTap: _pickAutoBackupDir,
+                          ),
+                          GlassRow(
+                            icon: Icons.backup_outlined,
+                            en: 'Back up now',
+                            cn: '立即备份',
+                            showChevron: true,
+                            onTap: _triggerAutoBackupNow,
+                          ),
+                          if (_autoBackupDir != null)
+                            GlassRow(
+                              icon: Icons.restart_alt_rounded,
+                              en: 'Reset to default folder',
+                              cn: '恢复默认目录',
+                              isLast: true,
+                              onTap: _clearAutoBackupDir,
+                            )
+                          else
+                            const SizedBox.shrink(),
+                        ],
+                      ),
+                    ),
+
+                    // 云备份
+                    GlassSectionTitle(en: 'Cloud', cn: '云备份'),
+                    GlassCard(
+                      child: Column(
+                        children: [
+                          if (CloudBackupService.isICloudAvailable)
+                            GlassRow(
+                              icon: Icons.cloud_outlined,
+                              en: 'iCloud Drive',
+                              cn: 'iCloud 云备份',
+                              trailing: GlassSwitch(
+                                value: _iCloudEnabled,
+                                onChanged: _toggleICloud,
+                              ),
+                            ),
+                          GlassRow(
+                            icon: Icons.add_to_drive_outlined,
+                            en: 'Google Drive',
+                            cn: _gDriveEnabled ? '已连接' : '需要登录 Google',
+                            isLast: true,
+                            trailing: GlassSwitch(
+                              value: _gDriveEnabled,
+                              onChanged: _toggleGDrive,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // 数据
+                    GlassSectionTitle(en: 'Data', cn: '数据'),
+                    GlassCard(
+                      child: Column(
+                        children: [
+                          GlassRow(
+                            icon: Icons.backup_outlined,
+                            en: 'Export encrypted backup',
+                            cn: '导出加密备份',
+                            showChevron: true,
+                            onTap: _exportBackup,
+                          ),
+                          GlassRow(
+                            icon: Icons.restore_outlined,
+                            en: 'Import backup',
+                            cn: '从 .pvbak 文件恢复',
+                            showChevron: true,
+                            onTap: _importBackup,
+                          ),
+                          GlassRow(
+                            icon: Icons.upload_file_outlined,
+                            en: 'Import from Bitwarden',
+                            cn: '从 Bitwarden CSV 导入',
+                            showChevron: true,
+                            onTap: _importBitwardenCsv,
+                          ),
+                          GlassRow(
+                            icon: Icons.table_rows_outlined,
+                            en: 'Export as CSV',
+                            cn: '导出明文 CSV',
+                            showChevron: true,
+                            isLast: true,
+                            onTap: _exportCsv,
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // 关于
+                    GlassSectionTitle(en: 'About', cn: '关于'),
+                    GlassCard(
+                      child: GlassRow(
+                        icon: Icons.info_outline_rounded,
+                        en: 'Version',
+                        cn: '版本',
+                        detail: _appVersion,
+                        isLast: true,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          ListTile(
-            title: const Text('导入备份'),
-            subtitle: const Text('从 .pvbak 文件恢复密码库'),
-            leading: const Icon(Icons.restore_outlined),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: _importBackup,
-          ),
-          ListTile(
-            title: const Text('导入 Bitwarden CSV'),
-            subtitle: const Text('从 Bitwarden 导出的 CSV 文件导入'),
-            leading: const Icon(Icons.upload_file_outlined),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: _importBitwardenCsv,
-          ),
-          ListTile(
-            title: const Text('导出为 CSV'),
-            subtitle: const Text('明文导出，用于迁移到其他密码管理器'),
-            leading: const Icon(Icons.table_rows_outlined),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: _exportCsv,
-          ),
-          const Divider(),
-          const _SectionHeader('关于'),
-          ListTile(
-            title: const Text('版本'),
-            leading: const Icon(Icons.info_outline),
-            trailing: Text(_appVersion),
-          ),
-        ],
+        ),
       ),
     );
   }
-}
-
-class _SectionHeader extends StatelessWidget {
-  final String title;
-  const _SectionHeader(this.title);
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-        child: Text(
-          title,
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
-                fontWeight: FontWeight.w600,
-              ),
-        ),
-      );
 }

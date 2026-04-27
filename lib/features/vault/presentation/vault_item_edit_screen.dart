@@ -1,16 +1,18 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../../core/theme/colors.dart';
+import '../../../core/theme/glass.dart';
 import '../../categories/providers/category_provider.dart';
 import '../../generator/presentation/generator_bottom_sheet.dart';
 import '../domain/vault_item_model.dart';
 import '../providers/vault_providers.dart';
-import '../presentation/vault_icon_picker.dart';
-import '../presentation/widgets/vault_item_icon.dart';
-import '../presentation/totp_scanner_screen.dart';
+import 'vault_icon_picker.dart';
+import 'widgets/vault_item_icon.dart';
+import 'totp_scanner_screen.dart';
 
 const _uuid = Uuid();
 
@@ -21,7 +23,8 @@ class VaultItemEditScreen extends ConsumerStatefulWidget {
   const VaultItemEditScreen({super.key, this.existing});
 
   @override
-  ConsumerState<VaultItemEditScreen> createState() => _VaultItemEditScreenState();
+  ConsumerState<VaultItemEditScreen> createState() =>
+      _VaultItemEditScreenState();
 }
 
 class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
@@ -29,7 +32,6 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
   bool _saving = false;
   bool _isDirty = false;
 
-  // 通用字段
   late VaultItemType _type;
   late TextEditingController _titleCtrl;
   String? _categoryId;
@@ -63,6 +65,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
 
   // SecureNote
   final _noteCtrl = TextEditingController();
+  bool _favorite = false;
 
   @override
   void initState() {
@@ -73,6 +76,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
     _categoryId = ex?.item.categoryId;
     _iconType = ex?.item.iconType ?? VaultIconType.auto;
     _iconValue = ex?.item.iconValue;
+    _favorite = ex?.item.isFavorite ?? false;
 
     if (ex != null) {
       switch (ex.item.type) {
@@ -108,8 +112,9 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
     }
     if (_urlCtrls.isEmpty) _urlCtrls.add(TextEditingController());
 
-    // 所有初始值设置完毕后，再注册监听，避免初始化触发 dirty
-    for (final c in _urlCtrls) { c.addListener(_markDirty); }
+    for (final c in _urlCtrls) {
+      c.addListener(_markDirty);
+    }
     for (final c in [
       _titleCtrl, _usernameCtrl, _passwordCtrl, _totpCtrl, _loginNotesCtrl,
       _cardholderCtrl, _cardNumberCtrl, _brandCtrl, _expMonthCtrl, _expYearCtrl,
@@ -137,8 +142,8 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('放弃'),
+            child: const Text('放弃',
+                style: TextStyle(color: GlassColors.warn)),
           ),
         ],
       ),
@@ -148,7 +153,9 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
 
   @override
   void dispose() {
-    for (final c in _urlCtrls) { c.dispose(); }
+    for (final c in _urlCtrls) {
+      c.dispose();
+    }
     for (final c in [
       _titleCtrl, _usernameCtrl, _passwordCtrl, _totpCtrl, _loginNotesCtrl,
       _cardholderCtrl, _cardNumberCtrl, _brandCtrl, _expMonthCtrl, _expYearCtrl,
@@ -171,18 +178,29 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
       final ex = widget.existing;
       final now = DateTime.now().millisecondsSinceEpoch;
 
-      // 构建 subtitle（列表展示摘要）
       String? subtitle;
       String plainJson;
       switch (_type) {
         case VaultItemType.login:
-          subtitle = _usernameCtrl.text.trim().isEmpty ? null : _usernameCtrl.text.trim();
+          subtitle = _usernameCtrl.text.trim().isEmpty
+              ? null
+              : _usernameCtrl.text.trim();
           final loginData = LoginData(
-            urls: _urlCtrls.map((c) => c.text.trim()).where((s) => s.isNotEmpty).toList(),
-            username: _usernameCtrl.text.trim().isEmpty ? null : _usernameCtrl.text.trim(),
-            password: _passwordCtrl.text.isEmpty ? null : _passwordCtrl.text,
-            totp: _totpCtrl.text.trim().isEmpty ? null : _totpCtrl.text.trim(),
-            notes: _loginNotesCtrl.text.trim().isEmpty ? null : _loginNotesCtrl.text.trim(),
+            urls: _urlCtrls
+                .map((c) => c.text.trim())
+                .where((s) => s.isNotEmpty)
+                .toList(),
+            username: _usernameCtrl.text.trim().isEmpty
+                ? null
+                : _usernameCtrl.text.trim(),
+            password:
+                _passwordCtrl.text.isEmpty ? null : _passwordCtrl.text,
+            totp: _totpCtrl.text.trim().isEmpty
+                ? null
+                : _totpCtrl.text.trim(),
+            notes: _loginNotesCtrl.text.trim().isEmpty
+                ? null
+                : _loginNotesCtrl.text.trim(),
           );
           plainJson = VaultItemDetail(
             item: VaultItemModel(
@@ -197,42 +215,93 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
             loginData: loginData,
           ).toEncryptedJson();
         case VaultItemType.card:
-          subtitle = _cardholderCtrl.text.trim().isEmpty ? null : _cardholderCtrl.text.trim();
+          subtitle = _cardholderCtrl.text.trim().isEmpty
+              ? null
+              : _cardholderCtrl.text.trim();
           final cardData = CardData(
-            cardholderName: _cardholderCtrl.text.trim().isEmpty ? null : _cardholderCtrl.text.trim(),
-            number: _cardNumberCtrl.text.trim().isEmpty ? null : _cardNumberCtrl.text.trim(),
-            brand: _brandCtrl.text.trim().isEmpty ? null : _brandCtrl.text.trim(),
-            expMonth: _expMonthCtrl.text.trim().isEmpty ? null : _expMonthCtrl.text.trim(),
-            expYear: _expYearCtrl.text.trim().isEmpty ? null : _expYearCtrl.text.trim(),
+            cardholderName: _cardholderCtrl.text.trim().isEmpty
+                ? null
+                : _cardholderCtrl.text.trim(),
+            number: _cardNumberCtrl.text.trim().isEmpty
+                ? null
+                : _cardNumberCtrl.text.trim(),
+            brand: _brandCtrl.text.trim().isEmpty
+                ? null
+                : _brandCtrl.text.trim(),
+            expMonth: _expMonthCtrl.text.trim().isEmpty
+                ? null
+                : _expMonthCtrl.text.trim(),
+            expYear: _expYearCtrl.text.trim().isEmpty
+                ? null
+                : _expYearCtrl.text.trim(),
             cvv: _cvvCtrl.text.isEmpty ? null : _cvvCtrl.text,
-            notes: _cardNotesCtrl.text.trim().isEmpty ? null : _cardNotesCtrl.text.trim(),
+            notes: _cardNotesCtrl.text.trim().isEmpty
+                ? null
+                : _cardNotesCtrl.text.trim(),
           );
           plainJson = VaultItemDetail(
-            item: VaultItemModel(id: '', type: VaultItemType.card, title: '', isFavorite: false, createdAt: now, updatedAt: now, useCount: 0),
+            item: VaultItemModel(
+              id: '',
+              type: VaultItemType.card,
+              title: '',
+              isFavorite: false,
+              createdAt: now,
+              updatedAt: now,
+              useCount: 0,
+            ),
             cardData: cardData,
           ).toEncryptedJson();
         case VaultItemType.identity:
-          subtitle = [_firstNameCtrl.text.trim(), _lastNameCtrl.text.trim()]
-              .where((s) => s.isNotEmpty)
-              .join(' ');
+          subtitle = [
+            _firstNameCtrl.text.trim(),
+            _lastNameCtrl.text.trim(),
+          ].where((s) => s.isNotEmpty).join(' ');
           if (subtitle.isEmpty) subtitle = null;
           final identityData = IdentityData(
-            firstName: _firstNameCtrl.text.trim().isEmpty ? null : _firstNameCtrl.text.trim(),
-            lastName: _lastNameCtrl.text.trim().isEmpty ? null : _lastNameCtrl.text.trim(),
-            email: _emailCtrl.text.trim().isEmpty ? null : _emailCtrl.text.trim(),
-            phone: _phoneCtrl.text.trim().isEmpty ? null : _phoneCtrl.text.trim(),
-            address: _addressCtrl.text.trim().isEmpty ? null : _addressCtrl.text.trim(),
-            notes: _identityNotesCtrl.text.trim().isEmpty ? null : _identityNotesCtrl.text.trim(),
+            firstName: _firstNameCtrl.text.trim().isEmpty
+                ? null
+                : _firstNameCtrl.text.trim(),
+            lastName: _lastNameCtrl.text.trim().isEmpty
+                ? null
+                : _lastNameCtrl.text.trim(),
+            email: _emailCtrl.text.trim().isEmpty
+                ? null
+                : _emailCtrl.text.trim(),
+            phone: _phoneCtrl.text.trim().isEmpty
+                ? null
+                : _phoneCtrl.text.trim(),
+            address: _addressCtrl.text.trim().isEmpty
+                ? null
+                : _addressCtrl.text.trim(),
+            notes: _identityNotesCtrl.text.trim().isEmpty
+                ? null
+                : _identityNotesCtrl.text.trim(),
           );
           plainJson = VaultItemDetail(
-            item: VaultItemModel(id: '', type: VaultItemType.identity, title: '', isFavorite: false, createdAt: now, updatedAt: now, useCount: 0),
+            item: VaultItemModel(
+              id: '',
+              type: VaultItemType.identity,
+              title: '',
+              isFavorite: false,
+              createdAt: now,
+              updatedAt: now,
+              useCount: 0,
+            ),
             identityData: identityData,
           ).toEncryptedJson();
         case VaultItemType.secureNote:
           subtitle = null;
           final noteData = SecureNoteData(notes: _noteCtrl.text);
           plainJson = VaultItemDetail(
-            item: VaultItemModel(id: '', type: VaultItemType.secureNote, title: '', isFavorite: false, createdAt: now, updatedAt: now, useCount: 0),
+            item: VaultItemModel(
+              id: '',
+              type: VaultItemType.secureNote,
+              title: '',
+              isFavorite: false,
+              createdAt: now,
+              updatedAt: now,
+              useCount: 0,
+            ),
             secureNoteData: noteData,
           ).toEncryptedJson();
       }
@@ -243,7 +312,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
         type: _type,
         title: _titleCtrl.text.trim(),
         subtitle: subtitle,
-        isFavorite: ex?.item.isFavorite ?? false,
+        isFavorite: _favorite,
         createdAt: ex?.item.createdAt ?? now,
         updatedAt: now,
         lastUsedAt: ex?.item.lastUsedAt,
@@ -273,8 +342,6 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final colors = isDark ? AppColors.dark : AppColors.light;
     final isNew = widget.existing == null;
 
     return PopScope(
@@ -288,205 +355,903 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: colors.background,
-        appBar: AppBar(
-          title: Text(isNew ? '新建密码' : '编辑密码'),
-          actions: [
-            TextButton(
-              onPressed: _saving ? null : _save,
-              child: _saving
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Text('保存'),
+        backgroundColor: Colors.transparent,
+        resizeToAvoidBottomInset: true,
+        body: GlassBackground(
+          child: SafeArea(
+            bottom: false,
+            child: Form(
+              key: _formKey,
+              child: Column(
+                children: [
+                  // 顶栏：Cancel / 标题 / Save
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                        kHPadding, 8, kHPadding, 6),
+                    child: Row(
+                      children: [
+                        GlassPill(
+                          onTap: () async {
+                            if (_isDirty) {
+                              final ok = await _showDiscardDialog();
+                              if (ok && context.mounted) context.pop();
+                            } else {
+                              context.pop();
+                            }
+                          },
+                          padding:
+                              const EdgeInsets.symmetric(horizontal: 12),
+                          child: const Text(
+                            'Cancel',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: GlassColors.ink60,
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                        Column(
+                          children: [
+                            Text(
+                              isNew ? 'New item' : 'Edit',
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: GlassColors.ink,
+                              ),
+                            ),
+                            Text(
+                              isNew ? '新建条目' : '编辑',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                color: GlassColors.ink40,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const Spacer(),
+                        _BlackPill(
+                          onTap: _saving ? null : _save,
+                          loading: _saving,
+                          label: 'Save',
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // Type segment（仅新建时可切换）
+                  if (isNew)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                          kHPadding, 12, kHPadding, 0),
+                      child: _TypeSegment(
+                        value: _type,
+                        onChanged: (t) => setState(() {
+                          _type = t;
+                          _isDirty = true;
+                        }),
+                      ),
+                    ),
+
+                  // 内容滚动区
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(0, 14, 0, 24),
+                      children: [
+                        // 图标 + 标题卡
+                        GlassCard(
+                          padding: const EdgeInsets.all(14),
+                          child: Row(
+                            children: [
+                              GestureDetector(
+                                onTap: () async {
+                                  final result = await showIconPicker(
+                                    context,
+                                    currentType: _iconType,
+                                    currentValue: _iconValue,
+                                  );
+                                  if (result != null) {
+                                    setState(() {
+                                      _iconType = result.iconType;
+                                      _iconValue = result.iconValue;
+                                      _isDirty = true;
+                                    });
+                                  }
+                                },
+                                child: VaultItemIcon(
+                                  iconType: _iconType,
+                                  iconValue: _iconValue,
+                                  itemType: _type,
+                                  size: 48,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Row(
+                                      children: const [
+                                        Text(
+                                          'TITLE',
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: GlassColors.ink40,
+                                            letterSpacing: 0.6,
+                                            height: 1.0,
+                                          ),
+                                        ),
+                                        SizedBox(width: 6),
+                                        Text(
+                                          '标题',
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            color: GlassColors.ink30,
+                                            height: 1.0,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                    TextFormField(
+                                      controller: _titleCtrl,
+                                      textAlignVertical:
+                                          TextAlignVertical.center,
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w500,
+                                        color: GlassColors.ink,
+                                        height: 1.2,
+                                      ),
+                                      decoration: const InputDecoration(
+                                        border: InputBorder.none,
+                                        isDense: true,
+                                        contentPadding: EdgeInsets.zero,
+                                        hintText: 'e.g. GitHub',
+                                        hintStyle: TextStyle(
+                                          color: GlassColors.ink30,
+                                          fontWeight: FontWeight.w400,
+                                          height: 1.2,
+                                        ),
+                                      ),
+                                      validator: (v) =>
+                                          (v?.trim().isEmpty ?? true)
+                                              ? '请输入标题'
+                                              : null,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        // 类型字段
+                        ..._buildTypeFields(),
+
+                        // Organise 段
+                        const _SectionHeader(en: 'Organise', cn: '归类'),
+                        GlassCard(
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          child: Column(
+                            children: [
+                              _CategoryRow(
+                                value: _categoryId,
+                                onChanged: (v) => setState(() {
+                                  _categoryId = v;
+                                  _isDirty = true;
+                                }),
+                              ),
+                              GlassRow(
+                                icon: Icons.star_outline_rounded,
+                                en: 'Favorite',
+                                cn: '收藏',
+                                isLast: true,
+                                trailing: GlassSwitch(
+                                  value: _favorite,
+                                  onChanged: (v) => setState(() {
+                                    _favorite = v;
+                                    _isDirty = true;
+                                  }),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ],
-        ),
-        body: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              // 类型选择
-              if (isNew) ...[
-                _SectionLabel('类型'),
-                _TypeSelector(value: _type, onChanged: (t) => setState(() { _type = t; _isDirty = true; }), colors: colors),
-                const SizedBox(height: 16),
-              ],
-
-              // 图标
-              _SectionLabel('图标'),
-              _IconPickerTile(
-                iconType: _iconType,
-                iconValue: _iconValue,
-                itemType: _type,
-                colors: colors,
-                onTap: () async {
-                  final result = await showIconPicker(
-                    context,
-                    currentType: _iconType,
-                    currentValue: _iconValue,
-                  );
-                  if (result != null) {
-                    setState(() {
-                      _iconType = result.iconType;
-                      _iconValue = result.iconValue;
-                      _isDirty = true;
-                    });
-                  }
-                },
-              ),
-              const SizedBox(height: 16),
-
-              // 标题
-              _SectionLabel('标题'),
-              _InputCard(
-                controller: _titleCtrl,
-                hintText: '例：GitHub',
-                colors: colors,
-                validator: (v) => (v?.trim().isEmpty ?? true) ? '请输入标题' : null,
-              ),
-              const SizedBox(height: 16),
-
-              // 分类
-              _SectionLabel('分类'),
-              _CategoryPicker(
-                value: _categoryId,
-                colors: colors,
-                onChanged: (v) => setState(() { _categoryId = v; _isDirty = true; }),
-              ),
-              const SizedBox(height: 16),
-
-              // 类型专属字段
-              _SectionLabel('详细信息'),
-              _buildTypeFields(colors),
-            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _buildTypeFields(dynamic colors) {
+  List<Widget> _buildTypeFields() {
     switch (_type) {
       case VaultItemType.login:
-        return _LoginForm(
-          urlCtrls: _urlCtrls,
-          onAddUrl: () => setState(() {
-            final ctrl = TextEditingController();
-            ctrl.addListener(_markDirty);
-            _urlCtrls.add(ctrl);
-            _isDirty = true;
-          }),
-          onRemoveUrl: (i) => setState(() {
-            _urlCtrls[i].dispose();
-            _urlCtrls.removeAt(i);
-            _isDirty = true;
-          }),
-          usernameCtrl: _usernameCtrl,
-          passwordCtrl: _passwordCtrl,
-          totpCtrl: _totpCtrl,
-          notesCtrl: _loginNotesCtrl,
-          showPassword: _showPassword,
-          onTogglePassword: () => setState(() => _showPassword = !_showPassword),
-          onGeneratorTap: () async {
-            final pwd = await GeneratorBottomSheet.show(context);
-            if (pwd != null) _passwordCtrl.text = pwd;
-          },
-          onScanTotp: () async {
-            final result = await Navigator.of(context).push<TotpScanResult>(
-              MaterialPageRoute(builder: (_) => const TotpScannerScreen()),
-            );
-            if (result != null) {
-              _totpCtrl.text = result.secret;
-              // 若标题为空，用 issuer 或 account 自动填入
-              if (_titleCtrl.text.trim().isEmpty) {
-                _titleCtrl.text = result.issuer ?? result.account ?? '';
-              }
-              if (_usernameCtrl.text.trim().isEmpty && result.account != null) {
-                _usernameCtrl.text = result.account!;
-              }
-            }
-          },
-          colors: colors,
-        );
+        return [
+          const _SectionHeader(en: 'Credentials', cn: '凭据'),
+          GlassCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Column(
+              children: [
+                for (int i = 0; i < _urlCtrls.length; i++)
+                  _LabeledFieldRow(
+                    icon: Icons.link_rounded,
+                    en: 'URL',
+                    cn: '网址',
+                    isLast: false,
+                    controller: _urlCtrls[i],
+                    hint: 'https://example.com',
+                    keyboard: TextInputType.url,
+                    mono: true,
+                    trailing: _urlCtrls.length > 1
+                        ? _CompactIcon(
+                            icon: Icons.remove_circle_outline_rounded,
+                            color: GlassColors.warn,
+                            onTap: () => setState(() {
+                              _urlCtrls[i].dispose();
+                              _urlCtrls.removeAt(i);
+                              _isDirty = true;
+                            }),
+                          )
+                        : null,
+                  ),
+                _AddRow(
+                  label: 'Add URL',
+                  cn: '添加网址',
+                  onTap: () => setState(() {
+                    final ctrl = TextEditingController();
+                    ctrl.addListener(_markDirty);
+                    _urlCtrls.add(ctrl);
+                    _isDirty = true;
+                  }),
+                ),
+                _LabeledFieldRow(
+                  icon: Icons.person_outline_rounded,
+                  en: 'Username',
+                  cn: '用户名',
+                  controller: _usernameCtrl,
+                  hint: 'user@example.com',
+                  mono: true,
+                ),
+                _LabeledFieldRow(
+                  icon: Icons.lock_outline_rounded,
+                  en: 'Password',
+                  cn: '密码',
+                  controller: _passwordCtrl,
+                  hint: '••••••••',
+                  mono: true,
+                  obscure: !_showPassword,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _CompactIcon(
+                        icon: _showPassword
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        onTap: () =>
+                            setState(() => _showPassword = !_showPassword),
+                      ),
+                      _CompactIcon(
+                        icon: Icons.refresh_rounded,
+                        onTap: () async {
+                          final pwd =
+                              await GeneratorBottomSheet.show(context);
+                          if (pwd != null) _passwordCtrl.text = pwd;
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                _LabeledFieldRow(
+                  icon: Icons.timer_outlined,
+                  en: 'TOTP',
+                  cn: '动态码',
+                  controller: _totpCtrl,
+                  hint: 'Optional · 可选',
+                  mono: true,
+                  isLast: true,
+                  trailing: _CompactIcon(
+                    icon: Icons.qr_code_scanner_rounded,
+                    onTap: () async {
+                      final result = await Navigator.of(context)
+                          .push<TotpScanResult>(
+                        MaterialPageRoute(
+                          builder: (_) => const TotpScannerScreen(),
+                        ),
+                      );
+                      if (result != null) {
+                        _totpCtrl.text = result.secret;
+                        if (_titleCtrl.text.trim().isEmpty) {
+                          _titleCtrl.text =
+                              result.issuer ?? result.account ?? '';
+                        }
+                        if (_usernameCtrl.text.trim().isEmpty &&
+                            result.account != null) {
+                          _usernameCtrl.text = result.account!;
+                        }
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const _SectionHeader(en: 'Notes', cn: '备注'),
+          GlassCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: _MultilineFieldRow(
+              icon: Icons.note_outlined,
+              en: 'Note',
+              cn: '备注',
+              controller: _loginNotesCtrl,
+              hint: 'Optional · 可选',
+            ),
+          ),
+        ];
+
       case VaultItemType.card:
-        return _CardForm(
-          cardholderCtrl: _cardholderCtrl,
-          numberCtrl: _cardNumberCtrl,
-          brandCtrl: _brandCtrl,
-          expMonthCtrl: _expMonthCtrl,
-          expYearCtrl: _expYearCtrl,
-          cvvCtrl: _cvvCtrl,
-          notesCtrl: _cardNotesCtrl,
-          colors: colors,
-        );
+        return [
+          const _SectionHeader(en: 'Card', cn: '卡片'),
+          GlassCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Column(
+              children: [
+                _LabeledFieldRow(
+                  icon: Icons.person_outline_rounded,
+                  en: 'Cardholder',
+                  cn: '持卡人',
+                  controller: _cardholderCtrl,
+                  hint: 'Name on card',
+                ),
+                _LabeledFieldRow(
+                  icon: Icons.credit_card_rounded,
+                  en: 'Number',
+                  cn: '卡号',
+                  controller: _cardNumberCtrl,
+                  hint: '0000 0000 0000 0000',
+                  keyboard: TextInputType.number,
+                  mono: true,
+                ),
+                _LabeledFieldRow(
+                  icon: Icons.payment_rounded,
+                  en: 'Brand',
+                  cn: '品牌',
+                  controller: _brandCtrl,
+                  hint: 'Visa / MasterCard…',
+                ),
+                _LabeledFieldRow(
+                  icon: Icons.calendar_today_outlined,
+                  en: 'Exp month',
+                  cn: '有效月',
+                  controller: _expMonthCtrl,
+                  hint: 'MM',
+                  keyboard: TextInputType.number,
+                  mono: true,
+                ),
+                _LabeledFieldRow(
+                  icon: Icons.calendar_today_outlined,
+                  en: 'Exp year',
+                  cn: '有效年',
+                  controller: _expYearCtrl,
+                  hint: 'YYYY',
+                  keyboard: TextInputType.number,
+                  mono: true,
+                ),
+                _LabeledFieldRow(
+                  icon: Icons.security_rounded,
+                  en: 'CVV',
+                  cn: '安全码',
+                  controller: _cvvCtrl,
+                  hint: '•••',
+                  keyboard: TextInputType.number,
+                  obscure: true,
+                  mono: true,
+                  isLast: true,
+                ),
+              ],
+            ),
+          ),
+          const _SectionHeader(en: 'Notes', cn: '备注'),
+          GlassCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: _MultilineFieldRow(
+              icon: Icons.note_outlined,
+              en: 'Note',
+              cn: '备注',
+              controller: _cardNotesCtrl,
+              hint: 'Optional · 可选',
+            ),
+          ),
+        ];
+
       case VaultItemType.identity:
-        return _IdentityForm(
-          firstNameCtrl: _firstNameCtrl,
-          lastNameCtrl: _lastNameCtrl,
-          emailCtrl: _emailCtrl,
-          phoneCtrl: _phoneCtrl,
-          addressCtrl: _addressCtrl,
-          notesCtrl: _identityNotesCtrl,
-          colors: colors,
-        );
+        return [
+          const _SectionHeader(en: 'Identity', cn: '身份'),
+          GlassCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Column(
+              children: [
+                _LabeledFieldRow(
+                  icon: Icons.badge_outlined,
+                  en: 'First name',
+                  cn: '名',
+                  controller: _firstNameCtrl,
+                  hint: '',
+                ),
+                _LabeledFieldRow(
+                  icon: Icons.badge_outlined,
+                  en: 'Last name',
+                  cn: '姓',
+                  controller: _lastNameCtrl,
+                  hint: '',
+                ),
+                _LabeledFieldRow(
+                  icon: Icons.alternate_email_rounded,
+                  en: 'Email',
+                  cn: '邮箱',
+                  controller: _emailCtrl,
+                  keyboard: TextInputType.emailAddress,
+                  hint: 'user@example.com',
+                  mono: true,
+                ),
+                _LabeledFieldRow(
+                  icon: Icons.phone_outlined,
+                  en: 'Phone',
+                  cn: '手机',
+                  controller: _phoneCtrl,
+                  keyboard: TextInputType.phone,
+                  hint: '',
+                  mono: true,
+                  isLast: true,
+                ),
+              ],
+            ),
+          ),
+          const _SectionHeader(en: 'Address', cn: '地址'),
+          GlassCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: _MultilineFieldRow(
+              icon: Icons.location_on_outlined,
+              en: 'Address',
+              cn: '地址',
+              controller: _addressCtrl,
+              hint: 'Optional · 可选',
+            ),
+          ),
+          const _SectionHeader(en: 'Notes', cn: '备注'),
+          GlassCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: _MultilineFieldRow(
+              icon: Icons.note_outlined,
+              en: 'Note',
+              cn: '备注',
+              controller: _identityNotesCtrl,
+              hint: 'Optional · 可选',
+            ),
+          ),
+        ];
+
       case VaultItemType.secureNote:
-        return _SecureNoteForm(noteCtrl: _noteCtrl, colors: colors);
+        return [
+          const _SectionHeader(en: 'Note', cn: '备注内容'),
+          GlassCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: TextFormField(
+              controller: _noteCtrl,
+              maxLines: 12,
+              minLines: 6,
+              style: const TextStyle(
+                fontSize: 14,
+                color: GlassColors.ink,
+                height: 1.5,
+              ),
+              decoration: const InputDecoration(
+                border: InputBorder.none,
+                isDense: true,
+                contentPadding: EdgeInsets.zero,
+                hintText: '在此输入加密备注内容…',
+                hintStyle: TextStyle(color: GlassColors.ink30),
+              ),
+              validator: (v) =>
+                  (v?.trim().isEmpty ?? true) ? '请输入内容' : null,
+            ),
+          ),
+        ];
     }
   }
 }
 
-// ── 类型选择 ─────────────────────────────────────────────────────────
+// ── Type segment（4 段：Login / Card / Identity / Note） ──────────────
 
-class _TypeSelector extends StatelessWidget {
+class _TypeSegment extends StatelessWidget {
   final VaultItemType value;
   final ValueChanged<VaultItemType> onChanged;
-  final dynamic colors;
-  const _TypeSelector({required this.value, required this.onChanged, required this.colors});
+
+  const _TypeSegment({required this.value, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
+    const items = <(VaultItemType, String, String)>[
+      (VaultItemType.login, 'Login', '登录'),
+      (VaultItemType.card, 'Card', '卡'),
+      (VaultItemType.identity, 'Identity', '身份'),
+      (VaultItemType.secureNote, 'Note', '备注'),
+    ];
     return Container(
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(12),
+        color: GlassColors.ink06,
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
-        children: VaultItemType.values.map((t) {
-          final selected = t == value;
-          return Expanded(
-            child: GestureDetector(
-              onTap: () => onChanged(t),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: selected ? colors.primary : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  t.label,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: selected ? colors.onPrimary : colors.onSurface,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+        children: [
+          for (final (t, en, cn) in items)
+            Expanded(
+              child: GestureDetector(
+                onTap: () => onChanged(t),
+                behavior: HitTestBehavior.opaque,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  decoration: BoxDecoration(
+                    color: value == t ? Colors.white : Colors.transparent,
+                    borderRadius: BorderRadius.circular(8),
+                    boxShadow: value == t
+                        ? const [
+                            BoxShadow(
+                              color: Color(0x0F000000),
+                              blurRadius: 2,
+                              offset: Offset(0, 1),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        en,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          color: value == t
+                              ? GlassColors.ink
+                              : GlassColors.ink55,
+                        ),
+                      ),
+                      Text(
+                        cn,
+                        style: const TextStyle(
+                          fontSize: 9,
+                          color: GlassColors.ink40,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
-          );
-        }).toList(),
+        ],
       ),
     );
   }
 }
 
-// ── 分类选择 ─────────────────────────────────────────────────────────
+// ── 段标题 ───────────────────────────────────────────────────────────
 
-class _CategoryPicker extends ConsumerWidget {
+class _SectionHeader extends StatelessWidget {
+  final String en;
+  final String cn;
+  const _SectionHeader({required this.en, required this.cn});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(kHPadding + 4, 14, kHPadding + 4, 6),
+      child: Row(
+        children: [
+          Text(
+            en.toUpperCase(),
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: GlassColors.ink40,
+              letterSpacing: 0.6,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            cn,
+            style: const TextStyle(fontSize: 10.5, color: GlassColors.ink30),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── 字段行：左 icon + 上 label / 下 输入 + 右 trailing ────────────────
+
+class _LabeledFieldRow extends StatelessWidget {
+  final IconData icon;
+  final String en;
+  final String cn;
+  final TextEditingController controller;
+  final String hint;
+  final TextInputType? keyboard;
+  final bool mono;
+  final bool obscure;
+  final bool isLast;
+  final Widget? trailing;
+
+  const _LabeledFieldRow({
+    required this.icon,
+    required this.en,
+    required this.cn,
+    required this.controller,
+    required this.hint,
+    this.keyboard,
+    this.mono = false,
+    this.obscure = false,
+    this.isLast = false,
+    this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: BoxDecoration(
+        border: isLast
+            ? null
+            : const Border(
+                bottom: BorderSide(color: GlassColors.ink06, width: 0.5),
+              ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // 标签行：icon 占位 + label
+          Padding(
+            padding: const EdgeInsets.only(left: 30),
+            child: Row(
+              children: [
+                Text(
+                  en.toUpperCase(),
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: GlassColors.ink40,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  cn,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    color: GlassColors.ink30,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 2),
+          // 输入行：icon + 输入框 + trailing
+          Row(
+            children: [
+              Icon(icon, size: 18, color: GlassColors.ink45),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextFormField(
+                  controller: controller,
+                  obscureText: obscure,
+                  keyboardType: keyboard,
+                  textAlignVertical: TextAlignVertical.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: GlassColors.ink,
+                    fontFamily: mono ? kMonoFamily : null,
+                    letterSpacing: mono ? -0.1 : -0.2,
+                    height: 1.2,
+                  ),
+                  decoration: InputDecoration(
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
+                    hintText: hint,
+                    hintStyle: const TextStyle(
+                      color: GlassColors.ink30,
+                      height: 1.2,
+                    ),
+                  ),
+                ),
+              ),
+              if (trailing != null) trailing!,
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MultilineFieldRow extends StatelessWidget {
+  final IconData icon;
+  final String en;
+  final String cn;
+  final TextEditingController controller;
+  final String hint;
+
+  const _MultilineFieldRow({
+    required this.icon,
+    required this.en,
+    required this.cn,
+    required this.controller,
+    required this.hint,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 30),
+            child: Row(
+              children: [
+                Text(
+                  en.toUpperCase(),
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: GlassColors.ink40,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  cn,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    color: GlassColors.ink30,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(icon, size: 18, color: GlassColors.ink45),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextFormField(
+                  controller: controller,
+                  maxLines: 4,
+                  minLines: 1,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: GlassColors.ink,
+                    height: 1.5,
+                  ),
+                  decoration: InputDecoration(
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
+                    hintText: hint,
+                    hintStyle: const TextStyle(color: GlassColors.ink30),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AddRow extends StatelessWidget {
+  final String label;
+  final String cn;
+  final VoidCallback onTap;
+  const _AddRow({required this.label, required this.cn, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: const BoxDecoration(
+          border: Border(
+            bottom: BorderSide(color: GlassColors.ink06, width: 0.5),
+          ),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.add_rounded, size: 16, color: GlassColors.ink60),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 13,
+                color: GlassColors.ink60,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              cn,
+              style: const TextStyle(fontSize: 11, color: GlassColors.ink35),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CompactIcon extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+  final Color color;
+  const _CompactIcon({
+    required this.icon,
+    required this.onTap,
+    this.color = GlassColors.ink60,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        margin: const EdgeInsets.only(left: 4),
+        width: 28,
+        height: 28,
+        decoration: BoxDecoration(
+          color: GlassColors.ink05,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Icon(icon, size: 14, color: color),
+      ),
+    );
+  }
+}
+
+// ── 分类选择行 ────────────────────────────────────────────────────────
+
+/// Picker 选中结果。`null` = 取消（dismissed），`_PickResult(null)` = 选 None
+class _PickResult {
+  final String? id;
+  const _PickResult(this.id);
+}
+
+class _CategoryRow extends ConsumerWidget {
   final String? value;
   final ValueChanged<String?> onChanged;
-  final dynamic colors;
-  const _CategoryPicker({required this.value, required this.onChanged, required this.colors});
+  const _CategoryRow({required this.value, required this.onChanged});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -495,381 +1260,163 @@ class _CategoryPicker extends ConsumerWidget {
       loading: () => const SizedBox.shrink(),
       error: (_, __) => const SizedBox.shrink(),
       data: (cats) {
-        // 如果当前选中的分类已被删除，重置为 null
-        final effectiveValue =
+        final effective =
             (value != null && cats.any((c) => c.id == value)) ? value : null;
-        if (effectiveValue != value) {
+        if (effective != value) {
           WidgetsBinding.instance.addPostFrameCallback((_) => onChanged(null));
         }
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(12)),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String?>(
-              value: effectiveValue,
-              isExpanded: true,
-              hint: const Text('无分类'),
-              items: [
-                const DropdownMenuItem<String?>(value: null, child: Text('无分类')),
-                ...cats.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name))),
-              ],
-              onChanged: onChanged,
-            ),
-          ),
+        final selected = effective == null
+            ? null
+            : cats.firstWhere((c) => c.id == effective);
+        final detail = selected?.name ?? 'None · 无';
+
+        return GlassRow(
+          icon: Icons.folder_outlined,
+          en: 'Category',
+          cn: '分类',
+          detail: detail,
+          showChevron: true,
+          onTap: () async {
+            final result = await showModalBottomSheet<_PickResult>(
+              context: context,
+              backgroundColor: Colors.transparent,
+              builder: (_) =>
+                  _CategoryPickerSheet(cats: cats, current: value),
+            );
+            if (result != null) onChanged(result.id);
+          },
         );
       },
     );
   }
 }
 
-// ── 通用组件 ─────────────────────────────────────────────────────────
-
-class _SectionLabel extends StatelessWidget {
-  final String text;
-  const _SectionLabel(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 6),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
-        ),
-      ),
-    );
-  }
-}
-
-class _InputCard extends StatelessWidget {
-  final TextEditingController controller;
-  final String hintText;
-  final dynamic colors;
-  final bool obscureText;
-  final TextInputType? keyboardType;
-  final String? Function(String?)? validator;
-  final Widget? suffix;
-  final int? maxLines;
-
-  const _InputCard({
-    required this.controller,
-    required this.hintText,
-    required this.colors,
-    this.obscureText = false,
-    this.keyboardType,
-    this.validator,
-    this.suffix,
-    this.maxLines = 1,
-  });
+class _CategoryPickerSheet extends StatelessWidget {
+  final List<dynamic> cats;
+  final String? current;
+  const _CategoryPickerSheet({required this.cats, required this.current});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(12),
+      decoration: const BoxDecoration(
+        color: Color(0xF5F8F8FA),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      child: TextFormField(
-        controller: controller,
-        obscureText: obscureText,
-        keyboardType: keyboardType,
-        maxLines: obscureText ? 1 : maxLines,
-        validator: validator,
-        decoration: InputDecoration(
-          border: InputBorder.none,
-          hintText: hintText,
-          hintStyle: TextStyle(color: colors.onSurface.withValues(alpha: 0.3)),
-          suffixIcon: suffix,
+      padding: const EdgeInsets.fromLTRB(0, 8, 0, 24),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 38,
+              height: 5,
+              decoration: BoxDecoration(
+                color: GlassColors.ink22,
+                borderRadius: BorderRadius.circular(100),
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Choose category',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: GlassColors.ink,
+              ),
+            ),
+            const Text(
+              '选择分类',
+              style: TextStyle(fontSize: 11, color: GlassColors.ink40),
+            ),
+            const SizedBox(height: 12),
+            ListTile(
+              leading: const Icon(Icons.block_rounded,
+                  size: 20, color: GlassColors.ink60),
+              title: const Text('None · 无'),
+              trailing: current == null
+                  ? const Icon(Icons.check_rounded,
+                      size: 18, color: GlassColors.ink)
+                  : null,
+              onTap: () =>
+                  Navigator.pop(context, const _PickResult(null)),
+            ),
+            ...cats.map((c) {
+              return ListTile(
+                leading: Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: GlassColors.ink06,
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: Icon(c.iconData, size: 16, color: GlassColors.ink),
+                ),
+                title: Text(c.name),
+                trailing: current == c.id
+                    ? const Icon(Icons.check_rounded,
+                        size: 18, color: GlassColors.ink)
+                    : null,
+                onTap: () =>
+                    Navigator.pop(context, _PickResult(c.id as String)),
+              );
+            }),
+          ],
         ),
       ),
     );
   }
 }
 
-// ── Login 表单 ───────────────────────────────────────────────────────
+// ── 黑色 Save pill ──────────────────────────────────────────────────
 
-class _LoginForm extends StatelessWidget {
-  final List<TextEditingController> urlCtrls;
-  final VoidCallback onAddUrl;
-  final ValueChanged<int> onRemoveUrl;
-  final TextEditingController usernameCtrl, passwordCtrl, totpCtrl, notesCtrl;
-  final bool showPassword;
-  final VoidCallback onTogglePassword;
-  final VoidCallback onGeneratorTap;
-  final VoidCallback onScanTotp;
-  final dynamic colors;
-
-  const _LoginForm({
-    required this.urlCtrls,
-    required this.onAddUrl,
-    required this.onRemoveUrl,
-    required this.usernameCtrl,
-    required this.passwordCtrl,
-    required this.totpCtrl,
-    required this.notesCtrl,
-    required this.showPassword,
-    required this.onTogglePassword,
-    required this.onGeneratorTap,
-    required this.onScanTotp,
-    required this.colors,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // 多 URL 字段
-        for (int i = 0; i < urlCtrls.length; i++) ...[
-          Row(
-            children: [
-              Expanded(
-                child: _InputCard(
-                  controller: urlCtrls[i],
-                  hintText: 'https://example.com',
-                  colors: colors,
-                  keyboardType: TextInputType.url,
-                ),
-              ),
-              if (urlCtrls.length > 1)
-                IconButton(
-                  icon: Icon(Icons.remove_circle_outline, color: colors.error, size: 20),
-                  tooltip: '移除此网址',
-                  onPressed: () => onRemoveUrl(i),
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
-        ],
-        TextButton.icon(
-          icon: const Icon(Icons.add, size: 16),
-          label: const Text('添加网址', style: TextStyle(fontSize: 13)),
-          style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            minimumSize: Size.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          onPressed: onAddUrl,
-        ),
-        const SizedBox(height: 8),
-        _InputCard(controller: usernameCtrl, hintText: '用户名 / 邮箱', colors: colors),
-        const SizedBox(height: 8),
-        _InputCard(
-          controller: passwordCtrl,
-          hintText: '密码',
-          colors: colors,
-          obscureText: !showPassword,
-          suffix: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                icon: Icon(showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-                onPressed: onTogglePassword,
-              ),
-              IconButton(
-                icon: const Icon(Icons.auto_awesome_outlined),
-                tooltip: '生成密码',
-                onPressed: onGeneratorTap,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
-        _InputCard(
-          controller: totpCtrl,
-          hintText: 'TOTP 密钥（可选）',
-          colors: colors,
-          suffix: IconButton(
-            icon: const Icon(Icons.qr_code_scanner_outlined),
-            tooltip: '扫描二维码',
-            onPressed: onScanTotp,
-          ),
-        ),
-        const SizedBox(height: 8),
-        _InputCard(controller: notesCtrl, hintText: '备注（可选）', colors: colors, maxLines: 4),
-      ],
-    );
-  }
-}
-
-// ── 图标选择 Tile ────────────────────────────────────────────────────
-
-class _IconPickerTile extends StatelessWidget {
-  final VaultIconType iconType;
-  final String? iconValue;
-  final VaultItemType itemType;
-  final dynamic colors;
-  final VoidCallback onTap;
-
-  const _IconPickerTile({
-    required this.iconType,
-    required this.iconValue,
-    required this.itemType,
-    required this.colors,
+class _BlackPill extends StatelessWidget {
+  final VoidCallback? onTap;
+  final bool loading;
+  final String label;
+  const _BlackPill({
     required this.onTap,
+    required this.loading,
+    required this.label,
   });
-
-  String get _label {
-    switch (iconType) {
-      case VaultIconType.auto:
-        return '默认图标';
-      case VaultIconType.preset:
-        return iconValue ?? '内置图标';
-      case VaultIconType.custom:
-        return '自定义图片';
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          children: [
-            VaultItemIcon(
-              iconType: iconType,
-              iconValue: iconValue,
-              itemType: itemType,
-              size: 44,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(kPillRadius),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 56, minHeight: 32),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              color: onTap == null ? GlassColors.ink50 : GlassColors.ink,
+              borderRadius: BorderRadius.circular(kPillRadius),
             ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _label,
-                    style: const TextStyle(fontWeight: FontWeight.w500),
-                  ),
-                  Text(
-                    '点击更换图标',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: colors.onSurface.withValues(alpha: 0.5),
+            alignment: Alignment.center,
+            child: loading
+                ? const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.white,
                     ),
                   ),
-                ],
-              ),
-            ),
-            Icon(
-              Icons.chevron_right,
-              color: colors.onSurface.withValues(alpha: 0.3),
-            ),
-          ],
+          ),
         ),
       ),
-    );
-  }
-}
-
-// ── Card 表单 ────────────────────────────────────────────────────────
-
-class _CardForm extends StatelessWidget {
-  final TextEditingController cardholderCtrl, numberCtrl, brandCtrl,
-      expMonthCtrl, expYearCtrl, cvvCtrl, notesCtrl;
-  final dynamic colors;
-
-  const _CardForm({
-    required this.cardholderCtrl,
-    required this.numberCtrl,
-    required this.brandCtrl,
-    required this.expMonthCtrl,
-    required this.expYearCtrl,
-    required this.cvvCtrl,
-    required this.notesCtrl,
-    required this.colors,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        _InputCard(controller: cardholderCtrl, hintText: '持卡人姓名', colors: colors),
-        const SizedBox(height: 8),
-        _InputCard(controller: numberCtrl, hintText: '卡号', colors: colors, keyboardType: TextInputType.number),
-        const SizedBox(height: 8),
-        _InputCard(controller: brandCtrl, hintText: '品牌（Visa / MasterCard…）', colors: colors),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(child: _InputCard(controller: expMonthCtrl, hintText: '月（MM）', colors: colors, keyboardType: TextInputType.number)),
-            const SizedBox(width: 8),
-            Expanded(child: _InputCard(controller: expYearCtrl, hintText: '年（YYYY）', colors: colors, keyboardType: TextInputType.number)),
-          ],
-        ),
-        const SizedBox(height: 8),
-        _InputCard(controller: cvvCtrl, hintText: 'CVV', colors: colors, keyboardType: TextInputType.number, obscureText: true),
-        const SizedBox(height: 8),
-        _InputCard(controller: notesCtrl, hintText: '备注（可选）', colors: colors, maxLines: 4),
-      ],
-    );
-  }
-}
-
-// ── Identity 表单 ────────────────────────────────────────────────────
-
-class _IdentityForm extends StatelessWidget {
-  final TextEditingController firstNameCtrl, lastNameCtrl, emailCtrl,
-      phoneCtrl, addressCtrl, notesCtrl;
-  final dynamic colors;
-
-  const _IdentityForm({
-    required this.firstNameCtrl,
-    required this.lastNameCtrl,
-    required this.emailCtrl,
-    required this.phoneCtrl,
-    required this.addressCtrl,
-    required this.notesCtrl,
-    required this.colors,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Row(
-          children: [
-            Expanded(child: _InputCard(controller: firstNameCtrl, hintText: '名', colors: colors)),
-            const SizedBox(width: 8),
-            Expanded(child: _InputCard(controller: lastNameCtrl, hintText: '姓', colors: colors)),
-          ],
-        ),
-        const SizedBox(height: 8),
-        _InputCard(controller: emailCtrl, hintText: '邮箱', colors: colors, keyboardType: TextInputType.emailAddress),
-        const SizedBox(height: 8),
-        _InputCard(controller: phoneCtrl, hintText: '手机号', colors: colors, keyboardType: TextInputType.phone),
-        const SizedBox(height: 8),
-        _InputCard(controller: addressCtrl, hintText: '地址（可选）', colors: colors, maxLines: 3),
-        const SizedBox(height: 8),
-        _InputCard(controller: notesCtrl, hintText: '备注（可选）', colors: colors, maxLines: 4),
-      ],
-    );
-  }
-}
-
-// ── SecureNote 表单 ──────────────────────────────────────────────────
-
-class _SecureNoteForm extends StatelessWidget {
-  final TextEditingController noteCtrl;
-  final dynamic colors;
-  const _SecureNoteForm({required this.noteCtrl, required this.colors});
-
-  @override
-  Widget build(BuildContext context) {
-    return _InputCard(
-      controller: noteCtrl,
-      hintText: '在此输入加密备注内容…',
-      colors: colors,
-      maxLines: 12,
-      validator: (v) => (v?.trim().isEmpty ?? true) ? '请输入内容' : null,
     );
   }
 }

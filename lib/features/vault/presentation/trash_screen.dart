@@ -1,71 +1,183 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../../core/theme/colors.dart';
+import '../../../core/theme/glass.dart';
 import '../domain/vault_item_model.dart';
 import '../providers/vault_providers.dart';
+import 'widgets/vault_item_icon.dart';
 
 class TrashScreen extends ConsumerWidget {
   const TrashScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final colors = isDark ? AppColors.dark : AppColors.light;
     final trashAsync = ref.watch(trashListProvider);
 
     return Scaffold(
-      backgroundColor: colors.background,
-      appBar: AppBar(
-        title: const Text('废纸篓'),
-        actions: [
-          trashAsync.maybeWhen(
-            data: (items) => items.isNotEmpty
-                ? TextButton(
-                    onPressed: () => _confirmEmptyTrash(context, ref, colors),
-                    child: Text(
-                      '清空',
-                      style: TextStyle(color: colors.error),
+      backgroundColor: Colors.transparent,
+      body: GlassBackground(
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              // 顶栏
+              Padding(
+                padding: const EdgeInsets.fromLTRB(kHPadding, 8, kHPadding, 6),
+                child: Row(
+                  children: [
+                    GlassPill(
+                      onTap: () => context.canPop()
+                          ? context.pop()
+                          : context.go('/vault'),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: const [
+                          Icon(
+                            Icons.arrow_back_rounded,
+                            size: 16,
+                            color: GlassColors.ink60,
+                          ),
+                          SizedBox(width: 4),
+                          Text(
+                            'Vault',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: GlassColors.ink60,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  )
-                : const SizedBox.shrink(),
-            orElse: () => const SizedBox.shrink(),
-          ),
-        ],
-      ),
-      body: trashAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('加载失败：$e')),
-        data: (items) {
-          if (items.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.delete_outline,
-                    size: 64,
-                    color: colors.onSurface.withValues(alpha: 0.2),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    '废纸篓为空',
-                    style: TextStyle(
-                      color: colors.onSurface.withValues(alpha: 0.4),
-                      fontSize: 16,
+                    const Spacer(),
+                    Column(
+                      children: const [
+                        Text(
+                          'Trash',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: GlassColors.ink,
+                          ),
+                        ),
+                        Text(
+                          '废纸篓',
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: GlassColors.ink40,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
+                    const Spacer(),
+                    trashAsync.maybeWhen(
+                      data: (items) => items.isEmpty
+                          ? const _GhostPill()
+                          : GlassPill(
+                              onTap: () =>
+                                  _confirmEmptyTrash(context, ref),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 12),
+                              child: const Text(
+                                'Empty',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: GlassColors.warn,
+                                ),
+                              ),
+                            ),
+                      orElse: () => const _GhostPill(),
+                    ),
+                  ],
+                ),
               ),
-            );
-          }
-          return ListView.builder(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            itemCount: items.length,
-            itemBuilder: (ctx, i) =>
-                _TrashItem(item: items[i], colors: colors),
-          );
-        },
+
+              // 30 天提示 banner
+              Padding(
+                padding: const EdgeInsets.fromLTRB(0, 14, 0, 0),
+                child: GlassCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: const [
+                      Icon(
+                        Icons.info_outline_rounded,
+                        size: 18,
+                        color: GlassColors.ink40,
+                      ),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Items auto-delete after 30 days.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: GlassColors.ink60,
+                                height: 1.5,
+                              ),
+                            ),
+                            Text(
+                              '30 天后自动清除。',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: GlassColors.ink40,
+                                height: 1.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 14),
+
+              // 列表
+              Expanded(
+                child: trashAsync.when(
+                  loading: () => const Center(
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: GlassColors.ink,
+                    ),
+                  ),
+                  error: (e, _) => Center(
+                    child: Text('加载失败：$e',
+                        style: const TextStyle(color: GlassColors.ink55)),
+                  ),
+                  data: (items) {
+                    if (items.isEmpty) return const _EmptyState();
+                    return ListView(
+                      padding: const EdgeInsets.fromLTRB(0, 0, 0, 24),
+                      children: [
+                        GlassCard(
+                          padding: EdgeInsets.zero,
+                          child: Column(
+                            children: [
+                              for (int i = 0; i < items.length; i++)
+                                _TrashItem(
+                                  item: items[i],
+                                  isLast: i == items.length - 1,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -73,7 +185,6 @@ class TrashScreen extends ConsumerWidget {
   Future<void> _confirmEmptyTrash(
     BuildContext context,
     WidgetRef ref,
-    dynamic colors,
   ) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -87,7 +198,8 @@ class TrashScreen extends ConsumerWidget {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text('清空', style: TextStyle(color: colors.error)),
+            child: const Text('清空',
+                style: TextStyle(color: GlassColors.warn)),
           ),
         ],
       ),
@@ -98,104 +210,174 @@ class TrashScreen extends ConsumerWidget {
   }
 }
 
-// ── 废纸篓条目行 ──────────────────────────────────────────────────────
+// ── 占位 pill（保持顶栏对齐） ────────────────────────────────────────
+
+class _GhostPill extends StatelessWidget {
+  const _GhostPill();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox(width: 56, height: 32);
+  }
+}
+
+// ── 空态 ─────────────────────────────────────────────────────────────
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.delete_outline_rounded,
+            size: 56,
+            color: GlassColors.ink22,
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Trash is empty',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
+              color: GlassColors.ink55,
+            ),
+          ),
+          const SizedBox(height: 2),
+          const Text(
+            '废纸篓为空',
+            style: TextStyle(fontSize: 12, color: GlassColors.ink35),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── 行：灰度品牌图标 + 标题 + 副标题 + 剩余天数 + 操作按钮 ─────────
 
 class _TrashItem extends ConsumerWidget {
   final VaultItemModel item;
-  final dynamic colors;
+  final bool isLast;
+  const _TrashItem({required this.item, required this.isLast});
 
-  const _TrashItem({required this.item, required this.colors});
-
-  IconData _typeIcon(VaultItemType type) {
-    switch (type) {
-      case VaultItemType.login:
-        return Icons.language_outlined;
-      case VaultItemType.card:
-        return Icons.credit_card_outlined;
-      case VaultItemType.identity:
-        return Icons.person_outline;
-      case VaultItemType.secureNote:
-        return Icons.note_outlined;
-    }
-  }
-
-  String _deletedAtLabel() {
-    if (item.deletedAt == null) return '';
+  int get _daysLeft {
+    if (item.deletedAt == null) return 30;
     final dt = DateTime.fromMillisecondsSinceEpoch(item.deletedAt!);
-    final now = DateTime.now();
-    final diff = now.difference(dt);
-    if (diff.inDays >= 1) return '${diff.inDays} 天前删除';
-    if (diff.inHours >= 1) return '${diff.inHours} 小时前删除';
-    return '${diff.inMinutes} 分钟前删除';
+    final diff = DateTime.now().difference(dt).inDays;
+    return (30 - diff).clamp(0, 30);
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
       decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(12),
+        border: isLast
+            ? null
+            : const Border(
+                bottom: BorderSide(color: GlassColors.ink06, width: 0.5),
+              ),
       ),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        leading: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: colors.onSurface.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      child: Row(
+        children: [
+          // 灰度品牌图标（用 ColorFiltered 模拟 grayscale + opacity）
+          ColorFiltered(
+            colorFilter: const ColorFilter.matrix([
+              0.2126, 0.7152, 0.0722, 0, 0,
+              0.2126, 0.7152, 0.0722, 0, 0,
+              0.2126, 0.7152, 0.0722, 0, 0,
+              0,      0,      0,      0.7, 0,
+            ]),
+            child: VaultItemIcon(
+              iconType: item.iconType,
+              iconValue: item.iconValue,
+              itemType: item.type,
+              size: 36,
+            ),
           ),
-          child: Icon(
-            _typeIcon(item.type),
-            color: colors.onSurface.withValues(alpha: 0.4),
-            size: 20,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    color: GlassColors.ink,
+                  ),
+                ),
+                if (item.subtitle != null && item.subtitle!.isNotEmpty)
+                  Text(
+                    item.subtitle!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: GlassColors.ink45,
+                      fontFamily: kMonoFamily,
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
-        title: Text(
-          item.title,
-          style: TextStyle(
-            fontWeight: FontWeight.w500,
-            color: colors.onSurface.withValues(alpha: 0.6),
-          ),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (item.subtitle != null)
+          // 剩余天数
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
               Text(
-                item.subtitle!,
-                style: TextStyle(
-                  color: colors.onSurface.withValues(alpha: 0.35),
-                  fontSize: 13,
+                '${_daysLeft}d left',
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: GlassColors.ink50,
+                  fontFamily: kMonoFamily,
+                  fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
-            Text(
-              _deletedAtLabel(),
-              style: TextStyle(
-                color: colors.onSurface.withValues(alpha: 0.3),
-                fontSize: 12,
+              const SizedBox(height: 1),
+              Text(
+                '剩 $_daysLeft 天',
+                style: const TextStyle(
+                  fontSize: 10,
+                  color: GlassColors.ink35,
+                ),
               ),
+            ],
+          ),
+          // 操作菜单（恢复 / 彻底删除）
+          PopupMenuButton<String>(
+            icon: const Icon(
+              Icons.more_vert_rounded,
+              size: 18,
+              color: GlassColors.ink40,
             ),
-          ],
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // 恢复
-            IconButton(
-              icon: Icon(Icons.restore, color: colors.primary),
-              tooltip: '恢复',
-              onPressed: () => _restore(context, ref),
-            ),
-            // 彻底删除
-            IconButton(
-              icon: Icon(Icons.delete_forever_outlined, color: colors.error),
-              tooltip: '彻底删除',
-              onPressed: () => _deletePermanently(context, ref),
-            ),
-          ],
-        ),
+            tooltip: '操作',
+            onSelected: (v) {
+              if (v == 'restore') {
+                _restore(context, ref);
+              } else if (v == 'delete') {
+                _deletePermanently(context, ref);
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'restore',
+                child: Text('恢复'),
+              ),
+              PopupMenuItem(
+                value: 'delete',
+                child: Text('彻底删除',
+                    style: TextStyle(color: GlassColors.warn)),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -223,7 +405,8 @@ class _TrashItem extends ConsumerWidget {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text('删除', style: TextStyle(color: colors.error)),
+            child: const Text('删除',
+                style: TextStyle(color: GlassColors.warn)),
           ),
         ],
       ),

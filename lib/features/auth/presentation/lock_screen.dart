@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
@@ -31,7 +33,7 @@ class _LockScreenState extends ConsumerState<LockScreen>
     super.initState();
     _fadeCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 600),
+      duration: const Duration(milliseconds: 500),
     )..forward();
     _fadeAnim = CurvedAnimation(parent: _fadeCtrl, curve: Curves.easeOut);
     _initBiometrics();
@@ -72,10 +74,8 @@ class _LockScreenState extends ConsumerState<LockScreen>
       _errorText = null;
     });
 
-    bool ok = false;
     try {
-      ok =
-          await ref.read(vaultStatusProvider.notifier).unlockWithBiometrics();
+      await ref.read(vaultStatusProvider.notifier).unlockWithBiometrics();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -87,9 +87,6 @@ class _LockScreenState extends ConsumerState<LockScreen>
 
     if (!mounted) return;
     setState(() => _loading = false);
-    if (!ok) {
-      // 用户主动取消，保持界面可见让用户改用密码
-    }
   }
 
   Future<void> _unlockWithPassword() async {
@@ -133,53 +130,21 @@ class _LockScreenState extends ConsumerState<LockScreen>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-
-    // 渐变色：深蓝紫，与密码管理器的安全感气质匹配
-    final gradientColors = isDark
-        ? [const Color(0xFF1A1A2E), const Color(0xFF16213E), const Color(0xFF0F3460)]
-        : [const Color(0xFF1565C0), const Color(0xFF1976D2), const Color(0xFF42A5F5)];
-
     return Scaffold(
+      backgroundColor: Colors.transparent,
       body: FadeTransition(
         opacity: _fadeAnim,
         child: Stack(
           children: [
-            // 全屏渐变背景
-            Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: gradientColors,
-                ),
-              ),
-            ),
-
-            // 半透明装饰圆形（增加层次感）
-            Positioned(
-              top: -80,
-              right: -60,
-              child: Container(
-                width: 260,
-                height: 260,
+            // 径向渐变背景
+            const Positioned.fill(
+              child: DecoratedBox(
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.05),
-                ),
-              ),
-            ),
-            Positioned(
-              bottom: 160,
-              left: -80,
-              child: Container(
-                width: 200,
-                height: 200,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.04),
+                  gradient: RadialGradient(
+                    center: Alignment(0, -0.4),
+                    radius: 1.0,
+                    colors: [Color(0xFFFAFAFB), Color(0xFFE8E8EB)],
+                  ),
                 ),
               ),
             ),
@@ -188,190 +153,243 @@ class _LockScreenState extends ConsumerState<LockScreen>
             SafeArea(
               child: Column(
                 children: [
-                  // ─── 上半部分：Logo + 标题 ───────────────────────
-                  Expanded(
-                    flex: 5,
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // App 图标
-                          Container(
-                            width: 96,
-                            height: 96,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(24),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.3),
-                                width: 1.5,
-                              ),
+                  const Spacer(flex: 2),
+
+                  // 毛玻璃锁图标
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(24),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                      child: Container(
+                        width: 84,
+                        height: 84,
+                        decoration: BoxDecoration(
+                          color: const Color(0x80FFFFFF),
+                          borderRadius: BorderRadius.circular(24),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x14000000),
+                              blurRadius: 40,
+                              offset: Offset(0, 20),
+                              spreadRadius: -20,
                             ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(22),
-                              child: Image.asset(
-                                'assets/icon/app_icon.png',
-                                width: 96,
-                                height: 96,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => Icon(
-                                  Icons.shield_rounded,
-                                  size: 52,
-                                  color: Colors.white.withValues(alpha: 0.9),
+                          ],
+                          border: Border.all(
+                            color: const Color(0x14000000),
+                            width: 0.5,
+                          ),
+                        ),
+                        child: CustomPaint(
+                          painter: _LockIconPainter(),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // 标题
+                  const Text(
+                    'Password Vault',
+                    style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.5,
+                      color: Color(0xFF111111),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    '密码库',
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: Color(0x66000000),
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  // 副标题
+                  const Text(
+                    'Enter master password',
+                    style: TextStyle(fontSize: 13, color: Color(0x8C000000)),
+                  ),
+                  const SizedBox(height: 2),
+                  const Text(
+                    '输入主密码',
+                    style: TextStyle(fontSize: 12, color: Color(0x59000000)),
+                  ),
+
+                  const Spacer(flex: 1),
+
+                  // 密码输入区
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 32),
+                    child: Column(
+                      children: [
+                        // 输入框（毛玻璃样式）
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: BackdropFilter(
+                            filter:
+                                ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: const Color(0x8CFFFFFF),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: _errorText != null
+                                      ? const Color(0xFFCB6940)
+                                      : const Color(0x14000000),
+                                  width: 0.5,
+                                ),
+                              ),
+                              child: TextField(
+                                controller: _passwordCtrl,
+                                obscureText: _obscure,
+                                autofocus: !_biometricAvailable,
+                                onSubmitted: (_) => _unlockWithPassword(),
+                                textAlignVertical: TextAlignVertical.center,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  color: Color(0xFF111111),
+                                  letterSpacing: 0.5,
+                                  height: 1.2,
+                                ),
+                                decoration: InputDecoration(
+                                  hintText: 'Master password · 主密码',
+                                  hintStyle: const TextStyle(
+                                    fontSize: 13.5,
+                                    color: Color(0x59000000),
+                                    height: 1.2,
+                                  ),
+                                  border: InputBorder.none,
+                                  isCollapsed: true,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 14,
+                                  ),
+                                  suffixIcon: IconButton(
+                                    icon: Icon(
+                                      _obscure
+                                          ? Icons.visibility_off_outlined
+                                          : Icons.visibility_outlined,
+                                      size: 18,
+                                      color: const Color(0x73000000),
+                                    ),
+                                    onPressed: () =>
+                                        setState(() => _obscure = !_obscure),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                          const SizedBox(height: 20),
-                          const Text(
-                            'Password Vault',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 26,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
+                        ),
+
+                        // 错误提示
+                        if (_errorText != null) ...[
                           const SizedBox(height: 8),
                           Text(
-                            '密码库已锁定',
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.7),
-                              fontSize: 14,
+                            _errorText!,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFFCB6940),
                             ),
                           ),
                         ],
-                      ),
-                    ),
-                  ),
 
-                  // ─── 下半部分：解锁操作卡片 ───────────────────────
-                  Container(
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surface,
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(28),
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.2),
-                          blurRadius: 20,
-                          offset: const Offset(0, -4),
+                        const SizedBox(height: 12),
+
+                        // 解锁按钮（黑色胶囊）
+                        GestureDetector(
+                          onTap: _loading ? null : _unlockWithPassword,
+                          child: Container(
+                            width: double.infinity,
+                            height: 50,
+                            decoration: BoxDecoration(
+                              color: _loading
+                                  ? const Color(0x80111111)
+                                  : const Color(0xFF111111),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            alignment: Alignment.center,
+                            child: _loading
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Text(
+                                    'Unlock · 解锁',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white,
+                                      letterSpacing: -0.2,
+                                    ),
+                                  ),
+                          ),
                         ),
+
+                        // 生物识别按钮
+                        if (_biometricAvailable) ...[
+                          const SizedBox(height: 12),
+                          GestureDetector(
+                            onTap: _loading ? null : _tryBiometrics,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(14),
+                              child: BackdropFilter(
+                                filter:
+                                    ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                                child: Container(
+                                  width: double.infinity,
+                                  height: 50,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0x8CFFFFFF),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: const Color(0x14000000),
+                                      width: 0.5,
+                                    ),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        _hasFaceId
+                                            ? Icons.face_outlined
+                                            : Icons.fingerprint,
+                                        size: 20,
+                                        color: const Color(0xFF111111),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        _hasFaceId
+                                            ? 'Face ID · 面容 ID'
+                                            : 'Touch ID · 指纹',
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w500,
+                                          color: Color(0xFF111111),
+                                          letterSpacing: -0.2,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(28, 32, 28, 32),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 360),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // 拖拽指示条
-                            Container(
-                              width: 36,
-                              height: 4,
-                              margin: const EdgeInsets.only(bottom: 28),
-                              decoration: BoxDecoration(
-                                color: colorScheme.onSurfaceVariant
-                                    .withValues(alpha: 0.3),
-                                borderRadius: BorderRadius.circular(2),
-                              ),
-                            ),
-
-                            // 生物识别按钮
-                            if (_biometricAvailable) ...[
-                              FilledButton.icon(
-                                onPressed: _loading ? null : _tryBiometrics,
-                                icon: Icon(
-                                  _hasFaceId
-                                      ? Icons.face_unlock_rounded
-                                      : Icons.fingerprint,
-                                  size: 22,
-                                ),
-                                label: Text(
-                                  _hasFaceId ? '面容 ID 解锁' : '指纹解锁',
-                                  style: const TextStyle(fontSize: 16),
-                                ),
-                                style: FilledButton.styleFrom(
-                                  minimumSize: const Size(double.infinity, 52),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 20),
-                              Row(
-                                children: [
-                                  const Expanded(child: Divider()),
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 12),
-                                    child: Text(
-                                      '或使用主密码',
-                                      style:
-                                          theme.textTheme.bodySmall?.copyWith(
-                                        color: colorScheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ),
-                                  const Expanded(child: Divider()),
-                                ],
-                              ),
-                              const SizedBox(height: 20),
-                            ],
-
-                            // 密码输入框
-                            TextField(
-                              controller: _passwordCtrl,
-                              obscureText: _obscure,
-                              autofocus: !_biometricAvailable,
-                              onSubmitted: (_) => _unlockWithPassword(),
-                              decoration: InputDecoration(
-                                labelText: '主密码',
-                                errorText: _errorText,
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                suffixIcon: IconButton(
-                                  icon: Icon(
-                                    _obscure
-                                        ? Icons.visibility_off_outlined
-                                        : Icons.visibility_outlined,
-                                  ),
-                                  onPressed: () =>
-                                      setState(() => _obscure = !_obscure),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-
-                            // 密码解锁按钮
-                            FilledButton.tonal(
-                              onPressed: _loading ? null : _unlockWithPassword,
-                              style: FilledButton.styleFrom(
-                                minimumSize: const Size(double.infinity, 52),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                              ),
-                              child: _loading
-                                  ? const SizedBox(
-                                      height: 20,
-                                      width: 20,
-                                      child: CircularProgressIndicator(
-                                          strokeWidth: 2),
-                                    )
-                                  : const Text(
-                                      '密码解锁',
-                                      style: TextStyle(fontSize: 16),
-                                    ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
                   ),
+
+                  const Spacer(flex: 2),
                 ],
               ),
             ),
@@ -380,4 +398,43 @@ class _LockScreenState extends ConsumerState<LockScreen>
       ),
     );
   }
+}
+
+class _LockIconPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+
+    final paint = Paint()
+      ..color = const Color(0xFF111111)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round;
+
+    // 锁体矩形
+    final bodyRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(cx - 14, cy - 2, 28, 19),
+      const Radius.circular(5.5),
+    );
+    canvas.drawRRect(bodyRect, paint);
+
+    // 锁环
+    final shackleRect = Rect.fromLTWH(cx - 9.5, cy - 13, 19, 16);
+    final shacklePath = Path()
+      ..moveTo(cx - 9.5, cy - 5)
+      ..lineTo(cx - 9.5, cy - 6)
+      ..arcTo(shackleRect, 3.14, -3.14, false)
+      ..lineTo(cx + 9.5, cy - 5);
+    canvas.drawPath(shacklePath, paint);
+
+    // 中心小圆点
+    final dotPaint = Paint()
+      ..color = const Color(0xFF111111)
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(Offset(cx, cy + 5.5), 2.25, dotPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
