@@ -237,7 +237,8 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
                           decoration: const InputDecoration(
                             border: InputBorder.none,
                             isDense: true,
-                            contentPadding: EdgeInsets.zero,
+                            contentPadding:
+                                EdgeInsets.symmetric(horizontal: 4),
                             hintText: 'Search · 搜索',
                             hintStyle: TextStyle(
                               color: GlassColors.ink40,

@@ -306,7 +306,8 @@ class _FieldCard extends StatelessWidget {
                   decoration: const InputDecoration(
                     border: InputBorder.none,
                     isDense: true,
-                    contentPadding: EdgeInsets.symmetric(vertical: 8),
+                    contentPadding:
+                        EdgeInsets.symmetric(horizontal: 4, vertical: 8),
                     hintStyle: TextStyle(
                       color: GlassColors.ink30,
                       height: 1.2,

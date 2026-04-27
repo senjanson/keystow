@@ -458,12 +458,14 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                                     });
                                   }
                                 },
-                                child: VaultItemIcon(
-                                  iconType: _iconType,
-                                  iconValue: _iconValue,
-                                  itemType: _type,
-                                  size: 48,
-                                ),
+                                child: _iconType == VaultIconType.auto
+                                    ? const _IconPlaceholder()
+                                    : VaultItemIcon(
+                                        iconType: _iconType,
+                                        iconValue: _iconValue,
+                                        itemType: _type,
+                                        size: 48,
+                                      ),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -472,28 +474,9 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                                       CrossAxisAlignment.start,
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Row(
-                                      children: const [
-                                        Text(
-                                          'TITLE',
-                                          style: TextStyle(
-                                            fontSize: 10.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: GlassColors.ink40,
-                                            letterSpacing: 0.6,
-                                            height: 1.0,
-                                          ),
-                                        ),
-                                        SizedBox(width: 6),
-                                        Text(
-                                          '标题',
-                                          style: TextStyle(
-                                            fontSize: 10.5,
-                                            color: GlassColors.ink30,
-                                            height: 1.0,
-                                          ),
-                                        ),
-                                      ],
+                                    const _BilingualLabel(
+                                      en: 'TITLE',
+                                      cn: '标题',
                                     ),
                                     const SizedBox(height: 4),
                                     TextFormField(
@@ -509,7 +492,9 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                                       decoration: const InputDecoration(
                                         border: InputBorder.none,
                                         isDense: true,
-                                        contentPadding: EdgeInsets.zero,
+                                        contentPadding:
+                                            EdgeInsets.symmetric(
+                                                horizontal: 4),
                                         hintText: 'e.g. GitHub',
                                         hintStyle: TextStyle(
                                           color: GlassColors.ink30,
@@ -857,7 +842,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
               decoration: const InputDecoration(
                 border: InputBorder.none,
                 isDense: true,
-                contentPadding: EdgeInsets.zero,
+                contentPadding: EdgeInsets.symmetric(horizontal: 4),
                 hintText: '在此输入加密备注内容…',
                 hintStyle: TextStyle(color: GlassColors.ink30),
               ),
@@ -1024,27 +1009,7 @@ class _LabeledFieldRow extends StatelessWidget {
           // 标签行：icon 占位 + label
           Padding(
             padding: const EdgeInsets.only(left: 30),
-            child: Row(
-              children: [
-                Text(
-                  en.toUpperCase(),
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    color: GlassColors.ink40,
-                    letterSpacing: 0.6,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  cn,
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    color: GlassColors.ink30,
-                  ),
-                ),
-              ],
-            ),
+            child: _BilingualLabel(en: en, cn: cn),
           ),
           const SizedBox(height: 2),
           // 输入行：icon + 输入框 + trailing
@@ -1068,7 +1033,8 @@ class _LabeledFieldRow extends StatelessWidget {
                   decoration: InputDecoration(
                     border: InputBorder.none,
                     isDense: true,
-                    contentPadding: EdgeInsets.zero,
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 4),
                     hintText: hint,
                     hintStyle: const TextStyle(
                       color: GlassColors.ink30,
@@ -1077,7 +1043,10 @@ class _LabeledFieldRow extends StatelessWidget {
                   ),
                 ),
               ),
-              if (trailing != null) trailing!,
+              if (trailing != null) ...[
+                const SizedBox(width: 8),
+                trailing!,
+              ],
             ],
           ),
         ],
@@ -1111,27 +1080,7 @@ class _MultilineFieldRow extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(left: 30),
-            child: Row(
-              children: [
-                Text(
-                  en.toUpperCase(),
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    color: GlassColors.ink40,
-                    letterSpacing: 0.6,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  cn,
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    color: GlassColors.ink30,
-                  ),
-                ),
-              ],
-            ),
+            child: _BilingualLabel(en: en, cn: cn),
           ),
           const SizedBox(height: 4),
           Row(
@@ -1155,7 +1104,8 @@ class _MultilineFieldRow extends StatelessWidget {
                   decoration: InputDecoration(
                     border: InputBorder.none,
                     isDense: true,
-                    contentPadding: EdgeInsets.zero,
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 4),
                     hintText: hint,
                     hintStyle: const TextStyle(color: GlassColors.ink30),
                   ),
@@ -1370,6 +1320,71 @@ class _CategoryPickerSheet extends StatelessWidget {
 }
 
 // ── 黑色 Save pill ──────────────────────────────────────────────────
+
+// ── 标题"+"图标占位符（iconType==auto 时使用，与设计稿一致） ──────────
+
+class _IconPlaceholder extends StatelessWidget {
+  const _IconPlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 48,
+      height: 48,
+      decoration: BoxDecoration(
+        color: GlassColors.ink05,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      alignment: Alignment.center,
+      child: const Icon(
+        Icons.add_rounded,
+        size: 22,
+        color: GlassColors.ink35,
+      ),
+    );
+  }
+}
+
+// ── 双语 label（"EN · CN"，与设计稿对齐） ──────────────────────────
+
+class _BilingualLabel extends StatelessWidget {
+  final String en;
+  final String cn;
+  const _BilingualLabel({required this.en, required this.cn});
+
+  @override
+  Widget build(BuildContext context) {
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: en.toUpperCase(),
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: GlassColors.ink40,
+              letterSpacing: 0.6,
+            ),
+          ),
+          const TextSpan(
+            text: ' · ',
+            style: TextStyle(
+              fontSize: 10.5,
+              color: GlassColors.ink30,
+            ),
+          ),
+          TextSpan(
+            text: cn,
+            style: const TextStyle(
+              fontSize: 10.5,
+              color: GlassColors.ink30,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _BlackPill extends StatelessWidget {
   final VoidCallback? onTap;

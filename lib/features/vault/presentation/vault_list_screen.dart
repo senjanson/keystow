@@ -819,7 +819,8 @@ class _SearchHeader extends StatelessWidget {
                             decoration: const InputDecoration(
                               isDense: true,
                               border: InputBorder.none,
-                              contentPadding: EdgeInsets.zero,
+                              contentPadding:
+                                  EdgeInsets.symmetric(horizontal: 4),
                               hintText: '搜索标题或用户名…',
                               hintStyle: TextStyle(
                                 fontSize: 14,
