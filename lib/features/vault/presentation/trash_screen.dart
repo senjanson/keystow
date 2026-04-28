@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/glass.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../domain/vault_item_model.dart';
 import '../providers/vault_providers.dart';
 import 'widgets/vault_item_icon.dart';
@@ -12,6 +13,7 @@ class TrashScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final loc = AppLocalizations.of(context);
     final trashAsync = ref.watch(trashListProvider);
 
     return Scaffold(
@@ -33,16 +35,16 @@ class TrashScreen extends ConsumerWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
-                        children: const [
-                          Icon(
+                        children: [
+                          const Icon(
                             Icons.arrow_back_rounded,
                             size: 16,
                             color: GlassColors.ink60,
                           ),
-                          SizedBox(width: 4),
+                          const SizedBox(width: 4),
                           Text(
-                            'Vault',
-                            style: TextStyle(
+                            loc.vaultTrashNavBack,
+                            style: const TextStyle(
                               fontSize: 12.5,
                               color: GlassColors.ink60,
                             ),
@@ -51,24 +53,13 @@ class TrashScreen extends ConsumerWidget {
                       ),
                     ),
                     const Spacer(),
-                    Column(
-                      children: const [
-                        Text(
-                          'Trash',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: GlassColors.ink,
-                          ),
-                        ),
-                        Text(
-                          '废纸篓',
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: GlassColors.ink40,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      loc.vaultTrashTitle,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: GlassColors.ink,
+                      ),
                     ),
                     const Spacer(),
                     trashAsync.maybeWhen(
@@ -79,9 +70,9 @@ class TrashScreen extends ConsumerWidget {
                                   _confirmEmptyTrash(context, ref),
                               padding:
                                   const EdgeInsets.symmetric(horizontal: 12),
-                              child: const Text(
-                                'Empty',
-                                style: TextStyle(
+                              child: Text(
+                                loc.vaultTrashEmpty,
+                                style: const TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w500,
                                   color: GlassColors.warn,
@@ -103,34 +94,21 @@ class TrashScreen extends ConsumerWidget {
                     vertical: 12,
                   ),
                   child: Row(
-                    children: const [
-                      Icon(
+                    children: [
+                      const Icon(
                         Icons.info_outline_rounded,
                         size: 18,
                         color: GlassColors.ink40,
                       ),
-                      SizedBox(width: 10),
+                      const SizedBox(width: 10),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Items auto-delete after 30 days.',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: GlassColors.ink60,
-                                height: 1.5,
-                              ),
-                            ),
-                            Text(
-                              '30 天后自动清除。',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: GlassColors.ink40,
-                                height: 1.5,
-                              ),
-                            ),
-                          ],
+                        child: Text(
+                          loc.vaultTrashBannerText,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: GlassColors.ink60,
+                            height: 1.5,
+                          ),
                         ),
                       ),
                     ],
@@ -150,8 +128,10 @@ class TrashScreen extends ConsumerWidget {
                     ),
                   ),
                   error: (e, _) => Center(
-                    child: Text('加载失败：$e',
-                        style: const TextStyle(color: GlassColors.ink55)),
+                    child: Text(
+                      loc.vaultTrashLoadError(e.toString()),
+                      style: const TextStyle(color: GlassColors.ink55),
+                    ),
                   ),
                   data: (items) {
                     if (items.isEmpty) return const _EmptyState();
@@ -186,20 +166,23 @@ class TrashScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
   ) async {
+    final loc = AppLocalizations.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('清空废纸篓'),
-        content: const Text('废纸篓中的所有条目将被永久删除，无法恢复。'),
+        title: Text(loc.vaultTrashConfirmEmptyTitle),
+        content: Text(loc.vaultTrashConfirmEmptyContent),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
+            child: Text(loc.commonCancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('清空',
-                style: TextStyle(color: GlassColors.warn)),
+            child: Text(
+              loc.vaultTrashConfirmEmptyAction,
+              style: const TextStyle(color: GlassColors.warn),
+            ),
           ),
         ],
       ),
@@ -228,6 +211,7 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -238,18 +222,13 @@ class _EmptyState extends StatelessWidget {
             color: GlassColors.ink22,
           ),
           const SizedBox(height: 12),
-          const Text(
-            'Trash is empty',
-            style: TextStyle(
+          Text(
+            loc.vaultTrashEmptyTitle,
+            style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w500,
               color: GlassColors.ink55,
             ),
-          ),
-          const SizedBox(height: 2),
-          const Text(
-            '废纸篓为空',
-            style: TextStyle(fontSize: 12, color: GlassColors.ink35),
           ),
         ],
       ),
@@ -273,6 +252,7 @@ class _TrashItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final loc = AppLocalizations.of(context);
     return Container(
       decoration: BoxDecoration(
         border: isLast
@@ -328,27 +308,14 @@ class _TrashItem extends ConsumerWidget {
             ),
           ),
           // 剩余天数
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '${_daysLeft}d left',
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: GlassColors.ink50,
-                  fontFamily: kMonoFamily,
-                  fontFeatures: [FontFeature.tabularFigures()],
-                ),
-              ),
-              const SizedBox(height: 1),
-              Text(
-                '剩 $_daysLeft 天',
-                style: const TextStyle(
-                  fontSize: 10,
-                  color: GlassColors.ink35,
-                ),
-              ),
-            ],
+          Text(
+            loc.vaultTrashDaysLeft(_daysLeft),
+            style: const TextStyle(
+              fontSize: 11,
+              color: GlassColors.ink50,
+              fontFamily: kMonoFamily,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
           ),
           // 操作菜单（恢复 / 彻底删除）
           PopupMenuButton<String>(
@@ -357,7 +324,7 @@ class _TrashItem extends ConsumerWidget {
               size: 18,
               color: GlassColors.ink40,
             ),
-            tooltip: '操作',
+            tooltip: loc.vaultTrashMenuTooltip,
             onSelected: (v) {
               if (v == 'restore') {
                 _restore(context, ref);
@@ -365,15 +332,17 @@ class _TrashItem extends ConsumerWidget {
                 _deletePermanently(context, ref);
               }
             },
-            itemBuilder: (_) => const [
+            itemBuilder: (_) => [
               PopupMenuItem(
                 value: 'restore',
-                child: Text('恢复'),
+                child: Text(loc.vaultTrashMenuRestore),
               ),
               PopupMenuItem(
                 value: 'delete',
-                child: Text('彻底删除',
-                    style: TextStyle(color: GlassColors.warn)),
+                child: Text(
+                  loc.vaultTrashMenuDelete,
+                  style: const TextStyle(color: GlassColors.warn),
+                ),
               ),
             ],
           ),
@@ -386,27 +355,31 @@ class _TrashItem extends ConsumerWidget {
     final repo = ref.read(vaultRepositoryProvider);
     await repo?.restore(item.id);
     if (context.mounted) {
+      final loc = AppLocalizations.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('"${item.title}" 已恢复')),
+        SnackBar(content: Text(loc.vaultTrashRestoredSnack(item.title))),
       );
     }
   }
 
   Future<void> _deletePermanently(BuildContext context, WidgetRef ref) async {
+    final loc = AppLocalizations.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('彻底删除'),
-        content: Text('"${item.title}" 将被永久删除，无法恢复。'),
+        title: Text(loc.vaultTrashConfirmDeleteTitle),
+        content: Text(loc.vaultTrashConfirmDeleteContent(item.title)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
+            child: Text(loc.commonCancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('删除',
-                style: TextStyle(color: GlassColors.warn)),
+            child: Text(
+              loc.commonDelete,
+              style: const TextStyle(color: GlassColors.warn),
+            ),
           ),
         ],
       ),
@@ -415,8 +388,9 @@ class _TrashItem extends ConsumerWidget {
     final repo = ref.read(vaultRepositoryProvider);
     await repo?.deletePermanently(item.id);
     if (context.mounted) {
+      final loc2 = AppLocalizations.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('"${item.title}" 已彻底删除')),
+        SnackBar(content: Text(loc2.vaultTrashDeletedSnack(item.title))),
       );
     }
   }

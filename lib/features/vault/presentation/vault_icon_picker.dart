@@ -6,6 +6,7 @@ import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/theme/glass.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../data/brand_icons.dart';
 import '../data/icon_storage.dart';
 import '../domain/vault_item_model.dart';
@@ -74,18 +75,34 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
     super.dispose();
   }
 
-  List<BrandIconInfo> get _filtered {
+  List<BrandIconInfo> _filteredFor(AppLocalizations loc) {
     if (_query.isEmpty) return kBrandIcons;
     final q = _query.toLowerCase();
     return kBrandIcons
         .where((b) =>
             b.label.toLowerCase().contains(q) ||
             b.key.contains(q) ||
-            b.category.contains(q))
+            _brandCategoryLabel(loc, b.category).toLowerCase().contains(q))
         .toList();
   }
 
+  String _brandCategoryLabel(AppLocalizations loc, BrandCategory cat) =>
+      switch (cat) {
+        BrandCategory.popular => loc.brandCatPopular,
+        BrandCategory.cnSocial => loc.brandCatCnSocial,
+        BrandCategory.cnShopping => loc.brandCatCnShopping,
+        BrandCategory.cnFinance => loc.brandCatCnFinance,
+        BrandCategory.globalTech => loc.brandCatGlobalTech,
+        BrandCategory.globalSocial => loc.brandCatGlobalSocial,
+        BrandCategory.globalFinance => loc.brandCatGlobalFinance,
+        BrandCategory.cloud => loc.brandCatCloud,
+        BrandCategory.email => loc.brandCatEmail,
+        BrandCategory.gaming => loc.brandCatGaming,
+        BrandCategory.security => loc.brandCatSecurity,
+      };
+
   Future<void> _pickFromGallery() async {
+    final loc = AppLocalizations.of(context);
     final picker = ImagePicker();
     final picked = await picker.pickImage(source: ImageSource.gallery);
     if (picked == null || !mounted) return;
@@ -95,14 +112,14 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
       aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
       uiSettings: [
         IOSUiSettings(
-          title: '裁剪图标',
+          title: loc.vaultIconCropTitle,
           aspectRatioLockEnabled: true,
           aspectRatioPickerButtonHidden: true,
           rotateButtonsHidden: true,
           resetButtonHidden: true,
         ),
         AndroidUiSettings(
-          toolbarTitle: '裁剪图标',
+          toolbarTitle: loc.vaultIconCropTitle,
           lockAspectRatio: true,
           hideBottomControls: false,
         ),
@@ -123,8 +140,9 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
       }
     } catch (e) {
       if (mounted) {
+        final loc2 = AppLocalizations.of(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('图片处理失败: $e')),
+          SnackBar(content: Text(loc2.vaultIconUploadError(e.toString()))),
         );
       }
     } finally {
@@ -141,6 +159,7 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     final mq = MediaQuery.of(context);
     final h = mq.size.height * 0.86;
 
@@ -175,36 +194,25 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
                 GlassPill(
                   onTap: () => Navigator.pop(context),
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: const Text(
-                    'Cancel',
-                    style: TextStyle(
+                  child: Text(
+                    loc.commonCancel,
+                    style: const TextStyle(
                       fontSize: 12.5,
                       color: GlassColors.ink60,
                     ),
                   ),
                 ),
                 const Spacer(),
-                Column(
-                  children: const [
-                    Text(
-                      'Choose icon',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: GlassColors.ink,
-                      ),
-                    ),
-                    Text(
-                      '选择图标',
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: GlassColors.ink40,
-                      ),
-                    ),
-                  ],
+                Text(
+                  loc.vaultIconTitle,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: GlassColors.ink,
+                  ),
                 ),
                 const Spacer(),
-                _BlackPill(label: 'Done', onTap: _done),
+                _BlackPill(label: loc.commonDone, onTap: _done),
               ],
             ),
           ),
@@ -234,13 +242,13 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
                             color: GlassColors.ink,
                             height: 1.0,
                           ),
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             border: InputBorder.none,
                             isDense: true,
                             contentPadding:
-                                EdgeInsets.symmetric(horizontal: 4),
-                            hintText: 'Search · 搜索',
-                            hintStyle: TextStyle(
+                                const EdgeInsets.symmetric(horizontal: 4),
+                            hintText: loc.vaultIconSearchHint,
+                            hintStyle: const TextStyle(
                               color: GlassColors.ink40,
                               fontSize: 13,
                               height: 1.0,
@@ -268,8 +276,8 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
           // 内容
           Expanded(
             child: _tab == _Tab.brands
-                ? _buildBrandsTab()
-                : _buildUploadTab(),
+                ? _buildBrandsTab(loc)
+                : _buildUploadTab(loc),
           ),
 
           // 底部"恢复默认"
@@ -283,10 +291,10 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
                     _pendingType = VaultIconType.auto;
                     _pendingValue = null;
                   }),
-                  child: const Text(
-                    '恢复默认 · Reset to auto',
+                  child: Text(
+                    loc.vaultIconResetToAuto,
                     textAlign: TextAlign.center,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 12,
                       color: GlassColors.ink55,
                     ),
@@ -299,30 +307,37 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
     );
   }
 
-  Widget _buildBrandsTab() {
-    final filtered = _filtered;
-    final Map<String, List<BrandIconInfo>> grouped = {};
+  Widget _buildBrandsTab(AppLocalizations loc) {
+    final filtered = _filteredFor(loc);
+    final Map<BrandCategory, List<BrandIconInfo>> grouped = {};
     for (final b in filtered) {
       grouped.putIfAbsent(b.category, () => []).add(b);
     }
 
     if (filtered.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
-          '未找到匹配品牌',
-          style: TextStyle(color: GlassColors.ink45),
+          loc.vaultIconNoMatch,
+          style: const TextStyle(color: GlassColors.ink45),
         ),
       );
     }
 
+    // 按 kBrandIconCategoryOrder 顺序输出（避免 Map 迭代顺序依赖插入顺序导致
+    // 搜索结果分组顺序看起来乱）
+    final orderedCategories = [
+      for (final c in kBrandIconCategoryOrder)
+        if (grouped.containsKey(c)) c,
+    ];
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 24),
       children: [
-        for (final entry in grouped.entries) ...[
+        for (final cat in orderedCategories) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
             child: Text(
-              entry.key.toUpperCase(),
+              _brandCategoryLabel(loc, cat).toUpperCase(),
               style: const TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w600,
@@ -344,9 +359,9 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
                 mainAxisSpacing: 12,
                 childAspectRatio: 0.78,
               ),
-              itemCount: entry.value.length,
+              itemCount: grouped[cat]!.length,
               itemBuilder: (_, i) {
-                final brand = entry.value[i];
+                final brand = grouped[cat]![i];
                 final selected = _pendingType == VaultIconType.preset &&
                     _pendingValue == brand.key;
                 return _BrandCell(
@@ -365,16 +380,16 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
     );
   }
 
-  Widget _buildUploadTab() {
+  Widget _buildUploadTab(AppLocalizations loc) {
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (_pendingType == VaultIconType.custom &&
               _pendingValue != null) ...[
-            const Text(
-              'Current',
-              style: TextStyle(
+            Text(
+              loc.vaultIconCurrentLabel,
+              style: const TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w600,
                 color: GlassColors.ink40,
@@ -407,17 +422,17 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
             color: GlassColors.ink22,
           ),
           const SizedBox(height: 16),
-          const Text(
-            '从图库选择一张图片',
-            style: TextStyle(
+          Text(
+            loc.vaultIconPickFromGallery,
+            style: const TextStyle(
               fontSize: 14,
               color: GlassColors.ink60,
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Auto-cropped to square · 自动裁剪为正方形',
-            style: TextStyle(fontSize: 11, color: GlassColors.ink35),
+          Text(
+            loc.vaultIconAutoCrop,
+            style: const TextStyle(fontSize: 11, color: GlassColors.ink35),
           ),
           const SizedBox(height: 24),
           _uploading
@@ -440,13 +455,13 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
-                      children: const [
-                        Icon(Icons.photo_outlined,
+                      children: [
+                        const Icon(Icons.photo_outlined,
                             size: 16, color: Colors.white),
-                        SizedBox(width: 8),
+                        const SizedBox(width: 8),
                         Text(
-                          '选择图片',
-                          style: TextStyle(
+                          loc.vaultIconSelectButton,
+                          style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
                             color: Colors.white,
@@ -470,9 +485,10 @@ class _TabSegment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const items = <(_Tab, String, String)>[
-      (_Tab.brands, 'Brands', '品牌'),
-      (_Tab.upload, 'Upload', '上传'),
+    final loc = AppLocalizations.of(context);
+    final items = <(_Tab, String)>[
+      (_Tab.brands, loc.vaultIconTabBrands),
+      (_Tab.upload, loc.vaultIconTabUpload),
     ];
     return Container(
       padding: const EdgeInsets.all(3),
@@ -482,7 +498,7 @@ class _TabSegment extends StatelessWidget {
       ),
       child: Row(
         children: [
-          for (final (t, en, cn) in items)
+          for (final (t, label) in items)
             Expanded(
               child: GestureDetector(
                 onTap: () => onChanged(t),
@@ -504,29 +520,15 @@ class _TabSegment extends StatelessWidget {
                         : null,
                   ),
                   alignment: Alignment.center,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        en,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
-                          color: value == t
-                              ? GlassColors.ink
-                              : GlassColors.ink55,
-                        ),
-                      ),
-                      const SizedBox(width: 3),
-                      Text(
-                        cn,
-                        style: const TextStyle(
-                          fontSize: 10,
-                          color: GlassColors.ink35,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
+                      color: value == t
+                          ? GlassColors.ink
+                          : GlassColors.ink55,
+                    ),
                   ),
                 ),
               ),

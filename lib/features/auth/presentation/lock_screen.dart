@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
 
 import '../providers/auth_provider.dart';
+import '../../../core/locale/vault_error_translator.dart';
 import '../../../core/security/biometric_service.dart';
+import '../../../l10n/generated/app_localizations.dart';
 
 class LockScreen extends ConsumerStatefulWidget {
   const LockScreen({super.key});
@@ -69,18 +71,22 @@ class _LockScreenState extends ConsumerState<LockScreen>
   Future<void> _tryBiometrics() async {
     if (!_biometricAvailable) return;
 
+    final loc = AppLocalizations.of(context);
+
     setState(() {
       _loading = true;
       _errorText = null;
     });
 
     try {
-      await ref.read(vaultStatusProvider.notifier).unlockWithBiometrics();
+      await ref
+          .read(vaultStatusProvider.notifier)
+          .unlockWithBiometrics(reason: loc.authLockBiometricReason);
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _errorText = e.toString();
+        _errorText = localizeVaultError(loc, e);
       });
       return;
     }
@@ -92,6 +98,8 @@ class _LockScreenState extends ConsumerState<LockScreen>
   Future<void> _unlockWithPassword() async {
     final password = _passwordCtrl.text;
     if (password.isEmpty) return;
+
+    final loc = AppLocalizations.of(context);
 
     setState(() {
       _loading = true;
@@ -107,7 +115,7 @@ class _LockScreenState extends ConsumerState<LockScreen>
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _errorText = e.toString();
+        _errorText = localizeVaultError(loc, e);
         _passwordCtrl.clear();
       });
       return;
@@ -121,8 +129,9 @@ class _LockScreenState extends ConsumerState<LockScreen>
       _failCount++;
       setState(() {
         _loading = false;
-        _errorText =
-            _failCount == 1 ? '密码错误，请重试' : '密码错误（已失败 $_failCount 次）';
+        _errorText = _failCount == 1
+            ? loc.authLockWrongPassword
+            : loc.authLockWrongPasswordCount(_failCount);
         _passwordCtrl.clear();
       });
     }
@@ -130,6 +139,7 @@ class _LockScreenState extends ConsumerState<LockScreen>
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: FadeTransition(
@@ -188,7 +198,7 @@ class _LockScreenState extends ConsumerState<LockScreen>
 
                   const SizedBox(height: 20),
 
-                  // 标题
+                  // 标题（品牌名，不翻译）
                   const Text(
                     'Password Vault',
                     style: TextStyle(
@@ -198,26 +208,16 @@ class _LockScreenState extends ConsumerState<LockScreen>
                       color: Color(0xFF111111),
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    '密码库',
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: Color(0x66000000),
-                    ),
-                  ),
 
                   const SizedBox(height: 16),
 
-                  // 副标题
-                  const Text(
-                    'Enter master password',
-                    style: TextStyle(fontSize: 13, color: Color(0x8C000000)),
-                  ),
-                  const SizedBox(height: 2),
-                  const Text(
-                    '输入主密码',
-                    style: TextStyle(fontSize: 12, color: Color(0x59000000)),
+                  // 副标题（单语）
+                  Text(
+                    loc.authLockSubtitle,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Color(0x8C000000),
+                    ),
                   ),
 
                   const Spacer(flex: 1),
@@ -257,7 +257,7 @@ class _LockScreenState extends ConsumerState<LockScreen>
                                   height: 1.2,
                                 ),
                                 decoration: InputDecoration(
-                                  hintText: 'Master password · 主密码',
+                                  hintText: loc.authLockPasswordHint,
                                   hintStyle: const TextStyle(
                                     fontSize: 13.5,
                                     color: Color(0x59000000),
@@ -322,9 +322,9 @@ class _LockScreenState extends ConsumerState<LockScreen>
                                       color: Colors.white,
                                     ),
                                   )
-                                : const Text(
-                                    'Unlock · 解锁',
-                                    style: TextStyle(
+                                : Text(
+                                    loc.authLockUnlockButton,
+                                    style: const TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w600,
                                       color: Colors.white,
@@ -369,8 +369,8 @@ class _LockScreenState extends ConsumerState<LockScreen>
                                       const SizedBox(width: 8),
                                       Text(
                                         _hasFaceId
-                                            ? 'Face ID · 面容 ID'
-                                            : 'Touch ID · 指纹',
+                                            ? loc.authLockFaceId
+                                            : loc.authLockTouchId,
                                         style: const TextStyle(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w500,

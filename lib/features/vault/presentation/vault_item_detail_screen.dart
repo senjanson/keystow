@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/crypto/password_generator.dart';
 import '../../../core/security/clipboard_service.dart';
 import '../../../core/theme/glass.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../domain/vault_item_model.dart';
 import '../providers/vault_providers.dart';
 import 'widgets/vault_item_icon.dart';
@@ -30,6 +31,7 @@ class _VaultItemDetailScreenState
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     final detailAsync = ref.watch(vaultItemDetailProvider(widget.itemId));
 
     return Scaffold(
@@ -43,14 +45,14 @@ class _VaultItemDetailScreenState
             ),
           ),
           error: (e, _) => Center(
-            child: Text('加载失败: $e',
+            child: Text(loc.vaultDetailLoadError(e.toString()),
                 style: const TextStyle(color: GlassColors.ink55)),
           ),
           data: (detail) {
             if (detail == null) {
-              return const Center(
-                child: Text('密码不存在',
-                    style: TextStyle(color: GlassColors.ink55)),
+              return Center(
+                child: Text(loc.vaultDetailNotFound,
+                    style: const TextStyle(color: GlassColors.ink55)),
               );
             }
             if (!_usageRecorded) {
@@ -74,6 +76,7 @@ class _DetailView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final loc = AppLocalizations.of(context);
     final item = detail.item;
 
     return SafeArea(
@@ -92,16 +95,16 @@ class _DetailView extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
-                    children: const [
-                      Icon(
+                    children: [
+                      const Icon(
                         Icons.arrow_back_rounded,
                         size: 16,
                         color: GlassColors.ink60,
                       ),
-                      SizedBox(width: 4),
+                      const SizedBox(width: 4),
                       Text(
-                        'Vault',
-                        style: TextStyle(
+                        loc.navVault,
+                        style: const TextStyle(
                           fontSize: 12.5,
                           color: GlassColors.ink60,
                         ),
@@ -132,9 +135,9 @@ class _DetailView extends ConsumerWidget {
                   onTap: () =>
                       context.push('/vault/${item.id}/edit', extra: detail),
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: const Text(
-                    'Edit',
-                    style: TextStyle(
+                  child: Text(
+                    loc.commonEdit,
+                    style: const TextStyle(
                       fontSize: 12.5,
                       color: GlassColors.ink60,
                     ),
@@ -169,15 +172,16 @@ class _DetailView extends ConsumerWidget {
       case VaultItemType.login:
         return _loginSections(context, detail);
       case VaultItemType.card:
-        return _cardSections(detail);
+        return _cardSections(context, detail);
       case VaultItemType.identity:
-        return _identitySections(detail);
+        return _identitySections(context, detail);
       case VaultItemType.secureNote:
-        return _noteSections(detail);
+        return _noteSections(context, detail);
     }
   }
 
   List<Widget> _loginSections(BuildContext context, VaultItemDetail detail) {
+    final loc = AppLocalizations.of(context);
     final d = detail.loginData ?? const LoginData();
     final widgets = <Widget>[];
     final credentials = <Widget>[];
@@ -185,8 +189,7 @@ class _DetailView extends ConsumerWidget {
     if (d.urls.isNotEmpty) {
       credentials.add(_FieldRow(
         icon: Icons.link_rounded,
-        en: 'Website',
-        cn: '网址',
+        label: loc.vaultDetailFieldWebsite,
         value: d.urls.first,
         mono: true,
         copyable: true,
@@ -196,22 +199,24 @@ class _DetailView extends ConsumerWidget {
     if (d.username != null && d.username!.isNotEmpty) {
       credentials.add(_FieldRow(
         icon: Icons.person_outline_rounded,
-        en: 'Username',
-        cn: '用户名',
+        label: loc.vaultEditFieldUsername,
         value: d.username!,
         mono: true,
         copyable: true,
       ));
     }
     if (d.password != null && d.password!.isNotEmpty) {
-      credentials.add(_PasswordFieldRow(value: d.password!));
+      credentials.add(_PasswordFieldRow(
+        value: d.password!,
+        label: loc.vaultEditFieldPassword,
+      ));
     }
     if (d.totp != null && d.totp!.isNotEmpty) {
       credentials.add(_TotpRow(secret: d.totp!));
     }
 
     if (credentials.isNotEmpty) {
-      widgets.add(const _SectionHeader(en: 'Login credentials', cn: '登录凭据'));
+      widgets.add(_SectionHeader(label: loc.vaultDetailSectionCredentials));
       widgets.add(GlassCard(
         padding: EdgeInsets.zero,
         child: _DividedColumn(children: credentials),
@@ -219,20 +224,19 @@ class _DetailView extends ConsumerWidget {
     }
 
     if (d.notes != null && d.notes!.isNotEmpty) {
-      widgets.add(const _SectionHeader(en: 'Notes', cn: '备注'));
+      widgets.add(_SectionHeader(label: loc.vaultEditSectionNotes));
       widgets.add(GlassCard(
         padding: EdgeInsets.zero,
         child: _FieldRow(
           icon: Icons.note_outlined,
-          en: 'Note',
-          cn: '备注',
+          label: loc.vaultEditFieldNote,
           value: d.notes!,
         ),
       ));
     }
 
     if (d.customFields.isNotEmpty) {
-      widgets.add(const _SectionHeader(en: 'Custom', cn: '自定义'));
+      widgets.add(_SectionHeader(label: loc.vaultDetailSectionCustom));
       widgets.add(GlassCard(
         padding: EdgeInsets.zero,
         child: _DividedColumn(
@@ -240,8 +244,7 @@ class _DetailView extends ConsumerWidget {
             for (final f in d.customFields)
               _FieldRow(
                 icon: Icons.tune_rounded,
-                en: f.name,
-                cn: '',
+                label: f.name,
                 value: f.value,
                 obscure: f.hidden,
                 copyable: true,
@@ -251,19 +254,19 @@ class _DetailView extends ConsumerWidget {
       ));
     }
 
-    widgets.add(const _SectionHeader(en: 'History', cn: '历史'));
+    widgets.add(_SectionHeader(label: loc.vaultDetailSectionHistory));
     widgets.add(_HistoryCard(item: detail.item));
     return widgets;
   }
 
-  List<Widget> _cardSections(VaultItemDetail detail) {
+  List<Widget> _cardSections(BuildContext context, VaultItemDetail detail) {
+    final loc = AppLocalizations.of(context);
     final d = detail.cardData ?? const CardData();
     final rows = <Widget>[];
     if ((d.cardholderName ?? '').isNotEmpty) {
       rows.add(_FieldRow(
         icon: Icons.person_outline_rounded,
-        en: 'Cardholder',
-        cn: '持卡人',
+        label: loc.vaultEditFieldCardholder,
         value: d.cardholderName!,
         copyable: true,
       ));
@@ -271,8 +274,7 @@ class _DetailView extends ConsumerWidget {
     if ((d.number ?? '').isNotEmpty) {
       rows.add(_FieldRow(
         icon: Icons.credit_card_rounded,
-        en: 'Number',
-        cn: '卡号',
+        label: loc.vaultEditFieldCardNumber,
         value: d.number!,
         mono: true,
         copyable: true,
@@ -281,57 +283,58 @@ class _DetailView extends ConsumerWidget {
     if ((d.brand ?? '').isNotEmpty) {
       rows.add(_FieldRow(
         icon: Icons.payment_rounded,
-        en: 'Brand',
-        cn: '品牌',
+        label: loc.vaultEditFieldCardBrand,
         value: d.brand!,
       ));
     }
     if (d.expMonth != null || d.expYear != null) {
       rows.add(_FieldRow(
         icon: Icons.calendar_today_outlined,
-        en: 'Expiry',
-        cn: '有效期',
+        label: loc.vaultDetailFieldExpiry,
         value: '${d.expMonth ?? '--'} / ${d.expYear ?? '--'}',
         mono: true,
       ));
     }
     if ((d.cvv ?? '').isNotEmpty) {
-      rows.add(_PasswordFieldRow(value: d.cvv!, en: 'CVV', cn: '安全码'));
+      rows.add(_PasswordFieldRow(
+        value: d.cvv!,
+        label: loc.vaultEditFieldCvv,
+      ));
     }
 
     return [
       if (rows.isNotEmpty) ...[
-        const _SectionHeader(en: 'Card', cn: '卡片'),
+        _SectionHeader(label: loc.vaultEditSectionCard),
         GlassCard(
           padding: EdgeInsets.zero,
           child: _DividedColumn(children: rows),
         ),
       ],
       if ((d.notes ?? '').isNotEmpty) ...[
-        const _SectionHeader(en: 'Notes', cn: '备注'),
+        _SectionHeader(label: loc.vaultEditSectionNotes),
         GlassCard(
           padding: EdgeInsets.zero,
           child: _FieldRow(
             icon: Icons.note_outlined,
-            en: 'Note',
-            cn: '备注',
+            label: loc.vaultEditFieldNote,
             value: d.notes!,
           ),
         ),
       ],
-      const _SectionHeader(en: 'History', cn: '历史'),
+      _SectionHeader(label: loc.vaultDetailSectionHistory),
       _HistoryCard(item: detail.item),
     ];
   }
 
-  List<Widget> _identitySections(VaultItemDetail detail) {
+  List<Widget> _identitySections(
+      BuildContext context, VaultItemDetail detail) {
+    final loc = AppLocalizations.of(context);
     final d = detail.identityData ?? const IdentityData();
     final rows = <Widget>[];
     if ((d.firstName ?? '').isNotEmpty || (d.lastName ?? '').isNotEmpty) {
       rows.add(_FieldRow(
         icon: Icons.badge_outlined,
-        en: 'Name',
-        cn: '姓名',
+        label: loc.vaultDetailFieldName,
         value: '${d.firstName ?? ''} ${d.lastName ?? ''}'.trim(),
         copyable: true,
       ));
@@ -339,8 +342,7 @@ class _DetailView extends ConsumerWidget {
     if ((d.email ?? '').isNotEmpty) {
       rows.add(_FieldRow(
         icon: Icons.alternate_email_rounded,
-        en: 'Email',
-        cn: '邮箱',
+        label: loc.vaultEditFieldEmail,
         value: d.email!,
         mono: true,
         copyable: true,
@@ -349,8 +351,7 @@ class _DetailView extends ConsumerWidget {
     if ((d.phone ?? '').isNotEmpty) {
       rows.add(_FieldRow(
         icon: Icons.phone_outlined,
-        en: 'Phone',
-        cn: '手机',
+        label: loc.vaultEditFieldPhone,
         value: d.phone!,
         mono: true,
         copyable: true,
@@ -359,50 +360,48 @@ class _DetailView extends ConsumerWidget {
     if ((d.address ?? '').isNotEmpty) {
       rows.add(_FieldRow(
         icon: Icons.location_on_outlined,
-        en: 'Address',
-        cn: '地址',
+        label: loc.vaultEditFieldAddress,
         value: d.address!,
       ));
     }
     return [
       if (rows.isNotEmpty) ...[
-        const _SectionHeader(en: 'Identity', cn: '身份'),
+        _SectionHeader(label: loc.vaultEditSectionIdentity),
         GlassCard(
           padding: EdgeInsets.zero,
           child: _DividedColumn(children: rows),
         ),
       ],
       if ((d.notes ?? '').isNotEmpty) ...[
-        const _SectionHeader(en: 'Notes', cn: '备注'),
+        _SectionHeader(label: loc.vaultEditSectionNotes),
         GlassCard(
           padding: EdgeInsets.zero,
           child: _FieldRow(
             icon: Icons.note_outlined,
-            en: 'Note',
-            cn: '备注',
+            label: loc.vaultEditFieldNote,
             value: d.notes!,
           ),
         ),
       ],
-      const _SectionHeader(en: 'History', cn: '历史'),
+      _SectionHeader(label: loc.vaultDetailSectionHistory),
       _HistoryCard(item: detail.item),
     ];
   }
 
-  List<Widget> _noteSections(VaultItemDetail detail) {
+  List<Widget> _noteSections(BuildContext context, VaultItemDetail detail) {
+    final loc = AppLocalizations.of(context);
     final d = detail.secureNoteData ?? const SecureNoteData(notes: '');
     return [
-      const _SectionHeader(en: 'Note', cn: '备注'),
+      _SectionHeader(label: loc.vaultEditSectionNoteContent),
       GlassCard(
         padding: EdgeInsets.zero,
         child: _FieldRow(
           icon: Icons.note_outlined,
-          en: 'Content',
-          cn: '内容',
+          label: loc.vaultDetailFieldContent,
           value: d.notes,
         ),
       ),
-      const _SectionHeader(en: 'History', cn: '历史'),
+      _SectionHeader(label: loc.vaultDetailSectionHistory),
       _HistoryCard(item: detail.item),
     ];
   }
@@ -469,11 +468,14 @@ class _StrengthChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (en, cn, color) = switch (strength) {
-      PasswordStrength.weak => ('Weak', '弱', GlassColors.warn),
-      PasswordStrength.fair => ('Fair', '一般', Color(0xFFCB8C40)),
-      PasswordStrength.strong => ('Strong', '强', GlassColors.ok),
-      PasswordStrength.veryStrong => ('Very strong', '非常强', GlassColors.ok),
+    final loc = AppLocalizations.of(context);
+    final (label, color) = switch (strength) {
+      PasswordStrength.weak => (loc.authSetupStrengthWeak, GlassColors.warn),
+      PasswordStrength.fair =>
+        (loc.authSetupStrengthFair, const Color(0xFFCB8C40)),
+      PasswordStrength.strong => (loc.authSetupStrengthStrong, GlassColors.ok),
+      PasswordStrength.veryStrong =>
+        (loc.authSetupStrengthVeryStrong, GlassColors.ok),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
@@ -494,17 +496,12 @@ class _StrengthChip extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Text(
-            en,
+            label,
             style: const TextStyle(
               fontSize: 10,
               color: GlassColors.ink60,
               letterSpacing: -0.1,
             ),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            cn,
-            style: const TextStyle(fontSize: 10, color: GlassColors.ink40),
           ),
         ],
       ),
@@ -515,31 +512,21 @@ class _StrengthChip extends StatelessWidget {
 // ── 段标题 ────────────────────────────────────────────────────────────
 
 class _SectionHeader extends StatelessWidget {
-  final String en;
-  final String cn;
-  const _SectionHeader({required this.en, required this.cn});
+  final String label;
+  const _SectionHeader({required this.label});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(kHPadding + 4, 12, kHPadding + 4, 6),
-      child: Row(
-        children: [
-          Text(
-            en.toUpperCase(),
-            style: const TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
-              color: GlassColors.ink40,
-              letterSpacing: 0.6,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            cn,
-            style: const TextStyle(fontSize: 10.5, color: GlassColors.ink30),
-          ),
-        ],
+      child: Text(
+        label.toUpperCase(),
+        style: const TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+          color: GlassColors.ink40,
+          letterSpacing: 0.6,
+        ),
       ),
     );
   }
@@ -576,8 +563,7 @@ class _DividedColumn extends StatelessWidget {
 
 class _FieldRow extends StatelessWidget {
   final IconData icon;
-  final String en;
-  final String cn;
+  final String label;
   final String value;
   final bool mono;
   final bool obscure;
@@ -586,8 +572,7 @@ class _FieldRow extends StatelessWidget {
 
   const _FieldRow({
     required this.icon,
-    required this.en,
-    required this.cn,
+    required this.label,
     required this.value,
     this.mono = false,
     this.obscure = false,
@@ -609,28 +594,14 @@ class _FieldRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  children: [
-                    Text(
-                      en.toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                        color: GlassColors.ink40,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                    if (cn.isNotEmpty) ...[
-                      const SizedBox(width: 6),
-                      Text(
-                        cn,
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          color: GlassColors.ink30,
-                        ),
-                      ),
-                    ],
-                  ],
+                Text(
+                  label.toUpperCase(),
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: GlassColors.ink40,
+                    letterSpacing: 0.6,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -665,7 +636,7 @@ class _FieldRow extends StatelessWidget {
           if (copyable)
             _ActionIcon(
               icon: Icons.content_copy_rounded,
-              onTap: () => _copy(context, value, en),
+              onTap: () => _copy(context, value, label),
             ),
         ],
       ),
@@ -674,10 +645,11 @@ class _FieldRow extends StatelessWidget {
 }
 
 Future<void> _copy(BuildContext context, String value, String label) async {
+  final loc = AppLocalizations.of(context);
   await ClipboardService.copyWithAutoClear(value);
   if (context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('已复制 $label（30秒后自动清除）')),
+      SnackBar(content: Text(loc.vaultDetailCopiedAutoClear(label))),
     );
   }
 }
@@ -709,12 +681,10 @@ class _ActionIcon extends StatelessWidget {
 
 class _PasswordFieldRow extends StatefulWidget {
   final String value;
-  final String en;
-  final String cn;
+  final String label;
   const _PasswordFieldRow({
     required this.value,
-    this.en = 'Password',
-    this.cn = '密码',
+    required this.label,
   });
 
   @override
@@ -737,22 +707,14 @@ class _PasswordFieldRowState extends State<_PasswordFieldRow> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Text(
-                      widget.en.toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                        color: GlassColors.ink40,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(widget.cn,
-                        style: const TextStyle(
-                            fontSize: 10.5, color: GlassColors.ink30)),
-                  ],
+                Text(
+                  widget.label.toUpperCase(),
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: GlassColors.ink40,
+                    letterSpacing: 0.6,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -775,7 +737,7 @@ class _PasswordFieldRowState extends State<_PasswordFieldRow> {
           ),
           _ActionIcon(
             icon: Icons.content_copy_rounded,
-            onTap: () => _copy(context, widget.value, widget.en),
+            onTap: () => _copy(context, widget.value, widget.label),
           ),
         ],
       ),
@@ -827,7 +789,7 @@ class _TotpRowState extends State<_TotpRow> {
         isGoogle: true,
       );
     } catch (_) {
-      code = '无效密钥';
+      code = '';
     }
     if (mounted) {
       setState(() {
@@ -839,9 +801,11 @@ class _TotpRowState extends State<_TotpRow> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final rawCode = _code.isEmpty ? loc.vaultDetailTotpInvalidKey : _code;
     final display = _code.length == 6
         ? '${_code.substring(0, 3)} ${_code.substring(3)}'
-        : _code;
+        : rawCode;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -854,24 +818,14 @@ class _TotpRowState extends State<_TotpRow> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: const [
-                    Text(
-                      'TOTP',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                        color: GlassColors.ink40,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                    SizedBox(width: 6),
-                    Text(
-                      '动态验证码',
-                      style: TextStyle(
-                          fontSize: 10.5, color: GlassColors.ink30),
-                    ),
-                  ],
+                Text(
+                  loc.vaultEditFieldTotp,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: GlassColors.ink40,
+                    letterSpacing: 0.6,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -908,7 +862,7 @@ class _TotpRowState extends State<_TotpRow> {
           ),
           _ActionIcon(
             icon: Icons.content_copy_rounded,
-            onTap: () => _copy(context, _code, 'TOTP'),
+            onTap: () => _copy(context, _code, loc.vaultEditFieldTotp),
           ),
         ],
       ),
@@ -954,7 +908,8 @@ class _HistoryCard extends StatelessWidget {
   final VaultItemModel item;
   const _HistoryCard({required this.item});
 
-  String _format(int? ms) {
+  String _format(BuildContext context, int? ms) {
+    final loc = AppLocalizations.of(context);
     if (ms == null) return '—';
     final dt = DateTime.fromMillisecondsSinceEpoch(ms);
     final now = DateTime.now();
@@ -962,19 +917,22 @@ class _HistoryCard extends StatelessWidget {
       final h = now.difference(dt).inHours;
       if (h < 1) {
         final m = now.difference(dt).inMinutes;
-        return m <= 0 ? 'just now' : '${m}m ago';
+        return m <= 0
+            ? loc.vaultDetailTimeJustNow
+            : loc.vaultDetailTimeMinutesAgo(m);
       }
-      return '${h}h ago';
+      return loc.vaultDetailTimeHoursAgo(h);
     }
     return '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
   }
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     final rows = [
-      ('Last used', '最近使用', _format(item.lastUsedAt)),
-      ('Modified', '修改时间', _format(item.updatedAt)),
-      ('Created', '创建时间', _format(item.createdAt)),
+      (loc.vaultDetailHistoryLastUsed, _format(context, item.lastUsedAt)),
+      (loc.vaultDetailHistoryModified, _format(context, item.updatedAt)),
+      (loc.vaultDetailHistoryCreated, _format(context, item.createdAt)),
     ];
 
     return GlassCard(
@@ -995,28 +953,16 @@ class _HistoryCard extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: Row(
-                      children: [
-                        Text(
-                          rows[i].$1,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            color: GlassColors.ink55,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          rows[i].$2,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: GlassColors.ink30,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      rows[i].$1,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: GlassColors.ink55,
+                      ),
                     ),
                   ),
                   Text(
-                    rows[i].$3,
+                    rows[i].$2,
                     style: const TextStyle(
                       fontSize: 11.5,
                       color: GlassColors.ink,
@@ -1041,31 +987,32 @@ class _MoreMenu extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final loc = AppLocalizations.of(context);
     return PopupMenuButton<String>(
-      tooltip: '更多',
+      tooltip: loc.vaultDetailMoreTooltip,
       offset: const Offset(0, 36),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
       ),
-      itemBuilder: (_) => const [
-        PopupMenuItem(value: 'delete', child: Text('删除')),
+      itemBuilder: (_) => [
+        PopupMenuItem(value: 'delete', child: Text(loc.commonDelete)),
       ],
       onSelected: (v) async {
         if (v == 'delete') {
           final ok = await showDialog<bool>(
             context: context,
             builder: (_) => AlertDialog(
-              title: const Text('删除密码'),
-              content: Text('确定删除"${detail.item.title}"？'),
+              title: Text(loc.vaultDetailDeleteTitle),
+              content: Text(loc.vaultDetailDeleteContent(detail.item.title)),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text('取消'),
+                  child: Text(loc.commonCancel),
                 ),
                 TextButton(
                   onPressed: () => Navigator.pop(context, true),
-                  child: const Text('删除',
-                      style: TextStyle(color: GlassColors.warn)),
+                  child: Text(loc.commonDelete,
+                      style: const TextStyle(color: GlassColors.warn)),
                 ),
               ],
             ),

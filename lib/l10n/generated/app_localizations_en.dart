@@ -1,0 +1,1332 @@
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
+class AppLocalizationsEn extends AppLocalizations {
+  AppLocalizationsEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get appTitle => 'Password Vault';
+
+  @override
+  String get commonSave => 'Save';
+
+  @override
+  String get commonCancel => 'Cancel';
+
+  @override
+  String get commonOk => 'OK';
+
+  @override
+  String get commonConfirm => 'Confirm';
+
+  @override
+  String get commonDelete => 'Delete';
+
+  @override
+  String get commonDone => 'Done';
+
+  @override
+  String get commonRetry => 'Retry';
+
+  @override
+  String get commonCopy => 'Copy';
+
+  @override
+  String get commonCopied => 'Copied';
+
+  @override
+  String get commonEdit => 'Edit';
+
+  @override
+  String get commonClose => 'Close';
+
+  @override
+  String get commonBack => 'Back';
+
+  @override
+  String get commonLoading => 'Loading…';
+
+  @override
+  String get commonRemove => 'Remove';
+
+  @override
+  String get commonClear => 'Clear';
+
+  @override
+  String get commonContinue => 'Continue';
+
+  @override
+  String get commonNotNow => 'Not now';
+
+  @override
+  String get commonSearch => 'Search';
+
+  @override
+  String get commonAdd => 'Add';
+
+  @override
+  String get commonNext => 'Next';
+
+  @override
+  String get commonError => 'Error';
+
+  @override
+  String get commonSuccess => 'Success';
+
+  @override
+  String get commonWarning => 'Warning';
+
+  @override
+  String get commonYes => 'Yes';
+
+  @override
+  String get commonNo => 'No';
+
+  @override
+  String get commonEmpty => '—';
+
+  @override
+  String get snackUnlockFirst => 'Unlock the vault first';
+
+  @override
+  String snackCopyFailed(String error) {
+    return 'Copy failed: $error';
+  }
+
+  @override
+  String get navVault => 'Vault';
+
+  @override
+  String get navGenerator => 'Gen';
+
+  @override
+  String get navHealth => 'Health';
+
+  @override
+  String get navSettings => 'Settings';
+
+  @override
+  String get localeSectionTitle => 'Language';
+
+  @override
+  String get localeSystem => 'System default';
+
+  @override
+  String get localeZh => '简体中文';
+
+  @override
+  String get localeEn => 'English';
+
+  @override
+  String get localeChooseDialogTitle => 'Choose language';
+
+  @override
+  String get settingsTitle => 'Settings';
+
+  @override
+  String get settingsSectionGeneral => 'General';
+
+  @override
+  String get settingsSectionSecurity => 'Security';
+
+  @override
+  String get settingsSectionBackup => 'Backup';
+
+  @override
+  String get settingsSectionCloud => 'Cloud';
+
+  @override
+  String get settingsSectionData => 'Data';
+
+  @override
+  String get settingsSectionAbout => 'About';
+
+  @override
+  String get settingsLanguageTitle => 'Language';
+
+  @override
+  String get authSetupTitle => 'Set master password';
+
+  @override
+  String get authSetupHelp => 'This password unlocks your entire vault. It cannot be recovered.';
+
+  @override
+  String get authSetupMasterPasswordLabel => 'Master password';
+
+  @override
+  String get authSetupConfirmPasswordLabel => 'Confirm password';
+
+  @override
+  String get authSetupPasswordTooShort => 'Password must be at least 8 characters';
+
+  @override
+  String get authSetupPasswordRequired => 'Please enter a password';
+
+  @override
+  String get authSetupPasswordMismatch => 'Passwords do not match';
+
+  @override
+  String get authSetupStrengthLabel => 'Strength';
+
+  @override
+  String get authSetupStrengthUnknown => 'Not entered';
+
+  @override
+  String get authSetupStrengthWeak => 'Weak';
+
+  @override
+  String get authSetupStrengthFair => 'Fair';
+
+  @override
+  String get authSetupStrengthStrong => 'Strong';
+
+  @override
+  String get authSetupStrengthVeryStrong => 'Very strong';
+
+  @override
+  String get authSetupBiometricUnlock => 'Biometric unlock';
+
+  @override
+  String get authSetupBiometricReason => 'Verify your identity to enable biometric unlock';
+
+  @override
+  String get authSetupBiometricSkipped => 'Biometric verification cancelled; biometric unlock not enabled.';
+
+  @override
+  String get authSetupCreateButton => 'Create vault';
+
+  @override
+  String authSetupFailed(String error) {
+    return 'Setup failed: $error';
+  }
+
+  @override
+  String get authLockSubtitle => 'Enter master password';
+
+  @override
+  String get authLockPasswordHint => 'Master password';
+
+  @override
+  String get authLockWrongPassword => 'Wrong password, please try again';
+
+  @override
+  String authLockWrongPasswordCount(int count) {
+    return 'Wrong password ($count failed attempts)';
+  }
+
+  @override
+  String get authLockUnlockButton => 'Unlock';
+
+  @override
+  String get authLockFaceId => 'Face ID';
+
+  @override
+  String get authLockTouchId => 'Touch ID';
+
+  @override
+  String get vaultListTitle => 'Vault';
+
+  @override
+  String vaultListItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+      zero: '0 items',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get vaultListSortGrouped => 'Grouped';
+
+  @override
+  String get vaultListSortAlphabetical => 'A → Z';
+
+  @override
+  String get vaultListSortRecentlyUsed => 'Recent';
+
+  @override
+  String get vaultListSortAddedTime => 'Newest';
+
+  @override
+  String get vaultListSortSheetTitle => 'SORT';
+
+  @override
+  String get vaultListSortLabelGrouped => 'Grouped';
+
+  @override
+  String get vaultListSortLabelAlphabetical => 'Alphabetical';
+
+  @override
+  String get vaultListSortLabelRecentlyUsed => 'Recently used';
+
+  @override
+  String get vaultListSortLabelNewest => 'Newest first';
+
+  @override
+  String get vaultListFilterAll => 'All';
+
+  @override
+  String get vaultListOverflowCategories => 'Categories';
+
+  @override
+  String get vaultListOverflowTrash => 'Trash';
+
+  @override
+  String get vaultListSearchHint => 'Search title or username…';
+
+  @override
+  String get vaultListSearchEmpty => 'Type to start searching';
+
+  @override
+  String get vaultListSearchNoResult => 'No matching items found';
+
+  @override
+  String vaultListSearchError(String error) {
+    return 'Search failed: $error';
+  }
+
+  @override
+  String get vaultListSectionFavorites => 'Favorites';
+
+  @override
+  String get vaultListSectionOther => 'Other';
+
+  @override
+  String vaultListErrorLoading(String error) {
+    return 'Error: $error';
+  }
+
+  @override
+  String get vaultListTrashDialogTitle => 'Move to Trash';
+
+  @override
+  String vaultListTrashDialogContent(String title) {
+    return '\"$title\" will be moved to the Trash. You can restore or permanently delete it there.';
+  }
+
+  @override
+  String get vaultListTrashConfirm => 'Move to Trash';
+
+  @override
+  String vaultListQuickCopyCopied(String label) {
+    return 'Copied $label (auto-clears in 30 s)';
+  }
+
+  @override
+  String vaultListQuickCopyLoadError(String error) {
+    return 'Load failed: $error';
+  }
+
+  @override
+  String get vaultListQuickCopyNoData => 'Unable to load data';
+
+  @override
+  String get vaultListQuickCopyNoFields => 'No quick-copy fields for this item type';
+
+  @override
+  String get vaultListQuickCopyCopyUsername => 'Copy username';
+
+  @override
+  String get vaultListQuickCopyCopyPassword => 'Copy password';
+
+  @override
+  String get vaultListQuickCopyCopyTotpSecret => 'Copy TOTP secret';
+
+  @override
+  String get vaultListQuickCopyCopyCardNumber => 'Copy card number';
+
+  @override
+  String get vaultListQuickCopyCopyCvv => 'Copy CVV';
+
+  @override
+  String get vaultListQuickCopyLabelUsername => 'username';
+
+  @override
+  String get vaultListQuickCopyLabelPassword => 'password';
+
+  @override
+  String get vaultListQuickCopyLabelTotpSecret => 'TOTP secret';
+
+  @override
+  String get vaultListQuickCopyLabelCardNumber => 'card number';
+
+  @override
+  String get vaultListQuickCopyLabelCvv => 'CVV';
+
+  @override
+  String get vaultListEmptyTitle => 'No items yet';
+
+  @override
+  String get vaultListEmptySubtitle => 'Tap + to add your first item';
+
+  @override
+  String get vaultListDbIntegrityTitle => 'Database Integrity Check Failed';
+
+  @override
+  String get vaultListDbIntegrityContent => 'The database may be corrupted.\n\nIt is recommended to restore from a backup immediately, or contact the developer for help.';
+
+  @override
+  String get vaultListDbIntegrityIgnore => 'Ignore';
+
+  @override
+  String get vaultListDbIntegrityRestore => 'Restore backup';
+
+  @override
+  String get vaultListIosBackupTitle => 'Configure Auto Backup';
+
+  @override
+  String get vaultListIosBackupContent => 'To prevent data loss if the app crashes or is deleted, it is strongly recommended to enable auto backup now.\n\niOS requires one of the following:\n1. Choose an external folder via the Files app (iCloud Drive or a third-party cloud folder recommended)\n2. Enable iCloud Drive backup\n\nYou can change this later in Settings.';
+
+  @override
+  String get vaultListIosBackupLater => 'Later';
+
+  @override
+  String get vaultListIosBackupIcloud => 'Enable iCloud';
+
+  @override
+  String get vaultListIosBackupChooseDir => 'Choose folder';
+
+  @override
+  String get vaultListIosIcloudUnavailable => 'iCloud is not available on this device. Please choose an external folder instead.';
+
+  @override
+  String get vaultListIosIcloudSignIn => 'iCloud is unavailable. Please sign in to iCloud Drive in system Settings.';
+
+  @override
+  String get vaultListIosIcloudEnabled => 'iCloud Drive backup enabled';
+
+  @override
+  String get vaultListIosNoDirSelected => 'No folder selected. You will be reminded on next launch.';
+
+  @override
+  String vaultListIosDirEnabled(String dir) {
+    return 'Auto backup enabled: $dir';
+  }
+
+  @override
+  String get vaultEditNavCancel => 'Cancel';
+
+  @override
+  String get vaultEditNavSave => 'Save';
+
+  @override
+  String get vaultEditNavTitleNew => 'New item';
+
+  @override
+  String get vaultEditNavTitleEdit => 'Edit';
+
+  @override
+  String get vaultEditDiscardTitle => 'Discard changes?';
+
+  @override
+  String get vaultEditDiscardContent => 'You have unsaved changes. Are you sure you want to discard them and go back?';
+
+  @override
+  String get vaultEditDiscardKeepEditing => 'Keep editing';
+
+  @override
+  String get vaultEditDiscardConfirm => 'Discard';
+
+  @override
+  String vaultEditSaveFailed(String error) {
+    return 'Save failed: $error';
+  }
+
+  @override
+  String get vaultEditFieldTitle => 'Title';
+
+  @override
+  String get vaultEditFieldTitleHint => 'e.g. GitHub';
+
+  @override
+  String get vaultEditFieldTitleRequired => 'Please enter a title';
+
+  @override
+  String get vaultEditTypeLogin => 'Login';
+
+  @override
+  String get vaultEditTypeCard => 'Card';
+
+  @override
+  String get vaultEditTypeIdentity => 'Identity';
+
+  @override
+  String get vaultEditTypeNote => 'Note';
+
+  @override
+  String get vaultEditSectionCredentials => 'Credentials';
+
+  @override
+  String get vaultEditSectionNotes => 'Notes';
+
+  @override
+  String get vaultEditSectionCard => 'Card';
+
+  @override
+  String get vaultEditSectionIdentity => 'Identity';
+
+  @override
+  String get vaultEditSectionAddress => 'Address';
+
+  @override
+  String get vaultEditSectionNoteContent => 'Note';
+
+  @override
+  String get vaultEditSectionOrganise => 'Organise';
+
+  @override
+  String get vaultEditFieldUrl => 'URL';
+
+  @override
+  String get vaultEditFieldUsername => 'Username';
+
+  @override
+  String get vaultEditFieldPassword => 'Password';
+
+  @override
+  String get vaultEditFieldTotp => 'TOTP';
+
+  @override
+  String get vaultEditFieldNote => 'Note';
+
+  @override
+  String get vaultEditFieldCardholder => 'Cardholder';
+
+  @override
+  String get vaultEditFieldCardNumber => 'Number';
+
+  @override
+  String get vaultEditFieldCardBrand => 'Brand';
+
+  @override
+  String get vaultEditFieldExpMonth => 'Exp month';
+
+  @override
+  String get vaultEditFieldExpYear => 'Exp year';
+
+  @override
+  String get vaultEditFieldCvv => 'CVV';
+
+  @override
+  String get vaultEditFieldFirstName => 'First name';
+
+  @override
+  String get vaultEditFieldLastName => 'Last name';
+
+  @override
+  String get vaultEditFieldEmail => 'Email';
+
+  @override
+  String get vaultEditFieldPhone => 'Phone';
+
+  @override
+  String get vaultEditFieldAddress => 'Address';
+
+  @override
+  String get vaultEditHintOptional => 'Optional';
+
+  @override
+  String get vaultEditHintCardholderName => 'Name on card';
+
+  @override
+  String get vaultEditHintCardNumber => '0000 0000 0000 0000';
+
+  @override
+  String get vaultEditHintCardBrand => 'Visa / Mastercard…';
+
+  @override
+  String get vaultEditHintExpMonth => 'MM';
+
+  @override
+  String get vaultEditHintExpYear => 'YYYY';
+
+  @override
+  String get vaultEditHintCvv => '•••';
+
+  @override
+  String get vaultEditHintSecureNote => 'Enter encrypted note here…';
+
+  @override
+  String get vaultEditNoteRequired => 'Please enter content';
+
+  @override
+  String get vaultEditAddUrl => 'Add URL';
+
+  @override
+  String get vaultEditFieldCategory => 'Category';
+
+  @override
+  String get vaultEditFieldFavorite => 'Favorite';
+
+  @override
+  String get vaultEditCategoryNone => 'None';
+
+  @override
+  String get vaultEditCategoryPickerTitle => 'Choose category';
+
+  @override
+  String get vaultEditCategoryPickerNone => 'None';
+
+  @override
+  String vaultDetailLoadError(String error) {
+    return 'Load failed: $error';
+  }
+
+  @override
+  String get vaultDetailNotFound => 'Item not found';
+
+  @override
+  String get vaultDetailSectionCredentials => 'Login credentials';
+
+  @override
+  String get vaultDetailSectionCustom => 'Custom';
+
+  @override
+  String get vaultDetailSectionHistory => 'History';
+
+  @override
+  String get vaultDetailFieldWebsite => 'Website';
+
+  @override
+  String get vaultDetailFieldExpiry => 'Expiry';
+
+  @override
+  String get vaultDetailFieldName => 'Name';
+
+  @override
+  String get vaultDetailFieldContent => 'Content';
+
+  @override
+  String get vaultDetailTotpSubtitle => 'One-time password';
+
+  @override
+  String get vaultDetailTotpInvalidKey => 'Invalid key';
+
+  @override
+  String vaultDetailCopiedAutoClear(String label) {
+    return 'Copied $label (auto-clears in 30 s)';
+  }
+
+  @override
+  String get vaultDetailHistoryLastUsed => 'Last used';
+
+  @override
+  String get vaultDetailHistoryModified => 'Modified';
+
+  @override
+  String get vaultDetailHistoryCreated => 'Created';
+
+  @override
+  String get vaultDetailTimeJustNow => 'just now';
+
+  @override
+  String get vaultDetailMoreTooltip => 'More';
+
+  @override
+  String get vaultDetailDeleteTitle => 'Delete item';
+
+  @override
+  String vaultDetailDeleteContent(String title) {
+    return 'Delete \"$title\"?';
+  }
+
+  @override
+  String get vaultTrashTitle => 'Trash';
+
+  @override
+  String get vaultTrashNavBack => 'Vault';
+
+  @override
+  String get vaultTrashEmpty => 'Empty';
+
+  @override
+  String get vaultTrashBannerText => 'Items auto-delete after 30 days.';
+
+  @override
+  String get vaultTrashEmptyTitle => 'Trash is empty';
+
+  @override
+  String vaultTrashDaysLeft(int days) {
+    return '${days}d left';
+  }
+
+  @override
+  String get vaultTrashMenuRestore => 'Restore';
+
+  @override
+  String get vaultTrashMenuDelete => 'Delete permanently';
+
+  @override
+  String get vaultTrashMenuTooltip => 'Actions';
+
+  @override
+  String get vaultTrashConfirmEmptyTitle => 'Empty Trash';
+
+  @override
+  String get vaultTrashConfirmEmptyContent => 'All items in the Trash will be permanently deleted and cannot be recovered.';
+
+  @override
+  String get vaultTrashConfirmEmptyAction => 'Empty';
+
+  @override
+  String get vaultTrashConfirmDeleteTitle => 'Delete permanently';
+
+  @override
+  String vaultTrashConfirmDeleteContent(String title) {
+    return '\"$title\" will be permanently deleted and cannot be recovered.';
+  }
+
+  @override
+  String vaultTrashRestoredSnack(String title) {
+    return '\"$title\" restored';
+  }
+
+  @override
+  String vaultTrashDeletedSnack(String title) {
+    return '\"$title\" permanently deleted';
+  }
+
+  @override
+  String vaultTrashLoadError(String error) {
+    return 'Load failed: $error';
+  }
+
+  @override
+  String get vaultHealthTitle => 'Password Health';
+
+  @override
+  String vaultHealthScanError(String error) {
+    return 'Scan failed: $error';
+  }
+
+  @override
+  String get vaultHealthScanning => 'Scanning vault…';
+
+  @override
+  String get vaultHealthHeadlineAllClear => 'All clear';
+
+  @override
+  String get vaultHealthHeadlineGood => 'Good, but…';
+
+  @override
+  String get vaultHealthHeadlineNeedsAttention => 'Needs attention';
+
+  @override
+  String get vaultHealthScoreOf100 => 'OF 100';
+
+  @override
+  String get vaultHealthIssuesSectionLabel => 'ISSUES';
+
+  @override
+  String vaultHealthIssuesCount(int count) {
+    return '$count items';
+  }
+
+  @override
+  String vaultHealthNeedsAttentionDetail(int issues, int total) {
+    return '$issues of $total items need attention.';
+  }
+
+  @override
+  String get vaultHealthStatBreached => 'Breached';
+
+  @override
+  String get vaultHealthStatWeak => 'Weak';
+
+  @override
+  String get vaultHealthStatReused => 'Reused';
+
+  @override
+  String get vaultHealthKindWeak => 'Weak';
+
+  @override
+  String get vaultHealthKindReused => 'Reused';
+
+  @override
+  String get vaultHealthAllClearTitle => 'All clear';
+
+  @override
+  String get vaultHealthAllClearSubtitle => 'No weak or reused passwords found';
+
+  @override
+  String get vaultTotpNavCancel => 'Cancel';
+
+  @override
+  String get vaultTotpTitle => 'Scan QR';
+
+  @override
+  String get vaultTotpFrameHint => 'Position the code within the frame';
+
+  @override
+  String get vaultTotpEnterManually => 'Enter key manually';
+
+  @override
+  String get vaultIconTitle => 'Choose icon';
+
+  @override
+  String get vaultIconSearchHint => 'Search';
+
+  @override
+  String get vaultIconTabBrands => 'Brands';
+
+  @override
+  String get vaultIconTabUpload => 'Upload';
+
+  @override
+  String get vaultIconCurrentLabel => 'Current';
+
+  @override
+  String get vaultIconPickFromGallery => 'Choose from gallery';
+
+  @override
+  String get vaultIconAutoCrop => 'Auto-cropped to square';
+
+  @override
+  String get vaultIconSelectButton => 'Select photo';
+
+  @override
+  String vaultIconUploadError(String error) {
+    return 'Image processing failed: $error';
+  }
+
+  @override
+  String get vaultIconResetToAuto => 'Reset to auto';
+
+  @override
+  String get vaultIconNoMatch => 'No matching brands found';
+
+  @override
+  String get vaultIconCropTitle => 'Crop icon';
+
+  @override
+  String get catTitle => 'Categories';
+
+  @override
+  String catCountLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count categories',
+      one: '1 category',
+      zero: '0 categories',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String catItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+      zero: '0 items',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get catEmptyTitle => 'No categories yet';
+
+  @override
+  String get catEmptySubtitle => 'Tap + to add your first category';
+
+  @override
+  String get catEmptyAddFirst => 'Add first category';
+
+  @override
+  String get catDialogTitleNew => 'New category';
+
+  @override
+  String get catDialogTitleEdit => 'Edit category';
+
+  @override
+  String get catFieldNameLabel => 'Category name';
+
+  @override
+  String get catFieldNameHint => 'e.g. Work';
+
+  @override
+  String get catSectionIcon => 'Icon';
+
+  @override
+  String get catSectionColor => 'Color';
+
+  @override
+  String get catDeleteTitle => 'Delete category';
+
+  @override
+  String catDeleteContent(String name) {
+    return 'Delete category \"$name\"? Items in this category will become uncategorized.';
+  }
+
+  @override
+  String get genTitle => 'Generator';
+
+  @override
+  String get genCopiedSnack => 'Copied · auto-clears in 30 s';
+
+  @override
+  String get genGeneratedLabel => 'Generated';
+
+  @override
+  String genWordCount(int count) {
+    return '$count words';
+  }
+
+  @override
+  String genCharCount(int count) {
+    return '$count chars';
+  }
+
+  @override
+  String genEntropyHint(int chars, int bits) {
+    return '$chars chars · entropy $bits bits';
+  }
+
+  @override
+  String get genStrengthLabel => 'Strength';
+
+  @override
+  String get genModeRandom => 'Random';
+
+  @override
+  String get genModePassphrase => 'Passphrase';
+
+  @override
+  String get genModePassword => 'Password';
+
+  @override
+  String get genModePin => 'PIN';
+
+  @override
+  String get genLength => 'Length';
+
+  @override
+  String get genWords => 'Words';
+
+  @override
+  String get genUppercase => 'Uppercase';
+
+  @override
+  String get genLowercase => 'Lowercase';
+
+  @override
+  String get genDigits => 'Digits';
+
+  @override
+  String get genSymbols => 'Symbols';
+
+  @override
+  String get genSeparatorLabel => 'Separator';
+
+  @override
+  String get genSepHyphen => 'Hyphen';
+
+  @override
+  String get genSepUnderscore => 'Underscore';
+
+  @override
+  String get genSepDot => 'Dot';
+
+  @override
+  String get genSepSpace => 'Space';
+
+  @override
+  String genHistoryTitle(int count) {
+    return 'Recent · $count';
+  }
+
+  @override
+  String get genClearHistory => 'Clear history';
+
+  @override
+  String get genUsePassword => 'Use';
+
+  @override
+  String get genUseTooltip => 'Use this password';
+
+  @override
+  String get genSheetTitle => 'Generate password';
+
+  @override
+  String get settingsAutoLockPickerTitle => 'AUTO-LOCK';
+
+  @override
+  String get settingsTimeout30s => '30 seconds';
+
+  @override
+  String get settingsTimeout1m => '1 minute';
+
+  @override
+  String get settingsTimeout5m => '5 minutes';
+
+  @override
+  String get settingsTimeout15m => '15 minutes';
+
+  @override
+  String get settingsTimeoutNever => 'Never';
+
+  @override
+  String get settingsAutoLock => 'Auto-lock';
+
+  @override
+  String get settingsHealthReport => 'Health report';
+
+  @override
+  String get settingsChangeMasterPassword => 'Change master password';
+
+  @override
+  String get settingsRebindBiometrics => 'Rebind biometrics';
+
+  @override
+  String get settingsChangePwdTitle => 'Change master password';
+
+  @override
+  String get settingsChangePwdCurrentLabel => 'Current password';
+
+  @override
+  String get settingsChangePwdCurrentRequired => 'Please enter current password';
+
+  @override
+  String get settingsChangePwdNewLabel => 'New password';
+
+  @override
+  String get settingsChangePwdNewRequired => 'Please enter new password';
+
+  @override
+  String get settingsChangePwdConfirmLabel => 'Confirm new password';
+
+  @override
+  String get settingsChangePwdSuccess => 'Master password updated';
+
+  @override
+  String get settingsBackupFolder => 'Backup folder';
+
+  @override
+  String get settingsBackupNow => 'Back up now';
+
+  @override
+  String get settingsResetToDefaultFolder => 'Reset to default folder';
+
+  @override
+  String get settingsCompleteIosSetup => 'Complete iOS setup';
+
+  @override
+  String get settingsBackupNowUnlockFirst => 'Please unlock the vault first';
+
+  @override
+  String get settingsBackupSuccess => 'Backup completed';
+
+  @override
+  String get settingsBackupFailed => 'Backup failed. Check folder permissions or cloud connection';
+
+  @override
+  String get settingsAutoBackupDirSet => 'Backup folder set. iOS auto-backup enabled';
+
+  @override
+  String get settingsAutoBackupDirSetGeneric => 'Backup folder set';
+
+  @override
+  String get settingsPickFolderDialogTitle => 'Select backup folder';
+
+  @override
+  String get settingsBackupDirCleared => 'Restored default folder. iOS auto-backup requires reconfiguration';
+
+  @override
+  String get settingsBackupDirClearedGeneric => 'Restored default backup folder';
+
+  @override
+  String get settingsSandboxWarningTitle => 'Warning: folder is inside the app sandbox';
+
+  @override
+  String get settingsSandboxWarningContent => 'The folder you selected is inside the current app sandbox. Uninstalling or reinstalling the app will delete all backup files permanently.\n\nPlease choose a folder outside the app, for example:\n• macOS: ~/Documents, external drive, iCloud Drive\n• Android: Downloads, Documents, or a public folder on an SD card\n• iOS: Use the Files app to pick a folder in iCloud Drive or outside the app\n\nUse this folder anyway?';
+
+  @override
+  String get settingsSandboxWarningUseAnyway => 'Use anyway';
+
+  @override
+  String get settingsIosAutoBackupSetupTitle => 'Enable iOS auto-backup';
+
+  @override
+  String get settingsIosAutoBackupSetupContent => 'To prevent the default Documents folder from being cleared by the system when the app is uninstalled or reinstalled, iOS auto-backup requires a one-time setup.\n\nChoose one of the following:\n1. Select a folder outside the app sandbox (iCloud Drive recommended)\n2. Enable iCloud Drive cloud backup';
+
+  @override
+  String get settingsIosAutoBackupSetupEnableIcloud => 'Enable iCloud';
+
+  @override
+  String get settingsIosAutoBackupSetupChooseFolder => 'Choose folder';
+
+  @override
+  String get settingsBannerIosNotConfigured => 'iOS auto-backup is not enabled. You must first select a folder outside the app sandbox or enable iCloud Drive backup.';
+
+  @override
+  String get settingsBannerAndroidDefault => 'When no folder is configured, auto-backup writes to \"PasswordVault Backups\" in the system Downloads folder, which is preserved after uninstalling. It is recommended to also enable cloud backup.';
+
+  @override
+  String get settingsBannerIosCloudOnly => 'On iOS, local auto-backup requires selecting an external folder via the Files app. Currently only cloud backup is enabled; consider also selecting an external folder as a second layer.';
+
+  @override
+  String get settingsBannerDefault => 'When no folder is configured, backup writes to the default location. It is recommended to also enable cloud backup or choose a folder outside the app.';
+
+  @override
+  String get settingsBannerSandboxWarning => '⚠ The current backup folder is inside the app sandbox. Uninstalling or reinstalling the app will delete all backups. Please switch to a folder outside the sandbox or enable cloud backup.';
+
+  @override
+  String get settingsBackupDirDetailNotConfigured => 'Not configured';
+
+  @override
+  String get settingsBackupDirDetailNoLocalFolder => 'No local folder selected';
+
+  @override
+  String get settingsBackupDirDetailDefault => 'Default';
+
+  @override
+  String get settingsBackupDirDetailLoading => 'Loading…';
+
+  @override
+  String get settingsICloudBackup => 'iCloud Drive backup';
+
+  @override
+  String get settingsICloudUnavailable => 'iCloud is currently unavailable. Please sign in to iCloud Drive in system Settings';
+
+  @override
+  String get settingsICloudEnabled => 'iCloud Drive backup enabled';
+
+  @override
+  String get settingsICloudDisabledIosWarning => 'iCloud Drive backup disabled. iOS auto-backup is now paused';
+
+  @override
+  String get settingsICloudDisabled => 'iCloud Drive backup disabled';
+
+  @override
+  String get settingsGDriveBackup => 'Google Drive backup';
+
+  @override
+  String get settingsGDriveConnected => 'Connected';
+
+  @override
+  String get settingsGDriveSignInRequired => 'Sign in to Google required';
+
+  @override
+  String get settingsGDriveSignInFailed => 'Google sign-in failed. Please try again';
+
+  @override
+  String get settingsGDriveEnabled => 'Google Drive backup enabled';
+
+  @override
+  String get settingsGDriveDisabled => 'Google Drive backup disabled';
+
+  @override
+  String get settingsExportEncryptedBackup => 'Export encrypted backup';
+
+  @override
+  String get settingsImportBackup => 'Import from .pvbak file';
+
+  @override
+  String get settingsImportBitwarden => 'Import from Bitwarden CSV';
+
+  @override
+  String get settingsExportCsv => 'Export as CSV';
+
+  @override
+  String get settingsExportCsvTitle => 'Export plaintext CSV';
+
+  @override
+  String get settingsExportCsvContent => 'The CSV file will contain all plaintext passwords (including username, password, and TOTP secret).\n\nOnly do this in a secure environment. Delete the file promptly after export and do not transmit it over insecure channels.';
+
+  @override
+  String get settingsExportCsvConfirm => 'Export';
+
+  @override
+  String get settingsExportSubject => 'Password Vault CSV Export';
+
+  @override
+  String settingsExportFailed(String error) {
+    return 'Export failed: $error';
+  }
+
+  @override
+  String get settingsImportModeTitle => 'Choose import mode';
+
+  @override
+  String get settingsImportModeContent => 'Overwrite restore: items from the backup overwrite existing data; items only in the current vault are kept.\n\nAppend merge: only items not already in the vault are imported; existing items are skipped.';
+
+  @override
+  String get settingsImportModeAppend => 'Append merge';
+
+  @override
+  String get settingsImportModeOverwrite => 'Overwrite restore';
+
+  @override
+  String get settingsImportPasswordTitle => 'Enter backup master password';
+
+  @override
+  String get settingsImportPasswordLabel => 'Master password';
+
+  @override
+  String get settingsImportOk => 'OK';
+
+  @override
+  String get settingsImportReadFileFailed => 'Cannot read file';
+
+  @override
+  String get settingsImportUnlockFirst => 'Please unlock the vault first';
+
+  @override
+  String get settingsImportProgress => 'Importing…';
+
+  @override
+  String settingsImportProgressCount(int current, int total) {
+    return '$current / $total items';
+  }
+
+  @override
+  String get settingsImportAnalyzing => 'Analyzing file…';
+
+  @override
+  String settingsImportFailed(String error) {
+    return 'Import failed: $error';
+  }
+
+  @override
+  String settingsImportBitwardenFailed(String error) {
+    return 'Import failed: $error';
+  }
+
+  @override
+  String settingsImportSuccess(int added, String replaced, String skipped, String errors) {
+    return 'Backup restored: $added added$replaced$skipped$errors';
+  }
+
+  @override
+  String settingsImportSuccessReplaced(int n) {
+    return ', $n overwritten';
+  }
+
+  @override
+  String settingsImportSuccessSkipped(int n) {
+    return ', $n skipped';
+  }
+
+  @override
+  String settingsImportSuccessErrors(int n) {
+    return ', $n failed';
+  }
+
+  @override
+  String settingsImportBitwardenSuccess(int imported, String skipped, String errors) {
+    return 'Imported $imported items$skipped$errors';
+  }
+
+  @override
+  String get settingsVersionTitle => 'Version';
+
+  @override
+  String vaultDetailTimeMinutesAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '${count}m ago',
+      one: '1m ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultDetailTimeHoursAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '${count}h ago',
+      one: '1h ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String routerLoadFailed(String error) {
+    return 'Failed to load: $error';
+  }
+
+  @override
+  String get routerItemNotFound => 'Item does not exist or has been deleted';
+
+  @override
+  String routerPageNotFound(String error) {
+    return 'Page not found: $error';
+  }
+
+  @override
+  String get brandCatPopular => 'Popular';
+
+  @override
+  String get brandCatCnSocial => 'Social & Messaging (CN)';
+
+  @override
+  String get brandCatCnShopping => 'Shopping & Lifestyle (CN)';
+
+  @override
+  String get brandCatCnFinance => 'Finance (CN)';
+
+  @override
+  String get brandCatGlobalTech => 'Global Tech';
+
+  @override
+  String get brandCatGlobalSocial => 'Global Messaging';
+
+  @override
+  String get brandCatGlobalFinance => 'Global Finance';
+
+  @override
+  String get brandCatCloud => 'Cloud';
+
+  @override
+  String get brandCatEmail => 'Email';
+
+  @override
+  String get brandCatGaming => 'Gaming';
+
+  @override
+  String get brandCatSecurity => 'Security & Tools';
+
+  @override
+  String get vaultErrorSetupFailed => 'Failed to initialize vault, please try again';
+
+  @override
+  String get vaultErrorUnlockUnknown => 'Vault error, please try again later';
+
+  @override
+  String get vaultErrorBiometricFailed => 'Biometric unlock failed, please use master password';
+
+  @override
+  String get vaultErrorOldPasswordWrong => 'Current password is incorrect';
+
+  @override
+  String get vaultErrorSaveNewMasterFailed => 'Failed to save new master password';
+
+  @override
+  String get vaultErrorChangeMasterRollbackFailed => 'Failed to change master password and rollback incomplete, please check data immediately';
+
+  @override
+  String get vaultErrorChangeMasterRolledBack => 'Failed to change master password, data has been rolled back';
+
+  @override
+  String get vaultErrorEncryptedFormat => 'Encrypted data format error';
+
+  @override
+  String get vaultErrorBackupCorrupted => 'Wrong password or backup file is corrupted / unsupported';
+
+  @override
+  String get authLockBiometricReason => 'Verify your identity to unlock the vault';
+
+  @override
+  String get settingsExportShareSubject => 'Password Vault Backup';
+}

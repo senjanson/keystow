@@ -46,8 +46,10 @@ class VaultStatusNotifier extends StateNotifier<VaultStatus> {
   }
 
   /// 生物识别解锁
-  Future<bool> unlockWithBiometrics() async {
-    final ok = await _manager.unlockWithBiometrics();
+  ///
+  /// [reason] 是系统弹出生物识别对话框时显示的本地化提示文案，由调用方传入。
+  Future<bool> unlockWithBiometrics({required String reason}) async {
+    final ok = await _manager.unlockWithBiometrics(reason: reason);
     if (ok) state = VaultStatus.unlocked;
     return ok;
   }

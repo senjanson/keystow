@@ -1,0 +1,605 @@
+{
+  "@@locale": "en",
+
+  "appTitle": "Password Vault",
+  "@appTitle": {"description": "App display name"},
+
+  "commonSave": "Save",
+  "commonCancel": "Cancel",
+  "commonOk": "OK",
+  "commonConfirm": "Confirm",
+  "commonDelete": "Delete",
+  "commonDone": "Done",
+  "commonRetry": "Retry",
+  "commonCopy": "Copy",
+  "commonCopied": "Copied",
+  "commonEdit": "Edit",
+  "commonClose": "Close",
+  "commonBack": "Back",
+  "commonLoading": "Loading…",
+  "commonRemove": "Remove",
+  "commonClear": "Clear",
+  "commonContinue": "Continue",
+  "commonNotNow": "Not now",
+  "commonSearch": "Search",
+  "commonAdd": "Add",
+  "commonNext": "Next",
+  "commonError": "Error",
+  "commonSuccess": "Success",
+  "commonWarning": "Warning",
+  "commonYes": "Yes",
+  "commonNo": "No",
+  "commonEmpty": "—",
+
+  "snackUnlockFirst": "Unlock the vault first",
+  "snackCopyFailed": "Copy failed: {error}",
+  "@snackCopyFailed": {
+    "placeholders": {"error": {"type": "String"}}
+  },
+
+  "navVault": "Vault",
+  "navGenerator": "Gen",
+  "navHealth": "Health",
+  "navSettings": "Settings",
+
+  "localeSectionTitle": "Language",
+  "localeSystem": "System default",
+  "localeZh": "简体中文",
+  "localeEn": "English",
+  "localeChooseDialogTitle": "Choose language",
+
+  "settingsTitle": "Settings",
+  "settingsSectionGeneral": "General",
+  "settingsSectionSecurity": "Security",
+  "settingsSectionBackup": "Backup",
+  "settingsSectionCloud": "Cloud",
+  "settingsSectionData": "Data",
+  "settingsSectionAbout": "About",
+  "settingsLanguageTitle": "Language",
+
+  "authSetupTitle": "Set master password",
+  "authSetupHelp": "This password unlocks your entire vault. It cannot be recovered.",
+  "authSetupMasterPasswordLabel": "Master password",
+  "authSetupConfirmPasswordLabel": "Confirm password",
+  "authSetupPasswordTooShort": "Password must be at least 8 characters",
+  "authSetupPasswordRequired": "Please enter a password",
+  "authSetupPasswordMismatch": "Passwords do not match",
+  "authSetupStrengthLabel": "Strength",
+  "authSetupStrengthUnknown": "Not entered",
+  "authSetupStrengthWeak": "Weak",
+  "authSetupStrengthFair": "Fair",
+  "authSetupStrengthStrong": "Strong",
+  "authSetupStrengthVeryStrong": "Very strong",
+  "authSetupBiometricUnlock": "Biometric unlock",
+  "authSetupBiometricReason": "Verify your identity to enable biometric unlock",
+  "authSetupBiometricSkipped": "Biometric verification cancelled; biometric unlock not enabled.",
+  "authSetupCreateButton": "Create vault",
+  "authSetupFailed": "Setup failed: {error}",
+  "@authSetupFailed": {
+    "placeholders": {"error": {"type": "String"}}
+  },
+
+  "authLockSubtitle": "Enter master password",
+  "authLockPasswordHint": "Master password",
+  "authLockWrongPassword": "Wrong password, please try again",
+  "authLockWrongPasswordCount": "Wrong password ({count} failed attempts)",
+  "@authLockWrongPasswordCount": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "authLockUnlockButton": "Unlock",
+  "authLockFaceId": "Face ID",
+  "authLockTouchId": "Touch ID",
+
+  "vaultListTitle": "Vault",
+  "vaultListItemCount": "{count, plural, =0{0 items} =1{1 item} other{{count} items}}",
+  "@vaultListItemCount": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+
+  "vaultListSortGrouped": "Grouped",
+  "vaultListSortAlphabetical": "A → Z",
+  "vaultListSortRecentlyUsed": "Recent",
+  "vaultListSortAddedTime": "Newest",
+  "vaultListSortSheetTitle": "SORT",
+
+  "vaultListSortLabelGrouped": "Grouped",
+  "vaultListSortLabelAlphabetical": "Alphabetical",
+  "vaultListSortLabelRecentlyUsed": "Recently used",
+  "vaultListSortLabelNewest": "Newest first",
+
+  "vaultListFilterAll": "All",
+
+  "vaultListOverflowCategories": "Categories",
+  "vaultListOverflowTrash": "Trash",
+
+  "vaultListSearchHint": "Search title or username…",
+  "vaultListSearchEmpty": "Type to start searching",
+  "vaultListSearchNoResult": "No matching items found",
+  "vaultListSearchError": "Search failed: {error}",
+  "@vaultListSearchError": {
+    "placeholders": {"error": {"type": "String"}}
+  },
+
+  "vaultListSectionFavorites": "Favorites",
+  "vaultListSectionOther": "Other",
+
+  "vaultListErrorLoading": "Error: {error}",
+  "@vaultListErrorLoading": {
+    "placeholders": {"error": {"type": "String"}}
+  },
+
+  "vaultListTrashDialogTitle": "Move to Trash",
+  "vaultListTrashDialogContent": "\"{title}\" will be moved to the Trash. You can restore or permanently delete it there.",
+  "@vaultListTrashDialogContent": {
+    "placeholders": {"title": {"type": "String"}}
+  },
+  "vaultListTrashConfirm": "Move to Trash",
+
+  "vaultListQuickCopyCopied": "Copied {label} (auto-clears in 30 s)",
+  "@vaultListQuickCopyCopied": {
+    "placeholders": {"label": {"type": "String"}}
+  },
+  "vaultListQuickCopyLoadError": "Load failed: {error}",
+  "@vaultListQuickCopyLoadError": {
+    "placeholders": {"error": {"type": "String"}}
+  },
+  "vaultListQuickCopyNoData": "Unable to load data",
+  "vaultListQuickCopyNoFields": "No quick-copy fields for this item type",
+  "vaultListQuickCopyCopyUsername": "Copy username",
+  "vaultListQuickCopyCopyPassword": "Copy password",
+  "vaultListQuickCopyCopyTotpSecret": "Copy TOTP secret",
+  "vaultListQuickCopyCopyCardNumber": "Copy card number",
+  "vaultListQuickCopyCopyCvv": "Copy CVV",
+  "vaultListQuickCopyLabelUsername": "username",
+  "vaultListQuickCopyLabelPassword": "password",
+  "vaultListQuickCopyLabelTotpSecret": "TOTP secret",
+  "vaultListQuickCopyLabelCardNumber": "card number",
+  "vaultListQuickCopyLabelCvv": "CVV",
+
+  "vaultListEmptyTitle": "No items yet",
+  "vaultListEmptySubtitle": "Tap + to add your first item",
+
+  "vaultListDbIntegrityTitle": "Database Integrity Check Failed",
+  "vaultListDbIntegrityContent": "The database may be corrupted.\n\nIt is recommended to restore from a backup immediately, or contact the developer for help.",
+  "vaultListDbIntegrityIgnore": "Ignore",
+  "vaultListDbIntegrityRestore": "Restore backup",
+
+  "vaultListIosBackupTitle": "Configure Auto Backup",
+  "vaultListIosBackupContent": "To prevent data loss if the app crashes or is deleted, it is strongly recommended to enable auto backup now.\n\niOS requires one of the following:\n1. Choose an external folder via the Files app (iCloud Drive or a third-party cloud folder recommended)\n2. Enable iCloud Drive backup\n\nYou can change this later in Settings.",
+  "vaultListIosBackupLater": "Later",
+  "vaultListIosBackupIcloud": "Enable iCloud",
+  "vaultListIosBackupChooseDir": "Choose folder",
+  "vaultListIosIcloudUnavailable": "iCloud is not available on this device. Please choose an external folder instead.",
+  "vaultListIosIcloudSignIn": "iCloud is unavailable. Please sign in to iCloud Drive in system Settings.",
+  "vaultListIosIcloudEnabled": "iCloud Drive backup enabled",
+  "vaultListIosNoDirSelected": "No folder selected. You will be reminded on next launch.",
+  "vaultListIosDirEnabled": "Auto backup enabled: {dir}",
+  "@vaultListIosDirEnabled": {
+    "placeholders": {"dir": {"type": "String"}}
+  },
+
+  "vaultEditNavCancel": "Cancel",
+  "vaultEditNavSave": "Save",
+  "vaultEditNavTitleNew": "New item",
+  "vaultEditNavTitleEdit": "Edit",
+
+  "vaultEditDiscardTitle": "Discard changes?",
+  "vaultEditDiscardContent": "You have unsaved changes. Are you sure you want to discard them and go back?",
+  "vaultEditDiscardKeepEditing": "Keep editing",
+  "vaultEditDiscardConfirm": "Discard",
+
+  "vaultEditSaveFailed": "Save failed: {error}",
+  "@vaultEditSaveFailed": {
+    "placeholders": {"error": {"type": "String"}}
+  },
+
+  "vaultEditFieldTitle": "Title",
+  "vaultEditFieldTitleHint": "e.g. GitHub",
+  "vaultEditFieldTitleRequired": "Please enter a title",
+
+  "vaultEditTypeLogin": "Login",
+  "vaultEditTypeCard": "Card",
+  "vaultEditTypeIdentity": "Identity",
+  "vaultEditTypeNote": "Note",
+
+  "vaultEditSectionCredentials": "Credentials",
+  "vaultEditSectionNotes": "Notes",
+  "vaultEditSectionCard": "Card",
+  "vaultEditSectionIdentity": "Identity",
+  "vaultEditSectionAddress": "Address",
+  "vaultEditSectionNoteContent": "Note",
+  "vaultEditSectionOrganise": "Organise",
+
+  "vaultEditFieldUrl": "URL",
+  "vaultEditFieldUsername": "Username",
+  "vaultEditFieldPassword": "Password",
+  "vaultEditFieldTotp": "TOTP",
+  "vaultEditFieldNote": "Note",
+  "vaultEditFieldCardholder": "Cardholder",
+  "vaultEditFieldCardNumber": "Number",
+  "vaultEditFieldCardBrand": "Brand",
+  "vaultEditFieldExpMonth": "Exp month",
+  "vaultEditFieldExpYear": "Exp year",
+  "vaultEditFieldCvv": "CVV",
+  "vaultEditFieldFirstName": "First name",
+  "vaultEditFieldLastName": "Last name",
+  "vaultEditFieldEmail": "Email",
+  "vaultEditFieldPhone": "Phone",
+  "vaultEditFieldAddress": "Address",
+
+  "vaultEditHintOptional": "Optional",
+  "vaultEditHintCardholderName": "Name on card",
+  "vaultEditHintCardNumber": "0000 0000 0000 0000",
+  "vaultEditHintCardBrand": "Visa / Mastercard…",
+  "vaultEditHintExpMonth": "MM",
+  "vaultEditHintExpYear": "YYYY",
+  "vaultEditHintCvv": "•••",
+  "vaultEditHintSecureNote": "Enter encrypted note here…",
+  "vaultEditNoteRequired": "Please enter content",
+
+  "vaultEditAddUrl": "Add URL",
+
+  "vaultEditFieldCategory": "Category",
+  "vaultEditFieldFavorite": "Favorite",
+  "vaultEditCategoryNone": "None",
+
+  "vaultEditCategoryPickerTitle": "Choose category",
+  "vaultEditCategoryPickerNone": "None",
+
+  "vaultDetailLoadError": "Load failed: {error}",
+  "@vaultDetailLoadError": {
+    "placeholders": {"error": {"type": "String"}}
+  },
+  "vaultDetailNotFound": "Item not found",
+  "vaultDetailSectionCredentials": "Login credentials",
+  "vaultDetailSectionCustom": "Custom",
+  "vaultDetailSectionHistory": "History",
+  "vaultDetailFieldWebsite": "Website",
+  "vaultDetailFieldExpiry": "Expiry",
+  "vaultDetailFieldName": "Name",
+  "vaultDetailFieldContent": "Content",
+  "vaultDetailTotpSubtitle": "One-time password",
+  "vaultDetailTotpInvalidKey": "Invalid key",
+  "vaultDetailCopiedAutoClear": "Copied {label} (auto-clears in 30 s)",
+  "@vaultDetailCopiedAutoClear": {
+    "placeholders": {"label": {"type": "String"}}
+  },
+  "vaultDetailHistoryLastUsed": "Last used",
+  "vaultDetailHistoryModified": "Modified",
+  "vaultDetailHistoryCreated": "Created",
+  "vaultDetailTimeJustNow": "just now",
+  "vaultDetailMoreTooltip": "More",
+  "vaultDetailDeleteTitle": "Delete item",
+  "vaultDetailDeleteContent": "Delete \"{title}\"?",
+  "@vaultDetailDeleteContent": {
+    "placeholders": {"title": {"type": "String"}}
+  },
+
+  "vaultTrashTitle": "Trash",
+  "vaultTrashNavBack": "Vault",
+  "vaultTrashEmpty": "Empty",
+  "vaultTrashBannerText": "Items auto-delete after 30 days.",
+  "vaultTrashEmptyTitle": "Trash is empty",
+  "vaultTrashDaysLeft": "{days}d left",
+  "@vaultTrashDaysLeft": {
+    "placeholders": {"days": {"type": "int"}}
+  },
+  "vaultTrashMenuRestore": "Restore",
+  "vaultTrashMenuDelete": "Delete permanently",
+  "vaultTrashMenuTooltip": "Actions",
+  "vaultTrashConfirmEmptyTitle": "Empty Trash",
+  "vaultTrashConfirmEmptyContent": "All items in the Trash will be permanently deleted and cannot be recovered.",
+  "vaultTrashConfirmEmptyAction": "Empty",
+  "vaultTrashConfirmDeleteTitle": "Delete permanently",
+  "vaultTrashConfirmDeleteContent": "\"{title}\" will be permanently deleted and cannot be recovered.",
+  "@vaultTrashConfirmDeleteContent": {
+    "placeholders": {"title": {"type": "String"}}
+  },
+  "vaultTrashRestoredSnack": "\"{title}\" restored",
+  "@vaultTrashRestoredSnack": {
+    "placeholders": {"title": {"type": "String"}}
+  },
+  "vaultTrashDeletedSnack": "\"{title}\" permanently deleted",
+  "@vaultTrashDeletedSnack": {
+    "placeholders": {"title": {"type": "String"}}
+  },
+  "vaultTrashLoadError": "Load failed: {error}",
+  "@vaultTrashLoadError": {
+    "placeholders": {"error": {"type": "String"}}
+  },
+
+  "vaultHealthTitle": "Password Health",
+  "vaultHealthScanError": "Scan failed: {error}",
+  "@vaultHealthScanError": {
+    "placeholders": {"error": {"type": "String"}}
+  },
+  "vaultHealthScanning": "Scanning vault…",
+  "vaultHealthHeadlineAllClear": "All clear",
+  "vaultHealthHeadlineGood": "Good, but…",
+  "vaultHealthHeadlineNeedsAttention": "Needs attention",
+  "vaultHealthScoreOf100": "OF 100",
+  "vaultHealthIssuesSectionLabel": "ISSUES",
+  "vaultHealthIssuesCount": "{count} items",
+  "@vaultHealthIssuesCount": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "vaultHealthNeedsAttentionDetail": "{issues} of {total} items need attention.",
+  "@vaultHealthNeedsAttentionDetail": {
+    "placeholders": {
+      "issues": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "vaultHealthStatBreached": "Breached",
+  "vaultHealthStatWeak": "Weak",
+  "vaultHealthStatReused": "Reused",
+  "vaultHealthKindWeak": "Weak",
+  "vaultHealthKindReused": "Reused",
+  "vaultHealthAllClearTitle": "All clear",
+  "vaultHealthAllClearSubtitle": "No weak or reused passwords found",
+
+  "vaultTotpNavCancel": "Cancel",
+  "vaultTotpTitle": "Scan QR",
+  "vaultTotpFrameHint": "Position the code within the frame",
+  "vaultTotpEnterManually": "Enter key manually",
+
+  "vaultIconTitle": "Choose icon",
+  "vaultIconSearchHint": "Search",
+  "vaultIconTabBrands": "Brands",
+  "vaultIconTabUpload": "Upload",
+  "vaultIconCurrentLabel": "Current",
+  "vaultIconPickFromGallery": "Choose from gallery",
+  "vaultIconAutoCrop": "Auto-cropped to square",
+  "vaultIconSelectButton": "Select photo",
+  "vaultIconUploadError": "Image processing failed: {error}",
+  "@vaultIconUploadError": {
+    "placeholders": {"error": {"type": "String"}}
+  },
+  "vaultIconResetToAuto": "Reset to auto",
+  "vaultIconNoMatch": "No matching brands found",
+  "vaultIconCropTitle": "Crop icon",
+
+  "catTitle": "Categories",
+  "catCountLabel": "{count, plural, =0{0 categories} =1{1 category} other{{count} categories}}",
+  "@catCountLabel": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "catItemCount": "{count, plural, =0{0 items} =1{1 item} other{{count} items}}",
+  "@catItemCount": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "catEmptyTitle": "No categories yet",
+  "catEmptySubtitle": "Tap + to add your first category",
+  "catEmptyAddFirst": "Add first category",
+  "catDialogTitleNew": "New category",
+  "catDialogTitleEdit": "Edit category",
+  "catFieldNameLabel": "Category name",
+  "catFieldNameHint": "e.g. Work",
+  "catSectionIcon": "Icon",
+  "catSectionColor": "Color",
+  "catDeleteTitle": "Delete category",
+  "catDeleteContent": "Delete category \"{name}\"? Items in this category will become uncategorized.",
+  "@catDeleteContent": {
+    "placeholders": {"name": {"type": "String"}}
+  },
+
+  "genTitle": "Generator",
+  "genCopiedSnack": "Copied · auto-clears in 30 s",
+  "genGeneratedLabel": "Generated",
+  "genWordCount": "{count} words",
+  "@genWordCount": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "genCharCount": "{count} chars",
+  "@genCharCount": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "genEntropyHint": "{chars} chars · entropy {bits} bits",
+  "@genEntropyHint": {
+    "placeholders": {
+      "chars": {"type": "int"},
+      "bits": {"type": "int"}
+    }
+  },
+  "genStrengthLabel": "Strength",
+  "genModeRandom": "Random",
+  "genModePassphrase": "Passphrase",
+  "genModePassword": "Password",
+  "genModePin": "PIN",
+  "genLength": "Length",
+  "genWords": "Words",
+  "genUppercase": "Uppercase",
+  "genLowercase": "Lowercase",
+  "genDigits": "Digits",
+  "genSymbols": "Symbols",
+  "genSeparatorLabel": "Separator",
+  "genSepHyphen": "Hyphen",
+  "genSepUnderscore": "Underscore",
+  "genSepDot": "Dot",
+  "genSepSpace": "Space",
+  "genHistoryTitle": "Recent · {count}",
+  "@genHistoryTitle": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "genClearHistory": "Clear history",
+  "genUsePassword": "Use",
+  "genUseTooltip": "Use this password",
+  "genSheetTitle": "Generate password",
+
+  "settingsAutoLockPickerTitle": "AUTO-LOCK",
+  "settingsTimeout30s": "30 seconds",
+  "settingsTimeout1m": "1 minute",
+  "settingsTimeout5m": "5 minutes",
+  "settingsTimeout15m": "15 minutes",
+  "settingsTimeoutNever": "Never",
+
+  "settingsAutoLock": "Auto-lock",
+  "settingsHealthReport": "Health report",
+  "settingsChangeMasterPassword": "Change master password",
+  "settingsRebindBiometrics": "Rebind biometrics",
+
+  "settingsChangePwdTitle": "Change master password",
+  "settingsChangePwdCurrentLabel": "Current password",
+  "settingsChangePwdCurrentRequired": "Please enter current password",
+  "settingsChangePwdNewLabel": "New password",
+  "settingsChangePwdNewRequired": "Please enter new password",
+  "settingsChangePwdConfirmLabel": "Confirm new password",
+  "settingsChangePwdSuccess": "Master password updated",
+
+  "settingsBackupFolder": "Backup folder",
+  "settingsBackupNow": "Back up now",
+  "settingsResetToDefaultFolder": "Reset to default folder",
+  "settingsCompleteIosSetup": "Complete iOS setup",
+
+  "settingsBackupNowUnlockFirst": "Please unlock the vault first",
+  "settingsBackupSuccess": "Backup completed",
+  "settingsBackupFailed": "Backup failed. Check folder permissions or cloud connection",
+
+  "settingsAutoBackupDirSet": "Backup folder set. iOS auto-backup enabled",
+  "settingsAutoBackupDirSetGeneric": "Backup folder set",
+  "settingsPickFolderDialogTitle": "Select backup folder",
+  "settingsBackupDirCleared": "Restored default folder. iOS auto-backup requires reconfiguration",
+  "settingsBackupDirClearedGeneric": "Restored default backup folder",
+
+  "settingsSandboxWarningTitle": "Warning: folder is inside the app sandbox",
+  "settingsSandboxWarningContent": "The folder you selected is inside the current app sandbox. Uninstalling or reinstalling the app will delete all backup files permanently.\n\nPlease choose a folder outside the app, for example:\n• macOS: ~/Documents, external drive, iCloud Drive\n• Android: Downloads, Documents, or a public folder on an SD card\n• iOS: Use the Files app to pick a folder in iCloud Drive or outside the app\n\nUse this folder anyway?",
+  "settingsSandboxWarningUseAnyway": "Use anyway",
+
+  "settingsIosAutoBackupSetupTitle": "Enable iOS auto-backup",
+  "settingsIosAutoBackupSetupContent": "To prevent the default Documents folder from being cleared by the system when the app is uninstalled or reinstalled, iOS auto-backup requires a one-time setup.\n\nChoose one of the following:\n1. Select a folder outside the app sandbox (iCloud Drive recommended)\n2. Enable iCloud Drive cloud backup",
+  "settingsIosAutoBackupSetupEnableIcloud": "Enable iCloud",
+  "settingsIosAutoBackupSetupChooseFolder": "Choose folder",
+
+  "settingsBannerIosNotConfigured": "iOS auto-backup is not enabled. You must first select a folder outside the app sandbox or enable iCloud Drive backup.",
+  "settingsBannerAndroidDefault": "When no folder is configured, auto-backup writes to \"PasswordVault Backups\" in the system Downloads folder, which is preserved after uninstalling. It is recommended to also enable cloud backup.",
+  "settingsBannerIosCloudOnly": "On iOS, local auto-backup requires selecting an external folder via the Files app. Currently only cloud backup is enabled; consider also selecting an external folder as a second layer.",
+  "settingsBannerDefault": "When no folder is configured, backup writes to the default location. It is recommended to also enable cloud backup or choose a folder outside the app.",
+  "settingsBannerSandboxWarning": "⚠ The current backup folder is inside the app sandbox. Uninstalling or reinstalling the app will delete all backups. Please switch to a folder outside the sandbox or enable cloud backup.",
+
+  "settingsBackupDirDetailNotConfigured": "Not configured",
+  "settingsBackupDirDetailNoLocalFolder": "No local folder selected",
+  "settingsBackupDirDetailDefault": "Default",
+  "settingsBackupDirDetailLoading": "Loading…",
+
+  "settingsICloudBackup": "iCloud Drive backup",
+  "settingsICloudUnavailable": "iCloud is currently unavailable. Please sign in to iCloud Drive in system Settings",
+  "settingsICloudEnabled": "iCloud Drive backup enabled",
+  "settingsICloudDisabledIosWarning": "iCloud Drive backup disabled. iOS auto-backup is now paused",
+  "settingsICloudDisabled": "iCloud Drive backup disabled",
+
+  "settingsGDriveBackup": "Google Drive backup",
+  "settingsGDriveConnected": "Connected",
+  "settingsGDriveSignInRequired": "Sign in to Google required",
+  "settingsGDriveSignInFailed": "Google sign-in failed. Please try again",
+  "settingsGDriveEnabled": "Google Drive backup enabled",
+  "settingsGDriveDisabled": "Google Drive backup disabled",
+
+  "settingsExportEncryptedBackup": "Export encrypted backup",
+  "settingsImportBackup": "Import from .pvbak file",
+  "settingsImportBitwarden": "Import from Bitwarden CSV",
+  "settingsExportCsv": "Export as CSV",
+
+  "settingsExportCsvTitle": "Export plaintext CSV",
+  "settingsExportCsvContent": "The CSV file will contain all plaintext passwords (including username, password, and TOTP secret).\n\nOnly do this in a secure environment. Delete the file promptly after export and do not transmit it over insecure channels.",
+  "settingsExportCsvConfirm": "Export",
+  "settingsExportSubject": "Password Vault CSV Export",
+  "settingsExportFailed": "Export failed: {error}",
+  "@settingsExportFailed": {
+    "placeholders": {"error": {"type": "String"}}
+  },
+
+  "settingsImportModeTitle": "Choose import mode",
+  "settingsImportModeContent": "Overwrite restore: items from the backup overwrite existing data; items only in the current vault are kept.\n\nAppend merge: only items not already in the vault are imported; existing items are skipped.",
+  "settingsImportModeAppend": "Append merge",
+  "settingsImportModeOverwrite": "Overwrite restore",
+
+  "settingsImportPasswordTitle": "Enter backup master password",
+  "settingsImportPasswordLabel": "Master password",
+  "settingsImportOk": "OK",
+  "settingsImportReadFileFailed": "Cannot read file",
+  "settingsImportUnlockFirst": "Please unlock the vault first",
+  "settingsImportProgress": "Importing…",
+  "settingsImportProgressCount": "{current} / {total} items",
+  "@settingsImportProgressCount": {
+    "placeholders": {
+      "current": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "settingsImportAnalyzing": "Analyzing file…",
+  "settingsImportFailed": "Import failed: {error}",
+  "@settingsImportFailed": {
+    "placeholders": {"error": {"type": "String"}}
+  },
+  "settingsImportBitwardenFailed": "Import failed: {error}",
+  "@settingsImportBitwardenFailed": {
+    "placeholders": {"error": {"type": "String"}}
+  },
+  "settingsImportSuccess": "Backup restored: {added} added{replaced}{skipped}{errors}",
+  "@settingsImportSuccess": {
+    "placeholders": {"added": {"type": "int"}, "replaced": {"type": "String"}, "skipped": {"type": "String"}, "errors": {"type": "String"}}
+  },
+  "settingsImportSuccessReplaced": ", {n} overwritten",
+  "@settingsImportSuccessReplaced": {
+    "placeholders": {"n": {"type": "int"}}
+  },
+  "settingsImportSuccessSkipped": ", {n} skipped",
+  "@settingsImportSuccessSkipped": {
+    "placeholders": {"n": {"type": "int"}}
+  },
+  "settingsImportSuccessErrors": ", {n} failed",
+  "@settingsImportSuccessErrors": {
+    "placeholders": {"n": {"type": "int"}}
+  },
+  "settingsImportBitwardenSuccess": "Imported {imported} items{skipped}{errors}",
+  "@settingsImportBitwardenSuccess": {
+    "placeholders": {"imported": {"type": "int"}, "skipped": {"type": "String"}, "errors": {"type": "String"}}
+  },
+
+  "settingsVersionTitle": "Version",
+
+  "vaultDetailTimeMinutesAgo": "{count, plural, =1{1m ago} other{{count}m ago}}",
+  "@vaultDetailTimeMinutesAgo": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "vaultDetailTimeHoursAgo": "{count, plural, =1{1h ago} other{{count}h ago}}",
+  "@vaultDetailTimeHoursAgo": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+
+  "routerLoadFailed": "Failed to load: {error}",
+  "@routerLoadFailed": {
+    "placeholders": {"error": {"type": "String"}}
+  },
+  "routerItemNotFound": "Item does not exist or has been deleted",
+  "routerPageNotFound": "Page not found: {error}",
+  "@routerPageNotFound": {
+    "placeholders": {"error": {"type": "String"}}
+  },
+
+  "brandCatPopular": "Popular",
+  "brandCatCnSocial": "Social & Messaging (CN)",
+  "brandCatCnShopping": "Shopping & Lifestyle (CN)",
+  "brandCatCnFinance": "Finance (CN)",
+  "brandCatGlobalTech": "Global Tech",
+  "brandCatGlobalSocial": "Global Messaging",
+  "brandCatGlobalFinance": "Global Finance",
+  "brandCatCloud": "Cloud",
+  "brandCatEmail": "Email",
+  "brandCatGaming": "Gaming",
+  "brandCatSecurity": "Security & Tools",
+
+  "vaultErrorSetupFailed": "Failed to initialize vault, please try again",
+  "vaultErrorUnlockUnknown": "Vault error, please try again later",
+  "vaultErrorBiometricFailed": "Biometric unlock failed, please use master password",
+  "vaultErrorOldPasswordWrong": "Current password is incorrect",
+  "vaultErrorSaveNewMasterFailed": "Failed to save new master password",
+  "vaultErrorChangeMasterRollbackFailed": "Failed to change master password and rollback incomplete, please check data immediately",
+  "vaultErrorChangeMasterRolledBack": "Failed to change master password, data has been rolled back",
+  "vaultErrorEncryptedFormat": "Encrypted data format error",
+  "vaultErrorBackupCorrupted": "Wrong password or backup file is corrupted / unsupported",
+
+  "authLockBiometricReason": "Verify your identity to unlock the vault",
+
+  "settingsExportShareSubject": "Password Vault Backup"
+}

@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/locale/locale_provider.dart';
 import 'core/router/app_router.dart';
 import 'core/security/clipboard_service.dart';
 import 'core/security/session_manager.dart';
@@ -11,6 +13,7 @@ import 'core/theme/screen_adapter.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/settings/data/auto_backup_service.dart';
 import 'features/vault/providers/vault_providers.dart';
+import 'l10n/generated/app_localizations.dart';
 
 class App extends ConsumerStatefulWidget {
   const App({super.key});
@@ -152,6 +155,7 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
+    final appLocale = ref.watch(localeProvider);
 
     Widget app = MaterialApp.router(
       title: 'Password Vault',
@@ -163,6 +167,15 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
       themeMode: ThemeMode.light,
       routerConfig: router,
       debugShowCheckedModeBanner: false,
+      // 本地化：locale = null 时跟随系统，否则使用用户选定的 zh / en
+      locale: appLocale.toFlutterLocale(),
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
       // 把 MediaQuery 的 size/padding 同步按 ScreenAdapter scale 缩，
       // 让业务读到的 MediaQuery 跟 binding 改过的渲染坐标系一致。
       builder: (context, child) =>

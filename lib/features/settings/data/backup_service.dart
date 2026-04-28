@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/crypto/field_encryptor.dart';
 import '../../../core/crypto/key_derivation.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/security/session_manager.dart';
 import '../../categories/data/category_repository.dart';
 import '../../vault/data/icon_storage.dart';
 import '../../vault/data/vault_repository.dart';
@@ -136,11 +137,15 @@ class BackupService {
   }
 
   /// 导出加密备份并通过系统分享
+  ///
+  /// [shareSubjectPrefix] 是分享对话框 subject 的本地化前缀（如 "Password Vault Backup"），
+  /// 调用方从 `AppLocalizations` 取，service 内部把时间戳拼到后面。
   static Future<void> export(
     VaultRepository vaultRepo,
     CategoryRepository categoryRepo,
-    Uint8List fieldKey,
-  ) async {
+    Uint8List fieldKey, {
+    required String shareSubjectPrefix,
+  }) async {
     final zipBytes = await generateBackupBytes(vaultRepo, categoryRepo, fieldKey);
 
     final dir = await getTemporaryDirectory();
@@ -159,7 +164,7 @@ class BackupService {
     try {
       await Share.shareXFiles(
         [XFile(file.path, mimeType: 'application/octet-stream')],
-        subject: '密码库备份 $ts',
+        subject: '$shareSubjectPrefix $ts',
       );
     } finally {
       if (await file.exists()) await file.delete();
@@ -213,11 +218,19 @@ class BackupService {
     try {
       archive = ZipDecoder().decodeBytes(zipBytes);
     } catch (_) {
-      throw Exception('文件格式错误，无法解析备份');
+      throw const VaultOperationException(
+        VaultErrorKind.backupCorrupted,
+        detail: 'invalid file format',
+      );
     }
 
     final dataFile = archive.findFile('data.json');
-    if (dataFile == null) throw Exception('备份文件不完整（缺少 data.json）');
+    if (dataFile == null) {
+      throw const VaultOperationException(
+        VaultErrorKind.backupCorrupted,
+        detail: 'missing data.json',
+      );
+    }
 
     final Map<String, dynamic> map;
     try {
@@ -225,18 +238,27 @@ class BackupService {
         utf8.decode(dataFile.content as List<int>),
       ) as Map<String, dynamic>;
     } catch (_) {
-      throw Exception('备份文件格式错误');
+      throw const VaultOperationException(
+        VaultErrorKind.backupCorrupted,
+        detail: 'data.json invalid',
+      );
     }
 
     final version = map['version'] as int? ?? 0;
     if (version != 2 && version != 3) {
-      throw Exception('不支持的备份版本: $version');
+      throw VaultOperationException(
+        VaultErrorKind.backupCorrupted,
+        detail: 'unsupported version: $version',
+      );
     }
 
     final pbkdf2Salt = map['pbkdf2SaltBase64'] as String? ?? '';
     final encryptedPayload = map['encryptedPayload'] as String? ?? '';
     if (pbkdf2Salt.isEmpty || encryptedPayload.isEmpty) {
-      throw Exception('备份文件不完整');
+      throw const VaultOperationException(
+        VaultErrorKind.backupCorrupted,
+        detail: 'missing salt or payload',
+      );
     }
 
     // 派生密钥并解密
@@ -248,7 +270,10 @@ class BackupService {
     try {
       payloadStr = await FieldEncryptor.decrypt(encryptedPayload, keys.fieldKey);
     } catch (_) {
-      throw Exception('密码错误或备份文件损坏');
+      throw const VaultOperationException(
+        VaultErrorKind.backupCorrupted,
+        detail: 'wrong password or payload tampered',
+      );
     }
 
     // 同时兼容 v2（List）和 v3（Map）两种 payload 形态
@@ -266,7 +291,10 @@ class BackupService {
         throw const FormatException('unexpected payload shape');
       }
     } catch (_) {
-      throw Exception('备份内容解析失败');
+      throw const VaultOperationException(
+        VaultErrorKind.backupCorrupted,
+        detail: 'payload parse failed',
+      );
     }
 
     return _writeImport(
@@ -292,18 +320,27 @@ class BackupService {
     try {
       map = jsonDecode(fileContent) as Map<String, dynamic>;
     } catch (_) {
-      throw Exception('文件格式错误，无法解析备份');
+      throw const VaultOperationException(
+        VaultErrorKind.backupCorrupted,
+        detail: 'invalid file format',
+      );
     }
 
     final version = map['version'] as int? ?? 0;
     if (version != 1) {
-      throw Exception('不支持的备份版本: $version');
+      throw VaultOperationException(
+        VaultErrorKind.backupCorrupted,
+        detail: 'unsupported version: $version',
+      );
     }
 
     final pbkdf2Salt = map['pbkdf2SaltBase64'] as String? ?? '';
     final encryptedPayload = map['encryptedPayload'] as String? ?? '';
     if (pbkdf2Salt.isEmpty || encryptedPayload.isEmpty) {
-      throw Exception('备份文件不完整');
+      throw const VaultOperationException(
+        VaultErrorKind.backupCorrupted,
+        detail: 'missing salt or payload',
+      );
     }
 
     final keys = await KeyDerivationService.deriveKeys(
@@ -314,14 +351,20 @@ class BackupService {
     try {
       payloadStr = await FieldEncryptor.decrypt(encryptedPayload, keys.fieldKey);
     } catch (_) {
-      throw Exception('密码错误或备份文件损坏');
+      throw const VaultOperationException(
+        VaultErrorKind.backupCorrupted,
+        detail: 'wrong password or payload tampered',
+      );
     }
 
     final List<dynamic> items;
     try {
       items = jsonDecode(payloadStr) as List<dynamic>;
     } catch (_) {
-      throw Exception('备份内容解析失败');
+      throw const VaultOperationException(
+        VaultErrorKind.backupCorrupted,
+        detail: 'payload parse failed',
+      );
     }
 
     return _writeImport(

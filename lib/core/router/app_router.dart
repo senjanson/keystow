@@ -16,6 +16,7 @@ import '../../features/categories/presentation/category_manage_screen.dart';
 import '../../features/vault/presentation/health_report_screen.dart';
 import '../../features/vault/presentation/trash_screen.dart';
 import '../../core/security/session_manager.dart';
+import '../../l10n/generated/app_localizations.dart';
 import 'main_shell.dart';
 
 /// 桥接 Riverpod → GoRouter 的 ChangeNotifier
@@ -41,13 +42,17 @@ class _EditScreenLoader extends ConsumerWidget {
       ),
       error: (e, _) => Scaffold(
         appBar: AppBar(),
-        body: Center(child: Text('加载失败：$e')),
+        body: Center(
+          child: Text(AppLocalizations.of(context).routerLoadFailed(e.toString())),
+        ),
       ),
       data: (detail) {
         if (detail == null) {
           return Scaffold(
             appBar: AppBar(),
-            body: const Center(child: Text('条目不存在或已删除')),
+            body: Center(
+              child: Text(AppLocalizations.of(context).routerItemNotFound),
+            ),
           );
         }
         return VaultItemEditScreen(existing: detail);
@@ -150,7 +155,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ],
     errorBuilder: (context, state) => Scaffold(
-      body: Center(child: Text('页面不存在: ${state.error}')),
+      body: Center(
+        child: Text(
+          AppLocalizations.of(context)
+              .routerPageNotFound(state.error.toString()),
+        ),
+      ),
     ),
   );
 });

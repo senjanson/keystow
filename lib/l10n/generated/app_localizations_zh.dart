@@ -1,0 +1,1320 @@
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Chinese (`zh`).
+class AppLocalizationsZh extends AppLocalizations {
+  AppLocalizationsZh([String locale = 'zh']) : super(locale);
+
+  @override
+  String get appTitle => '密码库';
+
+  @override
+  String get commonSave => '保存';
+
+  @override
+  String get commonCancel => '取消';
+
+  @override
+  String get commonOk => '好';
+
+  @override
+  String get commonConfirm => '确认';
+
+  @override
+  String get commonDelete => '删除';
+
+  @override
+  String get commonDone => '完成';
+
+  @override
+  String get commonRetry => '重试';
+
+  @override
+  String get commonCopy => '复制';
+
+  @override
+  String get commonCopied => '已复制';
+
+  @override
+  String get commonEdit => '编辑';
+
+  @override
+  String get commonClose => '关闭';
+
+  @override
+  String get commonBack => '返回';
+
+  @override
+  String get commonLoading => '加载中…';
+
+  @override
+  String get commonRemove => '移除';
+
+  @override
+  String get commonClear => '清空';
+
+  @override
+  String get commonContinue => '继续';
+
+  @override
+  String get commonNotNow => '稍后再说';
+
+  @override
+  String get commonSearch => '搜索';
+
+  @override
+  String get commonAdd => '添加';
+
+  @override
+  String get commonNext => '下一步';
+
+  @override
+  String get commonError => '错误';
+
+  @override
+  String get commonSuccess => '成功';
+
+  @override
+  String get commonWarning => '警告';
+
+  @override
+  String get commonYes => '是';
+
+  @override
+  String get commonNo => '否';
+
+  @override
+  String get commonEmpty => '—';
+
+  @override
+  String get snackUnlockFirst => '请先解锁密码库';
+
+  @override
+  String snackCopyFailed(String error) {
+    return '复制失败：$error';
+  }
+
+  @override
+  String get navVault => '密码库';
+
+  @override
+  String get navGenerator => '生成器';
+
+  @override
+  String get navHealth => '健康';
+
+  @override
+  String get navSettings => '设置';
+
+  @override
+  String get localeSectionTitle => '语言';
+
+  @override
+  String get localeSystem => '跟随系统';
+
+  @override
+  String get localeZh => '简体中文';
+
+  @override
+  String get localeEn => 'English';
+
+  @override
+  String get localeChooseDialogTitle => '选择语言';
+
+  @override
+  String get settingsTitle => '设置';
+
+  @override
+  String get settingsSectionGeneral => '通用';
+
+  @override
+  String get settingsSectionSecurity => '安全';
+
+  @override
+  String get settingsSectionBackup => '自动备份';
+
+  @override
+  String get settingsSectionCloud => '云备份';
+
+  @override
+  String get settingsSectionData => '数据';
+
+  @override
+  String get settingsSectionAbout => '关于';
+
+  @override
+  String get settingsLanguageTitle => '语言';
+
+  @override
+  String get authSetupTitle => '设置主密码';
+
+  @override
+  String get authSetupHelp => '此密码用于解锁整个密码库，无法找回。';
+
+  @override
+  String get authSetupMasterPasswordLabel => '主密码';
+
+  @override
+  String get authSetupConfirmPasswordLabel => '确认密码';
+
+  @override
+  String get authSetupPasswordTooShort => '密码不能少于 8 位';
+
+  @override
+  String get authSetupPasswordRequired => '请输入密码';
+
+  @override
+  String get authSetupPasswordMismatch => '两次密码不一致';
+
+  @override
+  String get authSetupStrengthLabel => '强度';
+
+  @override
+  String get authSetupStrengthUnknown => '未输入';
+
+  @override
+  String get authSetupStrengthWeak => '弱';
+
+  @override
+  String get authSetupStrengthFair => '一般';
+
+  @override
+  String get authSetupStrengthStrong => '强';
+
+  @override
+  String get authSetupStrengthVeryStrong => '非常强';
+
+  @override
+  String get authSetupBiometricUnlock => '生物识别解锁';
+
+  @override
+  String get authSetupBiometricReason => '验证身份以启用生物识别解锁';
+
+  @override
+  String get authSetupBiometricSkipped => '未完成生物识别验证，本次未启用生物识别解锁';
+
+  @override
+  String get authSetupCreateButton => '创建密码库';
+
+  @override
+  String authSetupFailed(String error) {
+    return '设置失败：$error';
+  }
+
+  @override
+  String get authLockSubtitle => '请输入主密码';
+
+  @override
+  String get authLockPasswordHint => '主密码';
+
+  @override
+  String get authLockWrongPassword => '密码错误，请重试';
+
+  @override
+  String authLockWrongPasswordCount(int count) {
+    return '密码错误（已失败 $count 次）';
+  }
+
+  @override
+  String get authLockUnlockButton => '解锁';
+
+  @override
+  String get authLockFaceId => '面容 ID';
+
+  @override
+  String get authLockTouchId => 'Touch ID';
+
+  @override
+  String get vaultListTitle => '密码库';
+
+  @override
+  String vaultListItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 项',
+      one: '1 项',
+      zero: '0 项',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get vaultListSortGrouped => '分组';
+
+  @override
+  String get vaultListSortAlphabetical => 'A → Z';
+
+  @override
+  String get vaultListSortRecentlyUsed => '最近';
+
+  @override
+  String get vaultListSortAddedTime => '最新';
+
+  @override
+  String get vaultListSortSheetTitle => '排序';
+
+  @override
+  String get vaultListSortLabelGrouped => '分组显示';
+
+  @override
+  String get vaultListSortLabelAlphabetical => '字母排序';
+
+  @override
+  String get vaultListSortLabelRecentlyUsed => '最近使用';
+
+  @override
+  String get vaultListSortLabelNewest => '最新添加';
+
+  @override
+  String get vaultListFilterAll => '全部';
+
+  @override
+  String get vaultListOverflowCategories => '管理分类';
+
+  @override
+  String get vaultListOverflowTrash => '废纸篓';
+
+  @override
+  String get vaultListSearchHint => '搜索标题或用户名…';
+
+  @override
+  String get vaultListSearchEmpty => '输入关键词开始搜索';
+
+  @override
+  String get vaultListSearchNoResult => '未找到匹配的密码';
+
+  @override
+  String vaultListSearchError(String error) {
+    return '搜索失败：$error';
+  }
+
+  @override
+  String get vaultListSectionFavorites => '收藏';
+
+  @override
+  String get vaultListSectionOther => '其他';
+
+  @override
+  String vaultListErrorLoading(String error) {
+    return '错误：$error';
+  }
+
+  @override
+  String get vaultListTrashDialogTitle => '移入废纸篓';
+
+  @override
+  String vaultListTrashDialogContent(String title) {
+    return '「$title」将移入废纸篓，可在废纸篓中恢复或彻底删除。';
+  }
+
+  @override
+  String get vaultListTrashConfirm => '移入废纸篓';
+
+  @override
+  String vaultListQuickCopyCopied(String label) {
+    return '已复制$label（30 秒后自动清除）';
+  }
+
+  @override
+  String vaultListQuickCopyLoadError(String error) {
+    return '加载失败：$error';
+  }
+
+  @override
+  String get vaultListQuickCopyNoData => '无法加载数据';
+
+  @override
+  String get vaultListQuickCopyNoFields => '该类型没有可快速复制的字段';
+
+  @override
+  String get vaultListQuickCopyCopyUsername => '复制用户名';
+
+  @override
+  String get vaultListQuickCopyCopyPassword => '复制密码';
+
+  @override
+  String get vaultListQuickCopyCopyTotpSecret => '复制 TOTP 密钥';
+
+  @override
+  String get vaultListQuickCopyCopyCardNumber => '复制卡号';
+
+  @override
+  String get vaultListQuickCopyCopyCvv => '复制 CVV';
+
+  @override
+  String get vaultListQuickCopyLabelUsername => '用户名';
+
+  @override
+  String get vaultListQuickCopyLabelPassword => '密码';
+
+  @override
+  String get vaultListQuickCopyLabelTotpSecret => 'TOTP 密钥';
+
+  @override
+  String get vaultListQuickCopyLabelCardNumber => '卡号';
+
+  @override
+  String get vaultListQuickCopyLabelCvv => 'CVV';
+
+  @override
+  String get vaultListEmptyTitle => '还没有密码';
+
+  @override
+  String get vaultListEmptySubtitle => '点击右下角 + 添加';
+
+  @override
+  String get vaultListDbIntegrityTitle => '数据库完整性校验失败';
+
+  @override
+  String get vaultListDbIntegrityContent => '检测到数据库可能已损坏。\n\n建议立即从备份中恢复数据，或联系开发者获取帮助。';
+
+  @override
+  String get vaultListDbIntegrityIgnore => '忽略';
+
+  @override
+  String get vaultListDbIntegrityRestore => '去恢复备份';
+
+  @override
+  String get vaultListIosBackupTitle => '请先配置自动备份';
+
+  @override
+  String get vaultListIosBackupContent => '为了避免 APP 异常或被卸载时密码丢失，强烈建议你现在就启用自动备份。\n\niOS 上必须满足以下任一条件才能启用：\n1. 通过「文件」App 选择一个外部目录（推荐 iCloud Drive 或第三方云盘文件夹）\n2. 开启 iCloud Drive 云备份\n\n你可以稍后在设置页随时更改。';
+
+  @override
+  String get vaultListIosBackupLater => '稍后再说';
+
+  @override
+  String get vaultListIosBackupIcloud => '开启 iCloud';
+
+  @override
+  String get vaultListIosBackupChooseDir => '选择目录';
+
+  @override
+  String get vaultListIosIcloudUnavailable => '当前设备 iCloud 不可用，请改为选择外部目录';
+
+  @override
+  String get vaultListIosIcloudSignIn => 'iCloud 不可用，请先在系统设置登录 iCloud Drive';
+
+  @override
+  String get vaultListIosIcloudEnabled => 'iCloud Drive 备份已开启';
+
+  @override
+  String get vaultListIosNoDirSelected => '未选择目录，下次启动还会再提醒';
+
+  @override
+  String vaultListIosDirEnabled(String dir) {
+    return '已启用自动备份目录：$dir';
+  }
+
+  @override
+  String get vaultEditNavCancel => '取消';
+
+  @override
+  String get vaultEditNavSave => '保存';
+
+  @override
+  String get vaultEditNavTitleNew => '新建条目';
+
+  @override
+  String get vaultEditNavTitleEdit => '编辑';
+
+  @override
+  String get vaultEditDiscardTitle => '放弃更改？';
+
+  @override
+  String get vaultEditDiscardContent => '您有未保存的内容，确定要放弃并返回吗？';
+
+  @override
+  String get vaultEditDiscardKeepEditing => '继续编辑';
+
+  @override
+  String get vaultEditDiscardConfirm => '放弃';
+
+  @override
+  String vaultEditSaveFailed(String error) {
+    return '保存失败：$error';
+  }
+
+  @override
+  String get vaultEditFieldTitle => '标题';
+
+  @override
+  String get vaultEditFieldTitleHint => '例如 GitHub';
+
+  @override
+  String get vaultEditFieldTitleRequired => '请输入标题';
+
+  @override
+  String get vaultEditTypeLogin => '登录';
+
+  @override
+  String get vaultEditTypeCard => '卡';
+
+  @override
+  String get vaultEditTypeIdentity => '身份';
+
+  @override
+  String get vaultEditTypeNote => '备注';
+
+  @override
+  String get vaultEditSectionCredentials => '凭据';
+
+  @override
+  String get vaultEditSectionNotes => '备注';
+
+  @override
+  String get vaultEditSectionCard => '卡片';
+
+  @override
+  String get vaultEditSectionIdentity => '身份';
+
+  @override
+  String get vaultEditSectionAddress => '地址';
+
+  @override
+  String get vaultEditSectionNoteContent => '备注内容';
+
+  @override
+  String get vaultEditSectionOrganise => '归类';
+
+  @override
+  String get vaultEditFieldUrl => 'URL';
+
+  @override
+  String get vaultEditFieldUsername => '用户名';
+
+  @override
+  String get vaultEditFieldPassword => '密码';
+
+  @override
+  String get vaultEditFieldTotp => 'TOTP';
+
+  @override
+  String get vaultEditFieldNote => '备注';
+
+  @override
+  String get vaultEditFieldCardholder => '持卡人';
+
+  @override
+  String get vaultEditFieldCardNumber => '卡号';
+
+  @override
+  String get vaultEditFieldCardBrand => '品牌';
+
+  @override
+  String get vaultEditFieldExpMonth => '有效月';
+
+  @override
+  String get vaultEditFieldExpYear => '有效年';
+
+  @override
+  String get vaultEditFieldCvv => 'CVV';
+
+  @override
+  String get vaultEditFieldFirstName => '名';
+
+  @override
+  String get vaultEditFieldLastName => '姓';
+
+  @override
+  String get vaultEditFieldEmail => '邮箱';
+
+  @override
+  String get vaultEditFieldPhone => '手机';
+
+  @override
+  String get vaultEditFieldAddress => '地址';
+
+  @override
+  String get vaultEditHintOptional => '可选';
+
+  @override
+  String get vaultEditHintCardholderName => '持卡人姓名';
+
+  @override
+  String get vaultEditHintCardNumber => '0000 0000 0000 0000';
+
+  @override
+  String get vaultEditHintCardBrand => 'Visa / MasterCard…';
+
+  @override
+  String get vaultEditHintExpMonth => 'MM';
+
+  @override
+  String get vaultEditHintExpYear => 'YYYY';
+
+  @override
+  String get vaultEditHintCvv => '•••';
+
+  @override
+  String get vaultEditHintSecureNote => '在此输入加密备注内容…';
+
+  @override
+  String get vaultEditNoteRequired => '请输入内容';
+
+  @override
+  String get vaultEditAddUrl => '添加网址';
+
+  @override
+  String get vaultEditFieldCategory => '分类';
+
+  @override
+  String get vaultEditFieldFavorite => '收藏';
+
+  @override
+  String get vaultEditCategoryNone => '无';
+
+  @override
+  String get vaultEditCategoryPickerTitle => '选择分类';
+
+  @override
+  String get vaultEditCategoryPickerNone => '无';
+
+  @override
+  String vaultDetailLoadError(String error) {
+    return '加载失败：$error';
+  }
+
+  @override
+  String get vaultDetailNotFound => '密码不存在';
+
+  @override
+  String get vaultDetailSectionCredentials => '登录凭据';
+
+  @override
+  String get vaultDetailSectionCustom => '自定义';
+
+  @override
+  String get vaultDetailSectionHistory => '历史';
+
+  @override
+  String get vaultDetailFieldWebsite => '网址';
+
+  @override
+  String get vaultDetailFieldExpiry => '有效期';
+
+  @override
+  String get vaultDetailFieldName => '姓名';
+
+  @override
+  String get vaultDetailFieldContent => '内容';
+
+  @override
+  String get vaultDetailTotpSubtitle => '动态验证码';
+
+  @override
+  String get vaultDetailTotpInvalidKey => '无效密钥';
+
+  @override
+  String vaultDetailCopiedAutoClear(String label) {
+    return '已复制$label（30 秒后自动清除）';
+  }
+
+  @override
+  String get vaultDetailHistoryLastUsed => '最近使用';
+
+  @override
+  String get vaultDetailHistoryModified => '修改时间';
+
+  @override
+  String get vaultDetailHistoryCreated => '创建时间';
+
+  @override
+  String get vaultDetailTimeJustNow => '刚刚';
+
+  @override
+  String get vaultDetailMoreTooltip => '更多';
+
+  @override
+  String get vaultDetailDeleteTitle => '删除密码';
+
+  @override
+  String vaultDetailDeleteContent(String title) {
+    return '确定删除「$title」？';
+  }
+
+  @override
+  String get vaultTrashTitle => '废纸篓';
+
+  @override
+  String get vaultTrashNavBack => '密码库';
+
+  @override
+  String get vaultTrashEmpty => '清空';
+
+  @override
+  String get vaultTrashBannerText => '30 天后自动清除。';
+
+  @override
+  String get vaultTrashEmptyTitle => '废纸篓为空';
+
+  @override
+  String vaultTrashDaysLeft(int days) {
+    return '剩 $days 天';
+  }
+
+  @override
+  String get vaultTrashMenuRestore => '恢复';
+
+  @override
+  String get vaultTrashMenuDelete => '彻底删除';
+
+  @override
+  String get vaultTrashMenuTooltip => '操作';
+
+  @override
+  String get vaultTrashConfirmEmptyTitle => '清空废纸篓';
+
+  @override
+  String get vaultTrashConfirmEmptyContent => '废纸篓中的所有条目将被永久删除，无法恢复。';
+
+  @override
+  String get vaultTrashConfirmEmptyAction => '清空';
+
+  @override
+  String get vaultTrashConfirmDeleteTitle => '彻底删除';
+
+  @override
+  String vaultTrashConfirmDeleteContent(String title) {
+    return '「$title」将被永久删除，无法恢复。';
+  }
+
+  @override
+  String vaultTrashRestoredSnack(String title) {
+    return '「$title」已恢复';
+  }
+
+  @override
+  String vaultTrashDeletedSnack(String title) {
+    return '「$title」已彻底删除';
+  }
+
+  @override
+  String vaultTrashLoadError(String error) {
+    return '加载失败：$error';
+  }
+
+  @override
+  String get vaultHealthTitle => '密码健康';
+
+  @override
+  String vaultHealthScanError(String error) {
+    return '扫描失败：$error';
+  }
+
+  @override
+  String get vaultHealthScanning => '正在扫描密码库…';
+
+  @override
+  String get vaultHealthHeadlineAllClear => '一切正常';
+
+  @override
+  String get vaultHealthHeadlineGood => '还不错，但…';
+
+  @override
+  String get vaultHealthHeadlineNeedsAttention => '需要关注';
+
+  @override
+  String get vaultHealthScoreOf100 => '满分 100';
+
+  @override
+  String get vaultHealthIssuesSectionLabel => '问题';
+
+  @override
+  String vaultHealthIssuesCount(int count) {
+    return '$count 项';
+  }
+
+  @override
+  String vaultHealthNeedsAttentionDetail(int issues, int total) {
+    return '$total 项中有 $issues 项需要关注。';
+  }
+
+  @override
+  String get vaultHealthStatBreached => '泄露';
+
+  @override
+  String get vaultHealthStatWeak => '弱';
+
+  @override
+  String get vaultHealthStatReused => '重复';
+
+  @override
+  String get vaultHealthKindWeak => '弱密码';
+
+  @override
+  String get vaultHealthKindReused => '重复使用';
+
+  @override
+  String get vaultHealthAllClearTitle => '一切正常';
+
+  @override
+  String get vaultHealthAllClearSubtitle => '未发现弱密码或重复密码';
+
+  @override
+  String get vaultTotpNavCancel => '取消';
+
+  @override
+  String get vaultTotpTitle => '扫码';
+
+  @override
+  String get vaultTotpFrameHint => '将二维码放入框内';
+
+  @override
+  String get vaultTotpEnterManually => '手动输入密钥';
+
+  @override
+  String get vaultIconTitle => '选择图标';
+
+  @override
+  String get vaultIconSearchHint => '搜索';
+
+  @override
+  String get vaultIconTabBrands => '品牌';
+
+  @override
+  String get vaultIconTabUpload => '上传';
+
+  @override
+  String get vaultIconCurrentLabel => '当前图标';
+
+  @override
+  String get vaultIconPickFromGallery => '从图库选择图片';
+
+  @override
+  String get vaultIconAutoCrop => '自动裁剪为正方形';
+
+  @override
+  String get vaultIconSelectButton => '选择图片';
+
+  @override
+  String vaultIconUploadError(String error) {
+    return '图片处理失败：$error';
+  }
+
+  @override
+  String get vaultIconResetToAuto => '恢复默认';
+
+  @override
+  String get vaultIconNoMatch => '未找到匹配品牌';
+
+  @override
+  String get vaultIconCropTitle => '裁剪图标';
+
+  @override
+  String get catTitle => '分类管理';
+
+  @override
+  String catCountLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个分类',
+      one: '1 个分类',
+      zero: '0 个分类',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String catItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 项',
+      one: '1 项',
+      zero: '0 项',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get catEmptyTitle => '暂无分类';
+
+  @override
+  String get catEmptySubtitle => '点击 + 添加第一个分类';
+
+  @override
+  String get catEmptyAddFirst => '添加第一个分类';
+
+  @override
+  String get catDialogTitleNew => '新建分类';
+
+  @override
+  String get catDialogTitleEdit => '编辑分类';
+
+  @override
+  String get catFieldNameLabel => '分类名称';
+
+  @override
+  String get catFieldNameHint => '例：工作';
+
+  @override
+  String get catSectionIcon => '图标';
+
+  @override
+  String get catSectionColor => '颜色';
+
+  @override
+  String get catDeleteTitle => '删除分类';
+
+  @override
+  String catDeleteContent(String name) {
+    return '确定删除分类\"$name\"？已归入该分类的条目将变为无分类。';
+  }
+
+  @override
+  String get genTitle => '生成器';
+
+  @override
+  String get genCopiedSnack => '已复制，30 秒后自动清除';
+
+  @override
+  String get genGeneratedLabel => '已生成';
+
+  @override
+  String genWordCount(int count) {
+    return '$count 个单词';
+  }
+
+  @override
+  String genCharCount(int count) {
+    return '$count 位';
+  }
+
+  @override
+  String genEntropyHint(int chars, int bits) {
+    return '$chars 位 · 熵 $bits bits';
+  }
+
+  @override
+  String get genStrengthLabel => '强度';
+
+  @override
+  String get genModeRandom => '随机';
+
+  @override
+  String get genModePassphrase => '助记词';
+
+  @override
+  String get genModePassword => '密码';
+
+  @override
+  String get genModePin => '数字码';
+
+  @override
+  String get genLength => '长度';
+
+  @override
+  String get genWords => '单词数量';
+
+  @override
+  String get genUppercase => '大写字母';
+
+  @override
+  String get genLowercase => '小写字母';
+
+  @override
+  String get genDigits => '数字';
+
+  @override
+  String get genSymbols => '符号';
+
+  @override
+  String get genSeparatorLabel => '分隔符';
+
+  @override
+  String get genSepHyphen => '连字符';
+
+  @override
+  String get genSepUnderscore => '下划线';
+
+  @override
+  String get genSepDot => '点';
+
+  @override
+  String get genSepSpace => '空格';
+
+  @override
+  String genHistoryTitle(int count) {
+    return '最近生成 · $count';
+  }
+
+  @override
+  String get genClearHistory => '清空历史';
+
+  @override
+  String get genUsePassword => '使用';
+
+  @override
+  String get genUseTooltip => '使用此密码';
+
+  @override
+  String get genSheetTitle => '生成密码';
+
+  @override
+  String get settingsAutoLockPickerTitle => '自动锁定';
+
+  @override
+  String get settingsTimeout30s => '30 秒';
+
+  @override
+  String get settingsTimeout1m => '1 分钟';
+
+  @override
+  String get settingsTimeout5m => '5 分钟';
+
+  @override
+  String get settingsTimeout15m => '15 分钟';
+
+  @override
+  String get settingsTimeoutNever => '不锁定';
+
+  @override
+  String get settingsAutoLock => '自动锁定';
+
+  @override
+  String get settingsHealthReport => '密码健康报告';
+
+  @override
+  String get settingsChangeMasterPassword => '修改主密码';
+
+  @override
+  String get settingsRebindBiometrics => '重新绑定生物识别';
+
+  @override
+  String get settingsChangePwdTitle => '修改主密码';
+
+  @override
+  String get settingsChangePwdCurrentLabel => '当前密码';
+
+  @override
+  String get settingsChangePwdCurrentRequired => '请输入当前密码';
+
+  @override
+  String get settingsChangePwdNewLabel => '新密码';
+
+  @override
+  String get settingsChangePwdNewRequired => '请输入新密码';
+
+  @override
+  String get settingsChangePwdConfirmLabel => '确认新密码';
+
+  @override
+  String get settingsChangePwdSuccess => '主密码已修改';
+
+  @override
+  String get settingsBackupFolder => '备份目录';
+
+  @override
+  String get settingsBackupNow => '立即备份';
+
+  @override
+  String get settingsResetToDefaultFolder => '恢复默认目录';
+
+  @override
+  String get settingsCompleteIosSetup => '完成自动备份安全配置';
+
+  @override
+  String get settingsBackupNowUnlockFirst => '请先解锁密码库';
+
+  @override
+  String get settingsBackupSuccess => '备份完成';
+
+  @override
+  String get settingsBackupFailed => '备份失败，请检查目录权限或云端连接';
+
+  @override
+  String get settingsAutoBackupDirSet => '已设置自动备份目录，iOS 自动备份已启用';
+
+  @override
+  String get settingsAutoBackupDirSetGeneric => '已设置自动备份目录';
+
+  @override
+  String get settingsPickFolderDialogTitle => '选择自动备份目录';
+
+  @override
+  String get settingsBackupDirCleared => '已恢复默认目录，iOS 自动备份现需重新完成安全配置';
+
+  @override
+  String get settingsBackupDirClearedGeneric => '已恢复默认备份目录';
+
+  @override
+  String get settingsSandboxWarningTitle => '警告：目录位于 APP 沙盒内';
+
+  @override
+  String get settingsSandboxWarningContent => '你选择的目录位于当前 APP 的沙盒范围内，卸载或重装 APP 时系统会一并删除其中的所有备份文件，导致备份永久丢失。\n\n建议选择一个 APP 之外的目录，例如：\n• macOS：~/Documents、外接硬盘、iCloud Drive\n• Android：Downloads、Documents、SD 卡中的公开目录\n• iOS：通过「文件」App 选择 iCloud Drive 或「我的 iPhone」下的外部文件夹\n\n仍要使用此目录吗？';
+
+  @override
+  String get settingsSandboxWarningUseAnyway => '仍然使用';
+
+  @override
+  String get settingsIosAutoBackupSetupTitle => '开启 iOS 自动备份';
+
+  @override
+  String get settingsIosAutoBackupSetupContent => '为了避免卸载或重装 APP 后默认文稿目录被系统清理，iOS 自动备份在首次启用前必须先完成安全配置。\n\n请选择以下任一方式：\n1. 选择一个 APP 沙盒外目录（推荐 iCloud Drive）\n2. 开启 iCloud Drive 云备份';
+
+  @override
+  String get settingsIosAutoBackupSetupEnableIcloud => '开启 iCloud';
+
+  @override
+  String get settingsIosAutoBackupSetupChooseFolder => '选择目录';
+
+  @override
+  String get settingsBannerIosNotConfigured => 'iOS 自动备份尚未启用。首次启用必须先选择 APP 沙盒外目录或开启 iCloud Drive 备份，否则不会执行。';
+
+  @override
+  String get settingsBannerAndroidDefault => '未手动配置目录时，自动备份会写入系统 Downloads 下的 \"PasswordVault Backups\"，APP 卸载后仍可保留。建议同时开启云备份。';
+
+  @override
+  String get settingsBannerIosCloudOnly => 'iOS 上本地自动备份必须通过「文件」App 选择外部目录。当前仅开启了云备份；建议再选择一个外部目录做双保险。';
+
+  @override
+  String get settingsBannerDefault => '未手动配置目录时，备份会写入默认位置；建议同时开启云备份或选择 APP 之外的目录。';
+
+  @override
+  String get settingsBannerSandboxWarning => '⚠ 当前备份目录位于 APP 沙盒内，卸载或重装会导致备份全部丢失，请尽快切换到沙盒以外的目录或开启云备份。';
+
+  @override
+  String get settingsBackupDirDetailNotConfigured => '未配置';
+
+  @override
+  String get settingsBackupDirDetailNoLocalFolder => '未选择本地目录';
+
+  @override
+  String get settingsBackupDirDetailDefault => '默认';
+
+  @override
+  String get settingsBackupDirDetailLoading => '加载中…';
+
+  @override
+  String get settingsICloudBackup => 'iCloud Drive 备份';
+
+  @override
+  String get settingsICloudUnavailable => 'iCloud 当前不可用，请先确认系统已登录 iCloud Drive';
+
+  @override
+  String get settingsICloudEnabled => 'iCloud Drive 备份已开启';
+
+  @override
+  String get settingsICloudDisabledIosWarning => 'iCloud Drive 备份已关闭，iOS 自动备份现已暂停';
+
+  @override
+  String get settingsICloudDisabled => 'iCloud Drive 备份已关闭';
+
+  @override
+  String get settingsGDriveBackup => 'Google Drive 备份';
+
+  @override
+  String get settingsGDriveConnected => '已连接';
+
+  @override
+  String get settingsGDriveSignInRequired => '需要登录 Google';
+
+  @override
+  String get settingsGDriveSignInFailed => 'Google 登录失败，请重试';
+
+  @override
+  String get settingsGDriveEnabled => 'Google Drive 备份已开启';
+
+  @override
+  String get settingsGDriveDisabled => 'Google Drive 备份已关闭';
+
+  @override
+  String get settingsExportEncryptedBackup => '导出加密备份';
+
+  @override
+  String get settingsImportBackup => '从 .pvbak 文件恢复';
+
+  @override
+  String get settingsImportBitwarden => '从 Bitwarden CSV 导入';
+
+  @override
+  String get settingsExportCsv => '导出明文 CSV';
+
+  @override
+  String get settingsExportCsvTitle => '导出明文 CSV';
+
+  @override
+  String get settingsExportCsvContent => 'CSV 文件将包含所有明文密码（含账号、密码、TOTP 密钥）。\n\n请仅在安全环境下操作，导出后及时删除文件，不要通过不安全渠道传输。';
+
+  @override
+  String get settingsExportCsvConfirm => '继续导出';
+
+  @override
+  String get settingsExportSubject => '密码库 CSV 导出';
+
+  @override
+  String settingsExportFailed(String error) {
+    return '导出失败：$error';
+  }
+
+  @override
+  String get settingsImportModeTitle => '选择导入方式';
+
+  @override
+  String get settingsImportModeContent => '覆盖恢复：备份中存在的条目会用备份内容覆盖当前数据，当前库独有的条目保留。\n\n追加合并：仅导入当前库不存在的条目，已存在的条目跳过。';
+
+  @override
+  String get settingsImportModeAppend => '追加合并';
+
+  @override
+  String get settingsImportModeOverwrite => '覆盖恢复';
+
+  @override
+  String get settingsImportPasswordTitle => '输入备份时的主密码';
+
+  @override
+  String get settingsImportPasswordLabel => '主密码';
+
+  @override
+  String get settingsImportOk => '确定';
+
+  @override
+  String get settingsImportReadFileFailed => '无法读取文件';
+
+  @override
+  String get settingsImportUnlockFirst => '请先解锁密码库';
+
+  @override
+  String get settingsImportProgress => '正在导入…';
+
+  @override
+  String settingsImportProgressCount(int current, int total) {
+    return '$current / $total 条';
+  }
+
+  @override
+  String get settingsImportAnalyzing => '正在分析文件…';
+
+  @override
+  String settingsImportFailed(String error) {
+    return '导入失败：$error';
+  }
+
+  @override
+  String settingsImportBitwardenFailed(String error) {
+    return '导入失败：$error';
+  }
+
+  @override
+  String settingsImportSuccess(int added, String replaced, String skipped, String errors) {
+    return '恢复备份完成：新增 $added 条$replaced$skipped$errors';
+  }
+
+  @override
+  String settingsImportSuccessReplaced(int n) {
+    return '，覆盖 $n 条';
+  }
+
+  @override
+  String settingsImportSuccessSkipped(int n) {
+    return '，跳过 $n 条';
+  }
+
+  @override
+  String settingsImportSuccessErrors(int n) {
+    return '，失败 $n 条';
+  }
+
+  @override
+  String settingsImportBitwardenSuccess(int imported, String skipped, String errors) {
+    return '已导入 $imported 条$skipped$errors';
+  }
+
+  @override
+  String get settingsVersionTitle => '版本';
+
+  @override
+  String vaultDetailTimeMinutesAgo(int count) {
+    return '$count 分钟前';
+  }
+
+  @override
+  String vaultDetailTimeHoursAgo(int count) {
+    return '$count 小时前';
+  }
+
+  @override
+  String routerLoadFailed(String error) {
+    return '加载失败：$error';
+  }
+
+  @override
+  String get routerItemNotFound => '条目不存在或已删除';
+
+  @override
+  String routerPageNotFound(String error) {
+    return '页面不存在：$error';
+  }
+
+  @override
+  String get brandCatPopular => '热门';
+
+  @override
+  String get brandCatCnSocial => '中国社交/通讯';
+
+  @override
+  String get brandCatCnShopping => '中国购物/生活';
+
+  @override
+  String get brandCatCnFinance => '中国金融';
+
+  @override
+  String get brandCatGlobalTech => '全球科技';
+
+  @override
+  String get brandCatGlobalSocial => '全球通讯';
+
+  @override
+  String get brandCatGlobalFinance => '全球金融';
+
+  @override
+  String get brandCatCloud => '云服务';
+
+  @override
+  String get brandCatEmail => '邮件';
+
+  @override
+  String get brandCatGaming => '游戏';
+
+  @override
+  String get brandCatSecurity => '安全/工具';
+
+  @override
+  String get vaultErrorSetupFailed => '初始化密码库失败，请重试';
+
+  @override
+  String get vaultErrorUnlockUnknown => '密码库异常，请稍后重试';
+
+  @override
+  String get vaultErrorBiometricFailed => '生物识别解锁失败，请使用主密码解锁';
+
+  @override
+  String get vaultErrorOldPasswordWrong => '旧密码错误';
+
+  @override
+  String get vaultErrorSaveNewMasterFailed => '保存新主密码信息失败';
+
+  @override
+  String get vaultErrorChangeMasterRollbackFailed => '修改主密码失败，且回滚未完成，请立即检查数据';
+
+  @override
+  String get vaultErrorChangeMasterRolledBack => '修改主密码失败，数据已回滚';
+
+  @override
+  String get vaultErrorEncryptedFormat => '加密数据格式错误';
+
+  @override
+  String get vaultErrorBackupCorrupted => '密码错误或备份文件已损坏/不支持';
+
+  @override
+  String get authLockBiometricReason => '验证身份以解锁密码库';
+
+  @override
+  String get settingsExportShareSubject => '密码库备份';
+}

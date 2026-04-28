@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/crypto/password_generator.dart';
 import '../../../core/theme/glass.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../domain/vault_item_model.dart';
 import '../providers/vault_providers.dart';
 import 'widgets/vault_item_icon.dart';
@@ -87,13 +88,6 @@ class _HealthReport {
     final ratio = totalIssues / total;
     return (100 * (1 - ratio)).clamp(0, 100).round();
   }
-
-  /// 标题（"All clear" / "Good, but…" / "Needs attention"）
-  (String en, String cn) get headline {
-    if (totalIssues == 0) return ('All clear', '一切正常');
-    if (score >= 70) return ('Good, but…', '还不错，但…');
-    return ('Needs attention', '需要关注');
-  }
 }
 
 // ── Severity 颜色（与设计稿对齐） ──────────────────────────────────────────
@@ -109,6 +103,7 @@ class HealthReportScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final loc = AppLocalizations.of(context);
     final reportAsync = ref.watch(_healthReportProvider);
 
     return Scaffold(
@@ -130,24 +125,13 @@ class HealthReportScreen extends ConsumerWidget {
                           : context.go('/vault'),
                     ),
                     const Spacer(),
-                    Column(
-                      children: const [
-                        Text(
-                          'Password Health',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: GlassColors.ink,
-                          ),
-                        ),
-                        Text(
-                          '密码健康',
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: GlassColors.ink40,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      loc.vaultHealthTitle,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: GlassColors.ink,
+                      ),
                     ),
                     const Spacer(),
                     GlassIconPill(
@@ -163,7 +147,7 @@ class HealthReportScreen extends ConsumerWidget {
                   loading: () => const _LoadingView(),
                   error: (e, _) => Center(
                     child: Text(
-                      '扫描失败：$e',
+                      loc.vaultHealthScanError(e.toString()),
                       style: const TextStyle(color: GlassColors.ink55),
                     ),
                   ),
@@ -183,11 +167,12 @@ class _LoadingView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
+    final loc = AppLocalizations.of(context);
+    return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox(
+          const SizedBox(
             width: 28,
             height: 28,
             child: CircularProgressIndicator(
@@ -195,10 +180,10 @@ class _LoadingView extends StatelessWidget {
               color: GlassColors.ink,
             ),
           ),
-          SizedBox(height: 14),
+          const SizedBox(height: 14),
           Text(
-            '正在扫描密码库…',
-            style: TextStyle(fontSize: 12, color: GlassColors.ink45),
+            loc.vaultHealthScanning,
+            style: const TextStyle(fontSize: 12, color: GlassColors.ink45),
           ),
         ],
       ),
@@ -214,12 +199,13 @@ class _ReportBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     final weakOnly = report.weak.where((w) => !report.duplicate.contains(w));
     final issues = [
       for (final i in report.duplicate)
-        _IssueRow(item: i, kindEn: 'Reused', kindCn: '重复使用', sev: _sevWarn),
+        _IssueRow(item: i, kind: loc.vaultHealthKindReused, sev: _sevWarn),
       for (final i in weakOnly)
-        _IssueRow(item: i, kindEn: 'Weak', kindCn: '弱密码', sev: _sevWeak),
+        _IssueRow(item: i, kind: loc.vaultHealthKindWeak, sev: _sevWeak),
     ];
 
     return ListView(
@@ -236,8 +222,7 @@ class _ReportBody extends StatelessWidget {
               Expanded(
                 child: _StatChip(
                   count: 0,
-                  en: 'Breached',
-                  cn: '泄露',
+                  label: loc.vaultHealthStatBreached,
                   color: _sevCritical,
                 ),
               ),
@@ -245,8 +230,7 @@ class _ReportBody extends StatelessWidget {
               Expanded(
                 child: _StatChip(
                   count: report.weak.length,
-                  en: 'Weak',
-                  cn: '弱',
+                  label: loc.vaultHealthStatWeak,
                   color: _sevWeak,
                 ),
               ),
@@ -254,8 +238,7 @@ class _ReportBody extends StatelessWidget {
               Expanded(
                 child: _StatChip(
                   count: report.duplicate.length,
-                  en: 'Reused',
-                  cn: '重复',
+                  label: loc.vaultHealthStatReused,
                   color: _sevWarn,
                 ),
               ),
@@ -269,26 +252,18 @@ class _ReportBody extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(kHPadding + 4, 0, kHPadding + 4, 6),
           child: Row(
             children: [
-              const Text(
-                'ISSUES',
-                style: TextStyle(
+              Text(
+                loc.vaultHealthIssuesSectionLabel.toUpperCase(),
+                style: const TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w600,
                   color: GlassColors.ink40,
                   letterSpacing: 0.6,
                 ),
               ),
-              const SizedBox(width: 4),
-              const Text(
-                '问题',
-                style: TextStyle(
-                  fontSize: 10.5,
-                  color: GlassColors.ink30,
-                ),
-              ),
               const Spacer(),
               Text(
-                '${issues.length} items',
+                loc.vaultHealthIssuesCount(issues.length),
                 style: const TextStyle(
                   fontSize: 10,
                   color: GlassColors.ink35,
@@ -325,10 +300,15 @@ class _ScoreCard extends StatelessWidget {
   final _HealthReport report;
   const _ScoreCard({required this.report});
 
+  String _headline(AppLocalizations loc) {
+    if (report.totalIssues == 0) return loc.vaultHealthHeadlineAllClear;
+    if (report.score >= 70) return loc.vaultHealthHeadlineGood;
+    return loc.vaultHealthHeadlineNeedsAttention;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final (en, cn) = report.headline;
-
+    final loc = AppLocalizations.of(context);
     return GlassCard(
       padding: const EdgeInsets.all(20),
       child: Row(
@@ -354,9 +334,9 @@ class _ScoreCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 3),
-                    const Text(
-                      'OF 100',
-                      style: TextStyle(
+                    Text(
+                      loc.vaultHealthScoreOf100,
+                      style: const TextStyle(
                         fontSize: 9,
                         letterSpacing: 1.0,
                         color: GlassColors.ink40,
@@ -374,7 +354,7 @@ class _ScoreCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  en,
+                  _headline(loc),
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
@@ -382,28 +362,15 @@ class _ScoreCard extends StatelessWidget {
                     color: GlassColors.ink,
                   ),
                 ),
-                const SizedBox(height: 1),
-                Text(
-                  cn,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: GlassColors.ink55,
-                  ),
-                ),
                 const SizedBox(height: 10),
                 Text(
-                  '${report.totalIssues} of ${report.total} items need attention.',
+                  loc.vaultHealthNeedsAttentionDetail(
+                    report.totalIssues,
+                    report.total,
+                  ),
                   style: const TextStyle(
                     fontSize: 11.5,
                     color: GlassColors.ink50,
-                    height: 1.5,
-                  ),
-                ),
-                Text(
-                  '${report.total} 项中有 ${report.totalIssues} 项需要关注。',
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    color: GlassColors.ink40,
                     height: 1.5,
                   ),
                 ),
@@ -424,7 +391,7 @@ class _ScoreDonutPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final cx = size.width / 2;
     final cy = size.height / 2;
-    final radius = 52.0;
+    const radius = 52.0;
 
     final track = Paint()
       ..color = GlassColors.ink08
@@ -456,14 +423,12 @@ class _ScoreDonutPainter extends CustomPainter {
 
 class _StatChip extends StatelessWidget {
   final int count;
-  final String en;
-  final String cn;
+  final String label;
   final Color color;
 
   const _StatChip({
     required this.count,
-    required this.en,
-    required this.cn,
+    required this.label,
     required this.color,
   });
 
@@ -488,18 +453,11 @@ class _StatChip extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            en,
+            label,
             style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w600,
               color: color,
-            ),
-          ),
-          Text(
-            cn,
-            style: const TextStyle(
-              fontSize: 10,
-              color: GlassColors.ink40,
             ),
           ),
         ],
@@ -512,13 +470,11 @@ class _StatChip extends StatelessWidget {
 
 class _IssueRow {
   final VaultItemModel item;
-  final String kindEn;
-  final String kindCn;
+  final String kind;
   final Color sev;
   const _IssueRow({
     required this.item,
-    required this.kindEn,
-    required this.kindCn,
+    required this.kind,
     required this.sev,
   });
 }
@@ -577,19 +533,11 @@ class _IssueTile extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        row.kindEn,
+                        row.kind,
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w500,
                           color: row.sev,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        row.kindCn,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: GlassColors.ink35,
                         ),
                       ),
                     ],
@@ -614,31 +562,32 @@ class _EmptyIssues extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(kHPadding, 12, kHPadding, 0),
       child: GlassCard(
         margin: EdgeInsets.zero,
         padding: const EdgeInsets.symmetric(vertical: 28),
         child: Column(
-          children: const [
-            Icon(
+          children: [
+            const Icon(
               Icons.verified_outlined,
               size: 36,
               color: GlassColors.ok,
             ),
-            SizedBox(height: 10),
+            const SizedBox(height: 10),
             Text(
-              'All clear',
-              style: TextStyle(
+              loc.vaultHealthAllClearTitle,
+              style: const TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
                 color: GlassColors.ink,
               ),
             ),
-            SizedBox(height: 2),
+            const SizedBox(height: 2),
             Text(
-              '未发现弱密码或重复密码',
-              style: TextStyle(fontSize: 12, color: GlassColors.ink45),
+              loc.vaultHealthAllClearSubtitle,
+              style: const TextStyle(fontSize: 12, color: GlassColors.ink45),
             ),
           ],
         ),

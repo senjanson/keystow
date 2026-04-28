@@ -19,13 +19,33 @@ const _verifyKey = 'vault_verify';
 const _bioKeyAlias = 'vault_master_key';
 const _knownPlaintext = 'vault_ok';
 
+/// 用户可见的 vault 操作错误类型。UI 层根据 [kind] 显示本地化文案
+/// （见 `localizeVaultError` helper）。
+enum VaultErrorKind {
+  setupFailed,
+  unlockUnknown,
+  biometricFailed,
+  oldPasswordWrong,
+  saveNewMasterFailed,
+  changeMasterRollbackFailed,
+  changeMasterRolledBack,
+  backupCorrupted,
+}
+
 class VaultOperationException implements Exception {
-  final String message;
+  final VaultErrorKind kind;
 
-  const VaultOperationException(this.message);
+  /// 可选的开发者信息（如版本号、缺失文件名）。仅写入日志，不展示给用户。
+  final String? detail;
 
+  const VaultOperationException(this.kind, {this.detail});
+
+  /// 仅供调试日志/未本地化场景使用。UI 层应该用 `localizeVaultError(loc, e)`
+  /// 把 [kind] 翻译成当前 locale 的文案，而不是直接用 toString。
   @override
-  String toString() => message;
+  String toString() => detail == null
+      ? 'VaultOperationException(${kind.name})'
+      : 'VaultOperationException(${kind.name}: $detail)';
 }
 
 /// App 会话状态
@@ -113,7 +133,7 @@ class SessionManager {
       } catch (e, st) {
         debugPrint('Failed to delete leftover db file: $e\n$st');
       }
-      throw const VaultOperationException('初始化密码库失败，请重试');
+      throw const VaultOperationException(VaultErrorKind.setupFailed);
     }
   }
 
@@ -142,18 +162,19 @@ class SessionManager {
       return false;
     } catch (e, st) {
       debugPrint('unlockWithPassword failed: $e\n$st');
-      throw const VaultOperationException('密码库异常，请稍后重试');
+      throw const VaultOperationException(VaultErrorKind.unlockUnknown);
     }
   }
 
   /// 生物识别解锁
   ///
-  /// 先通过 local_auth 完成人脸/指纹认证，通过后再从 Keychain/Keystore 读取 Master Key
-  Future<bool> unlockWithBiometrics() async {
+  /// 先通过 local_auth 完成人脸/指纹认证，通过后再从 Keychain/Keystore 读取 Master Key。
+  /// [reason] 是系统弹出生物识别对话框时显示的提示文案，必须由调用方传入本地化字符串。
+  Future<bool> unlockWithBiometrics({required String reason}) async {
     try {
       // ① 必须先通过生物识别认证（Face ID / 指纹 / 设备密码）
       final authenticated = await BiometricService.authenticate(
-        reason: '验证身份以解锁密码库',
+        reason: reason,
       );
       if (!authenticated) return false;
 
@@ -175,7 +196,7 @@ class SessionManager {
       _dbKeyHex = null;
       _database = null;
       _status = VaultStatus.locked;
-      throw const VaultOperationException('生物识别解锁失败，请使用主密码解锁');
+      throw const VaultOperationException(VaultErrorKind.biometricFailed);
     }
   }
 
@@ -221,7 +242,9 @@ class SessionManager {
     String newPassword,
   ) async {
     final ok = await unlockWithPassword(oldPassword);
-    if (!ok) throw const VaultOperationException('旧密码错误');
+    if (!ok) {
+      throw const VaultOperationException(VaultErrorKind.oldPasswordWrong);
+    }
 
     final oldFieldKey = Uint8List.fromList(_fieldKey!); // 保存旧 key 副本
     final currentDb = _database!;
@@ -267,7 +290,9 @@ class SessionManager {
       final savedSalt = await prefs.setString(_saltKey, newSalt);
       final savedVerify = await prefs.setString(_verifyKey, encryptedVerify);
       if (!savedSalt || !savedVerify) {
-        throw const VaultOperationException('保存新主密码信息失败');
+        throw const VaultOperationException(
+          VaultErrorKind.saveNewMasterFailed,
+        );
       }
 
       await _storage.delete(key: '$_bioKeyAlias.field');
@@ -313,11 +338,15 @@ class SessionManager {
       _dbKeyHex = oldDbKeyHex;
 
       if (rollbackError != null) {
-        throw const VaultOperationException('修改主密码失败，且回滚未完成，请立即检查数据');
+        throw const VaultOperationException(
+          VaultErrorKind.changeMasterRollbackFailed,
+        );
       }
 
       if (e is VaultOperationException) rethrow;
-      throw const VaultOperationException('修改主密码失败，数据已回滚');
+      throw const VaultOperationException(
+        VaultErrorKind.changeMasterRolledBack,
+      );
     } finally {
       oldFieldKey.fillRange(0, oldFieldKey.length, 0); // 擦除旧 fieldKey
     }

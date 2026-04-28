@@ -4,30 +4,44 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../l10n/generated/app_localizations.dart';
 import '../theme/glass.dart';
 
 class MainShell extends StatelessWidget {
   final Widget child;
   const MainShell({super.key, required this.child});
 
-  static const _tabs = <_TabItem>[
-    _TabItem(label: 'Vault', icon: Icons.lock_outline, path: '/vault'),
-    _TabItem(label: 'Gen', icon: Icons.auto_awesome_outlined, path: '/generator'),
-    _TabItem(label: 'Health', icon: Icons.shield_outlined, path: '/health'),
-    _TabItem(label: 'Settings', icon: Icons.settings_outlined, path: '/settings'),
-  ];
+  List<_TabItem> _buildTabs(AppLocalizations loc) => <_TabItem>[
+        _TabItem(label: loc.navVault, icon: Icons.lock_outline, path: '/vault'),
+        _TabItem(
+          label: loc.navGenerator,
+          icon: Icons.auto_awesome_outlined,
+          path: '/generator',
+        ),
+        _TabItem(
+          label: loc.navHealth,
+          icon: Icons.shield_outlined,
+          path: '/health',
+        ),
+        _TabItem(
+          label: loc.navSettings,
+          icon: Icons.settings_outlined,
+          path: '/settings',
+        ),
+      ];
 
-  int _currentIndex(BuildContext context) {
+  int _currentIndex(BuildContext context, List<_TabItem> tabs) {
     final location = GoRouterState.of(context).matchedLocation;
-    for (int i = 0; i < _tabs.length; i++) {
-      if (location.startsWith(_tabs[i].path)) return i;
+    for (int i = 0; i < tabs.length; i++) {
+      if (location.startsWith(tabs[i].path)) return i;
     }
     return 0;
   }
 
   @override
   Widget build(BuildContext context) {
-    final index = _currentIndex(context);
+    final tabs = _buildTabs(AppLocalizations.of(context));
+    final index = _currentIndex(context, tabs);
     final mq = MediaQuery.of(context);
     // tab bar 距屏幕底部：iPhone 用 viewPadding.bottom-24（紧贴 home indicator
     // 上方约 10px），其他设备 16 兜底。
@@ -62,8 +76,8 @@ class MainShell extends StatelessWidget {
             child: Center(
               child: _FloatingNavBar(
                 currentIndex: index,
-                tabs: _tabs,
-                onTap: (i) => context.go(_tabs[i].path),
+                tabs: tabs,
+                onTap: (i) => context.go(tabs[i].path),
                 onPlus: () => context.push('/vault/edit'),
               ),
             ),

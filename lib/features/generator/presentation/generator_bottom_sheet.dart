@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/crypto/password_generator.dart';
 import '../../../core/security/clipboard_service.dart';
 import '../../../core/theme/glass.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../providers/generator_providers.dart';
 
 /// 密码生成器底部弹窗
@@ -76,6 +77,7 @@ class _GeneratorBottomSheetState
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     final mq = MediaQuery.of(context);
     final h = (mq.size.height * 0.78).clamp(520.0, 760.0);
 
@@ -122,37 +124,26 @@ class _GeneratorBottomSheetState
                           onTap: () => Navigator.pop(context),
                           padding:
                               const EdgeInsets.symmetric(horizontal: 12),
-                          child: const Text(
-                            'Cancel',
-                            style: TextStyle(
+                          child: Text(
+                            loc.commonCancel,
+                            style: const TextStyle(
                               fontSize: 12.5,
                               color: GlassColors.ink60,
                             ),
                           ),
                         ),
                         const Spacer(),
-                        Column(
-                          children: const [
-                            Text(
-                              'Generate',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: GlassColors.ink,
-                              ),
-                            ),
-                            Text(
-                              '生成密码',
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: GlassColors.ink40,
-                              ),
-                            ),
-                          ],
+                        Text(
+                          loc.genSheetTitle,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: GlassColors.ink,
+                          ),
                         ),
                         const Spacer(),
                         _BlackPill(
-                          label: 'Use',
+                          label: loc.genUsePassword,
                           onTap: _password.isEmpty ? null : _use,
                         ),
                       ],
@@ -185,8 +176,7 @@ class _GeneratorBottomSheetState
                         const SizedBox(height: 10),
                         if (_mode == _Mode.password) ...[
                           _LengthCard(
-                            label: 'Length',
-                            cn: '长度',
+                            label: loc.genLength,
                             value: _opts.length,
                             min: 8,
                             max: 48,
@@ -207,8 +197,7 @@ class _GeneratorBottomSheetState
                           ),
                         ] else if (_mode == _Mode.passphrase) ...[
                           _LengthCard(
-                            label: 'Words',
-                            cn: '单词数',
+                            label: loc.genWords,
                             value: _ppOpts.wordCount,
                             min: 3,
                             max: 6,
@@ -230,8 +219,7 @@ class _GeneratorBottomSheetState
                           ),
                         ] else ...[
                           _LengthCard(
-                            label: 'Length',
-                            cn: '长度',
+                            label: loc.genLength,
                             value: _pinLen,
                             min: 4,
                             max: 12,
@@ -258,8 +246,9 @@ class _GeneratorBottomSheetState
 Future<void> _copy(BuildContext context, String value) async {
   await ClipboardService.copyWithAutoClear(value);
   if (context.mounted) {
+    final loc = AppLocalizations.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('已复制（30秒后自动清除）')),
+      SnackBar(content: Text(loc.genCopiedSnack)),
     );
   }
 }
@@ -279,6 +268,7 @@ class _OutputCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     final strength = password.isEmpty
         ? PasswordStrength.weak
         : PasswordGenerator.evaluate(password);
@@ -288,11 +278,11 @@ class _OutputCard extends StatelessWidget {
       PasswordStrength.strong => 4,
       PasswordStrength.veryStrong => 5,
     };
-    final (label, cn, color) = switch (strength) {
-      PasswordStrength.weak => ('Weak', '弱', GlassColors.warn),
-      PasswordStrength.fair => ('Fair', '一般', Color(0xFFCB8C40)),
-      PasswordStrength.strong => ('Strong', '强', GlassColors.ok),
-      PasswordStrength.veryStrong => ('Very strong', '非常强', GlassColors.ok),
+    final (strengthLabel, color) = switch (strength) {
+      PasswordStrength.weak => (loc.authSetupStrengthWeak, GlassColors.warn),
+      PasswordStrength.fair => (loc.authSetupStrengthFair, const Color(0xFFCB8C40)),
+      PasswordStrength.strong => (loc.authSetupStrengthStrong, GlassColors.ok),
+      PasswordStrength.veryStrong => (loc.authSetupStrengthVeryStrong, GlassColors.ok),
     };
 
     return GlassCard(
@@ -346,19 +336,11 @@ class _OutputCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                label,
+                strengthLabel,
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                   color: color,
-                ),
-              ),
-              const SizedBox(width: 4),
-              Text(
-                cn,
-                style: const TextStyle(
-                  fontSize: 10.5,
-                  color: GlassColors.ink35,
                 ),
               ),
               const Spacer(),
@@ -399,10 +381,11 @@ class _ModeSegment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const items = <(_Mode, String, String)>[
-      (_Mode.password, 'Password', '密码'),
-      (_Mode.passphrase, 'Passphrase', '短语'),
-      (_Mode.pin, 'PIN', '数字码'),
+    final loc = AppLocalizations.of(context);
+    final items = <(_Mode, String)>[
+      (_Mode.password, loc.genModePassword),
+      (_Mode.passphrase, loc.genModePassphrase),
+      (_Mode.pin, loc.genModePin),
     ];
     return Container(
       padding: const EdgeInsets.all(3),
@@ -412,7 +395,7 @@ class _ModeSegment extends StatelessWidget {
       ),
       child: Row(
         children: [
-          for (final (m, en, cn) in items)
+          for (final (m, label) in items)
             Expanded(
               child: GestureDetector(
                 onTap: () => onChanged(m),
@@ -436,28 +419,15 @@ class _ModeSegment extends StatelessWidget {
                   alignment: Alignment.center,
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          en,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
-                            color: value == m
-                                ? GlassColors.ink
-                                : GlassColors.ink55,
-                          ),
-                        ),
-                        const SizedBox(width: 3),
-                        Text(
-                          cn,
-                          style: const TextStyle(
-                            fontSize: 10,
-                            color: GlassColors.ink35,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: value == m
+                            ? GlassColors.ink
+                            : GlassColors.ink55,
+                      ),
                     ),
                   ),
                 ),
@@ -473,7 +443,6 @@ class _ModeSegment extends StatelessWidget {
 
 class _LengthCard extends StatelessWidget {
   final String label;
-  final String cn;
   final int value;
   final int min;
   final int max;
@@ -482,7 +451,6 @@ class _LengthCard extends StatelessWidget {
 
   const _LengthCard({
     required this.label,
-    required this.cn,
     required this.value,
     required this.min,
     required this.max,
@@ -506,14 +474,6 @@ class _LengthCard extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                   color: GlassColors.ink40,
                   letterSpacing: 0.6,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                cn,
-                style: const TextStyle(
-                  fontSize: 10.5,
-                  color: GlassColors.ink30,
                 ),
               ),
               const Spacer(),
@@ -591,6 +551,7 @@ class _OptionsGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: kHPadding),
       child: Column(
@@ -600,7 +561,7 @@ class _OptionsGrid extends StatelessWidget {
               Expanded(
                 child: _OptionTile(
                   symbol: 'A–Z',
-                  cn: '大写',
+                  label: loc.genUppercase,
                   value: opts.useUppercase,
                   onChanged: (v) {
                     if (!_allowToggle(opts.useUppercase, v, opts.useLowercase,
@@ -615,7 +576,7 @@ class _OptionsGrid extends StatelessWidget {
               Expanded(
                 child: _OptionTile(
                   symbol: 'a–z',
-                  cn: '小写',
+                  label: loc.genLowercase,
                   value: opts.useLowercase,
                   onChanged: (v) {
                     if (!_allowToggle(opts.useLowercase, v, opts.useUppercase,
@@ -634,7 +595,7 @@ class _OptionsGrid extends StatelessWidget {
               Expanded(
                 child: _OptionTile(
                   symbol: '0–9',
-                  cn: '数字',
+                  label: loc.genDigits,
                   value: opts.useDigits,
                   onChanged: (v) {
                     if (!_allowToggle(opts.useDigits, v, opts.useUppercase,
@@ -649,7 +610,7 @@ class _OptionsGrid extends StatelessWidget {
               Expanded(
                 child: _OptionTile(
                   symbol: '!@#',
-                  cn: '符号',
+                  label: loc.genSymbols,
                   value: opts.useSymbols,
                   onChanged: (v) {
                     if (!_allowToggle(opts.useSymbols, v, opts.useUppercase,
@@ -670,13 +631,13 @@ class _OptionsGrid extends StatelessWidget {
 
 class _OptionTile extends StatelessWidget {
   final String symbol;
-  final String cn;
+  final String label;
   final bool value;
   final ValueChanged<bool> onChanged;
 
   const _OptionTile({
     required this.symbol,
-    required this.cn,
+    required this.label,
     required this.value,
     required this.onChanged,
   });
@@ -703,7 +664,7 @@ class _OptionTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 1),
                 Text(
-                  cn,
+                  label,
                   style: const TextStyle(
                     fontSize: 10,
                     color: GlassColors.ink40,
@@ -726,43 +687,35 @@ class _SeparatorRow extends StatelessWidget {
   final ValueChanged<String> onChanged;
   const _SeparatorRow({required this.value, required this.onChanged});
 
-  static const _options = [
-    ('-', '连字符'),
-    ('_', '下划线'),
-    ('.', '点'),
-    (' ', '空格'),
-  ];
-
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final options = [
+      ('-', loc.genSepHyphen),
+      ('_', loc.genSepUnderscore),
+      ('.', loc.genSepDot),
+      (' ', loc.genSepSpace),
+    ];
+
     return GlassCard(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: const [
-              Text(
-                'SEPARATOR',
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
-                  color: GlassColors.ink40,
-                  letterSpacing: 0.6,
-                ),
-              ),
-              SizedBox(width: 6),
-              Text(
-                '分隔符',
-                style: TextStyle(fontSize: 10.5, color: GlassColors.ink30),
-              ),
-            ],
+          Text(
+            loc.genSeparatorLabel.toUpperCase(),
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: GlassColors.ink40,
+              letterSpacing: 0.6,
+            ),
           ),
           const SizedBox(height: 8),
           Wrap(
             spacing: 6,
             runSpacing: 6,
-            children: _options.map((opt) {
+            children: options.map((opt) {
               final selected = value == opt.$1;
               return GestureDetector(
                 onTap: () => onChanged(opt.$1),

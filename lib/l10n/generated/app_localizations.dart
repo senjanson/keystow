@@ -1,0 +1,2535 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations_en.dart';
+import 'app_localizations_zh.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of AppLocalizations
+/// returned by `AppLocalizations.of(context)`.
+///
+/// Applications need to include `AppLocalizations.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'generated/app_localizations.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: AppLocalizations.localizationsDelegates,
+///   supportedLocales: AppLocalizations.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the AppLocalizations.supportedLocales
+/// property.
+abstract class AppLocalizations {
+  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
+
+  static AppLocalizations of(BuildContext context) {
+    return Localizations.of<AppLocalizations>(context, AppLocalizations)!;
+  }
+
+  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
+
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
+    delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('en'),
+    Locale('zh')
+  ];
+
+  /// App display name
+  ///
+  /// In en, this message translates to:
+  /// **'Password Vault'**
+  String get appTitle;
+
+  /// No description provided for @commonSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get commonSave;
+
+  /// No description provided for @commonCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get commonCancel;
+
+  /// No description provided for @commonOk.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get commonOk;
+
+  /// No description provided for @commonConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get commonConfirm;
+
+  /// No description provided for @commonDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get commonDelete;
+
+  /// No description provided for @commonDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get commonDone;
+
+  /// No description provided for @commonRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get commonRetry;
+
+  /// No description provided for @commonCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get commonCopy;
+
+  /// No description provided for @commonCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get commonCopied;
+
+  /// No description provided for @commonEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get commonEdit;
+
+  /// No description provided for @commonClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get commonClose;
+
+  /// No description provided for @commonBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get commonBack;
+
+  /// No description provided for @commonLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get commonLoading;
+
+  /// No description provided for @commonRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get commonRemove;
+
+  /// No description provided for @commonClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get commonClear;
+
+  /// No description provided for @commonContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get commonContinue;
+
+  /// No description provided for @commonNotNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get commonNotNow;
+
+  /// No description provided for @commonSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get commonSearch;
+
+  /// No description provided for @commonAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get commonAdd;
+
+  /// No description provided for @commonNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get commonNext;
+
+  /// No description provided for @commonError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error'**
+  String get commonError;
+
+  /// No description provided for @commonSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Success'**
+  String get commonSuccess;
+
+  /// No description provided for @commonWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning'**
+  String get commonWarning;
+
+  /// No description provided for @commonYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get commonYes;
+
+  /// No description provided for @commonNo.
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get commonNo;
+
+  /// No description provided for @commonEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'—'**
+  String get commonEmpty;
+
+  /// No description provided for @snackUnlockFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock the vault first'**
+  String get snackUnlockFirst;
+
+  /// No description provided for @snackCopyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy failed: {error}'**
+  String snackCopyFailed(String error);
+
+  /// No description provided for @navVault.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault'**
+  String get navVault;
+
+  /// No description provided for @navGenerator.
+  ///
+  /// In en, this message translates to:
+  /// **'Gen'**
+  String get navGenerator;
+
+  /// No description provided for @navHealth.
+  ///
+  /// In en, this message translates to:
+  /// **'Health'**
+  String get navHealth;
+
+  /// No description provided for @navSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get navSettings;
+
+  /// No description provided for @localeSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get localeSectionTitle;
+
+  /// No description provided for @localeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System default'**
+  String get localeSystem;
+
+  /// No description provided for @localeZh.
+  ///
+  /// In en, this message translates to:
+  /// **'简体中文'**
+  String get localeZh;
+
+  /// No description provided for @localeEn.
+  ///
+  /// In en, this message translates to:
+  /// **'English'**
+  String get localeEn;
+
+  /// No description provided for @localeChooseDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose language'**
+  String get localeChooseDialogTitle;
+
+  /// No description provided for @settingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settingsTitle;
+
+  /// No description provided for @settingsSectionGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get settingsSectionGeneral;
+
+  /// No description provided for @settingsSectionSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Security'**
+  String get settingsSectionSecurity;
+
+  /// No description provided for @settingsSectionBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup'**
+  String get settingsSectionBackup;
+
+  /// No description provided for @settingsSectionCloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud'**
+  String get settingsSectionCloud;
+
+  /// No description provided for @settingsSectionData.
+  ///
+  /// In en, this message translates to:
+  /// **'Data'**
+  String get settingsSectionData;
+
+  /// No description provided for @settingsSectionAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'About'**
+  String get settingsSectionAbout;
+
+  /// No description provided for @settingsLanguageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get settingsLanguageTitle;
+
+  /// No description provided for @authSetupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set master password'**
+  String get authSetupTitle;
+
+  /// No description provided for @authSetupHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'This password unlocks your entire vault. It cannot be recovered.'**
+  String get authSetupHelp;
+
+  /// No description provided for @authSetupMasterPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Master password'**
+  String get authSetupMasterPasswordLabel;
+
+  /// No description provided for @authSetupConfirmPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm password'**
+  String get authSetupConfirmPasswordLabel;
+
+  /// No description provided for @authSetupPasswordTooShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Password must be at least 8 characters'**
+  String get authSetupPasswordTooShort;
+
+  /// No description provided for @authSetupPasswordRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a password'**
+  String get authSetupPasswordRequired;
+
+  /// No description provided for @authSetupPasswordMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords do not match'**
+  String get authSetupPasswordMismatch;
+
+  /// No description provided for @authSetupStrengthLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Strength'**
+  String get authSetupStrengthLabel;
+
+  /// No description provided for @authSetupStrengthUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Not entered'**
+  String get authSetupStrengthUnknown;
+
+  /// No description provided for @authSetupStrengthWeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Weak'**
+  String get authSetupStrengthWeak;
+
+  /// No description provided for @authSetupStrengthFair.
+  ///
+  /// In en, this message translates to:
+  /// **'Fair'**
+  String get authSetupStrengthFair;
+
+  /// No description provided for @authSetupStrengthStrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Strong'**
+  String get authSetupStrengthStrong;
+
+  /// No description provided for @authSetupStrengthVeryStrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Very strong'**
+  String get authSetupStrengthVeryStrong;
+
+  /// No description provided for @authSetupBiometricUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Biometric unlock'**
+  String get authSetupBiometricUnlock;
+
+  /// No description provided for @authSetupBiometricReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify your identity to enable biometric unlock'**
+  String get authSetupBiometricReason;
+
+  /// No description provided for @authSetupBiometricSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Biometric verification cancelled; biometric unlock not enabled.'**
+  String get authSetupBiometricSkipped;
+
+  /// No description provided for @authSetupCreateButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Create vault'**
+  String get authSetupCreateButton;
+
+  /// No description provided for @authSetupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Setup failed: {error}'**
+  String authSetupFailed(String error);
+
+  /// No description provided for @authLockSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter master password'**
+  String get authLockSubtitle;
+
+  /// No description provided for @authLockPasswordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Master password'**
+  String get authLockPasswordHint;
+
+  /// No description provided for @authLockWrongPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong password, please try again'**
+  String get authLockWrongPassword;
+
+  /// No description provided for @authLockWrongPasswordCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong password ({count} failed attempts)'**
+  String authLockWrongPasswordCount(int count);
+
+  /// No description provided for @authLockUnlockButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get authLockUnlockButton;
+
+  /// No description provided for @authLockFaceId.
+  ///
+  /// In en, this message translates to:
+  /// **'Face ID'**
+  String get authLockFaceId;
+
+  /// No description provided for @authLockTouchId.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch ID'**
+  String get authLockTouchId;
+
+  /// No description provided for @vaultListTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault'**
+  String get vaultListTitle;
+
+  /// No description provided for @vaultListItemCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{0 items} =1{1 item} other{{count} items}}'**
+  String vaultListItemCount(int count);
+
+  /// No description provided for @vaultListSortGrouped.
+  ///
+  /// In en, this message translates to:
+  /// **'Grouped'**
+  String get vaultListSortGrouped;
+
+  /// No description provided for @vaultListSortAlphabetical.
+  ///
+  /// In en, this message translates to:
+  /// **'A → Z'**
+  String get vaultListSortAlphabetical;
+
+  /// No description provided for @vaultListSortRecentlyUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get vaultListSortRecentlyUsed;
+
+  /// No description provided for @vaultListSortAddedTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Newest'**
+  String get vaultListSortAddedTime;
+
+  /// No description provided for @vaultListSortSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'SORT'**
+  String get vaultListSortSheetTitle;
+
+  /// No description provided for @vaultListSortLabelGrouped.
+  ///
+  /// In en, this message translates to:
+  /// **'Grouped'**
+  String get vaultListSortLabelGrouped;
+
+  /// No description provided for @vaultListSortLabelAlphabetical.
+  ///
+  /// In en, this message translates to:
+  /// **'Alphabetical'**
+  String get vaultListSortLabelAlphabetical;
+
+  /// No description provided for @vaultListSortLabelRecentlyUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently used'**
+  String get vaultListSortLabelRecentlyUsed;
+
+  /// No description provided for @vaultListSortLabelNewest.
+  ///
+  /// In en, this message translates to:
+  /// **'Newest first'**
+  String get vaultListSortLabelNewest;
+
+  /// No description provided for @vaultListFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get vaultListFilterAll;
+
+  /// No description provided for @vaultListOverflowCategories.
+  ///
+  /// In en, this message translates to:
+  /// **'Categories'**
+  String get vaultListOverflowCategories;
+
+  /// No description provided for @vaultListOverflowTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Trash'**
+  String get vaultListOverflowTrash;
+
+  /// No description provided for @vaultListSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search title or username…'**
+  String get vaultListSearchHint;
+
+  /// No description provided for @vaultListSearchEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Type to start searching'**
+  String get vaultListSearchEmpty;
+
+  /// No description provided for @vaultListSearchNoResult.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching items found'**
+  String get vaultListSearchNoResult;
+
+  /// No description provided for @vaultListSearchError.
+  ///
+  /// In en, this message translates to:
+  /// **'Search failed: {error}'**
+  String vaultListSearchError(String error);
+
+  /// No description provided for @vaultListSectionFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get vaultListSectionFavorites;
+
+  /// No description provided for @vaultListSectionOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get vaultListSectionOther;
+
+  /// No description provided for @vaultListErrorLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Error: {error}'**
+  String vaultListErrorLoading(String error);
+
+  /// No description provided for @vaultListTrashDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to Trash'**
+  String get vaultListTrashDialogTitle;
+
+  /// No description provided for @vaultListTrashDialogContent.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{title}\" will be moved to the Trash. You can restore or permanently delete it there.'**
+  String vaultListTrashDialogContent(String title);
+
+  /// No description provided for @vaultListTrashConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to Trash'**
+  String get vaultListTrashConfirm;
+
+  /// No description provided for @vaultListQuickCopyCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied {label} (auto-clears in 30 s)'**
+  String vaultListQuickCopyCopied(String label);
+
+  /// No description provided for @vaultListQuickCopyLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Load failed: {error}'**
+  String vaultListQuickCopyLoadError(String error);
+
+  /// No description provided for @vaultListQuickCopyNoData.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to load data'**
+  String get vaultListQuickCopyNoData;
+
+  /// No description provided for @vaultListQuickCopyNoFields.
+  ///
+  /// In en, this message translates to:
+  /// **'No quick-copy fields for this item type'**
+  String get vaultListQuickCopyNoFields;
+
+  /// No description provided for @vaultListQuickCopyCopyUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy username'**
+  String get vaultListQuickCopyCopyUsername;
+
+  /// No description provided for @vaultListQuickCopyCopyPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy password'**
+  String get vaultListQuickCopyCopyPassword;
+
+  /// No description provided for @vaultListQuickCopyCopyTotpSecret.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy TOTP secret'**
+  String get vaultListQuickCopyCopyTotpSecret;
+
+  /// No description provided for @vaultListQuickCopyCopyCardNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy card number'**
+  String get vaultListQuickCopyCopyCardNumber;
+
+  /// No description provided for @vaultListQuickCopyCopyCvv.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy CVV'**
+  String get vaultListQuickCopyCopyCvv;
+
+  /// No description provided for @vaultListQuickCopyLabelUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'username'**
+  String get vaultListQuickCopyLabelUsername;
+
+  /// No description provided for @vaultListQuickCopyLabelPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'password'**
+  String get vaultListQuickCopyLabelPassword;
+
+  /// No description provided for @vaultListQuickCopyLabelTotpSecret.
+  ///
+  /// In en, this message translates to:
+  /// **'TOTP secret'**
+  String get vaultListQuickCopyLabelTotpSecret;
+
+  /// No description provided for @vaultListQuickCopyLabelCardNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'card number'**
+  String get vaultListQuickCopyLabelCardNumber;
+
+  /// No description provided for @vaultListQuickCopyLabelCvv.
+  ///
+  /// In en, this message translates to:
+  /// **'CVV'**
+  String get vaultListQuickCopyLabelCvv;
+
+  /// No description provided for @vaultListEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No items yet'**
+  String get vaultListEmptyTitle;
+
+  /// No description provided for @vaultListEmptySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap + to add your first item'**
+  String get vaultListEmptySubtitle;
+
+  /// No description provided for @vaultListDbIntegrityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Database Integrity Check Failed'**
+  String get vaultListDbIntegrityTitle;
+
+  /// No description provided for @vaultListDbIntegrityContent.
+  ///
+  /// In en, this message translates to:
+  /// **'The database may be corrupted.\n\nIt is recommended to restore from a backup immediately, or contact the developer for help.'**
+  String get vaultListDbIntegrityContent;
+
+  /// No description provided for @vaultListDbIntegrityIgnore.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignore'**
+  String get vaultListDbIntegrityIgnore;
+
+  /// No description provided for @vaultListDbIntegrityRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore backup'**
+  String get vaultListDbIntegrityRestore;
+
+  /// No description provided for @vaultListIosBackupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure Auto Backup'**
+  String get vaultListIosBackupTitle;
+
+  /// No description provided for @vaultListIosBackupContent.
+  ///
+  /// In en, this message translates to:
+  /// **'To prevent data loss if the app crashes or is deleted, it is strongly recommended to enable auto backup now.\n\niOS requires one of the following:\n1. Choose an external folder via the Files app (iCloud Drive or a third-party cloud folder recommended)\n2. Enable iCloud Drive backup\n\nYou can change this later in Settings.'**
+  String get vaultListIosBackupContent;
+
+  /// No description provided for @vaultListIosBackupLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get vaultListIosBackupLater;
+
+  /// No description provided for @vaultListIosBackupIcloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable iCloud'**
+  String get vaultListIosBackupIcloud;
+
+  /// No description provided for @vaultListIosBackupChooseDir.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose folder'**
+  String get vaultListIosBackupChooseDir;
+
+  /// No description provided for @vaultListIosIcloudUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'iCloud is not available on this device. Please choose an external folder instead.'**
+  String get vaultListIosIcloudUnavailable;
+
+  /// No description provided for @vaultListIosIcloudSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'iCloud is unavailable. Please sign in to iCloud Drive in system Settings.'**
+  String get vaultListIosIcloudSignIn;
+
+  /// No description provided for @vaultListIosIcloudEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'iCloud Drive backup enabled'**
+  String get vaultListIosIcloudEnabled;
+
+  /// No description provided for @vaultListIosNoDirSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'No folder selected. You will be reminded on next launch.'**
+  String get vaultListIosNoDirSelected;
+
+  /// No description provided for @vaultListIosDirEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto backup enabled: {dir}'**
+  String vaultListIosDirEnabled(String dir);
+
+  /// No description provided for @vaultEditNavCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get vaultEditNavCancel;
+
+  /// No description provided for @vaultEditNavSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get vaultEditNavSave;
+
+  /// No description provided for @vaultEditNavTitleNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New item'**
+  String get vaultEditNavTitleNew;
+
+  /// No description provided for @vaultEditNavTitleEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get vaultEditNavTitleEdit;
+
+  /// No description provided for @vaultEditDiscardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard changes?'**
+  String get vaultEditDiscardTitle;
+
+  /// No description provided for @vaultEditDiscardContent.
+  ///
+  /// In en, this message translates to:
+  /// **'You have unsaved changes. Are you sure you want to discard them and go back?'**
+  String get vaultEditDiscardContent;
+
+  /// No description provided for @vaultEditDiscardKeepEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get vaultEditDiscardKeepEditing;
+
+  /// No description provided for @vaultEditDiscardConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get vaultEditDiscardConfirm;
+
+  /// No description provided for @vaultEditSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Save failed: {error}'**
+  String vaultEditSaveFailed(String error);
+
+  /// No description provided for @vaultEditFieldTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get vaultEditFieldTitle;
+
+  /// No description provided for @vaultEditFieldTitleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. GitHub'**
+  String get vaultEditFieldTitleHint;
+
+  /// No description provided for @vaultEditFieldTitleRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a title'**
+  String get vaultEditFieldTitleRequired;
+
+  /// No description provided for @vaultEditTypeLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Login'**
+  String get vaultEditTypeLogin;
+
+  /// No description provided for @vaultEditTypeCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Card'**
+  String get vaultEditTypeCard;
+
+  /// No description provided for @vaultEditTypeIdentity.
+  ///
+  /// In en, this message translates to:
+  /// **'Identity'**
+  String get vaultEditTypeIdentity;
+
+  /// No description provided for @vaultEditTypeNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get vaultEditTypeNote;
+
+  /// No description provided for @vaultEditSectionCredentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Credentials'**
+  String get vaultEditSectionCredentials;
+
+  /// No description provided for @vaultEditSectionNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get vaultEditSectionNotes;
+
+  /// No description provided for @vaultEditSectionCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Card'**
+  String get vaultEditSectionCard;
+
+  /// No description provided for @vaultEditSectionIdentity.
+  ///
+  /// In en, this message translates to:
+  /// **'Identity'**
+  String get vaultEditSectionIdentity;
+
+  /// No description provided for @vaultEditSectionAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get vaultEditSectionAddress;
+
+  /// No description provided for @vaultEditSectionNoteContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get vaultEditSectionNoteContent;
+
+  /// No description provided for @vaultEditSectionOrganise.
+  ///
+  /// In en, this message translates to:
+  /// **'Organise'**
+  String get vaultEditSectionOrganise;
+
+  /// No description provided for @vaultEditFieldUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'URL'**
+  String get vaultEditFieldUrl;
+
+  /// No description provided for @vaultEditFieldUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get vaultEditFieldUsername;
+
+  /// No description provided for @vaultEditFieldPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get vaultEditFieldPassword;
+
+  /// No description provided for @vaultEditFieldTotp.
+  ///
+  /// In en, this message translates to:
+  /// **'TOTP'**
+  String get vaultEditFieldTotp;
+
+  /// No description provided for @vaultEditFieldNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get vaultEditFieldNote;
+
+  /// No description provided for @vaultEditFieldCardholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Cardholder'**
+  String get vaultEditFieldCardholder;
+
+  /// No description provided for @vaultEditFieldCardNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Number'**
+  String get vaultEditFieldCardNumber;
+
+  /// No description provided for @vaultEditFieldCardBrand.
+  ///
+  /// In en, this message translates to:
+  /// **'Brand'**
+  String get vaultEditFieldCardBrand;
+
+  /// No description provided for @vaultEditFieldExpMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Exp month'**
+  String get vaultEditFieldExpMonth;
+
+  /// No description provided for @vaultEditFieldExpYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Exp year'**
+  String get vaultEditFieldExpYear;
+
+  /// No description provided for @vaultEditFieldCvv.
+  ///
+  /// In en, this message translates to:
+  /// **'CVV'**
+  String get vaultEditFieldCvv;
+
+  /// No description provided for @vaultEditFieldFirstName.
+  ///
+  /// In en, this message translates to:
+  /// **'First name'**
+  String get vaultEditFieldFirstName;
+
+  /// No description provided for @vaultEditFieldLastName.
+  ///
+  /// In en, this message translates to:
+  /// **'Last name'**
+  String get vaultEditFieldLastName;
+
+  /// No description provided for @vaultEditFieldEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get vaultEditFieldEmail;
+
+  /// No description provided for @vaultEditFieldPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone'**
+  String get vaultEditFieldPhone;
+
+  /// No description provided for @vaultEditFieldAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get vaultEditFieldAddress;
+
+  /// No description provided for @vaultEditHintOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional'**
+  String get vaultEditHintOptional;
+
+  /// No description provided for @vaultEditHintCardholderName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name on card'**
+  String get vaultEditHintCardholderName;
+
+  /// No description provided for @vaultEditHintCardNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'0000 0000 0000 0000'**
+  String get vaultEditHintCardNumber;
+
+  /// No description provided for @vaultEditHintCardBrand.
+  ///
+  /// In en, this message translates to:
+  /// **'Visa / Mastercard…'**
+  String get vaultEditHintCardBrand;
+
+  /// No description provided for @vaultEditHintExpMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'MM'**
+  String get vaultEditHintExpMonth;
+
+  /// No description provided for @vaultEditHintExpYear.
+  ///
+  /// In en, this message translates to:
+  /// **'YYYY'**
+  String get vaultEditHintExpYear;
+
+  /// No description provided for @vaultEditHintCvv.
+  ///
+  /// In en, this message translates to:
+  /// **'•••'**
+  String get vaultEditHintCvv;
+
+  /// No description provided for @vaultEditHintSecureNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter encrypted note here…'**
+  String get vaultEditHintSecureNote;
+
+  /// No description provided for @vaultEditNoteRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter content'**
+  String get vaultEditNoteRequired;
+
+  /// No description provided for @vaultEditAddUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Add URL'**
+  String get vaultEditAddUrl;
+
+  /// No description provided for @vaultEditFieldCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get vaultEditFieldCategory;
+
+  /// No description provided for @vaultEditFieldFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorite'**
+  String get vaultEditFieldFavorite;
+
+  /// No description provided for @vaultEditCategoryNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get vaultEditCategoryNone;
+
+  /// No description provided for @vaultEditCategoryPickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose category'**
+  String get vaultEditCategoryPickerTitle;
+
+  /// No description provided for @vaultEditCategoryPickerNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get vaultEditCategoryPickerNone;
+
+  /// No description provided for @vaultDetailLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Load failed: {error}'**
+  String vaultDetailLoadError(String error);
+
+  /// No description provided for @vaultDetailNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Item not found'**
+  String get vaultDetailNotFound;
+
+  /// No description provided for @vaultDetailSectionCredentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Login credentials'**
+  String get vaultDetailSectionCredentials;
+
+  /// No description provided for @vaultDetailSectionCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get vaultDetailSectionCustom;
+
+  /// No description provided for @vaultDetailSectionHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get vaultDetailSectionHistory;
+
+  /// No description provided for @vaultDetailFieldWebsite.
+  ///
+  /// In en, this message translates to:
+  /// **'Website'**
+  String get vaultDetailFieldWebsite;
+
+  /// No description provided for @vaultDetailFieldExpiry.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiry'**
+  String get vaultDetailFieldExpiry;
+
+  /// No description provided for @vaultDetailFieldName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get vaultDetailFieldName;
+
+  /// No description provided for @vaultDetailFieldContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Content'**
+  String get vaultDetailFieldContent;
+
+  /// No description provided for @vaultDetailTotpSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time password'**
+  String get vaultDetailTotpSubtitle;
+
+  /// No description provided for @vaultDetailTotpInvalidKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid key'**
+  String get vaultDetailTotpInvalidKey;
+
+  /// No description provided for @vaultDetailCopiedAutoClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied {label} (auto-clears in 30 s)'**
+  String vaultDetailCopiedAutoClear(String label);
+
+  /// No description provided for @vaultDetailHistoryLastUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Last used'**
+  String get vaultDetailHistoryLastUsed;
+
+  /// No description provided for @vaultDetailHistoryModified.
+  ///
+  /// In en, this message translates to:
+  /// **'Modified'**
+  String get vaultDetailHistoryModified;
+
+  /// No description provided for @vaultDetailHistoryCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Created'**
+  String get vaultDetailHistoryCreated;
+
+  /// No description provided for @vaultDetailTimeJustNow.
+  ///
+  /// In en, this message translates to:
+  /// **'just now'**
+  String get vaultDetailTimeJustNow;
+
+  /// No description provided for @vaultDetailMoreTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get vaultDetailMoreTooltip;
+
+  /// No description provided for @vaultDetailDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete item'**
+  String get vaultDetailDeleteTitle;
+
+  /// No description provided for @vaultDetailDeleteContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete \"{title}\"?'**
+  String vaultDetailDeleteContent(String title);
+
+  /// No description provided for @vaultTrashTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Trash'**
+  String get vaultTrashTitle;
+
+  /// No description provided for @vaultTrashNavBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault'**
+  String get vaultTrashNavBack;
+
+  /// No description provided for @vaultTrashEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty'**
+  String get vaultTrashEmpty;
+
+  /// No description provided for @vaultTrashBannerText.
+  ///
+  /// In en, this message translates to:
+  /// **'Items auto-delete after 30 days.'**
+  String get vaultTrashBannerText;
+
+  /// No description provided for @vaultTrashEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Trash is empty'**
+  String get vaultTrashEmptyTitle;
+
+  /// No description provided for @vaultTrashDaysLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{days}d left'**
+  String vaultTrashDaysLeft(int days);
+
+  /// No description provided for @vaultTrashMenuRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get vaultTrashMenuRestore;
+
+  /// No description provided for @vaultTrashMenuDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete permanently'**
+  String get vaultTrashMenuDelete;
+
+  /// No description provided for @vaultTrashMenuTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions'**
+  String get vaultTrashMenuTooltip;
+
+  /// No description provided for @vaultTrashConfirmEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty Trash'**
+  String get vaultTrashConfirmEmptyTitle;
+
+  /// No description provided for @vaultTrashConfirmEmptyContent.
+  ///
+  /// In en, this message translates to:
+  /// **'All items in the Trash will be permanently deleted and cannot be recovered.'**
+  String get vaultTrashConfirmEmptyContent;
+
+  /// No description provided for @vaultTrashConfirmEmptyAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty'**
+  String get vaultTrashConfirmEmptyAction;
+
+  /// No description provided for @vaultTrashConfirmDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete permanently'**
+  String get vaultTrashConfirmDeleteTitle;
+
+  /// No description provided for @vaultTrashConfirmDeleteContent.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{title}\" will be permanently deleted and cannot be recovered.'**
+  String vaultTrashConfirmDeleteContent(String title);
+
+  /// No description provided for @vaultTrashRestoredSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{title}\" restored'**
+  String vaultTrashRestoredSnack(String title);
+
+  /// No description provided for @vaultTrashDeletedSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{title}\" permanently deleted'**
+  String vaultTrashDeletedSnack(String title);
+
+  /// No description provided for @vaultTrashLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Load failed: {error}'**
+  String vaultTrashLoadError(String error);
+
+  /// No description provided for @vaultHealthTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Password Health'**
+  String get vaultHealthTitle;
+
+  /// No description provided for @vaultHealthScanError.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan failed: {error}'**
+  String vaultHealthScanError(String error);
+
+  /// No description provided for @vaultHealthScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanning vault…'**
+  String get vaultHealthScanning;
+
+  /// No description provided for @vaultHealthHeadlineAllClear.
+  ///
+  /// In en, this message translates to:
+  /// **'All clear'**
+  String get vaultHealthHeadlineAllClear;
+
+  /// No description provided for @vaultHealthHeadlineGood.
+  ///
+  /// In en, this message translates to:
+  /// **'Good, but…'**
+  String get vaultHealthHeadlineGood;
+
+  /// No description provided for @vaultHealthHeadlineNeedsAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs attention'**
+  String get vaultHealthHeadlineNeedsAttention;
+
+  /// No description provided for @vaultHealthScoreOf100.
+  ///
+  /// In en, this message translates to:
+  /// **'OF 100'**
+  String get vaultHealthScoreOf100;
+
+  /// No description provided for @vaultHealthIssuesSectionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'ISSUES'**
+  String get vaultHealthIssuesSectionLabel;
+
+  /// No description provided for @vaultHealthIssuesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} items'**
+  String vaultHealthIssuesCount(int count);
+
+  /// No description provided for @vaultHealthNeedsAttentionDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'{issues} of {total} items need attention.'**
+  String vaultHealthNeedsAttentionDetail(int issues, int total);
+
+  /// No description provided for @vaultHealthStatBreached.
+  ///
+  /// In en, this message translates to:
+  /// **'Breached'**
+  String get vaultHealthStatBreached;
+
+  /// No description provided for @vaultHealthStatWeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Weak'**
+  String get vaultHealthStatWeak;
+
+  /// No description provided for @vaultHealthStatReused.
+  ///
+  /// In en, this message translates to:
+  /// **'Reused'**
+  String get vaultHealthStatReused;
+
+  /// No description provided for @vaultHealthKindWeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Weak'**
+  String get vaultHealthKindWeak;
+
+  /// No description provided for @vaultHealthKindReused.
+  ///
+  /// In en, this message translates to:
+  /// **'Reused'**
+  String get vaultHealthKindReused;
+
+  /// No description provided for @vaultHealthAllClearTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'All clear'**
+  String get vaultHealthAllClearTitle;
+
+  /// No description provided for @vaultHealthAllClearSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No weak or reused passwords found'**
+  String get vaultHealthAllClearSubtitle;
+
+  /// No description provided for @vaultTotpNavCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get vaultTotpNavCancel;
+
+  /// No description provided for @vaultTotpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan QR'**
+  String get vaultTotpTitle;
+
+  /// No description provided for @vaultTotpFrameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Position the code within the frame'**
+  String get vaultTotpFrameHint;
+
+  /// No description provided for @vaultTotpEnterManually.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter key manually'**
+  String get vaultTotpEnterManually;
+
+  /// No description provided for @vaultIconTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose icon'**
+  String get vaultIconTitle;
+
+  /// No description provided for @vaultIconSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get vaultIconSearchHint;
+
+  /// No description provided for @vaultIconTabBrands.
+  ///
+  /// In en, this message translates to:
+  /// **'Brands'**
+  String get vaultIconTabBrands;
+
+  /// No description provided for @vaultIconTabUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload'**
+  String get vaultIconTabUpload;
+
+  /// No description provided for @vaultIconCurrentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Current'**
+  String get vaultIconCurrentLabel;
+
+  /// No description provided for @vaultIconPickFromGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from gallery'**
+  String get vaultIconPickFromGallery;
+
+  /// No description provided for @vaultIconAutoCrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-cropped to square'**
+  String get vaultIconAutoCrop;
+
+  /// No description provided for @vaultIconSelectButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Select photo'**
+  String get vaultIconSelectButton;
+
+  /// No description provided for @vaultIconUploadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Image processing failed: {error}'**
+  String vaultIconUploadError(String error);
+
+  /// No description provided for @vaultIconResetToAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to auto'**
+  String get vaultIconResetToAuto;
+
+  /// No description provided for @vaultIconNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching brands found'**
+  String get vaultIconNoMatch;
+
+  /// No description provided for @vaultIconCropTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Crop icon'**
+  String get vaultIconCropTitle;
+
+  /// No description provided for @catTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Categories'**
+  String get catTitle;
+
+  /// No description provided for @catCountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{0 categories} =1{1 category} other{{count} categories}}'**
+  String catCountLabel(int count);
+
+  /// No description provided for @catItemCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{0 items} =1{1 item} other{{count} items}}'**
+  String catItemCount(int count);
+
+  /// No description provided for @catEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No categories yet'**
+  String get catEmptyTitle;
+
+  /// No description provided for @catEmptySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap + to add your first category'**
+  String get catEmptySubtitle;
+
+  /// No description provided for @catEmptyAddFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Add first category'**
+  String get catEmptyAddFirst;
+
+  /// No description provided for @catDialogTitleNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New category'**
+  String get catDialogTitleNew;
+
+  /// No description provided for @catDialogTitleEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit category'**
+  String get catDialogTitleEdit;
+
+  /// No description provided for @catFieldNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Category name'**
+  String get catFieldNameLabel;
+
+  /// No description provided for @catFieldNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Work'**
+  String get catFieldNameHint;
+
+  /// No description provided for @catSectionIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Icon'**
+  String get catSectionIcon;
+
+  /// No description provided for @catSectionColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Color'**
+  String get catSectionColor;
+
+  /// No description provided for @catDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete category'**
+  String get catDeleteTitle;
+
+  /// No description provided for @catDeleteContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete category \"{name}\"? Items in this category will become uncategorized.'**
+  String catDeleteContent(String name);
+
+  /// No description provided for @genTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Generator'**
+  String get genTitle;
+
+  /// No description provided for @genCopiedSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied · auto-clears in 30 s'**
+  String get genCopiedSnack;
+
+  /// No description provided for @genGeneratedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Generated'**
+  String get genGeneratedLabel;
+
+  /// No description provided for @genWordCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} words'**
+  String genWordCount(int count);
+
+  /// No description provided for @genCharCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} chars'**
+  String genCharCount(int count);
+
+  /// No description provided for @genEntropyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{chars} chars · entropy {bits} bits'**
+  String genEntropyHint(int chars, int bits);
+
+  /// No description provided for @genStrengthLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Strength'**
+  String get genStrengthLabel;
+
+  /// No description provided for @genModeRandom.
+  ///
+  /// In en, this message translates to:
+  /// **'Random'**
+  String get genModeRandom;
+
+  /// No description provided for @genModePassphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Passphrase'**
+  String get genModePassphrase;
+
+  /// No description provided for @genModePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get genModePassword;
+
+  /// No description provided for @genModePin.
+  ///
+  /// In en, this message translates to:
+  /// **'PIN'**
+  String get genModePin;
+
+  /// No description provided for @genLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Length'**
+  String get genLength;
+
+  /// No description provided for @genWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Words'**
+  String get genWords;
+
+  /// No description provided for @genUppercase.
+  ///
+  /// In en, this message translates to:
+  /// **'Uppercase'**
+  String get genUppercase;
+
+  /// No description provided for @genLowercase.
+  ///
+  /// In en, this message translates to:
+  /// **'Lowercase'**
+  String get genLowercase;
+
+  /// No description provided for @genDigits.
+  ///
+  /// In en, this message translates to:
+  /// **'Digits'**
+  String get genDigits;
+
+  /// No description provided for @genSymbols.
+  ///
+  /// In en, this message translates to:
+  /// **'Symbols'**
+  String get genSymbols;
+
+  /// No description provided for @genSeparatorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Separator'**
+  String get genSeparatorLabel;
+
+  /// No description provided for @genSepHyphen.
+  ///
+  /// In en, this message translates to:
+  /// **'Hyphen'**
+  String get genSepHyphen;
+
+  /// No description provided for @genSepUnderscore.
+  ///
+  /// In en, this message translates to:
+  /// **'Underscore'**
+  String get genSepUnderscore;
+
+  /// No description provided for @genSepDot.
+  ///
+  /// In en, this message translates to:
+  /// **'Dot'**
+  String get genSepDot;
+
+  /// No description provided for @genSepSpace.
+  ///
+  /// In en, this message translates to:
+  /// **'Space'**
+  String get genSepSpace;
+
+  /// No description provided for @genHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent · {count}'**
+  String genHistoryTitle(int count);
+
+  /// No description provided for @genClearHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear history'**
+  String get genClearHistory;
+
+  /// No description provided for @genUsePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Use'**
+  String get genUsePassword;
+
+  /// No description provided for @genUseTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this password'**
+  String get genUseTooltip;
+
+  /// No description provided for @genSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate password'**
+  String get genSheetTitle;
+
+  /// No description provided for @settingsAutoLockPickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AUTO-LOCK'**
+  String get settingsAutoLockPickerTitle;
+
+  /// No description provided for @settingsTimeout30s.
+  ///
+  /// In en, this message translates to:
+  /// **'30 seconds'**
+  String get settingsTimeout30s;
+
+  /// No description provided for @settingsTimeout1m.
+  ///
+  /// In en, this message translates to:
+  /// **'1 minute'**
+  String get settingsTimeout1m;
+
+  /// No description provided for @settingsTimeout5m.
+  ///
+  /// In en, this message translates to:
+  /// **'5 minutes'**
+  String get settingsTimeout5m;
+
+  /// No description provided for @settingsTimeout15m.
+  ///
+  /// In en, this message translates to:
+  /// **'15 minutes'**
+  String get settingsTimeout15m;
+
+  /// No description provided for @settingsTimeoutNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Never'**
+  String get settingsTimeoutNever;
+
+  /// No description provided for @settingsAutoLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-lock'**
+  String get settingsAutoLock;
+
+  /// No description provided for @settingsHealthReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Health report'**
+  String get settingsHealthReport;
+
+  /// No description provided for @settingsChangeMasterPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Change master password'**
+  String get settingsChangeMasterPassword;
+
+  /// No description provided for @settingsRebindBiometrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Rebind biometrics'**
+  String get settingsRebindBiometrics;
+
+  /// No description provided for @settingsChangePwdTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change master password'**
+  String get settingsChangePwdTitle;
+
+  /// No description provided for @settingsChangePwdCurrentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Current password'**
+  String get settingsChangePwdCurrentLabel;
+
+  /// No description provided for @settingsChangePwdCurrentRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter current password'**
+  String get settingsChangePwdCurrentRequired;
+
+  /// No description provided for @settingsChangePwdNewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'New password'**
+  String get settingsChangePwdNewLabel;
+
+  /// No description provided for @settingsChangePwdNewRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter new password'**
+  String get settingsChangePwdNewRequired;
+
+  /// No description provided for @settingsChangePwdConfirmLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm new password'**
+  String get settingsChangePwdConfirmLabel;
+
+  /// No description provided for @settingsChangePwdSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Master password updated'**
+  String get settingsChangePwdSuccess;
+
+  /// No description provided for @settingsBackupFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup folder'**
+  String get settingsBackupFolder;
+
+  /// No description provided for @settingsBackupNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up now'**
+  String get settingsBackupNow;
+
+  /// No description provided for @settingsResetToDefaultFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to default folder'**
+  String get settingsResetToDefaultFolder;
+
+  /// No description provided for @settingsCompleteIosSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete iOS setup'**
+  String get settingsCompleteIosSetup;
+
+  /// No description provided for @settingsBackupNowUnlockFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Please unlock the vault first'**
+  String get settingsBackupNowUnlockFirst;
+
+  /// No description provided for @settingsBackupSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup completed'**
+  String get settingsBackupSuccess;
+
+  /// No description provided for @settingsBackupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup failed. Check folder permissions or cloud connection'**
+  String get settingsBackupFailed;
+
+  /// No description provided for @settingsAutoBackupDirSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup folder set. iOS auto-backup enabled'**
+  String get settingsAutoBackupDirSet;
+
+  /// No description provided for @settingsAutoBackupDirSetGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup folder set'**
+  String get settingsAutoBackupDirSetGeneric;
+
+  /// No description provided for @settingsPickFolderDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Select backup folder'**
+  String get settingsPickFolderDialogTitle;
+
+  /// No description provided for @settingsBackupDirCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored default folder. iOS auto-backup requires reconfiguration'**
+  String get settingsBackupDirCleared;
+
+  /// No description provided for @settingsBackupDirClearedGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored default backup folder'**
+  String get settingsBackupDirClearedGeneric;
+
+  /// No description provided for @settingsSandboxWarningTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning: folder is inside the app sandbox'**
+  String get settingsSandboxWarningTitle;
+
+  /// No description provided for @settingsSandboxWarningContent.
+  ///
+  /// In en, this message translates to:
+  /// **'The folder you selected is inside the current app sandbox. Uninstalling or reinstalling the app will delete all backup files permanently.\n\nPlease choose a folder outside the app, for example:\n• macOS: ~/Documents, external drive, iCloud Drive\n• Android: Downloads, Documents, or a public folder on an SD card\n• iOS: Use the Files app to pick a folder in iCloud Drive or outside the app\n\nUse this folder anyway?'**
+  String get settingsSandboxWarningContent;
+
+  /// No description provided for @settingsSandboxWarningUseAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Use anyway'**
+  String get settingsSandboxWarningUseAnyway;
+
+  /// No description provided for @settingsIosAutoBackupSetupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable iOS auto-backup'**
+  String get settingsIosAutoBackupSetupTitle;
+
+  /// No description provided for @settingsIosAutoBackupSetupContent.
+  ///
+  /// In en, this message translates to:
+  /// **'To prevent the default Documents folder from being cleared by the system when the app is uninstalled or reinstalled, iOS auto-backup requires a one-time setup.\n\nChoose one of the following:\n1. Select a folder outside the app sandbox (iCloud Drive recommended)\n2. Enable iCloud Drive cloud backup'**
+  String get settingsIosAutoBackupSetupContent;
+
+  /// No description provided for @settingsIosAutoBackupSetupEnableIcloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable iCloud'**
+  String get settingsIosAutoBackupSetupEnableIcloud;
+
+  /// No description provided for @settingsIosAutoBackupSetupChooseFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose folder'**
+  String get settingsIosAutoBackupSetupChooseFolder;
+
+  /// No description provided for @settingsBannerIosNotConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'iOS auto-backup is not enabled. You must first select a folder outside the app sandbox or enable iCloud Drive backup.'**
+  String get settingsBannerIosNotConfigured;
+
+  /// No description provided for @settingsBannerAndroidDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'When no folder is configured, auto-backup writes to \"PasswordVault Backups\" in the system Downloads folder, which is preserved after uninstalling. It is recommended to also enable cloud backup.'**
+  String get settingsBannerAndroidDefault;
+
+  /// No description provided for @settingsBannerIosCloudOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'On iOS, local auto-backup requires selecting an external folder via the Files app. Currently only cloud backup is enabled; consider also selecting an external folder as a second layer.'**
+  String get settingsBannerIosCloudOnly;
+
+  /// No description provided for @settingsBannerDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'When no folder is configured, backup writes to the default location. It is recommended to also enable cloud backup or choose a folder outside the app.'**
+  String get settingsBannerDefault;
+
+  /// No description provided for @settingsBannerSandboxWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'⚠ The current backup folder is inside the app sandbox. Uninstalling or reinstalling the app will delete all backups. Please switch to a folder outside the sandbox or enable cloud backup.'**
+  String get settingsBannerSandboxWarning;
+
+  /// No description provided for @settingsBackupDirDetailNotConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'Not configured'**
+  String get settingsBackupDirDetailNotConfigured;
+
+  /// No description provided for @settingsBackupDirDetailNoLocalFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'No local folder selected'**
+  String get settingsBackupDirDetailNoLocalFolder;
+
+  /// No description provided for @settingsBackupDirDetailDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get settingsBackupDirDetailDefault;
+
+  /// No description provided for @settingsBackupDirDetailLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get settingsBackupDirDetailLoading;
+
+  /// No description provided for @settingsICloudBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'iCloud Drive backup'**
+  String get settingsICloudBackup;
+
+  /// No description provided for @settingsICloudUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'iCloud is currently unavailable. Please sign in to iCloud Drive in system Settings'**
+  String get settingsICloudUnavailable;
+
+  /// No description provided for @settingsICloudEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'iCloud Drive backup enabled'**
+  String get settingsICloudEnabled;
+
+  /// No description provided for @settingsICloudDisabledIosWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'iCloud Drive backup disabled. iOS auto-backup is now paused'**
+  String get settingsICloudDisabledIosWarning;
+
+  /// No description provided for @settingsICloudDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'iCloud Drive backup disabled'**
+  String get settingsICloudDisabled;
+
+  /// No description provided for @settingsGDriveBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Drive backup'**
+  String get settingsGDriveBackup;
+
+  /// No description provided for @settingsGDriveConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get settingsGDriveConnected;
+
+  /// No description provided for @settingsGDriveSignInRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to Google required'**
+  String get settingsGDriveSignInRequired;
+
+  /// No description provided for @settingsGDriveSignInFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Google sign-in failed. Please try again'**
+  String get settingsGDriveSignInFailed;
+
+  /// No description provided for @settingsGDriveEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Drive backup enabled'**
+  String get settingsGDriveEnabled;
+
+  /// No description provided for @settingsGDriveDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Drive backup disabled'**
+  String get settingsGDriveDisabled;
+
+  /// No description provided for @settingsExportEncryptedBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Export encrypted backup'**
+  String get settingsExportEncryptedBackup;
+
+  /// No description provided for @settingsImportBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Import from .pvbak file'**
+  String get settingsImportBackup;
+
+  /// No description provided for @settingsImportBitwarden.
+  ///
+  /// In en, this message translates to:
+  /// **'Import from Bitwarden CSV'**
+  String get settingsImportBitwarden;
+
+  /// No description provided for @settingsExportCsv.
+  ///
+  /// In en, this message translates to:
+  /// **'Export as CSV'**
+  String get settingsExportCsv;
+
+  /// No description provided for @settingsExportCsvTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export plaintext CSV'**
+  String get settingsExportCsvTitle;
+
+  /// No description provided for @settingsExportCsvContent.
+  ///
+  /// In en, this message translates to:
+  /// **'The CSV file will contain all plaintext passwords (including username, password, and TOTP secret).\n\nOnly do this in a secure environment. Delete the file promptly after export and do not transmit it over insecure channels.'**
+  String get settingsExportCsvContent;
+
+  /// No description provided for @settingsExportCsvConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get settingsExportCsvConfirm;
+
+  /// No description provided for @settingsExportSubject.
+  ///
+  /// In en, this message translates to:
+  /// **'Password Vault CSV Export'**
+  String get settingsExportSubject;
+
+  /// No description provided for @settingsExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Export failed: {error}'**
+  String settingsExportFailed(String error);
+
+  /// No description provided for @settingsImportModeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose import mode'**
+  String get settingsImportModeTitle;
+
+  /// No description provided for @settingsImportModeContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Overwrite restore: items from the backup overwrite existing data; items only in the current vault are kept.\n\nAppend merge: only items not already in the vault are imported; existing items are skipped.'**
+  String get settingsImportModeContent;
+
+  /// No description provided for @settingsImportModeAppend.
+  ///
+  /// In en, this message translates to:
+  /// **'Append merge'**
+  String get settingsImportModeAppend;
+
+  /// No description provided for @settingsImportModeOverwrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Overwrite restore'**
+  String get settingsImportModeOverwrite;
+
+  /// No description provided for @settingsImportPasswordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter backup master password'**
+  String get settingsImportPasswordTitle;
+
+  /// No description provided for @settingsImportPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Master password'**
+  String get settingsImportPasswordLabel;
+
+  /// No description provided for @settingsImportOk.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get settingsImportOk;
+
+  /// No description provided for @settingsImportReadFileFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot read file'**
+  String get settingsImportReadFileFailed;
+
+  /// No description provided for @settingsImportUnlockFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Please unlock the vault first'**
+  String get settingsImportUnlockFirst;
+
+  /// No description provided for @settingsImportProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Importing…'**
+  String get settingsImportProgress;
+
+  /// No description provided for @settingsImportProgressCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} / {total} items'**
+  String settingsImportProgressCount(int current, int total);
+
+  /// No description provided for @settingsImportAnalyzing.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyzing file…'**
+  String get settingsImportAnalyzing;
+
+  /// No description provided for @settingsImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Import failed: {error}'**
+  String settingsImportFailed(String error);
+
+  /// No description provided for @settingsImportBitwardenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Import failed: {error}'**
+  String settingsImportBitwardenFailed(String error);
+
+  /// No description provided for @settingsImportSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup restored: {added} added{replaced}{skipped}{errors}'**
+  String settingsImportSuccess(int added, String replaced, String skipped, String errors);
+
+  /// No description provided for @settingsImportSuccessReplaced.
+  ///
+  /// In en, this message translates to:
+  /// **', {n} overwritten'**
+  String settingsImportSuccessReplaced(int n);
+
+  /// No description provided for @settingsImportSuccessSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **', {n} skipped'**
+  String settingsImportSuccessSkipped(int n);
+
+  /// No description provided for @settingsImportSuccessErrors.
+  ///
+  /// In en, this message translates to:
+  /// **', {n} failed'**
+  String settingsImportSuccessErrors(int n);
+
+  /// No description provided for @settingsImportBitwardenSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported {imported} items{skipped}{errors}'**
+  String settingsImportBitwardenSuccess(int imported, String skipped, String errors);
+
+  /// No description provided for @settingsVersionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Version'**
+  String get settingsVersionTitle;
+
+  /// No description provided for @vaultDetailTimeMinutesAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1m ago} other{{count}m ago}}'**
+  String vaultDetailTimeMinutesAgo(int count);
+
+  /// No description provided for @vaultDetailTimeHoursAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1h ago} other{{count}h ago}}'**
+  String vaultDetailTimeHoursAgo(int count);
+
+  /// No description provided for @routerLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load: {error}'**
+  String routerLoadFailed(String error);
+
+  /// No description provided for @routerItemNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Item does not exist or has been deleted'**
+  String get routerItemNotFound;
+
+  /// No description provided for @routerPageNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Page not found: {error}'**
+  String routerPageNotFound(String error);
+
+  /// No description provided for @brandCatPopular.
+  ///
+  /// In en, this message translates to:
+  /// **'Popular'**
+  String get brandCatPopular;
+
+  /// No description provided for @brandCatCnSocial.
+  ///
+  /// In en, this message translates to:
+  /// **'Social & Messaging (CN)'**
+  String get brandCatCnSocial;
+
+  /// No description provided for @brandCatCnShopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Shopping & Lifestyle (CN)'**
+  String get brandCatCnShopping;
+
+  /// No description provided for @brandCatCnFinance.
+  ///
+  /// In en, this message translates to:
+  /// **'Finance (CN)'**
+  String get brandCatCnFinance;
+
+  /// No description provided for @brandCatGlobalTech.
+  ///
+  /// In en, this message translates to:
+  /// **'Global Tech'**
+  String get brandCatGlobalTech;
+
+  /// No description provided for @brandCatGlobalSocial.
+  ///
+  /// In en, this message translates to:
+  /// **'Global Messaging'**
+  String get brandCatGlobalSocial;
+
+  /// No description provided for @brandCatGlobalFinance.
+  ///
+  /// In en, this message translates to:
+  /// **'Global Finance'**
+  String get brandCatGlobalFinance;
+
+  /// No description provided for @brandCatCloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud'**
+  String get brandCatCloud;
+
+  /// No description provided for @brandCatEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get brandCatEmail;
+
+  /// No description provided for @brandCatGaming.
+  ///
+  /// In en, this message translates to:
+  /// **'Gaming'**
+  String get brandCatGaming;
+
+  /// No description provided for @brandCatSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Security & Tools'**
+  String get brandCatSecurity;
+
+  /// No description provided for @vaultErrorSetupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to initialize vault, please try again'**
+  String get vaultErrorSetupFailed;
+
+  /// No description provided for @vaultErrorUnlockUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault error, please try again later'**
+  String get vaultErrorUnlockUnknown;
+
+  /// No description provided for @vaultErrorBiometricFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Biometric unlock failed, please use master password'**
+  String get vaultErrorBiometricFailed;
+
+  /// No description provided for @vaultErrorOldPasswordWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Current password is incorrect'**
+  String get vaultErrorOldPasswordWrong;
+
+  /// No description provided for @vaultErrorSaveNewMasterFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to save new master password'**
+  String get vaultErrorSaveNewMasterFailed;
+
+  /// No description provided for @vaultErrorChangeMasterRollbackFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to change master password and rollback incomplete, please check data immediately'**
+  String get vaultErrorChangeMasterRollbackFailed;
+
+  /// No description provided for @vaultErrorChangeMasterRolledBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to change master password, data has been rolled back'**
+  String get vaultErrorChangeMasterRolledBack;
+
+  /// No description provided for @vaultErrorEncryptedFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted data format error'**
+  String get vaultErrorEncryptedFormat;
+
+  /// No description provided for @vaultErrorBackupCorrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong password or backup file is corrupted / unsupported'**
+  String get vaultErrorBackupCorrupted;
+
+  /// No description provided for @authLockBiometricReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify your identity to unlock the vault'**
+  String get authLockBiometricReason;
+
+  /// No description provided for @settingsExportShareSubject.
+  ///
+  /// In en, this message translates to:
+  /// **'Password Vault Backup'**
+  String get settingsExportShareSubject;
+}
+
+class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
+  const _AppLocalizationsDelegate();
+
+  @override
+  Future<AppLocalizations> load(Locale locale) {
+    return SynchronousFuture<AppLocalizations>(lookupAppLocalizations(locale));
+  }
+
+  @override
+  bool isSupported(Locale locale) => <String>['en', 'zh'].contains(locale.languageCode);
+
+  @override
+  bool shouldReload(_AppLocalizationsDelegate old) => false;
+}
+
+AppLocalizations lookupAppLocalizations(Locale locale) {
+
+
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'en': return AppLocalizationsEn();
+    case 'zh': return AppLocalizationsZh();
+  }
+
+  throw FlutterError(
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.'
+  );
+}

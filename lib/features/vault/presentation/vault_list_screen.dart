@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/security/clipboard_service.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../categories/providers/category_provider.dart';
 import '../../settings/data/auto_backup_service.dart';
@@ -31,7 +32,6 @@ const _kInk = Color(0xFF111111);
 const _kInk60 = Color(0x99000000);
 const _kInk45 = Color(0x73000000);
 const _kInk40 = Color(0x66000000);
-const _kInk35 = Color(0x59000000);
 const _kInk30 = Color(0x4D000000);
 const _kInk22 = Color(0x38000000);
 const _kInk08 = Color(0x14000000);
@@ -84,25 +84,23 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
     if (db == null) return;
     final ok = await db.integrityCheck();
     if (!ok && mounted) {
+      final loc = AppLocalizations.of(context);
       showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('数据库完整性校验失败'),
-          content: const Text(
-            '检测到数据库可能已损坏。\n\n'
-            '建议立即从备份中恢复数据，或联系开发者获取帮助。',
-          ),
+          title: Text(loc.vaultListDbIntegrityTitle),
+          content: Text(loc.vaultListDbIntegrityContent),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('忽略'),
+              child: Text(loc.vaultListDbIntegrityIgnore),
             ),
             TextButton(
               onPressed: () {
                 Navigator.pop(ctx);
                 context.push('/settings');
               },
-              child: const Text('去恢复备份'),
+              child: Text(loc.vaultListDbIntegrityRestore),
             ),
           ],
         ),
@@ -122,30 +120,25 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
     if (prefs.getBool(_iosBackupGuideShownKey) ?? false) return;
     if (!mounted) return;
 
+    final loc = AppLocalizations.of(context);
     final action = await showDialog<String>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        title: const Text('请先配置自动备份'),
-        content: const Text(
-          '为了避免 APP 异常或被卸载时密码丢失，强烈建议你现在就启用自动备份。\n\n'
-          'iOS 上必须满足以下任一条件才能启用：\n'
-          '1. 通过"文件"App 选择一个外部目录（推荐 iCloud Drive 或第三方云盘文件夹）\n'
-          '2. 开启 iCloud Drive 云备份\n\n'
-          '你可以稍后在设置页随时更改。',
-        ),
+        title: Text(loc.vaultListIosBackupTitle),
+        content: Text(loc.vaultListIosBackupContent),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, 'later'),
-            child: const Text('稍后再说'),
+            child: Text(loc.vaultListIosBackupLater),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, 'icloud'),
-            child: const Text('开启 iCloud'),
+            child: Text(loc.vaultListIosBackupIcloud),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, 'dir'),
-            child: const Text('选择目录'),
+            child: Text(loc.vaultListIosBackupChooseDir),
           ),
         ],
       ),
@@ -160,28 +153,28 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
 
     if (action == 'icloud') {
       if (!CloudBackupService.isICloudAvailable) {
-        _showSnack('当前设备 iCloud 不可用，请改为选择外部目录');
+        _showSnack(loc.vaultListIosIcloudUnavailable);
         return;
       }
       final ok = await CloudBackupService.verifyICloudAvailable();
       if (!ok) {
-        if (mounted) _showSnack('iCloud 不可用，请先在系统设置登录 iCloud Drive');
+        if (mounted) _showSnack(loc.vaultListIosIcloudSignIn);
         return;
       }
       await CloudBackupService.setICloudEnabled(true);
       await prefs.setBool(_iosBackupGuideShownKey, true);
-      if (mounted) _showSnack('iCloud Drive 备份已开启');
+      if (mounted) _showSnack(loc.vaultListIosIcloudEnabled);
       return;
     }
 
     final displayName = await AutoBackupService.iosPickBackupDirectory();
     if (!mounted) return;
     if (displayName == null) {
-      _showSnack('未选择目录，下次启动还会再提醒');
+      _showSnack(loc.vaultListIosNoDirSelected);
       return;
     }
     await prefs.setBool(_iosBackupGuideShownKey, true);
-    _showSnack('已启用自动备份目录：$displayName');
+    _showSnack(loc.vaultListIosDirEnabled(displayName));
   }
 
   void _showSnack(String msg) {
@@ -326,16 +319,16 @@ class _Header extends StatelessWidget {
     required this.onMore,
   });
 
-  String get _sortLabel {
+  String _sortLabel(AppLocalizations loc) {
     switch (sortOrder) {
       case VaultSortOrder.grouped:
-        return 'Grouped';
+        return loc.vaultListSortGrouped;
       case VaultSortOrder.alphabetical:
-        return 'A → Z';
+        return loc.vaultListSortAlphabetical;
       case VaultSortOrder.recentlyUsed:
-        return 'Recent';
+        return loc.vaultListSortRecentlyUsed;
       case VaultSortOrder.addedTime:
-        return 'Newest';
+        return loc.vaultListSortAddedTime;
     }
   }
 
@@ -354,6 +347,7 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(
           _kHPadding + 4, 8, _kHPadding + 4, 0),
@@ -373,7 +367,7 @@ class _Header extends StatelessWidget {
                       Icon(_sortIcon, size: 14, color: _kInk60),
                       SizedBox(width: 6),
                       Text(
-                        _sortLabel,
+                        _sortLabel(loc),
                         style: const TextStyle(
                           fontSize: 12.5,
                           color: _kInk,
@@ -409,33 +403,15 @@ class _Header extends StatelessWidget {
             ],
           ),
           SizedBox(height: 14),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              const Text(
-                'Vault',
-                style: TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.6,
-                  color: _kInk,
-                  height: 1.0,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 2),
-                child: Text(
-                  '密码库',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                    color: Colors.black.withValues(alpha: 0.30),
-                    height: 1.0,
-                  ),
-                ),
-              ),
-            ],
+          Text(
+            loc.vaultListTitle,
+            style: const TextStyle(
+              fontSize: 30,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.6,
+              color: _kInk,
+              height: 1.0,
+            ),
           ),
         ],
       ),
@@ -449,6 +425,7 @@ class _CountMeta extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final loc = AppLocalizations.of(context);
     final allAsync = ref.watch(vaultListProvider);
     final n = allAsync.valueOrNull?.length ?? 0;
     return Padding(
@@ -456,7 +433,7 @@ class _CountMeta extends ConsumerWidget {
       child: Align(
         alignment: Alignment.centerLeft,
         child: Text(
-          '$n items · $n 项',
+          loc.vaultListItemCount(n),
           style: const TextStyle(
             fontSize: 10.5,
             color: _kInk40,
@@ -599,6 +576,7 @@ class _SortSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(_kHPadding, 8, _kHPadding, 12),
@@ -607,13 +585,13 @@ class _SortSheet extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 14, 16, 8),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    'SORT  ·  排序',
-                    style: TextStyle(
+                    loc.vaultListSortSheetTitle.toUpperCase(),
+                    style: const TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 0.8,
@@ -623,29 +601,25 @@ class _SortSheet extends StatelessWidget {
                 ),
               ),
               _SortRow(
-                label: '分组显示',
-                en: 'Grouped',
+                label: loc.vaultListSortLabelGrouped,
                 icon: Icons.folder_outlined,
                 selected: current == VaultSortOrder.grouped,
                 onTap: () => _select(context, VaultSortOrder.grouped),
               ),
               _SortRow(
-                label: '字母排序',
-                en: 'Alphabetical',
+                label: loc.vaultListSortLabelAlphabetical,
                 icon: Icons.sort_by_alpha,
                 selected: current == VaultSortOrder.alphabetical,
                 onTap: () => _select(context, VaultSortOrder.alphabetical),
               ),
               _SortRow(
-                label: '最近使用',
-                en: 'Recently used',
+                label: loc.vaultListSortLabelRecentlyUsed,
                 icon: Icons.history,
                 selected: current == VaultSortOrder.recentlyUsed,
                 onTap: () => _select(context, VaultSortOrder.recentlyUsed),
               ),
               _SortRow(
-                label: '添加时间',
-                en: 'Added',
+                label: loc.vaultListSortLabelNewest,
                 icon: Icons.calendar_today_outlined,
                 selected: current == VaultSortOrder.addedTime,
                 onTap: () => _select(context, VaultSortOrder.addedTime),
@@ -661,7 +635,6 @@ class _SortSheet extends StatelessWidget {
 
 class _SortRow extends StatelessWidget {
   final String label;
-  final String en;
   final IconData icon;
   final bool selected;
   final VoidCallback onTap;
@@ -669,7 +642,6 @@ class _SortRow extends StatelessWidget {
 
   const _SortRow({
     required this.label,
-    required this.en,
     required this.icon,
     required this.selected,
     required this.onTap,
@@ -694,26 +666,13 @@ class _SortRow extends StatelessWidget {
             Icon(icon, size: 18, color: _kInk60),
             const SizedBox(width: 12),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    en,
-                    style: const TextStyle(
-                      fontSize: 14.5,
-                      color: _kInk,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: _kInk40,
-                    ),
-                  ),
-                ],
+              child: Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  color: _kInk,
+                  letterSpacing: -0.2,
+                ),
               ),
             ),
             if (selected)
@@ -734,6 +693,7 @@ class _OverflowSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(_kHPadding, 8, _kHPadding, 12),
@@ -743,15 +703,13 @@ class _OverflowSheet extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               _SortRow(
-                label: '管理分类',
-                en: 'Categories',
+                label: loc.vaultListOverflowCategories,
                 icon: Icons.folder_outlined,
                 selected: false,
                 onTap: onCategories,
               ),
               _SortRow(
-                label: '废纸篓',
-                en: 'Trash',
+                label: loc.vaultListOverflowTrash,
                 icon: Icons.delete_outline,
                 selected: false,
                 onTap: onTrash,
@@ -779,6 +737,7 @@ class _SearchHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(
           _kHPadding + 4, 10, _kHPadding + 4, 8),
@@ -816,13 +775,13 @@ class _SearchHeader extends StatelessWidget {
                               letterSpacing: -0.2,
                               height: 1.0,
                             ),
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                               isDense: true,
                               border: InputBorder.none,
                               contentPadding:
-                                  EdgeInsets.symmetric(horizontal: 4),
-                              hintText: '搜索标题或用户名…',
-                              hintStyle: TextStyle(
+                                  const EdgeInsets.symmetric(horizontal: 4),
+                              hintText: loc.vaultListSearchHint,
+                              hintStyle: const TextStyle(
                                 fontSize: 14,
                                 color: _kInk40,
                                 height: 1.0,
@@ -876,6 +835,7 @@ class _CategoryFilterBar extends ConsumerWidget {
         // 计数
         final totalCount = allItems.length;
 
+        final loc = AppLocalizations.of(context);
         return SizedBox(
           height: 40,
           child: ListView(
@@ -883,8 +843,7 @@ class _CategoryFilterBar extends ConsumerWidget {
             padding: EdgeInsets.symmetric(horizontal: _kHPadding),
             children: [
               _Chip(
-                label: 'All',
-                cn: '全部',
+                label: loc.vaultListFilterAll,
                 count: totalCount,
                 selected: selectedId == null,
                 onTap: () => onSelected(null),
@@ -892,7 +851,6 @@ class _CategoryFilterBar extends ConsumerWidget {
               for (final cat in visibleCats)
                 _Chip(
                   label: cat.name,
-                  cn: null,
                   count: allItems
                       .where((i) => i.categoryId == cat.id)
                       .length,
@@ -910,14 +868,12 @@ class _CategoryFilterBar extends ConsumerWidget {
 
 class _Chip extends StatelessWidget {
   final String label;
-  final String? cn;
   final int count;
   final bool selected;
   final VoidCallback onTap;
 
   const _Chip({
     required this.label,
-    required this.cn,
     required this.count,
     required this.selected,
     required this.onTap,
@@ -927,9 +883,6 @@ class _Chip extends StatelessWidget {
   Widget build(BuildContext context) {
     final bg = selected ? _kInk : _kInk05;
     final fg = selected ? Colors.white : _kInk;
-    final cnColor = selected
-        ? Colors.white.withValues(alpha: 0.55)
-        : _kInk35;
     final countColor = selected
         ? Colors.white.withValues(alpha: 0.55)
         : _kInk30;
@@ -959,13 +912,6 @@ class _Chip extends StatelessWidget {
                 letterSpacing: -0.1,
               ),
             ),
-            if (cn != null) ...[
-              const SizedBox(width: 6),
-              Text(
-                cn!,
-                style: TextStyle(fontSize: 10, color: cnColor),
-              ),
-            ],
             const SizedBox(width: 6),
             Text(
               '$count',
@@ -1011,18 +957,32 @@ class _ListBody extends ConsumerWidget {
     return list;
   }
 
+  String _sortHeaderLabel(AppLocalizations loc, VaultSortOrder o) {
+    switch (o) {
+      case VaultSortOrder.alphabetical:
+        return loc.vaultListSortLabelAlphabetical;
+      case VaultSortOrder.recentlyUsed:
+        return loc.vaultListSortLabelRecentlyUsed;
+      case VaultSortOrder.addedTime:
+        return loc.vaultListSortLabelNewest;
+      case VaultSortOrder.grouped:
+        return loc.vaultListFilterAll;
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final loc = AppLocalizations.of(context);
     final categoriesAsync = ref.watch(categoryListProvider);
     final allAsync = ref.watch(vaultListProvider);
 
     return categoriesAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text('错误: $e')),
+      error: (e, _) => Center(child: Text(loc.vaultListErrorLoading(e.toString()))),
       data: (categories) {
         return allAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Center(child: Text('错误: $e')),
+          error: (e, _) => Center(child: Text(loc.vaultListErrorLoading(e.toString()))),
           data: (allItems) {
             if (allItems.isEmpty) return const _EmptyHint();
 
@@ -1043,7 +1003,7 @@ class _ListBody extends ConsumerWidget {
               return ListView(
                 padding: EdgeInsets.fromLTRB(0, 6, 0, bottomPad),
                 children: [
-                  _SectionHeader(en: cat.name, cn: null, count: filtered.length),
+                  _SectionHeader(label: cat.name, count: filtered.length),
                   _GlassCard(
                     child: Column(
                       children: [
@@ -1066,8 +1026,7 @@ class _ListBody extends ConsumerWidget {
                 padding: EdgeInsets.fromLTRB(0, 6, 0, bottomPad),
                 children: [
                   _SectionHeader(
-                    en: _sortHeaderEn(sortOrder),
-                    cn: _sortHeaderCn(sortOrder),
+                    label: _sortHeaderLabel(loc, sortOrder),
                     count: sorted.length,
                   ),
                   _GlassCard(
@@ -1102,8 +1061,7 @@ class _ListBody extends ConsumerWidget {
                 favoriteIds.add(f.id);
               }
               sections.add(_SectionHeader(
-                en: 'Favorites',
-                cn: '收藏',
+                label: loc.vaultListSectionFavorites,
                 count: favorites.length,
               ));
               sections.add(_GlassCard(
@@ -1125,8 +1083,7 @@ class _ListBody extends ConsumerWidget {
                   .toList();
               if (catItems.isEmpty) continue;
               sections.add(_SectionHeader(
-                en: cat.name,
-                cn: null,
+                label: cat.name,
                 count: catItems.length,
               ));
               sections.add(_GlassCard(
@@ -1147,8 +1104,7 @@ class _ListBody extends ConsumerWidget {
                 .toList();
             if (uncategorized.isNotEmpty) {
               sections.add(_SectionHeader(
-                en: 'Other',
-                cn: '其他',
+                label: loc.vaultListSectionOther,
                 count: uncategorized.length,
               ));
               sections.add(_GlassCard(
@@ -1173,32 +1129,6 @@ class _ListBody extends ConsumerWidget {
       },
     );
   }
-
-  String _sortHeaderEn(VaultSortOrder o) {
-    switch (o) {
-      case VaultSortOrder.alphabetical:
-        return 'Alphabetical';
-      case VaultSortOrder.recentlyUsed:
-        return 'Recently used';
-      case VaultSortOrder.addedTime:
-        return 'Newest first';
-      case VaultSortOrder.grouped:
-        return 'All';
-    }
-  }
-
-  String _sortHeaderCn(VaultSortOrder o) {
-    switch (o) {
-      case VaultSortOrder.alphabetical:
-        return '字母排序';
-      case VaultSortOrder.recentlyUsed:
-        return '最近使用';
-      case VaultSortOrder.addedTime:
-        return '最新添加';
-      case VaultSortOrder.grouped:
-        return '全部';
-    }
-  }
 }
 
 // ── 搜索结果 ───────────────────────────────────────────────────────────
@@ -1208,24 +1138,26 @@ class _SearchBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final loc = AppLocalizations.of(context);
     final state = ref.watch(searchNotifierProvider);
     return state.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text('搜索失败: $e')),
+      error: (e, _) =>
+          Center(child: Text(loc.vaultListSearchError(e.toString()))),
       data: (items) {
         if (ctrl.text.isEmpty) {
-          return const Center(
+          return Center(
             child: Text(
-              '输入关键词开始搜索',
-              style: TextStyle(color: _kInk40, fontSize: 14),
+              loc.vaultListSearchEmpty,
+              style: const TextStyle(color: _kInk40, fontSize: 14),
             ),
           );
         }
         if (items.isEmpty) {
-          return const Center(
+          return Center(
             child: Text(
-              '未找到匹配的密码',
-              style: TextStyle(color: _kInk40, fontSize: 14),
+              loc.vaultListSearchNoResult,
+              style: const TextStyle(color: _kInk40, fontSize: 14),
             ),
           );
         }
@@ -1253,13 +1185,11 @@ class _SearchBody extends ConsumerWidget {
 
 // ── 段落标题 ───────────────────────────────────────────────────────────
 class _SectionHeader extends StatelessWidget {
-  final String en;
-  final String? cn;
+  final String label;
   final int count;
 
   const _SectionHeader({
-    required this.en,
-    required this.cn,
+    required this.label,
     required this.count,
   });
 
@@ -1272,7 +1202,7 @@ class _SectionHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Text(
-            en.toUpperCase(),
+            label.toUpperCase(),
             style: const TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
@@ -1280,17 +1210,6 @@ class _SectionHeader extends StatelessWidget {
               letterSpacing: 0.6,
             ),
           ),
-          if (cn != null) ...[
-            const SizedBox(width: 8),
-            Text(
-              cn!,
-              style: const TextStyle(
-                fontSize: 11,
-                color: _kInk30,
-                letterSpacing: 0,
-              ),
-            ),
-          ],
           const Spacer(),
           Text(
             count.toString().padLeft(2, '0'),
@@ -1328,6 +1247,7 @@ class _VaultItemTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final loc = AppLocalizations.of(context);
     return Dismissible(
       key: ValueKey(item.id),
       direction: DismissDirection.endToStart,
@@ -1340,17 +1260,19 @@ class _VaultItemTile extends ConsumerWidget {
       confirmDismiss: (_) => showDialog<bool>(
         context: context,
         builder: (_) => AlertDialog(
-          title: const Text('移入废纸篓'),
-          content: Text('"${item.title}" 将移入废纸篓，可在废纸篓中恢复或彻底删除。'),
+          title: Text(loc.vaultListTrashDialogTitle),
+          content: Text(loc.vaultListTrashDialogContent(item.title)),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('取消'),
+              child: Text(loc.commonCancel),
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('移入废纸篓',
-                  style: TextStyle(color: Color(0xFFFF3B30))),
+              child: Text(
+                loc.vaultListTrashConfirm,
+                style: const TextStyle(color: Color(0xFFFF3B30)),
+              ),
             ),
           ],
         ),
@@ -1483,10 +1405,11 @@ class _QuickCopySheetState extends ConsumerState<_QuickCopySheet> {
   Future<void> _copy(String value, String label) async {
     await ClipboardService.copyWithAutoClear(value);
     if (mounted) {
+      final loc = AppLocalizations.of(context);
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('已复制$label（30 秒后自动清除）'),
+          content: Text(loc.vaultListQuickCopyCopied(label)),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -1495,6 +1418,7 @@ class _QuickCopySheetState extends ConsumerState<_QuickCopySheet> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(_kHPadding, 8, _kHPadding, 12),
@@ -1548,12 +1472,12 @@ class _QuickCopySheetState extends ConsumerState<_QuickCopySheet> {
                 Padding(
                   padding: const EdgeInsets.all(16),
                   child: Text(
-                    '加载失败：$_error',
+                    loc.vaultListQuickCopyLoadError(_error!),
                     style: const TextStyle(color: Color(0xFFFF3B30)),
                   ),
                 )
               else
-                _buildActions(),
+                _buildActions(loc),
               const SizedBox(height: 6),
             ],
           ),
@@ -1562,12 +1486,15 @@ class _QuickCopySheetState extends ConsumerState<_QuickCopySheet> {
     );
   }
 
-  Widget _buildActions() {
+  Widget _buildActions(AppLocalizations loc) {
     final detail = _detail;
     if (detail == null) {
-      return const Padding(
-        padding: EdgeInsets.all(16),
-        child: Text('无法加载数据', style: TextStyle(color: _kInk60)),
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text(
+          loc.vaultListQuickCopyNoData,
+          style: const TextStyle(color: _kInk60),
+        ),
       );
     }
 
@@ -1578,28 +1505,28 @@ class _QuickCopySheetState extends ConsumerState<_QuickCopySheet> {
       if (login.username != null && login.username!.isNotEmpty) {
         actions.add(_QuickCopyTile(
           icon: Icons.person_outline,
-          en: 'Copy username',
-          cn: '复制用户名',
+          label: loc.vaultListQuickCopyCopyUsername,
           preview: login.username!,
-          onTap: () => _copy(login.username!, '用户名'),
+          onTap: () =>
+              _copy(login.username!, loc.vaultListQuickCopyLabelUsername),
         ));
       }
       if (login.password != null && login.password!.isNotEmpty) {
         actions.add(_QuickCopyTile(
           icon: Icons.lock_outline,
-          en: 'Copy password',
-          cn: '复制密码',
+          label: loc.vaultListQuickCopyCopyPassword,
           preview: '••••••••',
-          onTap: () => _copy(login.password!, '密码'),
+          onTap: () =>
+              _copy(login.password!, loc.vaultListQuickCopyLabelPassword),
         ));
       }
       if (login.totp != null && login.totp!.isNotEmpty) {
         actions.add(_QuickCopyTile(
           icon: Icons.timer_outlined,
-          en: 'Copy TOTP secret',
-          cn: '复制 TOTP 密钥',
+          label: loc.vaultListQuickCopyCopyTotpSecret,
           preview: null,
-          onTap: () => _copy(login.totp!, 'TOTP 密钥'),
+          onTap: () =>
+              _copy(login.totp!, loc.vaultListQuickCopyLabelTotpSecret),
         ));
       }
     }
@@ -1612,29 +1539,28 @@ class _QuickCopySheetState extends ConsumerState<_QuickCopySheet> {
             : card.number!;
         actions.add(_QuickCopyTile(
           icon: Icons.credit_card_outlined,
-          en: 'Copy card number',
-          cn: '复制卡号',
+          label: loc.vaultListQuickCopyCopyCardNumber,
           preview: masked,
-          onTap: () => _copy(card.number!, '卡号'),
+          onTap: () =>
+              _copy(card.number!, loc.vaultListQuickCopyLabelCardNumber),
         ));
       }
       if (card.cvv != null && card.cvv!.isNotEmpty) {
         actions.add(_QuickCopyTile(
           icon: Icons.pin_outlined,
-          en: 'Copy CVV',
-          cn: '复制 CVV',
+          label: loc.vaultListQuickCopyCopyCvv,
           preview: '•••',
-          onTap: () => _copy(card.cvv!, 'CVV'),
+          onTap: () => _copy(card.cvv!, loc.vaultListQuickCopyLabelCvv),
         ));
       }
     }
 
     if (actions.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(16),
+      return Padding(
+        padding: const EdgeInsets.all(16),
         child: Text(
-          '该类型没有可快速复制的字段',
-          style: TextStyle(color: _kInk60, fontSize: 13),
+          loc.vaultListQuickCopyNoFields,
+          style: const TextStyle(color: _kInk60, fontSize: 13),
         ),
       );
     }
@@ -1650,15 +1576,13 @@ class _QuickCopySheetState extends ConsumerState<_QuickCopySheet> {
 
 class _QuickCopyTile extends StatelessWidget {
   final IconData icon;
-  final String en;
-  final String cn;
+  final String label;
   final String? preview;
   final VoidCallback onTap;
 
   const _QuickCopyTile({
     required this.icon,
-    required this.en,
-    required this.cn,
+    required this.label,
     required this.preview,
     required this.onTap,
   });
@@ -1678,22 +1602,13 @@ class _QuickCopyTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(
-                    children: [
-                      Text(
-                        en,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: _kInk,
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        cn,
-                        style: const TextStyle(fontSize: 11, color: _kInk40),
-                      ),
-                    ],
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: _kInk,
+                      letterSpacing: -0.2,
+                    ),
                   ),
                   if (preview != null) ...[
                     const SizedBox(height: 2),
@@ -1725,6 +1640,7 @@ class _EmptyHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1740,9 +1656,9 @@ class _EmptyHint extends StatelessWidget {
             child: const Icon(Icons.lock_outline, size: 26, color: _kInk60),
           ),
           const SizedBox(height: 14),
-          const Text(
-            'No items yet',
-            style: TextStyle(
+          Text(
+            loc.vaultListEmptyTitle,
+            style: const TextStyle(
               fontSize: 16,
               color: _kInk,
               fontWeight: FontWeight.w500,
@@ -1750,9 +1666,9 @@ class _EmptyHint extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
-            '还没有密码 · 点击右下角 + 添加',
-            style: TextStyle(fontSize: 12, color: _kInk40),
+          Text(
+            loc.vaultListEmptySubtitle,
+            style: const TextStyle(fontSize: 12, color: _kInk40),
           ),
         ],
       ),

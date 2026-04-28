@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/theme/glass.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../../vault/providers/vault_providers.dart';
 import '../domain/category_model.dart';
 import '../providers/category_provider.dart';
@@ -15,6 +16,7 @@ class CategoryManageScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final loc = AppLocalizations.of(context);
     final catsAsync = ref.watch(categoryListProvider);
 
     return Scaffold(
@@ -36,13 +38,13 @@ class CategoryManageScreen extends ConsumerWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
-                        children: const [
-                          Icon(Icons.arrow_back_rounded,
+                        children: [
+                          const Icon(Icons.arrow_back_rounded,
                               size: 16, color: GlassColors.ink60),
-                          SizedBox(width: 4),
+                          const SizedBox(width: 4),
                           Text(
-                            'Settings',
-                            style: TextStyle(
+                            loc.settingsTitle,
+                            style: const TextStyle(
                               fontSize: 12.5,
                               color: GlassColors.ink60,
                             ),
@@ -51,24 +53,13 @@ class CategoryManageScreen extends ConsumerWidget {
                       ),
                     ),
                     const Spacer(),
-                    Column(
-                      children: const [
-                        Text(
-                          'Categories',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: GlassColors.ink,
-                          ),
-                        ),
-                        Text(
-                          '分类管理',
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: GlassColors.ink40,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      loc.catTitle,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: GlassColors.ink,
+                      ),
                     ),
                     const Spacer(),
                     GlassIconPill(
@@ -88,7 +79,7 @@ class CategoryManageScreen extends ConsumerWidget {
                     ),
                   ),
                   error: (e, _) => Center(
-                    child: Text('错误: $e',
+                    child: Text(loc.vaultListErrorLoading(e.toString()),
                         style: const TextStyle(color: GlassColors.ink55)),
                   ),
                   data: (cats) {
@@ -128,31 +119,22 @@ class _CategoryList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final loc = AppLocalizations.of(context);
     return ListView(
       padding: const EdgeInsets.fromLTRB(0, 6, 0, 24),
       children: [
-        // 段标题：N categories · N 个分类
+        // 段标题
         Padding(
           padding: const EdgeInsets.fromLTRB(
               kHPadding + 4, 12, kHPadding + 4, 6),
-          child: Row(
-            children: [
-              Text(
-                '${cats.length} CATEGORIES',
-                style: const TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
-                  color: GlassColors.ink40,
-                  letterSpacing: 0.6,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                '${cats.length} 个分类',
-                style: const TextStyle(
-                    fontSize: 10.5, color: GlassColors.ink30),
-              ),
-            ],
+          child: Text(
+            loc.catCountLabel(cats.length).toUpperCase(),
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: GlassColors.ink40,
+              letterSpacing: 0.6,
+            ),
           ),
         ),
         // 玻璃卡 + Reorderable
@@ -204,6 +186,7 @@ class _CategoryRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final loc = AppLocalizations.of(context);
     final allItemsAsync = ref.watch(vaultListProvider);
     final count = allItemsAsync.maybeWhen(
       data: (items) => items.where((i) => i.categoryId == cat.id).length,
@@ -251,7 +234,7 @@ class _CategoryRow extends ConsumerWidget {
                 ),
                 const SizedBox(height: 1),
                 Text(
-                  '$count 项',
+                  loc.catItemCount(count),
                   style: const TextStyle(
                     fontSize: 11,
                     color: GlassColors.ink40,
@@ -325,20 +308,21 @@ class _CategoryRow extends ConsumerWidget {
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
+    final loc = AppLocalizations.of(context);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('删除分类'),
-        content: Text('确定删除分类"${cat.name}"？已归入该分类的密码将移至无分类。'),
+        title: Text(loc.catDeleteTitle),
+        content: Text(loc.catDeleteContent(cat.name)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
+            child: Text(loc.commonCancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('删除',
-                style: TextStyle(color: GlassColors.warn)),
+            child: Text(loc.commonDelete,
+                style: const TextStyle(color: GlassColors.warn)),
           ),
         ],
       ),
@@ -357,6 +341,7 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -367,18 +352,13 @@ class _EmptyState extends StatelessWidget {
             color: GlassColors.ink22,
           ),
           const SizedBox(height: 12),
-          const Text(
-            'No categories yet',
-            style: TextStyle(
+          Text(
+            loc.catEmptyTitle,
+            style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w500,
               color: GlassColors.ink55,
             ),
-          ),
-          const SizedBox(height: 2),
-          const Text(
-            '暂无分类',
-            style: TextStyle(fontSize: 12, color: GlassColors.ink35),
           ),
           const SizedBox(height: 14),
           GestureDetector(
@@ -389,9 +369,9 @@ class _EmptyState extends StatelessWidget {
                 color: GlassColors.ink,
                 borderRadius: BorderRadius.circular(kPillRadius),
               ),
-              child: const Text(
-                '添加第一个分类',
-                style: TextStyle(
+              child: Text(
+                loc.catEmptyAddFirst,
+                style: const TextStyle(
                   color: Colors.white,
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
@@ -440,6 +420,7 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     final isNew = widget.existing == null;
     return AlertDialog(
       backgroundColor: Colors.white,
@@ -447,7 +428,7 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
         borderRadius: BorderRadius.circular(18),
       ),
       title: Text(
-        isNew ? '新建分类' : '编辑分类',
+        isNew ? loc.catDialogTitleNew : loc.catDialogTitleEdit,
         style: const TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.w600,
@@ -463,15 +444,15 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
               controller: _nameCtrl,
               autofocus: true,
               style: const TextStyle(fontSize: 14),
-              decoration: const InputDecoration(
-                labelText: '分类名称',
-                hintText: '例：工作',
+              decoration: InputDecoration(
+                labelText: loc.catFieldNameLabel,
+                hintText: loc.catFieldNameHint,
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
-              '图标',
-              style: TextStyle(
+            Text(
+              loc.catSectionIcon,
+              style: const TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
                 color: GlassColors.ink50,
@@ -507,9 +488,9 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
               }).toList(),
             ),
             const SizedBox(height: 16),
-            const Text(
-              '颜色',
-              style: TextStyle(
+            Text(
+              loc.catSectionColor,
+              style: const TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
                 color: GlassColors.ink50,
@@ -547,9 +528,9 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text(
-            '取消',
-            style: TextStyle(color: GlassColors.ink55),
+          child: Text(
+            loc.commonCancel,
+            style: const TextStyle(color: GlassColors.ink55),
           ),
         ),
         TextButton(
@@ -567,9 +548,9 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
                     color: Colors.white,
                   ),
                 )
-              : const Text(
-                  '保存',
-                  style: TextStyle(
+              : Text(
+                  loc.commonSave,
+                  style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w500,
                   ),

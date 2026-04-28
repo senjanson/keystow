@@ -5,8 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/auth_provider.dart';
 import '../../../core/crypto/password_generator.dart';
+import '../../../core/locale/vault_error_translator.dart';
 import '../../../core/security/biometric_service.dart';
 import '../../../core/theme/glass.dart';
+import '../../../l10n/generated/app_localizations.dart';
 
 class SetupMasterPasswordScreen extends ConsumerStatefulWidget {
   const SetupMasterPasswordScreen({super.key});
@@ -47,6 +49,7 @@ class _SetupMasterPasswordScreenState
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
 
+    final loc = AppLocalizations.of(context);
     setState(() => _loading = true);
     try {
       final notifier = ref.read(vaultStatusProvider.notifier);
@@ -54,12 +57,12 @@ class _SetupMasterPasswordScreenState
 
       if (_enableBiometrics) {
         final authenticated = await BiometricService.authenticate(
-          reason: '验证身份以启用生物识别解锁',
+          reason: loc.authSetupBiometricReason,
         );
         if (!authenticated) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('未完成生物识别验证，本次未启用生物识别解锁')),
+              SnackBar(content: Text(loc.authSetupBiometricSkipped)),
             );
           }
         } else {
@@ -69,7 +72,7 @@ class _SetupMasterPasswordScreenState
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('设置失败: $e')),
+          SnackBar(content: Text(localizeVaultError(loc, e))),
         );
       }
     } finally {
@@ -79,6 +82,7 @@ class _SetupMasterPasswordScreenState
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: GlassBackground(
@@ -97,25 +101,28 @@ class _SetupMasterPasswordScreenState
 
                 // 字段卡
                 _FieldCard(
-                  labelEn: 'Master password',
-                  labelCn: '主密码',
+                  label: loc.authSetupMasterPasswordLabel,
                   controller: _passwordCtrl,
                   obscure: _obscure1,
                   onToggle: () => setState(() => _obscure1 = !_obscure1),
                   validator: (v) {
-                    if (v == null || v.length < 8) return '密码不能少于 8 位';
+                    if (v == null || v.isEmpty) {
+                      return loc.authSetupPasswordRequired;
+                    }
+                    if (v.length < 8) return loc.authSetupPasswordTooShort;
                     return null;
                   },
                 ),
                 const SizedBox(height: 10),
                 _FieldCard(
-                  labelEn: 'Confirm password',
-                  labelCn: '确认密码',
+                  label: loc.authSetupConfirmPasswordLabel,
                   controller: _confirmCtrl,
                   obscure: _obscure2,
                   onToggle: () => setState(() => _obscure2 = !_obscure2),
                   validator: (v) {
-                    if (v != _passwordCtrl.text) return '两次密码不一致';
+                    if (v != _passwordCtrl.text) {
+                      return loc.authSetupPasswordMismatch;
+                    }
                     return null;
                   },
                 ),
@@ -133,8 +140,7 @@ class _SetupMasterPasswordScreenState
                     ),
                     child: GlassRow(
                       icon: Icons.fingerprint,
-                      en: 'Biometric unlock',
-                      cn: '生物识别解锁',
+                      label: loc.authSetupBiometricUnlock,
                       isLast: true,
                       trailing: GlassSwitch(
                         value: _enableBiometrics,
@@ -150,6 +156,7 @@ class _SetupMasterPasswordScreenState
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: kHPadding),
                   child: _PrimaryButton(
+                    label: loc.authSetupCreateButton,
                     onTap: _loading ? null : _submit,
                     loading: _loading,
                   ),
@@ -163,13 +170,14 @@ class _SetupMasterPasswordScreenState
   }
 }
 
-// ── 头部：玻璃盾牌图标 + 双语标题 ────────────────────────────────────
+// ── 头部：玻璃盾牌图标 + 单语标题 ────────────────────────────────────
 
 class _ShieldHeader extends StatelessWidget {
   const _ShieldHeader();
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -196,38 +204,21 @@ class _ShieldHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 18),
-        const Text(
-          'Set master password',
-          style: TextStyle(
+        Text(
+          loc.authSetupTitle,
+          style: const TextStyle(
             fontSize: 26,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.5,
             color: GlassColors.ink,
           ),
         ),
-        const SizedBox(height: 2),
-        const Text(
-          '设置主密码',
-          style: TextStyle(
-            fontSize: 15,
-            color: GlassColors.ink40,
-          ),
-        ),
         const SizedBox(height: 12),
-        const Text(
-          'This password unlocks your entire vault. It cannot be recovered.',
-          style: TextStyle(
+        Text(
+          loc.authSetupHelp,
+          style: const TextStyle(
             fontSize: 12.5,
             color: GlassColors.ink55,
-            height: 1.55,
-          ),
-        ),
-        const SizedBox(height: 2),
-        const Text(
-          '此密码用于解锁整个密码库，无法找回。',
-          style: TextStyle(
-            fontSize: 12,
-            color: GlassColors.ink40,
             height: 1.55,
           ),
         ),
@@ -236,19 +227,17 @@ class _ShieldHeader extends StatelessWidget {
   }
 }
 
-// ── 玻璃字段卡（双语 label + 输入框 + 显隐切换） ────────────────────
+// ── 玻璃字段卡（单语 label + 输入框 + 显隐切换） ─────────────────────
 
 class _FieldCard extends StatelessWidget {
-  final String labelEn;
-  final String labelCn;
+  final String label;
   final TextEditingController controller;
   final bool obscure;
   final VoidCallback onToggle;
   final String? Function(String?)? validator;
 
   const _FieldCard({
-    required this.labelEn,
-    required this.labelCn,
+    required this.label,
     required this.controller,
     required this.obscure,
     required this.onToggle,
@@ -262,29 +251,17 @@ class _FieldCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 双语 label
+          // 单语 label
           Padding(
             padding: const EdgeInsets.only(top: 4, bottom: 2),
-            child: Row(
-              children: [
-                Text(
-                  labelEn.toUpperCase(),
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.6,
-                    color: GlassColors.ink40,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  labelCn,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    color: GlassColors.ink30,
-                  ),
-                ),
-              ],
+            child: Text(
+              label.toUpperCase(),
+              style: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.6,
+                color: GlassColors.ink40,
+              ),
             ),
           ),
           // 输入框
@@ -336,7 +313,7 @@ class _FieldCard extends StatelessWidget {
   }
 }
 
-// ── 5 段强度条 ───────────────────────────────────────────────────────
+// ── 5 段强度条（单语） ────────────────────────────────────────────────
 
 class _StrengthBar extends StatelessWidget {
   final String password;
@@ -344,6 +321,7 @@ class _StrengthBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     final strength = password.isEmpty
         ? null
         : PasswordGenerator.evaluate(password);
@@ -354,12 +332,15 @@ class _StrengthBar extends StatelessWidget {
       PasswordStrength.strong => 4,
       PasswordStrength.veryStrong => 5,
     };
-    final (label, cn, color) = switch (strength) {
-      null => ('—', '未输入', GlassColors.ink30),
-      PasswordStrength.weak => ('Weak', '弱', GlassColors.warn),
-      PasswordStrength.fair => ('Fair', '一般', Color(0xFFCB8C40)),
-      PasswordStrength.strong => ('Strong', '强', GlassColors.ok),
-      PasswordStrength.veryStrong => ('Very strong', '非常强', GlassColors.ok),
+    final (label, color) = switch (strength) {
+      null => (loc.authSetupStrengthUnknown, GlassColors.ink30),
+      PasswordStrength.weak => (loc.authSetupStrengthWeak, GlassColors.warn),
+      PasswordStrength.fair =>
+        (loc.authSetupStrengthFair, const Color(0xFFCB8C40)),
+      PasswordStrength.strong =>
+        (loc.authSetupStrengthStrong, GlassColors.ok),
+      PasswordStrength.veryStrong =>
+        (loc.authSetupStrengthVeryStrong, GlassColors.ok),
     };
 
     return Padding(
@@ -370,38 +351,20 @@ class _StrengthBar extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: const [
-                  Text(
-                    'Strength',
-                    style: TextStyle(fontSize: 11, color: GlassColors.ink50),
-                  ),
-                  SizedBox(width: 4),
-                  Text(
-                    '· 强度',
-                    style: TextStyle(fontSize: 11, color: GlassColors.ink30),
-                  ),
-                ],
+              Text(
+                loc.authSetupStrengthLabel,
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: GlassColors.ink50,
+                ),
               ),
-              Row(
-                children: [
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: color,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    '· $cn',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: GlassColors.ink30,
-                    ),
-                  ),
-                ],
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
               ),
             ],
           ),
@@ -428,13 +391,18 @@ class _StrengthBar extends StatelessWidget {
   }
 }
 
-// ── 黑色主按钮 ───────────────────────────────────────────────────────
+// ── 黑色主按钮（单语 label） ──────────────────────────────────────────
 
 class _PrimaryButton extends StatelessWidget {
+  final String label;
   final VoidCallback? onTap;
   final bool loading;
 
-  const _PrimaryButton({required this.onTap, required this.loading});
+  const _PrimaryButton({
+    required this.label,
+    required this.onTap,
+    required this.loading,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -456,27 +424,14 @@ class _PrimaryButton extends StatelessWidget {
                   color: Colors.white,
                 ),
               )
-            : Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: const [
-                  Text(
-                    'Create vault',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.white,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                  SizedBox(width: 6),
-                  Text(
-                    '创建密码库',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: Color(0x99FFFFFF),
-                    ),
-                  ),
-                ],
+            : Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.white,
+                  letterSpacing: -0.2,
+                ),
               ),
       ),
     );

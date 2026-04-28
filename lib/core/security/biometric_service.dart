@@ -29,9 +29,10 @@ class BiometricService {
 
   /// 发起生物识别认证
   ///
-  /// 返回 true 表示认证通过
+  /// 返回 true 表示认证通过。[reason] 必须由调用方传入本地化字符串
+  /// （会显示在系统弹出的生物识别对话框上）。
   static Future<bool> authenticate({
-    String reason = '验证身份以解锁密码库',
+    required String reason,
   }) async {
     try {
       return await _auth.authenticate(

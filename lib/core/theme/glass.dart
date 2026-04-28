@@ -187,16 +187,15 @@ class GlassCard extends StatelessWidget {
   }
 }
 
-// ── 大标题（"Vault · 密码库"风格） ────────────────────────────────────
+// ── 大标题 ────────────────────────────────────────────────────────────
 
 class GlassLargeTitle extends StatelessWidget {
-  final String en;
-  final String cn;
+  final String label;
   final String? subtitle;
+
   const GlassLargeTitle({
     super.key,
-    required this.en,
-    required this.cn,
+    required this.label,
     this.subtitle,
   });
 
@@ -205,33 +204,15 @@ class GlassLargeTitle extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              en,
-              style: const TextStyle(
-                fontSize: 30,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.6,
-                color: GlassColors.ink,
-                height: 1.0,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 2),
-              child: Text(
-                cn,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                  color: GlassColors.ink30,
-                  height: 1.0,
-                ),
-              ),
-            ),
-          ],
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 30,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.6,
+            color: GlassColors.ink,
+            height: 1.0,
+          ),
         ),
         if (subtitle != null) ...[
           const SizedBox(height: 4),
@@ -251,51 +232,38 @@ class GlassLargeTitle extends StatelessWidget {
   }
 }
 
-// ── 段落标题：UPPERCASE EN + cn ──────────────────────────────────────
+// ── 段落标题：UPPERCASE 单语 ──────────────────────────────────────────
 
 class GlassSectionTitle extends StatelessWidget {
-  final String en;
-  final String? cn;
-  const GlassSectionTitle({super.key, required this.en, this.cn});
+  final String label;
+
+  const GlassSectionTitle({super.key, required this.label});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(kHPadding + 4, 18, kHPadding + 4, 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Text(
-            en.toUpperCase(),
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: GlassColors.ink50,
-              letterSpacing: 0.6,
-            ),
-          ),
-          if (cn != null) ...[
-            const SizedBox(width: 8),
-            Text(
-              cn!,
-              style: const TextStyle(fontSize: 11, color: GlassColors.ink30),
-            ),
-          ],
-        ],
+      child: Text(
+        label.toUpperCase(),
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: GlassColors.ink50,
+          letterSpacing: 0.6,
+        ),
       ),
     );
   }
 }
 
 // ── 设置/列表通用行 ──────────────────────────────────────────────────
-
-/// 与 design_handoff/.../settings.jsx `SettingsRow` 对应：
-/// 左侧 28 灰底圆角图标 + EN/CN 双行标题 + 可选 detail/toggle/chev + 行底细分割线
+//
+// 单语版：传 [label] 即可。如需在主标题下方加副信息（极少数场景），用 [subtitle]。
 class GlassRow extends StatelessWidget {
   final IconData? icon;
   final Widget? customLeading;
-  final String en;
-  final String? cn;
+  final String label;
+  final String? subtitle;
   final String? detail;
   final Widget? trailing;
   final bool showChevron;
@@ -306,8 +274,8 @@ class GlassRow extends StatelessWidget {
     super.key,
     this.icon,
     this.customLeading,
-    required this.en,
-    this.cn,
+    required this.label,
+    this.subtitle,
     this.detail,
     this.trailing,
     this.showChevron = false,
@@ -354,7 +322,7 @@ class GlassRow extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    en,
+                    label,
                     style: const TextStyle(
                       fontSize: 14.5,
                       color: GlassColors.ink,
@@ -363,10 +331,10 @@ class GlassRow extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  if (cn != null) ...[
+                  if (subtitle != null) ...[
                     const SizedBox(height: 1),
                     Text(
-                      cn!,
+                      subtitle!,
                       style: const TextStyle(
                         fontSize: 11,
                         color: GlassColors.ink35,

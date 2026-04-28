@@ -3,6 +3,8 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../../../l10n/generated/app_localizations.dart';
+
 /// 扫码结果
 class TotpScanResult {
   final String secret;
@@ -87,6 +89,7 @@ class _TotpScannerScreenState extends State<TotpScannerScreen>
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     return Scaffold(
       backgroundColor: const Color(0xFF0A0A0A),
       extendBodyBehindAppBar: true,
@@ -110,13 +113,13 @@ class _TotpScannerScreenState extends State<TotpScannerScreen>
                     onTap: () => Navigator.pop(context),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
-                      children: const [
-                        Icon(Icons.arrow_back_rounded,
+                      children: [
+                        const Icon(Icons.arrow_back_rounded,
                             size: 16, color: Colors.white),
-                        SizedBox(width: 4),
+                        const SizedBox(width: 4),
                         Text(
-                          'Cancel',
-                          style: TextStyle(
+                          loc.vaultTotpNavCancel,
+                          style: const TextStyle(
                             fontSize: 12.5,
                             color: Colors.white,
                           ),
@@ -125,24 +128,13 @@ class _TotpScannerScreenState extends State<TotpScannerScreen>
                     ),
                   ),
                   const Spacer(),
-                  Column(
-                    children: const [
-                      Text(
-                        'Scan QR',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                        ),
-                      ),
-                      Text(
-                        '扫码',
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: Color(0x80FFFFFF),
-                        ),
-                      ),
-                    ],
+                  Text(
+                    loc.vaultTotpTitle,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
                   ),
                   const Spacer(),
                   _DarkPill(
@@ -219,23 +211,14 @@ class _TotpScannerScreenState extends State<TotpScannerScreen>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    'Position the code within the frame',
+                  Text(
+                    loc.vaultTotpFrameHint,
                     textAlign: TextAlign.center,
-                    style: TextStyle(
+                    style: const TextStyle(
                       color: Colors.white,
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
                       letterSpacing: -0.2,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  const Text(
-                    '将二维码放入框内',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Color(0x8CFFFFFF),
-                      fontSize: 12,
                     ),
                   ),
                   const SizedBox(height: 18),
@@ -245,23 +228,15 @@ class _TotpScannerScreenState extends State<TotpScannerScreen>
                         horizontal: 18, vertical: 10),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
-                      children: const [
-                        Icon(Icons.keyboard_alt_outlined,
+                      children: [
+                        const Icon(Icons.keyboard_alt_outlined,
                             size: 14, color: Colors.white),
-                        SizedBox(width: 8),
+                        const SizedBox(width: 8),
                         Text(
-                          'Enter key manually',
-                          style: TextStyle(
+                          loc.vaultTotpEnterManually,
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 13,
-                          ),
-                        ),
-                        SizedBox(width: 4),
-                        Text(
-                          '· 手动输入',
-                          style: TextStyle(
-                            color: Color(0x99FFFFFF),
-                            fontSize: 12,
                           ),
                         ),
                       ],
