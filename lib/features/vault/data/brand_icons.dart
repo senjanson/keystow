@@ -57,6 +57,8 @@ const kBrandIcons = <BrandIconInfo>[
   BrandIconInfo(key: 'taobao',       label: '淘宝',        category: BrandCategory.popular),
   BrandIconInfo(key: 'twitter_x',    label: 'X',           category: BrandCategory.popular),
   BrandIconInfo(key: 'microsoft',    label: 'Microsoft',   category: BrandCategory.popular),
+  BrandIconInfo(key: 'openai',       label: 'OpenAI',      category: BrandCategory.popular),
+  BrandIconInfo(key: 'anthropic',    label: 'Anthropic',   category: BrandCategory.popular),
 
   // ── 中国社交/通讯 ──────────────────────────────────────────────
   BrandIconInfo(key: 'wechat',       label: '微信',        category: BrandCategory.cnSocial),
@@ -124,6 +126,8 @@ const kBrandIcons = <BrandIconInfo>[
   BrandIconInfo(key: 'ebay',         label: 'eBay',        category: BrandCategory.globalTech),
   BrandIconInfo(key: 'shopify',      label: 'Shopify',     category: BrandCategory.globalTech),
   BrandIconInfo(key: 'wordpress',    label: 'WordPress',   category: BrandCategory.globalTech),
+  BrandIconInfo(key: 'openai',       label: 'OpenAI',      category: BrandCategory.globalTech),
+  BrandIconInfo(key: 'anthropic',    label: 'Anthropic',   category: BrandCategory.globalTech),
 
   // ── 全球通讯 ───────────────────────────────────────────────────
   BrandIconInfo(key: 'whatsapp',     label: 'WhatsApp',    category: BrandCategory.globalSocial),
