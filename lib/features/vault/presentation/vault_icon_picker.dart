@@ -243,7 +243,11 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
                             height: 1.0,
                           ),
                           decoration: InputDecoration(
+                            filled: false,
+                            fillColor: Colors.transparent,
                             border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
                             isDense: true,
                             contentPadding:
                                 const EdgeInsets.symmetric(horizontal: 4),

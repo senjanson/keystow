@@ -10,10 +10,12 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../auth/providers/auth_provider.dart';
+import '../../../core/crypto/password_generator.dart';
 import '../../../core/locale/locale_provider.dart';
 import '../../../core/locale/vault_error_translator.dart';
 import '../../../core/security/biometric_service.dart';
 import '../../../core/theme/glass.dart';
+import '../../../core/theme/glass_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../categories/providers/category_provider.dart';
 import '../../vault/providers/vault_providers.dart';
@@ -403,115 +405,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _showChangeMasterPasswordDialog() async {
-    final loc = AppLocalizations.of(context);
-    final oldCtrl = TextEditingController();
-    final newCtrl = TextEditingController();
-    final confirmCtrl = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) {
-        var submitting = false;
-        return StatefulBuilder(
-          builder: (ctx, setDialogState) => AlertDialog(
-            title: Text(loc.settingsChangePwdTitle),
-            content: Form(
-              key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextFormField(
-                    controller: oldCtrl,
-                    obscureText: true,
-                    decoration:
-                        InputDecoration(labelText: loc.settingsChangePwdCurrentLabel),
-                    validator: (v) =>
-                        (v == null || v.isEmpty)
-                            ? loc.settingsChangePwdCurrentRequired
-                            : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: newCtrl,
-                    obscureText: true,
-                    decoration:
-                        InputDecoration(labelText: loc.settingsChangePwdNewLabel),
-                    validator: (v) {
-                      if (v == null || v.isEmpty) {
-                        return loc.settingsChangePwdNewRequired;
-                      }
-                      if (v.length < 8) return loc.authSetupPasswordTooShort;
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: confirmCtrl,
-                    obscureText: true,
-                    decoration: InputDecoration(
-                        labelText: loc.settingsChangePwdConfirmLabel),
-                    validator: (v) => v != newCtrl.text
-                        ? loc.authSetupPasswordMismatch
-                        : null,
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: submitting ? null : () => Navigator.pop(ctx),
-                child: Text(loc.commonCancel),
-              ),
-              TextButton(
-                onPressed: submitting
-                    ? null
-                    : () async {
-                        if (!formKey.currentState!.validate()) return;
-                        setDialogState(() => submitting = true);
-                        try {
-                          await ref
-                              .read(vaultStatusProvider.notifier)
-                              .changeMasterPassword(
-                                oldCtrl.text,
-                                newCtrl.text,
-                              );
-                          if (ctx.mounted) Navigator.pop(ctx);
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                  content: Text(loc.settingsChangePwdSuccess)),
-                            );
-                          }
-                        } catch (e) {
-                          setDialogState(() => submitting = false);
-                          if (ctx.mounted) {
-                            ScaffoldMessenger.of(ctx).showSnackBar(
-                              SnackBar(
-                                content: Text(localizeVaultError(loc, e)),
-                              ),
-                            );
-                          }
-                        }
-                      },
-                child: submitting
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(loc.commonConfirm),
-              ),
-            ],
-          ),
-        );
-      },
+      barrierColor: const Color(0x52141416),
+      builder: (ctx) => _ChangeMasterPasswordDialog(
+        onSubmit: (oldPwd, newPwd) async {
+          await ref
+              .read(vaultStatusProvider.notifier)
+              .changeMasterPassword(oldPwd, newPwd);
+        },
+        onSuccess: () {
+          final loc = AppLocalizations.of(context);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(loc.settingsChangePwdSuccess)),
+          );
+        },
+      ),
     );
-
-    oldCtrl.dispose();
-    newCtrl.dispose();
-    confirmCtrl.dispose();
   }
 
   Future<void> _exportCsv() async {
@@ -1069,6 +980,321 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ChangeMasterPasswordDialog extends StatefulWidget {
+  final Future<void> Function(String oldPwd, String newPwd) onSubmit;
+  final VoidCallback onSuccess;
+
+  const _ChangeMasterPasswordDialog({
+    required this.onSubmit,
+    required this.onSuccess,
+  });
+
+  @override
+  State<_ChangeMasterPasswordDialog> createState() =>
+      _ChangeMasterPasswordDialogState();
+}
+
+class _ChangeMasterPasswordDialogState
+    extends State<_ChangeMasterPasswordDialog> {
+  final _oldCtrl = TextEditingController();
+  final _newCtrl = TextEditingController();
+  final _confirmCtrl = TextEditingController();
+  bool _submitting = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _newCtrl.addListener(() => setState(() {}));
+    _oldCtrl.addListener(() => setState(() {}));
+    _confirmCtrl.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _oldCtrl.dispose();
+    _newCtrl.dispose();
+    _confirmCtrl.dispose();
+    super.dispose();
+  }
+
+  bool get _canSubmit =>
+      !_submitting &&
+      _oldCtrl.text.isNotEmpty &&
+      _newCtrl.text.length >= 8 &&
+      _confirmCtrl.text == _newCtrl.text;
+
+  Future<void> _handleSubmit() async {
+    final loc = AppLocalizations.of(context);
+    if (_oldCtrl.text.isEmpty) {
+      setState(() => _error = loc.settingsChangePwdCurrentRequired);
+      return;
+    }
+    if (_newCtrl.text.length < 8) {
+      setState(() => _error = loc.authSetupPasswordTooShort);
+      return;
+    }
+    if (_confirmCtrl.text != _newCtrl.text) {
+      setState(() => _error = loc.authSetupPasswordMismatch);
+      return;
+    }
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    try {
+      await widget.onSubmit(_oldCtrl.text, _newCtrl.text);
+      if (mounted) {
+        Navigator.of(context).pop();
+        widget.onSuccess();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _submitting = false;
+          _error = localizeVaultError(loc, e);
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    return GlassDialog(
+      maxWidth: 320,
+      headerIconBg: GlassColors.ink05,
+      headerIconRadius: 12,
+      headerIcon: const Icon(
+        Icons.lock_outline_rounded,
+        size: 20,
+        color: GlassColors.ink,
+      ),
+      title: loc.settingsChangePwdTitle,
+      subtitle: loc.settingsChangePwdSubtitle,
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(0, 0, 0, 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _PwdFieldCard(
+              en: 'CURRENT',
+              zh: loc.settingsChangePwdCurrentLabel,
+              hint: loc.settingsChangePwdInputHint,
+              controller: _oldCtrl,
+              autofocus: true,
+            ),
+            const SizedBox(height: 6),
+            _PwdFieldCard(
+              en: 'NEW',
+              zh: loc.settingsChangePwdNewLabel,
+              hint: loc.settingsChangePwdInputHint,
+              controller: _newCtrl,
+            ),
+            const SizedBox(height: 6),
+            _PwdFieldCard(
+              en: 'CONFIRM',
+              zh: loc.settingsChangePwdConfirmLabel,
+              hint: loc.settingsChangePwdInputHint,
+              controller: _confirmCtrl,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(2, 10, 2, 12),
+              child: _PwdStrengthMeter(password: _newCtrl.text),
+            ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  _error!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: GlassColors.warn,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        GlassDialogAction(
+          label: loc.commonCancel,
+          onPressed:
+              _submitting ? null : () => Navigator.of(context).pop(),
+        ),
+        GlassDialogAction(
+          label: loc.commonConfirm,
+          emphasized: true,
+          onPressed: _canSubmit ? _handleSubmit : null,
+          leading: _submitting
+              ? const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: GlassColors.ink,
+                  ),
+                )
+              : null,
+        ),
+      ],
+    );
+  }
+}
+
+class _PwdFieldCard extends StatelessWidget {
+  final String en;
+  final String zh;
+  final String hint;
+  final TextEditingController controller;
+  final bool autofocus;
+
+  const _PwdFieldCard({
+    required this.en,
+    required this.zh,
+    required this.hint,
+    required this.controller,
+    this.autofocus = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
+      decoration: BoxDecoration(
+        color: GlassColors.ink05,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                en,
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: GlassColors.ink45,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              const SizedBox(width: 5),
+              Text(
+                zh,
+                style: const TextStyle(
+                  fontSize: 10,
+                  color: GlassColors.ink30,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 1),
+          TextField(
+            controller: controller,
+            obscureText: true,
+            autofocus: autofocus,
+            style: const TextStyle(
+              fontSize: 14,
+              color: GlassColors.ink,
+              letterSpacing: 0.5,
+              fontFamily: kMonoFamily,
+            ),
+            cursorColor: GlassColors.ink,
+            decoration: InputDecoration(
+              isDense: true,
+              filled: false,
+              fillColor: Colors.transparent,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              disabledBorder: InputBorder.none,
+              errorBorder: InputBorder.none,
+              focusedErrorBorder: InputBorder.none,
+              contentPadding: EdgeInsets.zero,
+              hintText: hint,
+              hintStyle: const TextStyle(
+                fontSize: 14,
+                color: GlassColors.ink30,
+                letterSpacing: 0.5,
+                fontFamily: kMonoFamily,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PwdStrengthMeter extends StatelessWidget {
+  final String password;
+
+  const _PwdStrengthMeter({required this.password});
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final strength =
+        password.isEmpty ? null : PasswordGenerator.evaluate(password);
+    final filled = switch (strength) {
+      null => 0,
+      PasswordStrength.weak => 1,
+      PasswordStrength.fair => 3,
+      PasswordStrength.strong => 4,
+      PasswordStrength.veryStrong => 5,
+    };
+    final (label, color) = switch (strength) {
+      null => (loc.authSetupStrengthUnknown, GlassColors.ink35),
+      PasswordStrength.weak =>
+        (loc.authSetupStrengthWeak, GlassColors.warn),
+      PasswordStrength.fair =>
+        (loc.authSetupStrengthFair, const Color(0xFFCB8C40)),
+      PasswordStrength.strong =>
+        (loc.authSetupStrengthStrong, GlassColors.ok),
+      PasswordStrength.veryStrong =>
+        (loc.authSetupStrengthVeryStrong, GlassColors.ok),
+    };
+
+    return Row(
+      children: [
+        Expanded(
+          child: Row(
+            children: List.generate(5, (i) {
+              final on = i < filled;
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(right: i == 4 ? 0 : 3),
+                  child: Container(
+                    height: 3,
+                    decoration: BoxDecoration(
+                      color: on ? color : GlassColors.ink08,
+                      borderRadius: BorderRadius.circular(100),
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 10.5,
+            color: strength == null ? GlassColors.ink35 : color,
+            fontWeight:
+                strength == null ? FontWeight.w400 : FontWeight.w500,
+          ),
+        ),
+      ],
     );
   }
 }

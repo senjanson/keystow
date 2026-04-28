@@ -426,7 +426,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultEditDiscardTitle => '放弃更改？';
 
   @override
-  String get vaultEditDiscardContent => '您有未保存的内容，确定要放弃并返回吗？';
+  String get vaultEditDiscardSubtitle => 'DISCARD UNSAVED CHANGES?';
+
+  @override
+  String get vaultEditDiscardContent => '您有未保存的内容，\n放弃后无法恢复。';
 
   @override
   String get vaultEditDiscardKeepEditing => '继续编辑';
@@ -999,6 +1002,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsChangePwdTitle => '修改主密码';
 
   @override
+  String get settingsChangePwdSubtitle => 'CHANGE MASTER PASSWORD';
+
+  @override
   String get settingsChangePwdCurrentLabel => '当前密码';
 
   @override
@@ -1012,6 +1018,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsChangePwdConfirmLabel => '确认新密码';
+
+  @override
+  String get settingsChangePwdInputHint => '输入密码';
 
   @override
   String get settingsChangePwdSuccess => '主密码已修改';

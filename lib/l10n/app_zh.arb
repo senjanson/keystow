@@ -153,7 +153,8 @@
   "vaultEditNavTitleEdit": "编辑",
 
   "vaultEditDiscardTitle": "放弃更改？",
-  "vaultEditDiscardContent": "您有未保存的内容，确定要放弃并返回吗？",
+  "vaultEditDiscardSubtitle": "DISCARD UNSAVED CHANGES?",
+  "vaultEditDiscardContent": "您有未保存的内容，\n放弃后无法恢复。",
   "vaultEditDiscardKeepEditing": "继续编辑",
   "vaultEditDiscardConfirm": "放弃",
 
@@ -369,11 +370,13 @@
   "settingsRebindBiometrics": "重新绑定生物识别",
 
   "settingsChangePwdTitle": "修改主密码",
+  "settingsChangePwdSubtitle": "CHANGE MASTER PASSWORD",
   "settingsChangePwdCurrentLabel": "当前密码",
   "settingsChangePwdCurrentRequired": "请输入当前密码",
   "settingsChangePwdNewLabel": "新密码",
   "settingsChangePwdNewRequired": "请输入新密码",
   "settingsChangePwdConfirmLabel": "确认新密码",
+  "settingsChangePwdInputHint": "输入密码",
   "settingsChangePwdSuccess": "主密码已修改",
 
   "settingsBackupFolder": "备份目录",

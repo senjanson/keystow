@@ -426,7 +426,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultEditDiscardTitle => 'Discard changes?';
 
   @override
-  String get vaultEditDiscardContent => 'You have unsaved changes. Are you sure you want to discard them and go back?';
+  String get vaultEditDiscardSubtitle => 'DISCARD UNSAVED CHANGES?';
+
+  @override
+  String get vaultEditDiscardContent => 'You have unsaved changes.\nDiscarding cannot be undone.';
 
   @override
   String get vaultEditDiscardKeepEditing => 'Keep editing';
@@ -999,6 +1002,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsChangePwdTitle => 'Change master password';
 
   @override
+  String get settingsChangePwdSubtitle => 'CHANGE MASTER PASSWORD';
+
+  @override
   String get settingsChangePwdCurrentLabel => 'Current password';
 
   @override
@@ -1012,6 +1018,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsChangePwdConfirmLabel => 'Confirm new password';
+
+  @override
+  String get settingsChangePwdInputHint => 'Enter password';
 
   @override
   String get settingsChangePwdSuccess => 'Master password updated';

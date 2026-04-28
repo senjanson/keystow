@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/theme/glass.dart';
+import '../../../core/theme/glass_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../categories/providers/category_provider.dart';
 import '../../generator/presentation/generator_bottom_sheet.dart';
@@ -134,20 +135,55 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
     final loc = AppLocalizations.of(context);
     final result = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(loc.vaultEditDiscardTitle),
-        content: Text(loc.vaultEditDiscardContent),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(loc.vaultEditDiscardKeepEditing),
+      barrierColor: const Color(0x52141416),
+      builder: (ctx) => GlassDialog(
+        maxWidth: 290,
+        radius: 20,
+        headerIconBg: const Color(0x1ADC5A3C),
+        headerIconRadius: 100,
+        headerIcon: const Icon(
+          Icons.error_outline_rounded,
+          size: 22,
+          color: GlassColors.warn,
+        ),
+        title: loc.vaultEditDiscardTitle,
+        body: Padding(
+          padding: const EdgeInsets.fromLTRB(0, 8, 0, 12),
+          child: Column(
+            children: [
+              Text(
+                loc.vaultEditDiscardContent,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 13,
+                  height: 1.5,
+                  color: GlassColors.ink55,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                loc.vaultEditDiscardSubtitle,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  color: GlassColors.ink30,
+                  letterSpacing: 0.5,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
           ),
-          TextButton(
+        ),
+        actions: [
+          GlassDialogAction(
+            label: loc.vaultEditDiscardKeepEditing,
+            onPressed: () => Navigator.of(ctx).pop(false),
+          ),
+          GlassDialogAction(
+            label: loc.vaultEditDiscardConfirm,
+            emphasized: true,
+            color: GlassColors.warn,
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(
-              loc.vaultEditDiscardConfirm,
-              style: const TextStyle(color: GlassColors.warn),
-            ),
           ),
         ],
       ),

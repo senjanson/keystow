@@ -184,7 +184,8 @@
   "vaultEditNavTitleEdit": "Edit",
 
   "vaultEditDiscardTitle": "Discard changes?",
-  "vaultEditDiscardContent": "You have unsaved changes. Are you sure you want to discard them and go back?",
+  "vaultEditDiscardSubtitle": "DISCARD UNSAVED CHANGES?",
+  "vaultEditDiscardContent": "You have unsaved changes.\nDiscarding cannot be undone.",
   "vaultEditDiscardKeepEditing": "Keep editing",
   "vaultEditDiscardConfirm": "Discard",
 
@@ -442,11 +443,13 @@
   "settingsRebindBiometrics": "Rebind biometrics",
 
   "settingsChangePwdTitle": "Change master password",
+  "settingsChangePwdSubtitle": "CHANGE MASTER PASSWORD",
   "settingsChangePwdCurrentLabel": "Current password",
   "settingsChangePwdCurrentRequired": "Please enter current password",
   "settingsChangePwdNewLabel": "New password",
   "settingsChangePwdNewRequired": "Please enter new password",
   "settingsChangePwdConfirmLabel": "Confirm new password",
+  "settingsChangePwdInputHint": "Enter password",
   "settingsChangePwdSuccess": "Master password updated",
 
   "settingsBackupFolder": "Backup folder",

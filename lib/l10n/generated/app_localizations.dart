@@ -875,10 +875,16 @@ abstract class AppLocalizations {
   /// **'Discard changes?'**
   String get vaultEditDiscardTitle;
 
+  /// No description provided for @vaultEditDiscardSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'DISCARD UNSAVED CHANGES?'**
+  String get vaultEditDiscardSubtitle;
+
   /// No description provided for @vaultEditDiscardContent.
   ///
   /// In en, this message translates to:
-  /// **'You have unsaved changes. Are you sure you want to discard them and go back?'**
+  /// **'You have unsaved changes.\nDiscarding cannot be undone.'**
   String get vaultEditDiscardContent;
 
   /// No description provided for @vaultEditDiscardKeepEditing.
@@ -1913,6 +1919,12 @@ abstract class AppLocalizations {
   /// **'Change master password'**
   String get settingsChangePwdTitle;
 
+  /// No description provided for @settingsChangePwdSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'CHANGE MASTER PASSWORD'**
+  String get settingsChangePwdSubtitle;
+
   /// No description provided for @settingsChangePwdCurrentLabel.
   ///
   /// In en, this message translates to:
@@ -1942,6 +1954,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Confirm new password'**
   String get settingsChangePwdConfirmLabel;
+
+  /// No description provided for @settingsChangePwdInputHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter password'**
+  String get settingsChangePwdInputHint;
 
   /// No description provided for @settingsChangePwdSuccess.
   ///
