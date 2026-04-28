@@ -173,24 +173,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     final insideSandbox = await AutoBackupService.isInsideSandbox(picked);
     if (insideSandbox && mounted) {
-      final confirmed = await showDialog<bool>(
+      final confirmed = await showGlassConfirm(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(loc.settingsSandboxWarningTitle),
-          content: Text(loc.settingsSandboxWarningContent),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(loc.commonCancel),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(loc.settingsSandboxWarningUseAnyway),
-            ),
-          ],
-        ),
+        title: loc.settingsSandboxWarningTitle,
+        content: loc.settingsSandboxWarningContent,
+        cancelLabel: loc.commonCancel,
+        confirmLabel: loc.settingsSandboxWarningUseAnyway,
+        icon: GlassDialogIcon.warn,
       );
-      if (confirmed != true) return;
+      if (!confirmed) return;
     }
 
     await AutoBackupService.setBackupDirectory(picked);
@@ -232,21 +223,43 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final loc = AppLocalizations.of(context);
     final action = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(loc.settingsIosAutoBackupSetupTitle),
-        content: Text(loc.settingsIosAutoBackupSetupContent),
+      barrierColor: const Color(0x52141416),
+      builder: (ctx) => GlassDialog(
+        maxWidth: 290,
+        radius: 20,
+        headerIconBg: GlassDialogIcon.cloud.bg,
+        headerIconRadius: GlassDialogIcon.cloud.radius,
+        headerIcon: Icon(
+          GlassDialogIcon.cloud.icon,
+          size: GlassDialogIcon.cloud.size,
+          color: GlassDialogIcon.cloud.color,
+        ),
+        title: loc.settingsIosAutoBackupSetupTitle,
+        body: Padding(
+          padding: const EdgeInsets.fromLTRB(0, 4, 0, 14),
+          child: Text(
+            loc.settingsIosAutoBackupSetupContent,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 13,
+              height: 1.5,
+              color: GlassColors.ink55,
+            ),
+          ),
+        ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(loc.commonNotNow),
-          ),
-          TextButton(
+          GlassDialogAction(
+            label: loc.settingsIosAutoBackupSetupEnableIcloud,
+            emphasized: true,
             onPressed: () => Navigator.pop(ctx, 'icloud'),
-            child: Text(loc.settingsIosAutoBackupSetupEnableIcloud),
           ),
-          TextButton(
+          GlassDialogAction(
+            label: loc.settingsIosAutoBackupSetupChooseFolder,
             onPressed: () => Navigator.pop(ctx, 'dir'),
-            child: Text(loc.settingsIosAutoBackupSetupChooseFolder),
+          ),
+          GlassDialogAction(
+            label: loc.commonNotNow,
+            onPressed: () => Navigator.pop(ctx),
           ),
         ],
       ),
@@ -433,24 +446,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       return;
     }
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showGlassConfirm(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(loc.settingsExportCsvTitle),
-        content: Text(loc.settingsExportCsvContent),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(loc.commonCancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(loc.settingsExportCsvConfirm),
-          ),
-        ],
-      ),
+      title: loc.settingsExportCsvTitle,
+      content: loc.settingsExportCsvContent,
+      cancelLabel: loc.commonCancel,
+      confirmLabel: loc.settingsExportCsvConfirm,
+      icon: GlassDialogIcon.warn,
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
 
     File? file;
     try {
@@ -515,21 +519,44 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (!mounted) return;
     final mode = await showDialog<BackupImportMode>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(loc.settingsImportModeTitle),
-        content: Text(loc.settingsImportModeContent),
+      barrierColor: const Color(0x52141416),
+      builder: (ctx) => GlassDialog(
+        maxWidth: 290,
+        radius: 20,
+        headerIconBg: GlassDialogIcon.info.bg,
+        headerIconRadius: GlassDialogIcon.info.radius,
+        headerIcon: Icon(
+          GlassDialogIcon.info.icon,
+          size: GlassDialogIcon.info.size,
+          color: GlassDialogIcon.info.color,
+        ),
+        title: loc.settingsImportModeTitle,
+        body: Padding(
+          padding: const EdgeInsets.fromLTRB(0, 4, 0, 14),
+          child: Text(
+            loc.settingsImportModeContent,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 13,
+              height: 1.5,
+              color: GlassColors.ink55,
+            ),
+          ),
+        ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(loc.commonCancel),
-          ),
-          TextButton(
+          GlassDialogAction(
+            label: loc.settingsImportModeAppend,
+            emphasized: true,
             onPressed: () => Navigator.pop(ctx, BackupImportMode.merge),
-            child: Text(loc.settingsImportModeAppend),
           ),
-          TextButton(
+          GlassDialogAction(
+            label: loc.settingsImportModeOverwrite,
+            color: GlassColors.warn,
             onPressed: () => Navigator.pop(ctx, BackupImportMode.overwrite),
-            child: Text(loc.settingsImportModeOverwrite),
+          ),
+          GlassDialogAction(
+            label: loc.commonCancel,
+            onPressed: () => Navigator.pop(ctx),
           ),
         ],
       ),
@@ -610,31 +637,59 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       showDialog<void>(
         context: context,
         barrierDismissible: false,
+        barrierColor: const Color(0x52141416),
         builder: (ctx) => PopScope(
           canPop: false,
-          child: AlertDialog(
-            title: Text(loc.settingsImportProgress),
-            content: ValueListenableBuilder<(int, int)>(
-              valueListenable: progress,
-              builder: (_, p, __) {
-                final (cur, tot) = p;
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    LinearProgressIndicator(
-                      value: tot > 0 ? cur / tot : null,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      tot > 0
-                          ? loc.settingsImportProgressCount(cur, tot)
-                          : loc.settingsImportAnalyzing,
-                      style: Theme.of(ctx).textTheme.bodySmall,
-                    ),
-                  ],
-                );
-              },
+          child: GlassDialog(
+            maxWidth: 280,
+            radius: 20,
+            headerIconBg: GlassDialogIcon.info.bg,
+            headerIconRadius: GlassDialogIcon.info.radius,
+            headerIcon: const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: GlassColors.ink,
+              ),
             ),
+            title: loc.settingsImportProgress,
+            body: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 18),
+              child: ValueListenableBuilder<(int, int)>(
+                valueListenable: progress,
+                builder: (_, p, __) {
+                  final (cur, tot) = p;
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(100),
+                        child: LinearProgressIndicator(
+                          value: tot > 0 ? cur / tot : null,
+                          minHeight: 3,
+                          backgroundColor: GlassColors.ink08,
+                          valueColor: const AlwaysStoppedAnimation<Color>(
+                            GlassColors.ink,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        tot > 0
+                            ? loc.settingsImportProgressCount(cur, tot)
+                            : loc.settingsImportAnalyzing,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: GlassColors.ink50,
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+            actions: const [],
           ),
         ),
       );
@@ -672,24 +727,76 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final ctrl = TextEditingController();
     final result = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: ctrl,
-          obscureText: true,
-          autofocus: true,
-          decoration:
-              InputDecoration(labelText: loc.settingsImportPasswordLabel),
-          onSubmitted: (v) => Navigator.pop(ctx, v),
+      barrierColor: const Color(0x52141416),
+      builder: (ctx) => GlassDialog(
+        maxWidth: 320,
+        headerIconBg: GlassDialogIcon.lock.bg,
+        headerIconRadius: GlassDialogIcon.lock.radius,
+        headerIcon: Icon(
+          GlassDialogIcon.lock.icon,
+          size: GlassDialogIcon.lock.size,
+          color: GlassDialogIcon.lock.color,
+        ),
+        title: title,
+        body: Padding(
+          padding: const EdgeInsets.fromLTRB(0, 0, 0, 14),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
+            decoration: BoxDecoration(
+              color: GlassColors.ink05,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  loc.settingsImportPasswordLabel,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: GlassColors.ink45,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                TextField(
+                  controller: ctrl,
+                  obscureText: true,
+                  autofocus: true,
+                  cursorColor: GlassColors.ink,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: GlassColors.ink,
+                    letterSpacing: 0.5,
+                    fontFamily: kMonoFamily,
+                  ),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    filled: false,
+                    fillColor: Colors.transparent,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                    errorBorder: InputBorder.none,
+                    focusedErrorBorder: InputBorder.none,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                  onSubmitted: (v) => Navigator.pop(ctx, v),
+                ),
+              ],
+            ),
+          ),
         ),
         actions: [
-          TextButton(
+          GlassDialogAction(
+            label: loc.commonCancel,
             onPressed: () => Navigator.pop(ctx),
-            child: Text(loc.commonCancel),
           ),
-          TextButton(
+          GlassDialogAction(
+            label: loc.settingsImportOk,
+            emphasized: true,
             onPressed: () => Navigator.pop(ctx, ctrl.text),
-            child: Text(loc.settingsImportOk),
           ),
         ],
       ),

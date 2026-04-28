@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/glass.dart';
+import '../../../core/theme/glass_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../domain/vault_item_model.dart';
 import '../providers/vault_providers.dart';
@@ -167,27 +168,16 @@ class TrashScreen extends ConsumerWidget {
     WidgetRef ref,
   ) async {
     final loc = AppLocalizations.of(context);
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showGlassConfirm(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(loc.vaultTrashConfirmEmptyTitle),
-        content: Text(loc.vaultTrashConfirmEmptyContent),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(loc.commonCancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              loc.vaultTrashConfirmEmptyAction,
-              style: const TextStyle(color: GlassColors.warn),
-            ),
-          ),
-        ],
-      ),
+      title: loc.vaultTrashConfirmEmptyTitle,
+      content: loc.vaultTrashConfirmEmptyContent,
+      cancelLabel: loc.commonCancel,
+      confirmLabel: loc.vaultTrashConfirmEmptyAction,
+      destructive: true,
+      icon: GlassDialogIcon.trash,
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
     final repo = ref.read(vaultRepositoryProvider);
     await repo?.emptyTrash();
   }
@@ -364,27 +354,16 @@ class _TrashItem extends ConsumerWidget {
 
   Future<void> _deletePermanently(BuildContext context, WidgetRef ref) async {
     final loc = AppLocalizations.of(context);
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showGlassConfirm(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(loc.vaultTrashConfirmDeleteTitle),
-        content: Text(loc.vaultTrashConfirmDeleteContent(item.title)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(loc.commonCancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              loc.commonDelete,
-              style: const TextStyle(color: GlassColors.warn),
-            ),
-          ),
-        ],
-      ),
+      title: loc.vaultTrashConfirmDeleteTitle,
+      content: loc.vaultTrashConfirmDeleteContent(item.title),
+      cancelLabel: loc.commonCancel,
+      confirmLabel: loc.commonDelete,
+      destructive: true,
+      icon: GlassDialogIcon.trash,
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
     final repo = ref.read(vaultRepositoryProvider);
     await repo?.deletePermanently(item.id);
     if (context.mounted) {

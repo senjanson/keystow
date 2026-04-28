@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/security/clipboard_service.dart';
+import '../../../core/theme/glass_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../categories/providers/category_provider.dart';
@@ -87,20 +88,42 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
       final loc = AppLocalizations.of(context);
       showDialog<void>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(loc.vaultListDbIntegrityTitle),
-          content: Text(loc.vaultListDbIntegrityContent),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(loc.vaultListDbIntegrityIgnore),
+        barrierColor: const Color(0x52141416),
+        builder: (ctx) => GlassDialog(
+          maxWidth: 290,
+          radius: 20,
+          headerIconBg: GlassDialogIcon.warn.bg,
+          headerIconRadius: GlassDialogIcon.warn.radius,
+          headerIcon: Icon(
+            GlassDialogIcon.warn.icon,
+            size: GlassDialogIcon.warn.size,
+            color: GlassDialogIcon.warn.color,
+          ),
+          title: loc.vaultListDbIntegrityTitle,
+          body: Padding(
+            padding: const EdgeInsets.fromLTRB(0, 4, 0, 14),
+            child: Text(
+              loc.vaultListDbIntegrityContent,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 13,
+                height: 1.5,
+                color: Color(0x8C000000),
+              ),
             ),
-            TextButton(
+          ),
+          actions: [
+            GlassDialogAction(
+              label: loc.vaultListDbIntegrityIgnore,
+              onPressed: () => Navigator.pop(ctx),
+            ),
+            GlassDialogAction(
+              label: loc.vaultListDbIntegrityRestore,
+              emphasized: true,
               onPressed: () {
                 Navigator.pop(ctx);
                 context.push('/settings');
               },
-              child: Text(loc.vaultListDbIntegrityRestore),
             ),
           ],
         ),
@@ -124,21 +147,43 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
     final action = await showDialog<String>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        title: Text(loc.vaultListIosBackupTitle),
-        content: Text(loc.vaultListIosBackupContent),
+      barrierColor: const Color(0x52141416),
+      builder: (ctx) => GlassDialog(
+        maxWidth: 290,
+        radius: 20,
+        headerIconBg: GlassDialogIcon.cloud.bg,
+        headerIconRadius: GlassDialogIcon.cloud.radius,
+        headerIcon: Icon(
+          GlassDialogIcon.cloud.icon,
+          size: GlassDialogIcon.cloud.size,
+          color: GlassDialogIcon.cloud.color,
+        ),
+        title: loc.vaultListIosBackupTitle,
+        body: Padding(
+          padding: const EdgeInsets.fromLTRB(0, 4, 0, 14),
+          child: Text(
+            loc.vaultListIosBackupContent,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 13,
+              height: 1.5,
+              color: Color(0x8C000000),
+            ),
+          ),
+        ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, 'later'),
-            child: Text(loc.vaultListIosBackupLater),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, 'icloud'),
-            child: Text(loc.vaultListIosBackupIcloud),
-          ),
-          FilledButton(
+          GlassDialogAction(
+            label: loc.vaultListIosBackupChooseDir,
+            emphasized: true,
             onPressed: () => Navigator.pop(ctx, 'dir'),
-            child: Text(loc.vaultListIosBackupChooseDir),
+          ),
+          GlassDialogAction(
+            label: loc.vaultListIosBackupIcloud,
+            onPressed: () => Navigator.pop(ctx, 'icloud'),
+          ),
+          GlassDialogAction(
+            label: loc.vaultListIosBackupLater,
+            onPressed: () => Navigator.pop(ctx, 'later'),
           ),
         ],
       ),
@@ -1257,25 +1302,14 @@ class _VaultItemTile extends ConsumerWidget {
         color: const Color(0xFFFF3B30),
         child: const Icon(Icons.delete_outline, color: Colors.white),
       ),
-      confirmDismiss: (_) => showDialog<bool>(
+      confirmDismiss: (_) => showGlassConfirm(
         context: context,
-        builder: (_) => AlertDialog(
-          title: Text(loc.vaultListTrashDialogTitle),
-          content: Text(loc.vaultListTrashDialogContent(item.title)),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(loc.commonCancel),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(
-                loc.vaultListTrashConfirm,
-                style: const TextStyle(color: Color(0xFFFF3B30)),
-              ),
-            ),
-          ],
-        ),
+        title: loc.vaultListTrashDialogTitle,
+        content: loc.vaultListTrashDialogContent(item.title),
+        cancelLabel: loc.commonCancel,
+        confirmLabel: loc.vaultListTrashConfirm,
+        destructive: true,
+        icon: GlassDialogIcon.trash,
       ),
       onDismissed: (_) async {
         final repo = ref.read(vaultRepositoryProvider);

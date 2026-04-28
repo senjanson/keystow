@@ -119,25 +119,42 @@ class GlassDialog extends StatelessWidget {
                         child: body!,
                       ),
                     ),
-                  Container(
-                    height: 0.5,
-                    color: GlassColors.ink08,
-                  ),
-                  SizedBox(
-                    height: 48,
-                    child: Row(
-                      children: [
-                        for (var i = 0; i < actions.length; i++) ...[
-                          Expanded(child: actions[i]),
-                          if (i != actions.length - 1)
-                            Container(
-                              width: 0.5,
-                              color: GlassColors.ink08,
-                            ),
-                        ],
-                      ],
+                  if (actions.isNotEmpty) ...[
+                    Container(
+                      height: 0.5,
+                      color: GlassColors.ink08,
                     ),
-                  ),
+                    if (actions.length <= 2)
+                      SizedBox(
+                        height: 48,
+                        child: Row(
+                          children: [
+                            for (var i = 0; i < actions.length; i++) ...[
+                              Expanded(child: actions[i]),
+                              if (i != actions.length - 1)
+                                Container(
+                                  width: 0.5,
+                                  color: GlassColors.ink08,
+                                ),
+                            ],
+                          ],
+                        ),
+                      )
+                    else
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (var i = 0; i < actions.length; i++) ...[
+                            SizedBox(height: 48, child: actions[i]),
+                            if (i != actions.length - 1)
+                              Container(
+                                height: 0.5,
+                                color: GlassColors.ink08,
+                              ),
+                          ],
+                        ],
+                      ),
+                  ],
                 ],
               ),
             ),
@@ -146,6 +163,110 @@ class GlassDialog extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Header-icon recipe used by [showGlassConfirm].
+class GlassDialogIcon {
+  final IconData icon;
+  final Color bg;
+  final Color color;
+  final double radius;
+  final double size;
+  const GlassDialogIcon({
+    required this.icon,
+    required this.bg,
+    required this.color,
+    required this.radius,
+    required this.size,
+  });
+
+  static const warn = GlassDialogIcon(
+    icon: Icons.error_outline_rounded,
+    bg: Color(0x1ADC5A3C),
+    color: GlassColors.warn,
+    radius: 100,
+    size: 22,
+  );
+  static const info = GlassDialogIcon(
+    icon: Icons.info_outline_rounded,
+    bg: GlassColors.ink05,
+    color: GlassColors.ink,
+    radius: 12,
+    size: 20,
+  );
+  static const trash = GlassDialogIcon(
+    icon: Icons.delete_outline_rounded,
+    bg: Color(0x1ADC5A3C),
+    color: GlassColors.warn,
+    radius: 100,
+    size: 22,
+  );
+  static const lock = GlassDialogIcon(
+    icon: Icons.lock_outline_rounded,
+    bg: GlassColors.ink05,
+    color: GlassColors.ink,
+    radius: 12,
+    size: 20,
+  );
+  static const cloud = GlassDialogIcon(
+    icon: Icons.cloud_outlined,
+    bg: GlassColors.ink05,
+    color: GlassColors.ink,
+    radius: 12,
+    size: 20,
+  );
+}
+
+/// Show a glass-style confirm/cancel dialog. Returns `true` if confirmed.
+Future<bool> showGlassConfirm({
+  required BuildContext context,
+  required String title,
+  required String content,
+  String? subtitle,
+  required String cancelLabel,
+  required String confirmLabel,
+  bool destructive = false,
+  GlassDialogIcon? icon,
+}) async {
+  final spec = icon ?? (destructive ? GlassDialogIcon.warn : GlassDialogIcon.info);
+  final result = await showDialog<bool>(
+    context: context,
+    barrierColor: const Color(0x52141416),
+    builder: (ctx) => GlassDialog(
+      maxWidth: 290,
+      radius: 20,
+      headerIconBg: spec.bg,
+      headerIconRadius: spec.radius,
+      headerIcon: Icon(spec.icon, size: spec.size, color: spec.color),
+      title: title,
+      subtitle: subtitle,
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(0, 4, 0, 14),
+        child: Text(
+          content,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 13,
+            height: 1.5,
+            color: GlassColors.ink55,
+          ),
+        ),
+      ),
+      actions: [
+        GlassDialogAction(
+          label: cancelLabel,
+          onPressed: () => Navigator.of(ctx).pop(false),
+        ),
+        GlassDialogAction(
+          label: confirmLabel,
+          emphasized: true,
+          color: destructive ? GlassColors.warn : null,
+          onPressed: () => Navigator.of(ctx).pop(true),
+        ),
+      ],
+    ),
+  );
+  return result ?? false;
 }
 
 /// Single action button used inside [GlassDialog].

@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/crypto/password_generator.dart';
 import '../../../core/security/clipboard_service.dart';
 import '../../../core/theme/glass.dart';
+import '../../../core/theme/glass_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../domain/vault_item_model.dart';
 import '../providers/vault_providers.dart';
@@ -999,25 +1000,16 @@ class _MoreMenu extends ConsumerWidget {
       ],
       onSelected: (v) async {
         if (v == 'delete') {
-          final ok = await showDialog<bool>(
+          final ok = await showGlassConfirm(
             context: context,
-            builder: (_) => AlertDialog(
-              title: Text(loc.vaultDetailDeleteTitle),
-              content: Text(loc.vaultDetailDeleteContent(detail.item.title)),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  child: Text(loc.commonCancel),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.pop(context, true),
-                  child: Text(loc.commonDelete,
-                      style: const TextStyle(color: GlassColors.warn)),
-                ),
-              ],
-            ),
+            title: loc.vaultDetailDeleteTitle,
+            content: loc.vaultDetailDeleteContent(detail.item.title),
+            cancelLabel: loc.commonCancel,
+            confirmLabel: loc.commonDelete,
+            destructive: true,
+            icon: GlassDialogIcon.trash,
           );
-          if (ok == true && context.mounted) {
+          if (ok && context.mounted) {
             final repo = ref.read(vaultRepositoryProvider);
             await repo?.delete(detail.item.id);
             if (context.mounted) context.pop();

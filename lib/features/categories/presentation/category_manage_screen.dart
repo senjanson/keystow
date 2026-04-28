@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/theme/glass.dart';
+import '../../../core/theme/glass_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../vault/providers/vault_providers.dart';
 import '../domain/category_model.dart';
@@ -309,25 +310,16 @@ class _CategoryRow extends ConsumerWidget {
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
     final loc = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
+    final ok = await showGlassConfirm(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(loc.catDeleteTitle),
-        content: Text(loc.catDeleteContent(cat.name)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(loc.commonCancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(loc.commonDelete,
-                style: const TextStyle(color: GlassColors.warn)),
-          ),
-        ],
-      ),
+      title: loc.catDeleteTitle,
+      content: loc.catDeleteContent(cat.name),
+      cancelLabel: loc.commonCancel,
+      confirmLabel: loc.commonDelete,
+      destructive: true,
+      icon: GlassDialogIcon.trash,
     );
-    if (ok == true) {
+    if (ok) {
       await ref.read(categoryNotifierProvider.notifier).delete(cat.id);
     }
   }
@@ -422,43 +414,83 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final isNew = widget.existing == null;
-    return AlertDialog(
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
+    return GlassDialog(
+      maxWidth: 320,
+      headerIconBg: _color.withValues(alpha: 0.18),
+      headerIconRadius: 12,
+      headerIcon: Icon(
+        kCategoryIcons[_icon] ?? Icons.folder_outlined,
+        size: 20,
+        color: _color,
       ),
-      title: Text(
-        isNew ? loc.catDialogTitleNew : loc.catDialogTitleEdit,
-        style: const TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-          color: GlassColors.ink,
-        ),
-      ),
-      content: SingleChildScrollView(
+      title: isNew ? loc.catDialogTitleNew : loc.catDialogTitleEdit,
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(0, 0, 0, 14),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            TextField(
-              controller: _nameCtrl,
-              autofocus: true,
-              style: const TextStyle(fontSize: 14),
-              decoration: InputDecoration(
-                labelText: loc.catFieldNameLabel,
-                hintText: loc.catFieldNameHint,
+            Container(
+              padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
+              decoration: BoxDecoration(
+                color: GlassColors.ink05,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    loc.catFieldNameLabel,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: GlassColors.ink45,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  TextField(
+                    controller: _nameCtrl,
+                    autofocus: true,
+                    cursorColor: GlassColors.ink,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: GlassColors.ink,
+                    ),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      filled: false,
+                      fillColor: Colors.transparent,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      errorBorder: InputBorder.none,
+                      focusedErrorBorder: InputBorder.none,
+                      contentPadding: EdgeInsets.zero,
+                      hintText: loc.catFieldNameHint,
+                      hintStyle: const TextStyle(
+                        fontSize: 14,
+                        color: GlassColors.ink30,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 16),
-            Text(
-              loc.catSectionIcon,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: GlassColors.ink50,
+            const SizedBox(height: 14),
+            Padding(
+              padding: const EdgeInsets.only(left: 2, bottom: 6),
+              child: Text(
+                loc.catSectionIcon.toUpperCase(),
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: GlassColors.ink45,
+                  letterSpacing: 0.6,
+                ),
               ),
             ),
-            const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -467,8 +499,8 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
                 return GestureDetector(
                   onTap: () => setState(() => _icon = e.key),
                   child: Container(
-                    width: 40,
-                    height: 40,
+                    width: 38,
+                    height: 38,
                     decoration: BoxDecoration(
                       color: selected
                           ? _color.withValues(alpha: 0.18)
@@ -487,16 +519,19 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
                 );
               }).toList(),
             ),
-            const SizedBox(height: 16),
-            Text(
-              loc.catSectionColor,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: GlassColors.ink50,
+            const SizedBox(height: 14),
+            Padding(
+              padding: const EdgeInsets.only(left: 2, bottom: 6),
+              child: Text(
+                loc.catSectionColor.toUpperCase(),
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: GlassColors.ink45,
+                  letterSpacing: 0.6,
+                ),
               ),
             ),
-            const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -505,8 +540,8 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
                 return GestureDetector(
                   onTap: () => setState(() => _color = c),
                   child: Container(
-                    width: 32,
-                    height: 32,
+                    width: 30,
+                    height: 30,
                     decoration: BoxDecoration(
                       color: c,
                       shape: BoxShape.circle,
@@ -516,7 +551,7 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
                     ),
                     child: selected
                         ? const Icon(Icons.check_rounded,
-                            color: Colors.white, size: 16)
+                            color: Colors.white, size: 14)
                         : null,
                   ),
                 );
@@ -526,35 +561,25 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(
-            loc.commonCancel,
-            style: const TextStyle(color: GlassColors.ink55),
-          ),
+        GlassDialogAction(
+          label: loc.commonCancel,
+          onPressed:
+              _saving ? null : () => Navigator.pop(context),
         ),
-        TextButton(
+        GlassDialogAction(
+          label: loc.commonSave,
+          emphasized: true,
           onPressed: _saving ? null : _save,
-          style: TextButton.styleFrom(
-            backgroundColor: GlassColors.ink,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          ),
-          child: _saving
+          leading: _saving
               ? const SizedBox(
                   width: 14,
                   height: 14,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: Colors.white,
+                    color: GlassColors.ink,
                   ),
                 )
-              : Text(
-                  loc.commonSave,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
+              : null,
         ),
       ],
     );
