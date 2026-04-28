@@ -202,6 +202,9 @@
   "vaultEditHintCvv": "•••",
   "vaultEditHintSecureNote": "在此输入加密备注内容…",
   "vaultEditNoteRequired": "请输入内容",
+  "vaultEditPasswordHintAutoGenerate": "留空将自动生成",
+  "vaultEditTotpHint": "扫码或手动输入",
+  "vaultEditNotesHint": "添加备注…",
 
   "vaultEditAddUrl": "添加网址",
 

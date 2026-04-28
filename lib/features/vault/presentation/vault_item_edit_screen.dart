@@ -349,6 +349,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final isNew = widget.existing == null;
+    final baseTheme = Theme.of(context);
 
     return PopScope(
       canPop: !_isDirty,
@@ -360,7 +361,24 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
           context.pop();
         }
       },
-      child: Scaffold(
+      child: Theme(
+        // 全局 InputDecorationTheme 默认 filled:true / 白底，会让本页面所有
+        // 输入框带上一条白色横条；本页面输入直接落在玻璃卡上，必须透明。
+        data: baseTheme.copyWith(
+          inputDecorationTheme: const InputDecorationTheme(
+            filled: false,
+            fillColor: Colors.transparent,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            disabledBorder: InputBorder.none,
+            errorBorder: InputBorder.none,
+            focusedErrorBorder: InputBorder.none,
+            isDense: true,
+            contentPadding: EdgeInsets.zero,
+          ),
+        ),
+        child: Scaffold(
         backgroundColor: Colors.transparent,
         resizeToAvoidBottomInset: true,
         body: GlassBackground(
@@ -370,7 +388,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
               key: _formKey,
               child: Column(
                 children: [
-                  // 顶栏：Cancel / 标题 / Save
+                  // 顶栏：Cancel / 标题（中文 + NEW ITEM 副标题） / Save
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
                         kHPadding, 8, kHPadding, 6),
@@ -396,19 +414,38 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                           ),
                         ),
                         const Spacer(),
-                        Text(
-                          isNew ? loc.vaultEditNavTitleNew : loc.vaultEditNavTitleEdit,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: GlassColors.ink,
-                          ),
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              isNew
+                                  ? loc.vaultEditNavTitleNew
+                                  : loc.vaultEditNavTitleEdit,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: -0.2,
+                                color: GlassColors.ink,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              isNew ? 'NEW ITEM' : 'EDIT',
+                              style: const TextStyle(
+                                fontSize: 9.5,
+                                color: GlassColors.ink40,
+                                letterSpacing: 0.8,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
                         ),
                         const Spacer(),
                         _BlackPill(
                           onTap: _saving ? null : _save,
                           loading: _saving,
                           label: loc.vaultEditNavSave,
+                          active: _isDirty,
                         ),
                       ],
                     ),
@@ -418,7 +455,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                   if (isNew)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(
-                          kHPadding, 12, kHPadding, 0),
+                          kHPadding, 14, kHPadding, 2),
                       child: _TypeSegment(
                         value: _type,
                         onChanged: (t) => setState(() {
@@ -435,8 +472,9 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                       children: [
                         // 图标 + 标题卡
                         GlassCard(
-                          padding: const EdgeInsets.all(14),
+                          padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
                           child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               GestureDetector(
                                 onTap: () async {
@@ -459,18 +497,19 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                                         iconType: _iconType,
                                         iconValue: _iconValue,
                                         itemType: _type,
-                                        size: 48,
+                                        size: 56,
                                       ),
                               ),
-                              const SizedBox(width: 12),
+                              const SizedBox(width: 14),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment:
                                       CrossAxisAlignment.start,
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    _FieldLabel(
-                                      label: loc.vaultEditFieldTitle,
+                                    _BiFieldLabel(
+                                      en: 'TITLE',
+                                      zh: loc.vaultEditFieldTitle,
                                     ),
                                     const SizedBox(height: 4),
                                     TextFormField(
@@ -478,22 +517,23 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                                       textAlignVertical:
                                           TextAlignVertical.center,
                                       style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w500,
+                                        fontSize: 19,
+                                        fontWeight: FontWeight.w600,
+                                        letterSpacing: -0.4,
                                         color: GlassColors.ink,
-                                        height: 1.2,
+                                        height: 1.15,
                                       ),
                                       decoration: InputDecoration(
                                         border: InputBorder.none,
                                         isDense: true,
-                                        contentPadding:
-                                            const EdgeInsets.symmetric(
-                                                horizontal: 4),
+                                        contentPadding: EdgeInsets.zero,
                                         hintText: loc.vaultEditFieldTitleHint,
                                         hintStyle: const TextStyle(
+                                          fontSize: 15.5,
                                           color: GlassColors.ink30,
                                           fontWeight: FontWeight.w400,
-                                          height: 1.2,
+                                          letterSpacing: -0.3,
+                                          height: 1.15,
                                         ),
                                       ),
                                       validator: (v) =>
@@ -512,9 +552,11 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                         ..._buildTypeFields(loc),
 
                         // Organise 段
-                        _SectionHeader(label: loc.vaultEditSectionOrganise),
+                        _BiSectionHeader(
+                          zh: loc.vaultEditSectionOrganise,
+                          en: 'ORGANISE',
+                        ),
                         GlassCard(
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
                           child: Column(
                             children: [
                               _CategoryRow(
@@ -525,7 +567,13 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                                 }),
                               ),
                               GlassRow(
-                                icon: Icons.star_outline_rounded,
+                                customLeading: Icon(
+                                  _favorite
+                                      ? Icons.star_rounded
+                                      : Icons.star_outline_rounded,
+                                  size: 18,
+                                  color: GlassColors.ink45,
+                                ),
                                 label: loc.vaultEditFieldFavorite,
                                 isLast: true,
                                 trailing: GlassSwitch(
@@ -547,6 +595,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
             ),
           ),
         ),
+        ),
       ),
     );
   }
@@ -555,15 +604,18 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
     switch (_type) {
       case VaultItemType.login:
         return [
-          _SectionHeader(label: loc.vaultEditSectionCredentials),
+          _BiSectionHeader(
+            zh: loc.vaultEditSectionCredentials,
+            en: 'CREDENTIALS',
+          ),
           GlassCard(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Column(
               children: [
                 for (int i = 0; i < _urlCtrls.length; i++)
                   _LabeledFieldRow(
                     icon: Icons.link_rounded,
-                    label: loc.vaultEditFieldUrl,
+                    en: 'URL',
+                    zh: '网址',
                     isLast: false,
                     controller: _urlCtrls[i],
                     hint: 'https://example.com',
@@ -592,29 +644,32 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                 ),
                 _LabeledFieldRow(
                   icon: Icons.person_outline_rounded,
-                  label: loc.vaultEditFieldUsername,
+                  en: 'USERNAME',
+                  zh: '用户名',
                   controller: _usernameCtrl,
                   hint: 'user@example.com',
                   mono: true,
                 ),
                 _LabeledFieldRow(
                   icon: Icons.lock_outline_rounded,
-                  label: loc.vaultEditFieldPassword,
+                  en: 'PASSWORD',
+                  zh: '密码',
                   controller: _passwordCtrl,
-                  hint: '••••••••',
+                  hint: loc.vaultEditPasswordHintAutoGenerate,
                   mono: true,
                   obscure: !_showPassword,
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _CompactIcon(
+                      _InlineIcon(
                         icon: _showPassword
                             ? Icons.visibility_off_outlined
                             : Icons.visibility_outlined,
                         onTap: () =>
                             setState(() => _showPassword = !_showPassword),
                       ),
-                      _CompactIcon(
+                      const SizedBox(width: 10),
+                      _InlineIcon(
                         icon: Icons.refresh_rounded,
                         onTap: () async {
                           final pwd =
@@ -627,9 +682,10 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                 ),
                 _LabeledFieldRow(
                   icon: Icons.timer_outlined,
-                  label: loc.vaultEditFieldTotp,
+                  en: 'TOTP',
+                  zh: '动态码',
                   controller: _totpCtrl,
-                  hint: loc.vaultEditHintOptional,
+                  hint: loc.vaultEditTotpHint,
                   mono: true,
                   isLast: true,
                   trailing: _CompactIcon(
@@ -658,34 +714,39 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
               ],
             ),
           ),
-          _SectionHeader(label: loc.vaultEditSectionNotes),
+          _BiSectionHeader(
+            zh: loc.vaultEditSectionNotes,
+            en: 'NOTES',
+          ),
           GlassCard(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: _MultilineFieldRow(
-              icon: Icons.note_outlined,
-              label: loc.vaultEditFieldNote,
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: _PlainNoteField(
               controller: _loginNotesCtrl,
-              hint: loc.vaultEditHintOptional,
+              hint: loc.vaultEditNotesHint,
             ),
           ),
         ];
 
       case VaultItemType.card:
         return [
-          _SectionHeader(label: loc.vaultEditSectionCard),
+          _BiSectionHeader(
+            zh: loc.vaultEditSectionCard,
+            en: 'CARD',
+          ),
           GlassCard(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Column(
               children: [
                 _LabeledFieldRow(
                   icon: Icons.person_outline_rounded,
-                  label: loc.vaultEditFieldCardholder,
+                  en: 'CARDHOLDER',
+                  zh: '持卡人',
                   controller: _cardholderCtrl,
                   hint: loc.vaultEditHintCardholderName,
                 ),
                 _LabeledFieldRow(
                   icon: Icons.credit_card_rounded,
-                  label: loc.vaultEditFieldCardNumber,
+                  en: 'CARD NUMBER',
+                  zh: '卡号',
                   controller: _cardNumberCtrl,
                   hint: loc.vaultEditHintCardNumber,
                   keyboard: TextInputType.number,
@@ -693,13 +754,15 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                 ),
                 _LabeledFieldRow(
                   icon: Icons.payment_rounded,
-                  label: loc.vaultEditFieldCardBrand,
+                  en: 'BRAND',
+                  zh: '品牌',
                   controller: _brandCtrl,
                   hint: loc.vaultEditHintCardBrand,
                 ),
                 _LabeledFieldRow(
                   icon: Icons.calendar_today_outlined,
-                  label: loc.vaultEditFieldExpMonth,
+                  en: 'EXP MONTH',
+                  zh: '有效月',
                   controller: _expMonthCtrl,
                   hint: loc.vaultEditHintExpMonth,
                   keyboard: TextInputType.number,
@@ -707,7 +770,8 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                 ),
                 _LabeledFieldRow(
                   icon: Icons.calendar_today_outlined,
-                  label: loc.vaultEditFieldExpYear,
+                  en: 'EXP YEAR',
+                  zh: '有效年',
                   controller: _expYearCtrl,
                   hint: loc.vaultEditHintExpYear,
                   keyboard: TextInputType.number,
@@ -715,7 +779,8 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                 ),
                 _LabeledFieldRow(
                   icon: Icons.security_rounded,
-                  label: loc.vaultEditFieldCvv,
+                  en: 'CVV',
+                  zh: '安全码',
                   controller: _cvvCtrl,
                   hint: loc.vaultEditHintCvv,
                   keyboard: TextInputType.number,
@@ -726,40 +791,46 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
               ],
             ),
           ),
-          _SectionHeader(label: loc.vaultEditSectionNotes),
+          _BiSectionHeader(
+            zh: loc.vaultEditSectionNotes,
+            en: 'NOTES',
+          ),
           GlassCard(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: _MultilineFieldRow(
-              icon: Icons.note_outlined,
-              label: loc.vaultEditFieldNote,
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: _PlainNoteField(
               controller: _cardNotesCtrl,
-              hint: loc.vaultEditHintOptional,
+              hint: loc.vaultEditNotesHint,
             ),
           ),
         ];
 
       case VaultItemType.identity:
         return [
-          _SectionHeader(label: loc.vaultEditSectionIdentity),
+          _BiSectionHeader(
+            zh: loc.vaultEditSectionIdentity,
+            en: 'IDENTITY',
+          ),
           GlassCard(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Column(
               children: [
                 _LabeledFieldRow(
                   icon: Icons.badge_outlined,
-                  label: loc.vaultEditFieldFirstName,
+                  en: 'FIRST NAME',
+                  zh: '名',
                   controller: _firstNameCtrl,
                   hint: '',
                 ),
                 _LabeledFieldRow(
                   icon: Icons.badge_outlined,
-                  label: loc.vaultEditFieldLastName,
+                  en: 'LAST NAME',
+                  zh: '姓',
                   controller: _lastNameCtrl,
                   hint: '',
                 ),
                 _LabeledFieldRow(
                   icon: Icons.alternate_email_rounded,
-                  label: loc.vaultEditFieldEmail,
+                  en: 'EMAIL',
+                  zh: '邮箱',
                   controller: _emailCtrl,
                   keyboard: TextInputType.emailAddress,
                   hint: 'user@example.com',
@@ -767,7 +838,8 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                 ),
                 _LabeledFieldRow(
                   icon: Icons.phone_outlined,
-                  label: loc.vaultEditFieldPhone,
+                  en: 'PHONE',
+                  zh: '手机',
                   controller: _phoneCtrl,
                   keyboard: TextInputType.phone,
                   hint: '',
@@ -777,33 +849,38 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
               ],
             ),
           ),
-          _SectionHeader(label: loc.vaultEditSectionAddress),
+          _BiSectionHeader(
+            zh: loc.vaultEditSectionAddress,
+            en: 'ADDRESS',
+          ),
           GlassCard(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: _MultilineFieldRow(
-              icon: Icons.location_on_outlined,
-              label: loc.vaultEditFieldAddress,
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: _PlainNoteField(
               controller: _addressCtrl,
               hint: loc.vaultEditHintOptional,
             ),
           ),
-          _SectionHeader(label: loc.vaultEditSectionNotes),
+          _BiSectionHeader(
+            zh: loc.vaultEditSectionNotes,
+            en: 'NOTES',
+          ),
           GlassCard(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: _MultilineFieldRow(
-              icon: Icons.note_outlined,
-              label: loc.vaultEditFieldNote,
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: _PlainNoteField(
               controller: _identityNotesCtrl,
-              hint: loc.vaultEditHintOptional,
+              hint: loc.vaultEditNotesHint,
             ),
           ),
         ];
 
       case VaultItemType.secureNote:
         return [
-          _SectionHeader(label: loc.vaultEditSectionNoteContent),
+          _BiSectionHeader(
+            zh: loc.vaultEditSectionNoteContent,
+            en: 'NOTE',
+          ),
           GlassCard(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
             child: TextFormField(
               controller: _noteCtrl,
               maxLines: 12,
@@ -811,12 +888,12 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
               style: const TextStyle(
                 fontSize: 14,
                 color: GlassColors.ink,
-                height: 1.5,
+                height: 1.55,
               ),
               decoration: InputDecoration(
                 border: InputBorder.none,
                 isDense: true,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                contentPadding: EdgeInsets.zero,
                 hintText: AppLocalizations.of(context).vaultEditHintSecureNote,
                 hintStyle: const TextStyle(color: GlassColors.ink30),
               ),
@@ -850,8 +927,8 @@ class _TypeSegment extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: GlassColors.ink06,
-        borderRadius: BorderRadius.circular(10),
+        color: GlassColors.ink05,
+        borderRadius: BorderRadius.circular(11),
       ),
       child: Row(
         children: [
@@ -862,10 +939,10 @@ class _TypeSegment extends StatelessWidget {
                 behavior: HitTestBehavior.opaque,
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 160),
-                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  padding: const EdgeInsets.symmetric(vertical: 8),
                   decoration: BoxDecoration(
                     color: value == t ? Colors.white : Colors.transparent,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(9),
                     boxShadow: value == t
                         ? const [
                             BoxShadow(
@@ -880,11 +957,12 @@ class _TypeSegment extends StatelessWidget {
                     child: Text(
                       label,
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 13,
                         fontWeight: FontWeight.w500,
+                        letterSpacing: -0.1,
                         color: value == t
                             ? GlassColors.ink
-                            : GlassColors.ink55,
+                            : GlassColors.ink50,
                       ),
                     ),
                   ),
@@ -897,54 +975,87 @@ class _TypeSegment extends StatelessWidget {
   }
 }
 
-// ── 段标题 ───────────────────────────────────────────────────────────
+// ── 双语段标题：中文为主 + 小号 · ENGLISH ───────────────────────────
 
-class _SectionHeader extends StatelessWidget {
-  final String label;
-  const _SectionHeader({required this.label});
+class _BiSectionHeader extends StatelessWidget {
+  final String zh;
+  final String en;
+  const _BiSectionHeader({required this.zh, required this.en});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(kHPadding + 4, 14, kHPadding + 4, 6),
-      child: Text(
-        label.toUpperCase(),
-        style: const TextStyle(
-          fontSize: 10.5,
-          fontWeight: FontWeight.w600,
-          color: GlassColors.ink40,
-          letterSpacing: 0.6,
-        ),
+      padding: const EdgeInsets.fromLTRB(kHPadding + 8, 20, kHPadding + 8, 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Text(
+            zh,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: GlassColors.ink45,
+              letterSpacing: 0.6,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            '· $en',
+            style: const TextStyle(
+              fontSize: 10,
+              color: GlassColors.ink30,
+              letterSpacing: 0.4,
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-// ── 单语字段 label ────────────────────────────────────────────────────
+// ── 双语字段 label：英文大写 + 中文小字 ─────────────────────────────
 
-class _FieldLabel extends StatelessWidget {
-  final String label;
-  const _FieldLabel({required this.label});
+class _BiFieldLabel extends StatelessWidget {
+  final String en;
+  final String zh;
+  const _BiFieldLabel({required this.en, required this.zh});
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      label.toUpperCase(),
-      style: const TextStyle(
-        fontSize: 10.5,
-        fontWeight: FontWeight.w600,
-        color: GlassColors.ink40,
-        letterSpacing: 0.6,
-      ),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Text(
+          en,
+          style: const TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+            color: GlassColors.ink45,
+            letterSpacing: 0.6,
+          ),
+        ),
+        const SizedBox(width: 5),
+        Text(
+          zh,
+          style: const TextStyle(
+            fontSize: 10,
+            color: GlassColors.ink30,
+            letterSpacing: 0.04,
+          ),
+        ),
+      ],
     );
   }
 }
 
-// ── 字段行：左 icon + 上 label / 下 输入 + 右 trailing ────────────────
+// ── 字段行：icon 居中靠左 + 右侧 label-上 / value-下 + trailing ───────
 
 class _LabeledFieldRow extends StatelessWidget {
   final IconData icon;
-  final String label;
+  final String en;
+  final String zh;
   final TextEditingController controller;
   final String hint;
   final TextInputType? keyboard;
@@ -955,7 +1066,8 @@ class _LabeledFieldRow extends StatelessWidget {
 
   const _LabeledFieldRow({
     required this.icon,
-    required this.label,
+    required this.en,
+    required this.zh,
     required this.controller,
     required this.hint,
     this.keyboard,
@@ -967,125 +1079,105 @@ class _LabeledFieldRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: BoxDecoration(
-        border: isLast
-            ? null
-            : const Border(
-                bottom: BorderSide(color: GlassColors.ink06, width: 0.5),
-              ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // 标签行：icon 占位 + label
-          Padding(
-            padding: const EdgeInsets.only(left: 30),
-            child: _FieldLabel(label: label),
-          ),
-          const SizedBox(height: 2),
-          // 输入行：icon + 输入框 + trailing
-          Row(
+    return Stack(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Icon(icon, size: 18, color: GlassColors.ink45),
+              Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: Icon(icon, size: 16, color: GlassColors.ink35),
+              ),
               const SizedBox(width: 12),
               Expanded(
-                child: TextFormField(
-                  controller: controller,
-                  obscureText: obscure,
-                  keyboardType: keyboard,
-                  textAlignVertical: TextAlignVertical.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: GlassColors.ink,
-                    fontFamily: mono ? kMonoFamily : null,
-                    letterSpacing: mono ? -0.1 : -0.2,
-                    height: 1.2,
-                  ),
-                  decoration: InputDecoration(
-                    border: InputBorder.none,
-                    isDense: true,
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 4),
-                    hintText: hint,
-                    hintStyle: const TextStyle(
-                      color: GlassColors.ink30,
-                      height: 1.2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _BiFieldLabel(en: en, zh: zh),
+                    const SizedBox(height: 3),
+                    TextFormField(
+                      controller: controller,
+                      obscureText: obscure,
+                      keyboardType: keyboard,
+                      textAlignVertical: TextAlignVertical.center,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        color: GlassColors.ink,
+                        fontFamily: mono ? kMonoFamily : null,
+                        letterSpacing: mono ? 0.1 : -0.1,
+                        height: 1.2,
+                      ),
+                      decoration: InputDecoration(
+                        border: InputBorder.none,
+                        isDense: true,
+                        contentPadding: EdgeInsets.zero,
+                        hintText: hint,
+                        hintStyle: const TextStyle(
+                          fontSize: 14.5,
+                          color: GlassColors.ink30,
+                          height: 1.2,
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
               if (trailing != null) ...[
-                const SizedBox(width: 8),
-                trailing!,
+                const SizedBox(width: 10),
+                Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: trailing!,
+                ),
               ],
             ],
           ),
-        ],
-      ),
+        ),
+        if (!isLast)
+          const Positioned(
+            left: 42,
+            right: 14,
+            bottom: 0,
+            child: SizedBox(
+              height: 0.5,
+              child: ColoredBox(color: GlassColors.ink06),
+            ),
+          ),
+      ],
     );
   }
 }
 
-class _MultilineFieldRow extends StatelessWidget {
-  final IconData icon;
-  final String label;
+// ── 简洁备注框：无 icon、纯多行输入 ─────────────────────────────────
+
+class _PlainNoteField extends StatelessWidget {
   final TextEditingController controller;
   final String hint;
-
-  const _MultilineFieldRow({
-    required this.icon,
-    required this.label,
-    required this.controller,
-    required this.hint,
-  });
+  const _PlainNoteField({required this.controller, required this.hint});
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 30),
-            child: _FieldLabel(label: label),
-          ),
-          const SizedBox(height: 4),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Icon(icon, size: 18, color: GlassColors.ink45),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextFormField(
-                  controller: controller,
-                  maxLines: 4,
-                  minLines: 1,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: GlassColors.ink,
-                    height: 1.5,
-                  ),
-                  decoration: InputDecoration(
-                    border: InputBorder.none,
-                    isDense: true,
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 4),
-                    hintText: hint,
-                    hintStyle: const TextStyle(color: GlassColors.ink30),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
+    return TextFormField(
+      controller: controller,
+      maxLines: 4,
+      minLines: 1,
+      style: const TextStyle(
+        fontSize: 13.5,
+        color: GlassColors.ink,
+        height: 1.55,
+      ),
+      decoration: InputDecoration(
+        border: InputBorder.none,
+        isDense: true,
+        contentPadding: EdgeInsets.zero,
+        hintText: hint,
+        hintStyle: const TextStyle(
+          fontSize: 13.5,
+          color: GlassColors.ink30,
+          height: 1.55,
+        ),
       ),
     );
   }
@@ -1098,34 +1190,45 @@ class _AddRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: const BoxDecoration(
-          border: Border(
-            bottom: BorderSide(color: GlassColors.ink06, width: 0.5),
+    return Stack(
+      children: [
+        GestureDetector(
+          onTap: onTap,
+          behavior: HitTestBehavior.opaque,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(42, 8, 14, 12),
+            child: Row(
+              children: [
+                const Icon(Icons.add_rounded,
+                    size: 14, color: GlassColors.ink55),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: GlassColors.ink55,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-        child: Row(
-          children: [
-            const Icon(Icons.add_rounded, size: 16, color: GlassColors.ink60),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 13,
-                color: GlassColors.ink60,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
+        const Positioned(
+          left: 42,
+          right: 14,
+          bottom: 0,
+          child: SizedBox(
+            height: 0.5,
+            child: ColoredBox(color: GlassColors.ink06),
+          ),
         ),
-      ),
+      ],
     );
   }
 }
+
+// ── 28×28 圆角灰底图标按钮（用于 TOTP 扫码等强调场景）───────────────
 
 class _CompactIcon extends StatelessWidget {
   final IconData icon;
@@ -1134,7 +1237,7 @@ class _CompactIcon extends StatelessWidget {
   const _CompactIcon({
     required this.icon,
     required this.onTap,
-    this.color = GlassColors.ink60,
+    this.color = GlassColors.ink55,
   });
 
   @override
@@ -1143,7 +1246,6 @@ class _CompactIcon extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        margin: const EdgeInsets.only(left: 4),
         width: 28,
         height: 28,
         decoration: BoxDecoration(
@@ -1152,6 +1254,23 @@ class _CompactIcon extends StatelessWidget {
         ),
         child: Icon(icon, size: 14, color: color),
       ),
+    );
+  }
+}
+
+// ── 内联无底图标（用于密码可见/重新生成）─────────────────────────
+
+class _InlineIcon extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+  const _InlineIcon({required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Icon(icon, size: 16, color: GlassColors.ink50),
     );
   }
 }
@@ -1188,7 +1307,11 @@ class _CategoryRow extends ConsumerWidget {
         final detail = selected?.name ?? loc.vaultEditCategoryNone;
 
         return GlassRow(
-          icon: Icons.folder_outlined,
+          customLeading: const Icon(
+            Icons.folder_outlined,
+            size: 18,
+            color: GlassColors.ink45,
+          ),
           label: loc.vaultEditFieldCategory,
           detail: detail,
           showChevron: true,
@@ -1283,43 +1406,109 @@ class _CategoryPickerSheet extends StatelessWidget {
 }
 
 // ── 标题"+"图标占位符（iconType==auto 时使用，与设计稿一致） ──────────
+// 56×56 虚线边框 + 中央加号；与填写后的 BrandTile 保持同尺寸。
 
 class _IconPlaceholder extends StatelessWidget {
   const _IconPlaceholder();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 48,
-      height: 48,
-      decoration: BoxDecoration(
-        color: GlassColors.ink05,
-        borderRadius: BorderRadius.circular(12),
+    return CustomPaint(
+      painter: _DashedRoundedRectPainter(
+        color: GlassColors.ink22,
+        radius: 16,
+        strokeWidth: 1,
+        dashWidth: 4,
+        dashGap: 3,
       ),
-      alignment: Alignment.center,
-      child: const Icon(
-        Icons.add_rounded,
-        size: 22,
-        color: GlassColors.ink35,
+      child: Container(
+        width: 56,
+        height: 56,
+        decoration: BoxDecoration(
+          color: GlassColors.ink05,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        alignment: Alignment.center,
+        child: const Icon(
+          Icons.add_rounded,
+          size: 22,
+          color: GlassColors.ink30,
+        ),
       ),
     );
   }
 }
 
-// ── 黑色 Save pill ──────────────────────────────────────────────────
+class _DashedRoundedRectPainter extends CustomPainter {
+  final Color color;
+  final double radius;
+  final double strokeWidth;
+  final double dashWidth;
+  final double dashGap;
+
+  _DashedRoundedRectPainter({
+    required this.color,
+    required this.radius,
+    required this.strokeWidth,
+    required this.dashWidth,
+    required this.dashGap,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth;
+
+    final rrect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(0, 0, size.width, size.height),
+      Radius.circular(radius),
+    );
+    final path = Path()..addRRect(rrect);
+    final dashed = Path();
+    for (final metric in path.computeMetrics()) {
+      double dist = 0;
+      while (dist < metric.length) {
+        final next = dist + dashWidth;
+        dashed.addPath(
+          metric.extractPath(dist, next.clamp(0, metric.length)),
+          Offset.zero,
+        );
+        dist = next + dashGap;
+      }
+    }
+    canvas.drawPath(dashed, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedRoundedRectPainter old) =>
+      old.color != color ||
+      old.radius != radius ||
+      old.strokeWidth != strokeWidth ||
+      old.dashWidth != dashWidth ||
+      old.dashGap != dashGap;
+}
+
+// ── 黑色 Save pill：dirty 时为黑底白字，否则灰底（视觉提示尚未可保存）──
 
 class _BlackPill extends StatelessWidget {
   final VoidCallback? onTap;
   final bool loading;
   final String label;
+  final bool active;
   const _BlackPill({
     required this.onTap,
     required this.loading,
     required this.label,
+    required this.active,
   });
 
   @override
   Widget build(BuildContext context) {
+    final bg = onTap == null
+        ? GlassColors.ink50
+        : (active ? GlassColors.ink : GlassColors.ink22);
     return GestureDetector(
       onTap: onTap,
       child: ClipRRect(
@@ -1330,7 +1519,7 @@ class _BlackPill extends StatelessWidget {
             constraints: const BoxConstraints(minWidth: 56, minHeight: 32),
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
-              color: onTap == null ? GlassColors.ink50 : GlassColors.ink,
+              color: bg,
               borderRadius: BorderRadius.circular(kPillRadius),
             ),
             alignment: Alignment.center,

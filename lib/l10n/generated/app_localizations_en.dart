@@ -557,6 +557,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultEditNoteRequired => 'Please enter content';
 
   @override
+  String get vaultEditPasswordHintAutoGenerate => 'Leave empty to auto-generate';
+
+  @override
+  String get vaultEditTotpHint => 'Scan QR or enter manually';
+
+  @override
+  String get vaultEditNotesHint => 'Add notes…';
+
+  @override
   String get vaultEditAddUrl => 'Add URL';
 
   @override

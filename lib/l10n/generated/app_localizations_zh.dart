@@ -557,6 +557,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultEditNoteRequired => '请输入内容';
 
   @override
+  String get vaultEditPasswordHintAutoGenerate => '留空将自动生成';
+
+  @override
+  String get vaultEditTotpHint => '扫码或手动输入';
+
+  @override
+  String get vaultEditNotesHint => '添加备注…';
+
+  @override
   String get vaultEditAddUrl => '添加网址';
 
   @override

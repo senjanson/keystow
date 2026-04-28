@@ -1133,6 +1133,24 @@ abstract class AppLocalizations {
   /// **'Please enter content'**
   String get vaultEditNoteRequired;
 
+  /// No description provided for @vaultEditPasswordHintAutoGenerate.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty to auto-generate'**
+  String get vaultEditPasswordHintAutoGenerate;
+
+  /// No description provided for @vaultEditTotpHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan QR or enter manually'**
+  String get vaultEditTotpHint;
+
+  /// No description provided for @vaultEditNotesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add notes…'**
+  String get vaultEditNotesHint;
+
   /// No description provided for @vaultEditAddUrl.
   ///
   /// In en, this message translates to:

@@ -236,6 +236,9 @@
   "vaultEditHintCvv": "•••",
   "vaultEditHintSecureNote": "Enter encrypted note here…",
   "vaultEditNoteRequired": "Please enter content",
+  "vaultEditPasswordHintAutoGenerate": "Leave empty to auto-generate",
+  "vaultEditTotpHint": "Scan QR or enter manually",
+  "vaultEditNotesHint": "Add notes…",
 
   "vaultEditAddUrl": "Add URL",
 
