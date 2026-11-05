@@ -1,12 +1,22 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Google Drive 备份需要联网；只在 debug/profile 清单里声明的话，release 包没有这个权限 -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
+    <!-- 关闭系统自动备份：恢复后 Keystore 主密钥对不上，EncryptedSharedPreferences 读取会直接抛异常 -->
     <application
-        android:label="password_vault"
+        android:label="Password Vault"
         android:name="${applicationName}"
-        android:icon="@mipmap/launcher_icon">
+        android:icon="@mipmap/launcher_icon"
+        android:allowBackup="false"
+        android:fullBackupContent="false">
+        <!-- image_cropper 依赖的裁剪页，插件自己的清单里没有声明 -->
+        <activity
+            android:name="com.yalantis.ucrop.UCropActivity"
+            android:screenOrientation="portrait"
+            android:theme="@style/Ucrop.CropTheme" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

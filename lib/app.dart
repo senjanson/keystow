@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/locale/locale_provider.dart';
 import 'core/router/app_router.dart';
 import 'core/security/clipboard_service.dart';
+import 'core/security/privacy_shield.dart';
 import 'core/security/session_manager.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/screen_adapter.dart';
@@ -44,30 +45,43 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
 
-    if (state == AppLifecycleState.paused) {
-      _pausedAt = DateTime.now();
-      ClipboardService.onAppPaused();
-    } else if (state == AppLifecycleState.resumed) {
-      _checkAutoLock();
+    switch (state) {
+      // macOS 窗口隐藏或最小化时只会到 hidden，不会到 paused
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+        _pausedAt ??= DateTime.now();
+      case AppLifecycleState.resumed:
+        ClipboardService.onAppResumed();
+        _checkAutoLock();
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.detached:
+        break;
     }
   }
 
   Future<void> _checkAutoLock() async {
-    if (_pausedAt == null) return;
-    final elapsed = DateTime.now().difference(_pausedAt!).inSeconds;
+    final pausedAt = _pausedAt;
+    if (pausedAt == null) return;
+    final elapsed = DateTime.now().difference(pausedAt).inSeconds;
     _pausedAt = null;
 
     final manager = ref.read(sessionManagerProvider);
     final db = manager.database;
     int timeoutSeconds = 30; // 默认 30 秒
     if (db != null) {
-      final setting = await db.getSetting('lockTimeout');
-      timeoutSeconds = int.tryParse(setting ?? '30') ?? 30;
+      try {
+        final setting = await db.getSetting('lockTimeout');
+        timeoutSeconds = int.tryParse(setting ?? '30') ?? 30;
+      } catch (e, st) {
+        // 读不到设置时按默认超时处理，不能因此跳过锁定
+        debugPrint('Read lockTimeout failed: $e\n$st');
+      }
     }
 
     if (timeoutSeconds == 0) return; // 不锁定
 
-    if (elapsed >= timeoutSeconds) {
+    // 系统时间被改早时 elapsed 为负，同样视为已超时
+    if (elapsed < 0 || elapsed >= timeoutSeconds) {
       final vaultStatus = ref.read(vaultStatusProvider);
       if (vaultStatus == VaultStatus.unlocked) {
         ref.read(vaultStatusProvider.notifier).lock();
@@ -178,8 +192,9 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
       supportedLocales: AppLocalizations.supportedLocales,
       // 把 MediaQuery 的 size/padding 同步按 ScreenAdapter scale 缩，
       // 让业务读到的 MediaQuery 跟 binding 改过的渲染坐标系一致。
-      builder: (context, child) =>
-          ScreenAdapterMediaQuery(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) => ScreenAdapterMediaQuery(
+        child: PrivacyShield(child: child ?? const SizedBox.shrink()),
+      ),
     );
 
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {

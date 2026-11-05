@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show Rect;
 import 'package:flutter/foundation.dart';
 
 import 'package:archive/archive.dart';
@@ -52,6 +53,13 @@ class BackupService {
     CategoryRepository categoryRepo,
     Uint8List fieldKey,
   ) async {
+    // 用私有副本：锁定会把会话里的 key 清零。要是中途用全零 key 加密，会写出一份
+    // 谁也解不开的备份，还可能把好的备份轮转掉。
+    if (fieldKey.every((b) => b == 0)) {
+      throw StateError('Field key has been wiped');
+    }
+    final encryptionKey = Uint8List.fromList(fieldKey);
+
     // 一次 DB 查询读取所有条目（含废纸篓）并解密，消除 N+1
     final allDetails = await vaultRepo.getAllDetails(includeTrash: true);
     final allCategories = await categoryRepo.getAll();
@@ -117,7 +125,8 @@ class BackupService {
       'items': itemsPayload,
       'categories': categoriesPayload,
     });
-    final encrypted = await FieldEncryptor.encrypt(payloadStr, fieldKey);
+    final encrypted = await FieldEncryptor.encrypt(payloadStr, encryptionKey);
+    encryptionKey.fillRange(0, encryptionKey.length, 0);
 
     // 读取 PBKDF2 salt（用于 import 时重新派生 fieldKey）
     final prefs = await SharedPreferences.getInstance();
@@ -140,11 +149,13 @@ class BackupService {
   ///
   /// [shareSubjectPrefix] 是分享对话框 subject 的本地化前缀（如 "Password Vault Backup"），
   /// 调用方从 `AppLocalizations` 取，service 内部把时间戳拼到后面。
+  /// [sharePositionOrigin] 是 iPad 分享弹窗的锚点，iPad 上不传会直接报错。
   static Future<void> export(
     VaultRepository vaultRepo,
     CategoryRepository categoryRepo,
     Uint8List fieldKey, {
     required String shareSubjectPrefix,
+    Rect? sharePositionOrigin,
   }) async {
     final zipBytes = await generateBackupBytes(vaultRepo, categoryRepo, fieldKey);
 
@@ -165,6 +176,7 @@ class BackupService {
       await Share.shareXFiles(
         [XFile(file.path, mimeType: 'application/octet-stream')],
         subject: '$shareSubjectPrefix $ts',
+        sharePositionOrigin: sharePositionOrigin,
       );
     } finally {
       if (await file.exists()) await file.delete();
@@ -194,15 +206,24 @@ class BackupService {
 
     if (isZip) {
       return _importZip(fileBytes, password, vaultRepo, categoryRepo, mode);
-    } else {
-      return _importLegacyJson(
-        utf8.decode(fileBytes),
-        password,
-        vaultRepo,
-        categoryRepo,
-        mode,
+    }
+
+    final String fileContent;
+    try {
+      fileContent = utf8.decode(fileBytes);
+    } on FormatException {
+      throw const VaultOperationException(
+        VaultErrorKind.backupCorrupted,
+        detail: 'invalid file format',
       );
     }
+    return _importLegacyJson(
+      fileContent,
+      password,
+      vaultRepo,
+      categoryRepo,
+      mode,
+    );
   }
 
   // ── zip 格式（v2 / v3）────────────────────────────────────────────
@@ -261,8 +282,8 @@ class BackupService {
       );
     }
 
-    // 派生密钥并解密
-    final keys = await KeyDerivationService.deriveKeys(
+    // 派生密钥并解密（放到后台 isolate，否则界面会卡住好几秒）
+    final keys = await KeyDerivationService.deriveKeysInBackground(
       password: password,
       saltBase64: pbkdf2Salt,
     );
@@ -343,7 +364,7 @@ class BackupService {
       );
     }
 
-    final keys = await KeyDerivationService.deriveKeys(
+    final keys = await KeyDerivationService.deriveKeysInBackground(
       password: password,
       saltBase64: pbkdf2Salt,
     );
@@ -435,7 +456,7 @@ class BackupService {
             }
             final companion = CategoriesCompanion(
               id: drift.Value(id),
-              name: drift.Value(cat['name'] as String? ?? '未命名'),
+              name: drift.Value(cat['name'] as String? ?? 'Untitled'),
               icon: drift.Value(cat['icon'] as String?),
               colorValue: drift.Value(cat['colorValue'] as int?),
               parentId: drift.Value(cat['parentId'] as String?),

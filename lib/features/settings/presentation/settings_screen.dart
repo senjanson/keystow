@@ -24,6 +24,7 @@ import '../data/backup_service.dart';
 import '../data/bitwarden_importer.dart';
 import '../data/cloud_backup_service.dart';
 import '../data/csv_exporter.dart';
+import 'import_progress_dialog.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -303,7 +304,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final db = ref.read(sessionManagerProvider).database;
     if (db == null) return;
     await db.setSetting('lockTimeout', value);
-    setState(() => _selectedTimeout = value);
+    if (mounted) setState(() => _selectedTimeout = value);
+  }
+
+  /// iPad 分享弹窗的锚点，iPad 上不传会直接报错
+  Rect? _shareOrigin() {
+    final box = context.findRenderObject() as RenderBox?;
+    return box == null ? null : box.localToGlobal(Offset.zero) & box.size;
   }
 
   Future<void> _showLanguagePicker() async {
@@ -427,6 +434,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           await ref
               .read(vaultStatusProvider.notifier)
               .changeMasterPassword(oldPwd, newPwd);
+          // 旧备份只能用旧密码解开，立刻排一次新备份
+          ref.read(vaultRepositoryProvider)?.onChanged?.call();
         },
         onSuccess: () {
           final loc = AppLocalizations.of(context);
@@ -466,6 +475,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await Share.shareXFiles(
         [XFile(file.path, mimeType: 'text/csv')],
         subject: loc.settingsExportSubject,
+        sharePositionOrigin: _shareOrigin(),
       );
     } catch (e) {
       if (mounted) _showSnack(loc.settingsExportFailed(e.toString()));
@@ -496,6 +506,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         categoryRepo,
         fieldKey,
         shareSubjectPrefix: loc.settingsExportShareSubject,
+        sharePositionOrigin: _shareOrigin(),
       );
     } catch (e) {
       if (mounted) _showSnack(localizeVaultError(loc, e));
@@ -575,6 +586,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       return;
     }
 
+    if (!mounted) return;
+    // 派生密钥要跑好几秒，没有进度提示的话用户会以为没反应，重复点击
+    final closeDialog = showImportProgressDialog(context, loc);
+
     try {
       final importResult = await BackupService.import(
         bytes,
@@ -583,6 +598,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         categoryRepo,
         mode: mode,
       );
+      closeDialog();
       if (mounted) {
         final replaced = importResult.replaced > 0
             ? loc.settingsImportSuccessReplaced(importResult.replaced)
@@ -597,6 +613,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             importResult.imported, replaced, skipped, errors));
       }
     } catch (e) {
+      closeDialog();
       if (mounted) {
         _showSnack(localizeVaultError(loc, e));
       }
@@ -617,7 +634,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _showSnack(loc.settingsImportReadFileFailed);
       return;
     }
-    final csvContent = utf8.decode(bytes);
+    final String csvContent;
+    try {
+      csvContent = utf8.decode(bytes);
+    } on FormatException {
+      // 不用 allowMalformed：替换字符会悄悄改掉密码
+      _showSnack(loc.settingsImportReadFileFailed);
+      return;
+    }
 
     final repo = ref.read(vaultRepositoryProvider);
     if (repo == null) {
@@ -633,79 +657,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       onProgress: (cur, tot) => progress.value = (cur, tot),
     );
 
-    if (mounted) {
-      showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        barrierColor: const Color(0x52141416),
-        builder: (ctx) => PopScope(
-          canPop: false,
-          child: GlassDialog(
-            maxWidth: 280,
-            radius: 20,
-            headerIconBg: GlassDialogIcon.info.bg,
-            headerIconRadius: GlassDialogIcon.info.radius,
-            headerIcon: const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: GlassColors.ink,
-              ),
-            ),
-            title: loc.settingsImportProgress,
-            body: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 6, 8, 18),
-              child: ValueListenableBuilder<(int, int)>(
-                valueListenable: progress,
-                builder: (_, p, __) {
-                  final (cur, tot) = p;
-                  return Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(100),
-                        child: LinearProgressIndicator(
-                          value: tot > 0 ? cur / tot : null,
-                          minHeight: 3,
-                          backgroundColor: GlassColors.ink08,
-                          valueColor: const AlwaysStoppedAnimation<Color>(
-                            GlassColors.ink,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        tot > 0
-                            ? loc.settingsImportProgressCount(cur, tot)
-                            : loc.settingsImportAnalyzing,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: GlassColors.ink50,
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ),
-            actions: const [],
-          ),
-        ),
-      );
-    }
+    final closeDialog = mounted
+        ? showImportProgressDialog(context, loc, progress: progress)
+        : null;
 
     ImportResult importResult;
     try {
       importResult = await importFuture;
     } catch (e) {
-      if (mounted) Navigator.of(context).pop();
+      closeDialog?.call();
       progress.dispose();
       if (mounted) _showSnack(loc.settingsImportBitwardenFailed(e.toString()));
       return;
     }
 
-    if (mounted) Navigator.of(context).pop();
+    closeDialog?.call();
     progress.dispose();
 
     if (mounted) {
@@ -723,85 +689,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<String?> _askPassword({required String title}) async {
-    final loc = AppLocalizations.of(context);
-    final ctrl = TextEditingController();
     final result = await showDialog<String>(
       context: context,
       barrierColor: const Color(0x52141416),
-      builder: (ctx) => GlassDialog(
-        maxWidth: 320,
-        headerIconBg: GlassDialogIcon.lock.bg,
-        headerIconRadius: GlassDialogIcon.lock.radius,
-        headerIcon: Icon(
-          GlassDialogIcon.lock.icon,
-          size: GlassDialogIcon.lock.size,
-          color: GlassDialogIcon.lock.color,
-        ),
-        title: title,
-        body: Padding(
-          padding: const EdgeInsets.fromLTRB(0, 0, 0, 14),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
-            decoration: BoxDecoration(
-              color: GlassColors.ink05,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  loc.settingsImportPasswordLabel,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    color: GlassColors.ink45,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-                const SizedBox(height: 1),
-                TextField(
-                  controller: ctrl,
-                  obscureText: true,
-                  autofocus: true,
-                  cursorColor: GlassColors.ink,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: GlassColors.ink,
-                    letterSpacing: 0.5,
-                    fontFamily: kMonoFamily,
-                  ),
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    filled: false,
-                    fillColor: Colors.transparent,
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    disabledBorder: InputBorder.none,
-                    errorBorder: InputBorder.none,
-                    focusedErrorBorder: InputBorder.none,
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                  onSubmitted: (v) => Navigator.pop(ctx, v),
-                ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          GlassDialogAction(
-            label: loc.commonCancel,
-            onPressed: () => Navigator.pop(ctx),
-          ),
-          GlassDialogAction(
-            label: loc.settingsImportOk,
-            emphasized: true,
-            onPressed: () => Navigator.pop(ctx, ctrl.text),
-          ),
-        ],
-      ),
+      builder: (_) => _PasswordPromptDialog(title: title),
     );
-    ctrl.dispose();
     return (result == null || result.isEmpty) ? null : result;
   }
 
@@ -1091,6 +983,106 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 }
 
+/// 输入密码的对话框。控制器由对话框的 State 持有：在 `await showDialog` 之后才 dispose
+/// 的话，退场动画期间输入框还在用它，会报 “used after being disposed”。
+class _PasswordPromptDialog extends StatefulWidget {
+  final String title;
+
+  const _PasswordPromptDialog({required this.title});
+
+  @override
+  State<_PasswordPromptDialog> createState() => _PasswordPromptDialogState();
+}
+
+class _PasswordPromptDialogState extends State<_PasswordPromptDialog> {
+  final _ctrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    return GlassDialog(
+      maxWidth: 320,
+      headerIconBg: GlassDialogIcon.lock.bg,
+      headerIconRadius: GlassDialogIcon.lock.radius,
+      headerIcon: Icon(
+        GlassDialogIcon.lock.icon,
+        size: GlassDialogIcon.lock.size,
+        color: GlassDialogIcon.lock.color,
+      ),
+      title: widget.title,
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(0, 0, 0, 14),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
+          decoration: BoxDecoration(
+            color: GlassColors.ink05,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                loc.settingsImportPasswordLabel,
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: GlassColors.ink45,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              const SizedBox(height: 1),
+              TextField(
+                controller: _ctrl,
+                obscureText: true,
+                autofocus: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                cursorColor: GlassColors.ink,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: GlassColors.ink,
+                  letterSpacing: 0.5,
+                  fontFamily: kMonoFamily,
+                ),
+                decoration: const InputDecoration(
+                  isDense: true,
+                  filled: false,
+                  fillColor: Colors.transparent,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
+                  errorBorder: InputBorder.none,
+                  focusedErrorBorder: InputBorder.none,
+                  contentPadding: EdgeInsets.zero,
+                ),
+                onSubmitted: (v) => Navigator.pop(context, v),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        GlassDialogAction(
+          label: loc.commonCancel,
+          onPressed: () => Navigator.pop(context),
+        ),
+        GlassDialogAction(
+          label: loc.settingsImportOk,
+          emphasized: true,
+          onPressed: () => Navigator.pop(context, _ctrl.text),
+        ),
+      ],
+    );
+  }
+}
+
 class _ChangeMasterPasswordDialog extends StatefulWidget {
   final Future<void> Function(String oldPwd, String newPwd) onSubmit;
   final VoidCallback onSuccess;
@@ -1308,6 +1300,8 @@ class _PwdFieldCard extends StatelessWidget {
             controller: controller,
             obscureText: true,
             autofocus: autofocus,
+            autocorrect: false,
+            enableSuggestions: false,
             style: const TextStyle(
               fontSize: 14,
               color: GlassColors.ink,

@@ -153,7 +153,10 @@ class PasswordGenerator {
     return words.join(options.separator);
   }
 
-  // 内置词表（~200 个常用英文单词）
+  /// 助记词词表大小，用于计算熵
+  static int get wordListSize => _wordList.length;
+
+  // 内置常用英文单词词表
   static const _wordList = [
     'able', 'acid', 'aged', 'also', 'arch', 'army', 'atom', 'aunt',
     'baby', 'back', 'ball', 'band', 'bank', 'base', 'bath', 'bear',

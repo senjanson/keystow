@@ -16,15 +16,25 @@ import 'widgets/vault_item_icon.dart';
 final _healthReportProvider = FutureProvider<_HealthReport>((ref) async {
   final repo = ref.watch(vaultRepositoryProvider);
   if (repo == null) {
-    return const _HealthReport(weak: [], duplicate: [], total: 0);
+    return const _HealthReport(weak: [], duplicate: [], unreadable: [], total: 0);
   }
 
   final allItems = await ref.watch(vaultListProvider.future);
   final loginItems =
       allItems.where((i) => i.type == VaultItemType.login).toList();
 
+  final unreadableIds = <String>{};
   final details = await Future.wait(
-    loginItems.map((item) => repo.getDetail(item.id)),
+    loginItems.map((item) async {
+      try {
+        return await repo.getDetail(item.id);
+      } catch (e) {
+        // 只记异常类型：jsonDecode 的 FormatException 文本会带上解密后的内容
+        debugPrint('Health report skipped ${item.id}: ${e.runtimeType}');
+        unreadableIds.add(item.id);
+        return null;
+      }
+    }),
   );
 
   final weak = <VaultItemModel>[];
@@ -55,18 +65,23 @@ final _healthReportProvider = FutureProvider<_HealthReport>((ref) async {
   return _HealthReport(
     weak: weak,
     duplicate: duplicate,
-    total: allItems.length,
+    unreadable: loginItems.where((i) => unreadableIds.contains(i.id)).toList(),
+    total: loginItems.length,
   );
 });
 
 class _HealthReport {
   final List<VaultItemModel> weak;
   final List<VaultItemModel> duplicate;
+
+  /// 解密或解析失败的条目。它们的密码没检查过，不能算作健康。
+  final List<VaultItemModel> unreadable;
   final int total;
 
   const _HealthReport({
     required this.weak,
     required this.duplicate,
+    required this.unreadable,
     required this.total,
   });
 
@@ -77,6 +92,9 @@ class _HealthReport {
       ids.add(i.id);
     }
     for (final i in duplicate) {
+      ids.add(i.id);
+    }
+    for (final i in unreadable) {
       ids.add(i.id);
     }
     return ids.length;
@@ -92,7 +110,6 @@ class _HealthReport {
 
 // ── Severity 颜色（与设计稿对齐） ──────────────────────────────────────────
 
-const _sevCritical = Color(0xFFCB6940); // ≈ oklch(0.55 0.15 30)
 const _sevWeak = Color(0xFFCD8146); // ≈ oklch(0.62 0.12 40)
 const _sevWarn = Color(0xFFB59650); // ≈ oklch(0.70 0.08 80)
 
@@ -202,6 +219,8 @@ class _ReportBody extends StatelessWidget {
     final loc = AppLocalizations.of(context);
     final weakOnly = report.weak.where((w) => !report.duplicate.contains(w));
     final issues = [
+      for (final i in report.unreadable)
+        _IssueRow(item: i, kind: loc.vaultHealthKindUnreadable, sev: _sevWeak),
       for (final i in report.duplicate)
         _IssueRow(item: i, kind: loc.vaultHealthKindReused, sev: _sevWarn),
       for (final i in weakOnly)
@@ -214,19 +233,11 @@ class _ReportBody extends StatelessWidget {
         _ScoreCard(report: report),
         const SizedBox(height: 16),
 
-        // 3 个统计卡
+        // 统计卡
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: kHPadding),
           child: Row(
             children: [
-              Expanded(
-                child: _StatChip(
-                  count: 0,
-                  label: loc.vaultHealthStatBreached,
-                  color: _sevCritical,
-                ),
-              ),
-              const SizedBox(width: 8),
               Expanded(
                 child: _StatChip(
                   count: report.weak.length,
@@ -242,6 +253,16 @@ class _ReportBody extends StatelessWidget {
                   color: _sevWarn,
                 ),
               ),
+              if (report.unreadable.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _StatChip(
+                    count: report.unreadable.length,
+                    label: loc.vaultHealthKindUnreadable,
+                    color: _sevWeak,
+                  ),
+                ),
+              ],
             ],
           ),
         ),

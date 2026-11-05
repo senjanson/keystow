@@ -269,6 +269,7 @@
   "vaultHealthStatReused": "重复",
   "vaultHealthKindWeak": "弱密码",
   "vaultHealthKindReused": "重复使用",
+  "vaultHealthKindUnreadable": "无法读取",
   "vaultHealthAllClearTitle": "一切正常",
   "vaultHealthAllClearSubtitle": "未发现弱密码或重复密码",
 
@@ -492,5 +493,14 @@
 
   "authLockBiometricReason": "验证身份以解锁密码库",
 
-  "settingsExportShareSubject": "密码库备份"
+  "settingsExportShareSubject": "密码库备份",
+
+  "vaultDetailOpenUrlFailed": "无法打开此链接",
+  "vaultEditLabelUrl": "网址",
+  "vaultEditLabelTotp": "动态码",
+  "vaultEditLabelCvv": "安全码",
+  "vaultTotpUnsupportedCode": "不支持这个二维码，请扫描 TOTP 两步验证码",
+  "catNameRequired": "请输入分类名称",
+  "catNameDuplicate": "已有同名分类",
+  "catDeleteFailed": "删除失败：{error}"
 }

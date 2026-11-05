@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:cryptography/cryptography.dart';
@@ -10,14 +11,16 @@ import '../database/app_database.dart';
 import '../../features/settings/data/auto_backup_service.dart';
 import 'biometric_service.dart';
 
-// compute() 要求顶层函数；将 PBKDF2 推到后台 isolate 以避免阻塞 UI
-Future<DerivedKeys> _pbkdf2Worker(List<String> args) =>
-    KeyDerivationService.deriveKeys(password: args[0], saltBase64: args[1]);
-
 const _saltKey = 'vault_salt';
 const _verifyKey = 'vault_verify';
 const _bioKeyAlias = 'vault_master_key';
 const _knownPlaintext = 'vault_ok';
+
+/// 修改主密码的恢复日志：写入后到提交前，崩溃或失败都能回到旧密码的状态
+const _changeJournalKey = 'vault_change_journal';
+
+/// 锁定时最多等多久让在途备份收尾。界面在等待前已锁定，这里只影响密钥在内存里多留多久。
+const _lockBackupGrace = Duration(seconds: 10);
 
 /// 用户可见的 vault 操作错误类型。UI 层根据 [kind] 显示本地化文案
 /// （见 `localizeVaultError` helper）。
@@ -71,10 +74,18 @@ class SessionManager {
     ),
   );
 
+  /// 测试专用：在修改主密码的各阶段注入失败或挂起，模拟出错和进程被杀。
+  @visibleForTesting
+  static Future<void> Function(String stage)? debugChangePasswordFaultHook;
+
   VaultStatus _status = VaultStatus.uninitialized;
   Uint8List? _fieldKey;
   String? _dbKeyHex;
   AppDatabase? _database;
+
+  /// 修改主密码进入写入阶段（快照、恢复日志、写新数据）时非空。这期间的恢复日志
+  /// 表示修改正在进行，不是上次被中断，解锁和恢复逻辑都要等它结束。
+  Completer<void>? _passwordChangeWrite;
 
   /// 当前会话状态
   VaultStatus get status => _status;
@@ -92,8 +103,27 @@ class SessionManager {
   }
 
   /// 初始化 session 状态
+  ///
+  /// 先恢复上次中断的主密码修改。未初始化时清掉残留的生物识别密钥：iOS 卸载 App
+  /// 不会清 Keychain，重装后这些密钥对应的是已经不存在的旧密码库。
   Future<void> initialize() async {
+    if (_status == VaultStatus.unlocked) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    try {
+      await _passwordChangeWrite?.future;
+      await _recoverInterruptedPasswordChange(prefs);
+    } catch (e, st) {
+      debugPrint('Recover interrupted password change failed: $e\n$st');
+    }
     final initialized = await isInitialized();
+    if (!initialized) {
+      try {
+        await _deleteBiometricKeys();
+      } catch (e, st) {
+        debugPrint('Delete stale biometric keys failed: $e\n$st');
+      }
+    }
     _status = initialized ? VaultStatus.locked : VaultStatus.uninitialized;
   }
 
@@ -103,8 +133,15 @@ class SessionManager {
   ///
   /// 派生密钥、创建加密数据库、写入验证块
   Future<void> setupMasterPassword(String password) async {
+    // 下面会删除数据库文件，已有密码库时绝不能走到这里
+    if (await isInitialized()) {
+      throw const VaultOperationException(VaultErrorKind.setupFailed);
+    }
     final salt = KeyDerivationService.generateSalt();
-    final keys = await compute(_pbkdf2Worker, [password, salt]);
+    final keys = await KeyDerivationService.deriveKeysInBackground(
+      password: password,
+      saltBase64: salt,
+    );
     final prefs = await SharedPreferences.getInstance();
     final encryptedVerify = await FieldEncryptor.encrypt(
       _knownPlaintext,
@@ -112,7 +149,9 @@ class SessionManager {
     );
 
     try {
-      await _activateSession(keys);
+      // salt 已不存在，遗留的数据库文件不可能再被解开，而且会让新密钥打不开它
+      await deleteEncryptedDatabaseFile();
+      await _activateSession(keys, requireCipher: true);
       await prefs.setString(_saltKey, salt);
       await prefs.setString(_verifyKey, encryptedVerify);
     } catch (e, st) {
@@ -143,23 +182,27 @@ class SessionManager {
   ///
   /// 返回 true 表示密码正确，false 表示密码错误
   Future<bool> unlockWithPassword(String password) async {
-    final prefs = await SharedPreferences.getInstance();
-    final salt = prefs.getString(_saltKey);
-    final encryptedVerify = prefs.getString(_verifyKey);
+    if (_status == VaultStatus.unlocked) return true;
 
-    if (salt == null || encryptedVerify == null) return false;
+    final prefs = await SharedPreferences.getInstance();
 
     try {
-      final keys = await compute(_pbkdf2Worker, [password, salt]);
+      await _passwordChangeWrite?.future;
+      await _recoverInterruptedPasswordChange(prefs);
 
-      // 验证：尝试解密验证块
-      final decrypted = await FieldEncryptor.decrypt(encryptedVerify, keys.fieldKey);
-      if (decrypted != _knownPlaintext) return false;
+      final salt = prefs.getString(_saltKey);
+      final encryptedVerify = prefs.getString(_verifyKey);
+      if (salt == null || encryptedVerify == null) return false;
+
+      final keys = await KeyDerivationService.deriveKeysInBackground(
+        password: password,
+        saltBase64: salt,
+      );
+
+      if (!await _fieldKeyMatches(encryptedVerify, keys.fieldKey)) return false;
 
       await _activateSession(keys);
       return true;
-    } on SecretBoxAuthenticationError {
-      return false;
     } catch (e, st) {
       debugPrint('unlockWithPassword failed: $e\n$st');
       throw const VaultOperationException(VaultErrorKind.unlockUnknown);
@@ -171,6 +214,8 @@ class SessionManager {
   /// 先通过 local_auth 完成人脸/指纹认证，通过后再从 Keychain/Keystore 读取 Master Key。
   /// [reason] 是系统弹出生物识别对话框时显示的提示文案，必须由调用方传入本地化字符串。
   Future<bool> unlockWithBiometrics({required String reason}) async {
+    if (_status == VaultStatus.unlocked) return true;
+
     try {
       // ① 必须先通过生物识别认证（Face ID / 指纹 / 设备密码）
       final authenticated = await BiometricService.authenticate(
@@ -178,24 +223,33 @@ class SessionManager {
       );
       if (!authenticated) return false;
 
-      // ② 认证通过后才读取密钥
+      // ② 认证通过后才读取密钥。正在修改主密码时，要等它结束再读，否则读到的是旧密钥
+      await _passwordChangeWrite?.future;
       final savedFieldKey = await _storage.read(key: '$_bioKeyAlias.field');
       final savedDbKeyHex = await _storage.read(key: '$_bioKeyAlias.db');
 
       if (savedFieldKey == null || savedDbKeyHex == null) return false;
 
       final fieldKeyBytes = Uint8List.fromList(base64Decode(savedFieldKey));
+
+      // 保存的密钥可能已过期（比如修改主密码时写新密钥失败）。不校验的话，
+      // 这里会“解锁成功”，随后所有读取都报错。
+      final prefs = await SharedPreferences.getInstance();
+      final encryptedVerify = prefs.getString(_verifyKey);
+      if (encryptedVerify == null ||
+          !await _fieldKeyMatches(encryptedVerify, fieldKeyBytes)) {
+        await _deleteBiometricKeys();
+        return false;
+      }
+
+      final database = await _openVerifiedDatabase(savedDbKeyHex);
       _fieldKey = fieldKeyBytes;
       _dbKeyHex = savedDbKeyHex;
-      _database = await openEncryptedDatabase(savedDbKeyHex);
+      _database = database;
       _status = VaultStatus.unlocked;
       return true;
     } catch (e, st) {
       debugPrint('unlockWithBiometrics failed: $e\n$st');
-      _fieldKey = null;
-      _dbKeyHex = null;
-      _database = null;
-      _status = VaultStatus.locked;
       throw const VaultOperationException(VaultErrorKind.biometricFailed);
     }
   }
@@ -220,144 +274,342 @@ class SessionManager {
 
   /// 锁定 vault，从内存中擦除 key
   ///
-  /// 必须先等待在途自动备份完成，否则备份正在使用的 fieldKey 会被清零、
-  /// 数据库会被关闭，导致备份损坏。[AutoBackupService.waitForIdle] 会
-  /// 同时取消尚未触发的防抖 timer 和 pending 调度。
+  /// 同步部分立刻把会话置为已锁定，不让界面和新的读写等备份。随后最多等
+  /// [_lockBackupGrace] 让在途自动备份收尾，再清零 key、关闭数据库，否则网络
+  /// 卡住的云上传会让锁定迟迟不生效。
+  ///
+  /// 这里操作的是局部变量：等待期间用户可能已重新解锁，不能碰新会话的 key 和连接。
   Future<void> lock() async {
-    await AutoBackupService.waitForIdle();
-    _fieldKey?.fillRange(0, _fieldKey!.length, 0);
+    final fieldKey = _fieldKey;
+    final database = _database;
     _fieldKey = null;
     _dbKeyHex = null;
-    await _database?.close();
     _database = null;
     _status = VaultStatus.locked;
+
+    try {
+      await AutoBackupService.waitForIdle().timeout(_lockBackupGrace);
+    } catch (e, st) {
+      debugPrint('Waiting for backup before lock failed: $e\n$st');
+      // 等待期间用户可能已重新解锁，这时排队的是新会话的备份，不能取消
+      if (_status != VaultStatus.unlocked) {
+        AutoBackupService.cancelPendingBackup();
+      }
+    }
+
+    fieldKey?.fillRange(0, fieldKey.length, 0);
+    try {
+      await database?.close();
+    } catch (e, st) {
+      debugPrint('Closing database on lock failed: $e\n$st');
+    }
   }
 
   /// 修改主密码
   ///
-  /// 完整流程：用旧密码解锁 → 用新 fieldKey 重加密所有条目 →
-  /// PRAGMA rekey 更换 SQLCipher 数据库密钥 → 更新存储的 salt/验证块
+  /// 流程：校验旧密码 → 在内存里重加密所有条目 → 快照数据库并写恢复日志 →
+  /// 写入新密文、PRAGMA rekey、更新 salt 和验证块 → 删除恢复日志（提交点）。
+  ///
+  /// 提交点之前，无论当场失败还是进程被杀，都恢复快照回到旧密码的状态
+  /// （见 [_recoverInterruptedPasswordChange]）；否则密码库会卡在新旧密钥之间，
+  /// 而新 salt 只在内存里，新旧密码都打不开。
   Future<void> changeMasterPassword(
     String oldPassword,
     String newPassword,
   ) async {
-    final ok = await unlockWithPassword(oldPassword);
-    if (!ok) {
-      throw const VaultOperationException(VaultErrorKind.oldPasswordWrong);
-    }
-
-    final oldFieldKey = Uint8List.fromList(_fieldKey!); // 保存旧 key 副本
-    final currentDb = _database!;
-    final oldDbKeyHex = _dbKeyHex!;
-
+    final currentDb = _database;
+    final oldDbKeyHex = _dbKeyHex;
     final prefs = await SharedPreferences.getInstance();
     final oldSalt = prefs.getString(_saltKey);
     final oldVerify = prefs.getString(_verifyKey);
-    final newSalt = KeyDerivationService.generateSalt();
-    final newKeys = await compute(_pbkdf2Worker, [newPassword, newSalt]);
-    final newDbKeyHex = KeyDerivationService.dbKeyToHex(newKeys.dbKey);
-    final originalEncryptedData = <String, String>{};
-    final reEncryptedData = <String, String>{};
-
-    final allItems = await currentDb.getAllVaultItemsIncludingTrash();
-    for (final item in allItems) {
-      originalEncryptedData[item.id] = item.encryptedData;
-      final plainText = await FieldEncryptor.decrypt(item.encryptedData, oldFieldKey);
-      reEncryptedData[item.id] = await FieldEncryptor.encrypt(
-        plainText,
-        newKeys.fieldKey,
+    if (currentDb == null ||
+        oldDbKeyHex == null ||
+        oldSalt == null ||
+        oldVerify == null) {
+      throw const VaultOperationException(
+        VaultErrorKind.changeMasterRolledBack,
       );
     }
 
-    final encryptedVerify = await FieldEncryptor.encrypt(
-      _knownPlaintext,
-      newKeys.fieldKey,
+    // 这里只校验旧密码。解锁状态下不能再走 unlockWithPassword 那种打开新连接的
+    // 路径，否则 _database 被替换，旧连接既不关闭也还被各 provider 持有。
+    final oldKeys = await KeyDerivationService.deriveKeysInBackground(
+      password: oldPassword,
+      saltBase64: oldSalt,
     );
-    var rowsUpdated = false;
-    var dbRekeyed = false;
+    if (!await _fieldKeyMatches(oldVerify, oldKeys.fieldKey)) {
+      throw const VaultOperationException(VaultErrorKind.oldPasswordWrong);
+    }
 
+    // 排空自动备份：它拿着旧 key，却会在写文件时读到新 salt，生成无法恢复的备份
+    await AutoBackupService.waitForIdle();
+
+    final newSalt = KeyDerivationService.generateSalt();
+    final newKeys = await KeyDerivationService.deriveKeysInBackground(
+      password: newPassword,
+      saltBase64: newSalt,
+    );
+    final newDbKeyHex = KeyDerivationService.dbKeyToHex(newKeys.dbKey);
+
+    // 这一段只读数据库，失败时什么都还没改
+    final reEncryptedData = <String, String>{};
+    final String encryptedVerify;
     try {
-      await currentDb.transaction(() async {
-        for (final entry in reEncryptedData.entries) {
-          await currentDb.reEncryptVaultItem(entry.key, entry.value);
-        }
-      });
-      rowsUpdated = true;
-
-      await currentDb.customStatement("PRAGMA rekey = \"x'$newDbKeyHex'\";");
-      dbRekeyed = true;
-
-      final savedSalt = await prefs.setString(_saltKey, newSalt);
-      final savedVerify = await prefs.setString(_verifyKey, encryptedVerify);
-      if (!savedSalt || !savedVerify) {
-        throw const VaultOperationException(
-          VaultErrorKind.saveNewMasterFailed,
+      final allItems = await currentDb.getAllVaultItemsIncludingTrash();
+      for (final item in allItems) {
+        final plainText = await FieldEncryptor.decrypt(
+          item.encryptedData,
+          oldKeys.fieldKey,
+        );
+        reEncryptedData[item.id] = await FieldEncryptor.encrypt(
+          plainText,
+          newKeys.fieldKey,
         );
       }
-
-      await _storage.delete(key: '$_bioKeyAlias.field');
-      await _storage.delete(key: '$_bioKeyAlias.db');
-
-      _fieldKey = newKeys.fieldKey;
-      _dbKeyHex = newDbKeyHex;
+      encryptedVerify = await FieldEncryptor.encrypt(
+        _knownPlaintext,
+        newKeys.fieldKey,
+      );
     } catch (e, st) {
-      debugPrint('changeMasterPassword failed: $e\n$st');
-
-      Object? rollbackError;
-
-      try {
-        if (rowsUpdated) {
-          await currentDb.transaction(() async {
-            for (final entry in originalEncryptedData.entries) {
-              await currentDb.reEncryptVaultItem(entry.key, entry.value);
-            }
-          });
-        }
-
-        if (dbRekeyed) {
-          await currentDb.customStatement("PRAGMA rekey = \"x'$oldDbKeyHex'\";");
-        }
-
-        if (oldSalt == null) {
-          await prefs.remove(_saltKey);
-        } else {
-          await prefs.setString(_saltKey, oldSalt);
-        }
-
-        if (oldVerify == null) {
-          await prefs.remove(_verifyKey);
-        } else {
-          await prefs.setString(_verifyKey, oldVerify);
-        }
-      } catch (rollbackE, rollbackSt) {
-        rollbackError = rollbackE;
-        debugPrint('changeMasterPassword rollback failed: $rollbackE\n$rollbackSt');
-      }
-
-      _fieldKey = Uint8List.fromList(oldFieldKey);
-      _dbKeyHex = oldDbKeyHex;
-
-      if (rollbackError != null) {
-        throw const VaultOperationException(
-          VaultErrorKind.changeMasterRollbackFailed,
-        );
-      }
-
-      if (e is VaultOperationException) rethrow;
+      debugPrint('changeMasterPassword preparation failed: $e\n$st');
       throw const VaultOperationException(
         VaultErrorKind.changeMasterRolledBack,
       );
     } finally {
-      oldFieldKey.fillRange(0, oldFieldKey.length, 0); // 擦除旧 fieldKey
+      oldKeys.fieldKey.fillRange(0, oldKeys.fieldKey.length, 0);
+    }
+    await debugChangePasswordFaultHook?.call('prepared');
+
+    // 到这里可能已被锁定甚至重新解锁：连接随时会关，别的连接也可能在用同一个文件
+    if (!identical(_database, currentDb)) {
+      throw const VaultOperationException(
+        VaultErrorKind.changeMasterRolledBack,
+      );
+    }
+
+    final writing = Completer<void>();
+    _passwordChangeWrite = writing;
+    try {
+      try {
+        // 文件复制不受 SQLite 的锁保护，放进事务让其他写入排队，否则可能拷到写了
+        // 一半的页。启动时的废纸篓清理就可能和这里同时进行。
+        await currentDb.transaction(snapshotEncryptedDatabase);
+        final journaled = await prefs.setString(
+          _changeJournalKey,
+          jsonEncode({'salt': oldSalt, 'verify': oldVerify}),
+        );
+        if (!journaled) {
+          throw const VaultOperationException(
+            VaultErrorKind.saveNewMasterFailed,
+          );
+        }
+      } catch (e, st) {
+        debugPrint('changeMasterPassword snapshot failed: $e\n$st');
+        await _deleteSnapshotQuietly();
+        if (e is VaultOperationException) rethrow;
+        throw const VaultOperationException(
+          VaultErrorKind.changeMasterRolledBack,
+        );
+      }
+
+      try {
+        await currentDb.transaction(() async {
+          for (final entry in reEncryptedData.entries) {
+            await currentDb.reEncryptVaultItem(entry.key, entry.value);
+          }
+        });
+        await debugChangePasswordFaultHook?.call('rows');
+
+        await currentDb.customStatement("PRAGMA rekey = \"x'$newDbKeyHex'\";");
+        await debugChangePasswordFaultHook?.call('rekey');
+
+        final savedSalt = await prefs.setString(_saltKey, newSalt);
+        final savedVerify = await prefs.setString(_verifyKey, encryptedVerify);
+        if (!savedSalt || !savedVerify) {
+          throw const VaultOperationException(
+            VaultErrorKind.saveNewMasterFailed,
+          );
+        }
+        await debugChangePasswordFaultHook?.call('prefs');
+
+        // 提交点：这一行之后，修改就算生效了
+        final committed = await prefs.remove(_changeJournalKey);
+        await debugChangePasswordFaultHook?.call('journal');
+        if (!committed) {
+          throw const VaultOperationException(
+            VaultErrorKind.saveNewMasterFailed,
+          );
+        }
+      } catch (e, st) {
+        debugPrint('changeMasterPassword failed: $e\n$st');
+        await _rollBackPasswordChange(
+          currentDb,
+          oldDbKeyHex,
+          prefs,
+          oldSalt,
+          oldVerify,
+        );
+        if (e is VaultOperationException) rethrow;
+        throw const VaultOperationException(
+          VaultErrorKind.changeMasterRolledBack,
+        );
+      }
+
+      // 修改途中可能已被自动锁定，此时不能把新密钥留在内存里
+      if (_status == VaultStatus.unlocked) {
+        _fieldKey = newKeys.fieldKey;
+        _dbKeyHex = newDbKeyHex;
+      }
+
+      // 下面都已在提交点之后，失败也不能让修改失败
+      await _deleteSnapshotQuietly();
+      try {
+        // 用户刚刚验证过主密码，已启用的生物识别继续可用
+        if (await hasBiometricKey()) {
+          await saveMasterKeyForBiometrics();
+        }
+      } catch (e, st) {
+        debugPrint('Updating biometric keys failed: $e\n$st');
+        try {
+          await _deleteBiometricKeys();
+        } catch (_) {}
+      }
+    } finally {
+      _passwordChangeWrite = null;
+      writing.complete();
     }
   }
 
   // ── 内部 ──────────────────────────────────────────────────────
 
-  Future<void> _activateSession(DerivedKeys keys) async {
+  /// 修改主密码当场失败：关连接 → 恢复快照 → 用旧密钥重新打开。
+  ///
+  /// 恢复也失败时把会话置为已锁定，恢复日志还在，下次启动或解锁时会再试一次。
+  Future<void> _rollBackPasswordChange(
+    AppDatabase currentDb,
+    String oldDbKeyHex,
+    SharedPreferences prefs,
+    String oldSalt,
+    String oldVerify,
+  ) async {
+    try {
+      await currentDb.close();
+    } catch (e, st) {
+      debugPrint('Closing database for rollback failed: $e\n$st');
+    }
+    _database = null;
+
+    try {
+      // 不能读恢复日志：remove 失败时 SharedPreferences 的缓存里已经没有它了，
+      // 会被当成没有中断，反而把快照删掉
+      await _restorePasswordChangeSnapshot(prefs, oldSalt, oldVerify);
+      final reopened = await _openVerifiedDatabase(oldDbKeyHex);
+      // 回滚途中可能已被自动锁定，此时不保留连接
+      if (_status == VaultStatus.unlocked) {
+        _database = reopened;
+      } else {
+        await reopened.close();
+      }
+    } catch (e, st) {
+      debugPrint('changeMasterPassword rollback failed: $e\n$st');
+      _fieldKey = null;
+      _dbKeyHex = null;
+      _database = null;
+      _status = VaultStatus.locked;
+      throw const VaultOperationException(
+        VaultErrorKind.changeMasterRollbackFailed,
+      );
+    }
+  }
+
+  /// 有恢复日志说明修改主密码没走到提交点：恢复快照和旧的 salt、验证块。
+  ///
+  /// 可重复执行，日志最后才删，中途再次中断也能接着恢复。没有日志时残留的快照
+  /// 只可能来自写日志之前或提交之后，都已无用。
+  Future<void> _recoverInterruptedPasswordChange(
+    SharedPreferences prefs,
+  ) async {
+    final raw = prefs.getString(_changeJournalKey);
+    if (raw == null) {
+      await _deleteSnapshotQuietly();
+      return;
+    }
+    final journal = jsonDecode(raw) as Map<String, dynamic>;
+    await _restorePasswordChangeSnapshot(
+      prefs,
+      journal['salt'] as String,
+      journal['verify'] as String,
+    );
+  }
+
+  /// 恢复快照和旧的 salt、验证块，日志最后才删。
+  Future<void> _restorePasswordChangeSnapshot(
+    SharedPreferences prefs,
+    String oldSalt,
+    String oldVerify,
+  ) async {
+    await restoreEncryptedDatabaseSnapshot();
+    await prefs.setString(_saltKey, oldSalt);
+    await prefs.setString(_verifyKey, oldVerify);
+    await prefs.remove(_changeJournalKey);
+  }
+
+  Future<void> _deleteSnapshotQuietly() async {
+    try {
+      await deleteEncryptedDatabaseSnapshot();
+    } catch (e, st) {
+      debugPrint('Deleting database snapshot failed: $e\n$st');
+    }
+  }
+
+  Future<void> _deleteBiometricKeys() async {
+    await _storage.delete(key: '$_bioKeyAlias.field');
+    await _storage.delete(key: '$_bioKeyAlias.db');
+  }
+
+  /// 用验证块判断 [fieldKey] 是否属于当前密码库。
+  Future<bool> _fieldKeyMatches(String encryptedVerify, Uint8List fieldKey) async {
+    try {
+      final decrypted = await FieldEncryptor.decrypt(encryptedVerify, fieldKey);
+      return decrypted == _knownPlaintext;
+    } on SecretBoxAuthenticationError {
+      return false;
+    }
+  }
+
+  /// drift 是懒打开：不跑一次查询，密钥不对或迁移失败要到列表页才暴露，
+  /// 此时会话已经显示为解锁。
+  Future<AppDatabase> _openVerifiedDatabase(
+    String dbKeyHex, {
+    bool requireCipher = false,
+  }) async {
+    final database = await openEncryptedDatabase(
+      dbKeyHex,
+      requireCipher: requireCipher,
+    );
+    try {
+      await database.customSelect('SELECT count(*) FROM sqlite_master').get();
+      return database;
+    } catch (_) {
+      try {
+        await database.close();
+      } catch (_) {}
+      rethrow;
+    }
+  }
+
+  Future<void> _activateSession(
+    DerivedKeys keys, {
+    bool requireCipher = false,
+  }) async {
+    final dbKeyHex = KeyDerivationService.dbKeyToHex(keys.dbKey);
+    final database = await _openVerifiedDatabase(
+      dbKeyHex,
+      requireCipher: requireCipher,
+    );
     _fieldKey = keys.fieldKey;
-    _dbKeyHex = KeyDerivationService.dbKeyToHex(keys.dbKey);
-    _database = await openEncryptedDatabase(_dbKeyHex!);
+    _dbKeyHex = dbKeyHex;
+    _database = database;
     _status = VaultStatus.unlocked;
   }
 }

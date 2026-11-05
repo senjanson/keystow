@@ -5,9 +5,13 @@ import 'package:flutter/services.dart';
 
 /// 安全剪贴板服务
 ///
-/// 复制密码后在指定时间内自动清除剪贴板内容
+/// 复制密码后在指定时间内自动清除剪贴板内容。
+///
+/// 切到后台时不能立即清除：移动端的主要用法就是“复制 → 切到其他 App → 粘贴”，
+/// 进后台就清空会让复制功能形同虚设，也会误删用户在别处复制的内容。
 class ClipboardService {
   static Timer? _clearTimer;
+  static DateTime? _clearAt;
 
   /// 将文本复制到剪贴板，并在 [clearAfterSeconds] 秒后自动清除
   ///
@@ -20,6 +24,7 @@ class ClipboardService {
     // 取消上次计时器
     _clearTimer?.cancel();
     _clearTimer = null;
+    _clearAt = null;
 
     try {
       await Clipboard.setData(ClipboardData(text: text));
@@ -29,7 +34,9 @@ class ClipboardService {
     }
 
     if (clearAfterSeconds > 0) {
-      _clearTimer = Timer(Duration(seconds: clearAfterSeconds), clear);
+      final delay = Duration(seconds: clearAfterSeconds);
+      _clearAt = DateTime.now().add(delay);
+      _clearTimer = Timer(delay, clear);
     }
     return true;
   }
@@ -43,6 +50,7 @@ class ClipboardService {
   static Future<void> clear() async {
     _clearTimer?.cancel();
     _clearTimer = null;
+    _clearAt = null;
     try {
       await Clipboard.setData(const ClipboardData(text: ' '));
       await Clipboard.setData(const ClipboardData(text: ''));
@@ -51,8 +59,11 @@ class ClipboardService {
     }
   }
 
-  /// App 进入后台时调用，立即清除剪贴板
-  static Future<void> onAppPaused() async {
-    await clear();
+  /// App 回到前台时调用：后台期间系统可能挂起 Timer，已到期但没清的在这里补清。
+  static Future<void> onAppResumed() async {
+    final clearAt = _clearAt;
+    if (clearAt != null && !DateTime.now().isBefore(clearAt)) {
+      await clear();
+    }
   }
 }

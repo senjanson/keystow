@@ -3,10 +3,12 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../../../core/crypto/totp.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
 /// 扫码结果
 class TotpScanResult {
+  /// 要保存到条目的值：默认参数时是密钥，非默认参数时是完整 URI（见 [TotpConfig.storageValueFor]）
   final String secret;
   final String? issuer;
   final String? account;
@@ -30,12 +32,17 @@ class _TotpScannerScreenState extends State<TotpScannerScreen>
   bool _detected = false;
   late final MobileScannerController _scannerCtrl;
   late final AnimationController _scanLineCtrl;
-  bool _torchOn = false;
+
+  /// 最近一个不支持的码。相机每帧都会回调同一个码，靠它只更新一次提示。
+  String? _rejectedRaw;
 
   @override
   void initState() {
     super.initState();
-    _scannerCtrl = MobileScannerController();
+    // 只识别二维码，商品条形码不该触发“不支持”的提示
+    _scannerCtrl = MobileScannerController(
+      formats: const [BarcodeFormat.qrCode],
+    );
     _scanLineCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1800),
@@ -51,6 +58,7 @@ class _TotpScannerScreenState extends State<TotpScannerScreen>
 
   void _onDetect(BarcodeCapture capture) {
     if (_detected) return;
+    String? rejected;
     for (final barcode in capture.barcodes) {
       final raw = barcode.rawValue;
       if (raw == null) continue;
@@ -60,31 +68,75 @@ class _TotpScannerScreenState extends State<TotpScannerScreen>
         Navigator.of(context).pop(result);
         return;
       }
+      rejected ??= raw;
+    }
+    if (mounted && rejected != null && rejected != _rejectedRaw) {
+      setState(() => _rejectedRaw = rejected);
     }
   }
 
+  /// 不是可用的 TOTP 码时返回 null（hotp、otpauth-migration、普通二维码、参数不支持）
   TotpScanResult? _parseOtpAuth(String raw) {
-    final uri = Uri.tryParse(raw);
-    if (uri == null) return null;
-    if (uri.scheme != 'otpauth') return null;
-    if (uri.host != 'totp') return null;
+    final parsed = Uri.tryParse(raw.trim());
+    if (parsed == null) return null;
+    // 必须先确认是 otpauth://totp：普通二维码的文本可能恰好是合法 Base32，
+    // 交给 storageValueFor 会被当成密钥。
+    if (parsed.scheme != 'otpauth' || parsed.host != 'totp') return null;
 
-    final secret = uri.queryParameters['secret'];
-    if (secret == null || secret.isEmpty) return null;
+    // 某个参数编码不对（比如 GBK 的 issuer）时只丢弃它，不放弃整个码
+    final uri = parsed.replace(
+      query: parsed.query.split('&').where(_canDecodeParam).join('&'),
+    );
+    final secret = TotpConfig.storageValueFor(uri.toString());
+    if (secret == null) return null;
 
-    final label = Uri.decodeComponent(uri.path.replaceFirst('/', '')).trim();
     String? issuer = uri.queryParameters['issuer'];
     String? account;
 
-    if (label.contains(':')) {
-      final parts = label.split(':');
-      issuer ??= parts[0].trim();
-      account = parts.sublist(1).join(':').trim();
-    } else {
-      account = label.isEmpty ? null : label;
+    final label = _decodeLabel(uri.path);
+    if (label != null) {
+      if (label.contains(':')) {
+        final parts = label.split(':');
+        if (issuer == null || issuer.trim().isEmpty) issuer = parts[0].trim();
+        account = parts.sublist(1).join(':').trim();
+      } else {
+        account = label;
+      }
     }
 
-    return TotpScanResult(secret: secret, issuer: issuer, account: account);
+    return TotpScanResult(
+      secret: secret,
+      issuer: _nullIfBlank(issuer),
+      account: _nullIfBlank(account),
+    );
+  }
+
+  static bool _canDecodeParam(String param) {
+    try {
+      Uri.decodeQueryComponent(param);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// label 解码失败（比如不是 UTF-8）时返回 null：账号留空，码本身仍然可用。
+  static String? _decodeLabel(String path) {
+    try {
+      return Uri.decodeComponent(path.replaceFirst('/', '')).trim();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static String? _nullIfBlank(String? value) =>
+      value == null || value.trim().isEmpty ? null : value;
+
+  Future<void> _toggleTorch() async {
+    // 相机没启动或设备没有闪光灯时是 unavailable，此时 toggleTorch 要么抛异常要么不动作。
+    // 图标读 torchState，这里 await 之后不需要碰 State。
+    if (_scannerCtrl.value.torchState == TorchState.unavailable) return;
+    await _scannerCtrl.toggleTorch();
   }
 
   @override
@@ -137,15 +189,17 @@ class _TotpScannerScreenState extends State<TotpScannerScreen>
                     ),
                   ),
                   const Spacer(),
-                  _DarkPill(
-                    onTap: () async {
-                      await _scannerCtrl.toggleTorch();
-                      setState(() => _torchOn = !_torchOn);
-                    },
-                    child: Icon(
-                      _torchOn ? Icons.flash_on : Icons.flash_off,
-                      size: 16,
-                      color: Colors.white,
+                  ValueListenableBuilder<MobileScannerState>(
+                    valueListenable: _scannerCtrl,
+                    builder: (context, state, child) => _DarkPill(
+                      onTap: _toggleTorch,
+                      child: Icon(
+                        state.torchState == TorchState.on
+                            ? Icons.flash_on
+                            : Icons.flash_off,
+                        size: 16,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ],
@@ -211,19 +265,25 @@ class _TotpScannerScreenState extends State<TotpScannerScreen>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    loc.vaultTotpFrameHint,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      letterSpacing: -0.2,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Text(
+                      _rejectedRaw == null
+                          ? loc.vaultTotpFrameHint
+                          : loc.vaultTotpUnsupportedCode,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: -0.2,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 18),
                   _DarkPill(
-                    onTap: () {},
+                    // 表单里有 TOTP 输入框，返回即可手动输入
+                    onTap: () => Navigator.pop(context),
                     padding: const EdgeInsets.symmetric(
                         horizontal: 18, vertical: 10),
                     child: Row(

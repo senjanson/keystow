@@ -43,7 +43,7 @@ class IconStorage {
 
     // 解码 → 居中正方形裁剪 → 缩放到 256x256 → 编码为 PNG
     var decoded = img.decodeImage(bytes);
-    if (decoded == null) throw Exception('无法解码图片');
+    if (decoded == null) throw const FormatException('Unable to decode image');
 
     final size = decoded.width < decoded.height ? decoded.width : decoded.height;
     final x = (decoded.width - size) ~/ 2;

@@ -1,5 +1,5 @@
+// ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -370,7 +370,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultListDbIntegrityTitle => '数据库完整性校验失败';
 
   @override
-  String get vaultListDbIntegrityContent => '检测到数据库可能已损坏。\n\n建议立即从备份中恢复数据，或联系开发者获取帮助。';
+  String get vaultListDbIntegrityContent =>
+      '检测到数据库可能已损坏。\n\n建议立即从备份中恢复数据，或联系开发者获取帮助。';
 
   @override
   String get vaultListDbIntegrityIgnore => '忽略';
@@ -382,7 +383,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultListIosBackupTitle => '请先配置自动备份';
 
   @override
-  String get vaultListIosBackupContent => '为了避免 APP 异常或被卸载时密码丢失，强烈建议你现在就启用自动备份。\n\niOS 上必须满足以下任一条件才能启用：\n1. 通过「文件」App 选择一个外部目录（推荐 iCloud Drive 或第三方云盘文件夹）\n2. 开启 iCloud Drive 云备份\n\n你可以稍后在设置页随时更改。';
+  String get vaultListIosBackupContent =>
+      '为了避免 APP 异常或被卸载时密码丢失，强烈建议你现在就启用自动备份。\n\niOS 上必须满足以下任一条件才能启用：\n1. 通过「文件」App 选择一个外部目录（推荐 iCloud Drive 或第三方云盘文件夹）\n2. 开启 iCloud Drive 云备份\n\n你可以稍后在设置页随时更改。';
 
   @override
   String get vaultListIosBackupLater => '稍后再说';
@@ -762,6 +764,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultHealthKindReused => '重复使用';
 
   @override
+  String get vaultHealthKindUnreadable => '无法读取';
+
+  @override
   String get vaultHealthAllClearTitle => '一切正常';
 
   @override
@@ -1065,7 +1070,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSandboxWarningTitle => '警告：目录位于 APP 沙盒内';
 
   @override
-  String get settingsSandboxWarningContent => '你选择的目录位于当前 APP 的沙盒范围内，卸载或重装 APP 时系统会一并删除其中的所有备份文件，导致备份永久丢失。\n\n建议选择一个 APP 之外的目录，例如：\n• macOS：~/Documents、外接硬盘、iCloud Drive\n• Android：Downloads、Documents、SD 卡中的公开目录\n• iOS：通过「文件」App 选择 iCloud Drive 或「我的 iPhone」下的外部文件夹\n\n仍要使用此目录吗？';
+  String get settingsSandboxWarningContent =>
+      '你选择的目录位于当前 APP 的沙盒范围内，卸载或重装 APP 时系统会一并删除其中的所有备份文件，导致备份永久丢失。\n\n建议选择一个 APP 之外的目录，例如：\n• macOS：~/Documents、外接硬盘、iCloud Drive\n• Android：Downloads、Documents、SD 卡中的公开目录\n• iOS：通过「文件」App 选择 iCloud Drive 或「我的 iPhone」下的外部文件夹\n\n仍要使用此目录吗？';
 
   @override
   String get settingsSandboxWarningUseAnyway => '仍然使用';
@@ -1074,7 +1080,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsIosAutoBackupSetupTitle => '开启 iOS 自动备份';
 
   @override
-  String get settingsIosAutoBackupSetupContent => '为了避免卸载或重装 APP 后默认文稿目录被系统清理，iOS 自动备份在首次启用前必须先完成安全配置。\n\n请选择以下任一方式：\n1. 选择一个 APP 沙盒外目录（推荐 iCloud Drive）\n2. 开启 iCloud Drive 云备份';
+  String get settingsIosAutoBackupSetupContent =>
+      '为了避免卸载或重装 APP 后默认文稿目录被系统清理，iOS 自动备份在首次启用前必须先完成安全配置。\n\n请选择以下任一方式：\n1. 选择一个 APP 沙盒外目录（推荐 iCloud Drive）\n2. 开启 iCloud Drive 云备份';
 
   @override
   String get settingsIosAutoBackupSetupEnableIcloud => '开启 iCloud';
@@ -1083,19 +1090,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsIosAutoBackupSetupChooseFolder => '选择目录';
 
   @override
-  String get settingsBannerIosNotConfigured => 'iOS 自动备份尚未启用。首次启用必须先选择 APP 沙盒外目录或开启 iCloud Drive 备份，否则不会执行。';
+  String get settingsBannerIosNotConfigured =>
+      'iOS 自动备份尚未启用。首次启用必须先选择 APP 沙盒外目录或开启 iCloud Drive 备份，否则不会执行。';
 
   @override
-  String get settingsBannerAndroidDefault => '未手动配置目录时，自动备份会写入系统 Downloads 下的 \"PasswordVault Backups\"，APP 卸载后仍可保留。建议同时开启云备份。';
+  String get settingsBannerAndroidDefault =>
+      '未手动配置目录时，自动备份会写入系统 Downloads 下的 \"PasswordVault Backups\"，APP 卸载后仍可保留。建议同时开启云备份。';
 
   @override
-  String get settingsBannerIosCloudOnly => 'iOS 上本地自动备份必须通过「文件」App 选择外部目录。当前仅开启了云备份；建议再选择一个外部目录做双保险。';
+  String get settingsBannerIosCloudOnly =>
+      'iOS 上本地自动备份必须通过「文件」App 选择外部目录。当前仅开启了云备份；建议再选择一个外部目录做双保险。';
 
   @override
-  String get settingsBannerDefault => '未手动配置目录时，备份会写入默认位置；建议同时开启云备份或选择 APP 之外的目录。';
+  String get settingsBannerDefault =>
+      '未手动配置目录时，备份会写入默认位置；建议同时开启云备份或选择 APP 之外的目录。';
 
   @override
-  String get settingsBannerSandboxWarning => '⚠ 当前备份目录位于 APP 沙盒内，卸载或重装会导致备份全部丢失，请尽快切换到沙盒以外的目录或开启云备份。';
+  String get settingsBannerSandboxWarning =>
+      '⚠ 当前备份目录位于 APP 沙盒内，卸载或重装会导致备份全部丢失，请尽快切换到沙盒以外的目录或开启云备份。';
 
   @override
   String get settingsBackupDirDetailNotConfigured => '未配置';
@@ -1119,7 +1131,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsICloudEnabled => 'iCloud Drive 备份已开启';
 
   @override
-  String get settingsICloudDisabledIosWarning => 'iCloud Drive 备份已关闭，iOS 自动备份现已暂停';
+  String get settingsICloudDisabledIosWarning =>
+      'iCloud Drive 备份已关闭，iOS 自动备份现已暂停';
 
   @override
   String get settingsICloudDisabled => 'iCloud Drive 备份已关闭';
@@ -1158,7 +1171,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsExportCsvTitle => '导出明文 CSV';
 
   @override
-  String get settingsExportCsvContent => 'CSV 文件将包含所有明文密码（含账号、密码、TOTP 密钥）。\n\n请仅在安全环境下操作，导出后及时删除文件，不要通过不安全渠道传输。';
+  String get settingsExportCsvContent =>
+      'CSV 文件将包含所有明文密码（含账号、密码、TOTP 密钥）。\n\n请仅在安全环境下操作，导出后及时删除文件，不要通过不安全渠道传输。';
 
   @override
   String get settingsExportCsvConfirm => '继续导出';
@@ -1175,7 +1189,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsImportModeTitle => '选择导入方式';
 
   @override
-  String get settingsImportModeContent => '覆盖恢复：备份中存在的条目会用备份内容覆盖当前数据，当前库独有的条目保留。\n\n追加合并：仅导入当前库不存在的条目，已存在的条目跳过。';
+  String get settingsImportModeContent =>
+      '覆盖恢复：备份中存在的条目会用备份内容覆盖当前数据，当前库独有的条目保留。\n\n追加合并：仅导入当前库不存在的条目，已存在的条目跳过。';
 
   @override
   String get settingsImportModeAppend => '追加合并';
@@ -1220,7 +1235,8 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String settingsImportSuccess(int added, String replaced, String skipped, String errors) {
+  String settingsImportSuccess(
+      int added, String replaced, String skipped, String errors) {
     return '恢复备份完成：新增 $added 条$replaced$skipped$errors';
   }
 
@@ -1240,7 +1256,8 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String settingsImportBitwardenSuccess(int imported, String skipped, String errors) {
+  String settingsImportBitwardenSuccess(
+      int imported, String skipped, String errors) {
     return '已导入 $imported 条$skipped$errors';
   }
 
@@ -1335,4 +1352,30 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsExportShareSubject => '密码库备份';
+
+  @override
+  String get vaultDetailOpenUrlFailed => '无法打开此链接';
+
+  @override
+  String get vaultEditLabelUrl => '网址';
+
+  @override
+  String get vaultEditLabelTotp => '动态码';
+
+  @override
+  String get vaultEditLabelCvv => '安全码';
+
+  @override
+  String get vaultTotpUnsupportedCode => '不支持这个二维码，请扫描 TOTP 两步验证码';
+
+  @override
+  String get catNameRequired => '请输入分类名称';
+
+  @override
+  String get catNameDuplicate => '已有同名分类';
+
+  @override
+  String catDeleteFailed(String error) {
+    return '删除失败：$error';
+  }
 }

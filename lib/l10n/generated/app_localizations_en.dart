@@ -1,5 +1,5 @@
+// ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -152,7 +152,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authSetupTitle => 'Set master password';
 
   @override
-  String get authSetupHelp => 'This password unlocks your entire vault. It cannot be recovered.';
+  String get authSetupHelp =>
+      'This password unlocks your entire vault. It cannot be recovered.';
 
   @override
   String get authSetupMasterPasswordLabel => 'Master password';
@@ -161,7 +162,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authSetupConfirmPasswordLabel => 'Confirm password';
 
   @override
-  String get authSetupPasswordTooShort => 'Password must be at least 8 characters';
+  String get authSetupPasswordTooShort =>
+      'Password must be at least 8 characters';
 
   @override
   String get authSetupPasswordRequired => 'Please enter a password';
@@ -191,10 +193,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authSetupBiometricUnlock => 'Biometric unlock';
 
   @override
-  String get authSetupBiometricReason => 'Verify your identity to enable biometric unlock';
+  String get authSetupBiometricReason =>
+      'Verify your identity to enable biometric unlock';
 
   @override
-  String get authSetupBiometricSkipped => 'Biometric verification cancelled; biometric unlock not enabled.';
+  String get authSetupBiometricSkipped =>
+      'Biometric verification cancelled; biometric unlock not enabled.';
 
   @override
   String get authSetupCreateButton => 'Create vault';
@@ -328,7 +332,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultListQuickCopyNoData => 'Unable to load data';
 
   @override
-  String get vaultListQuickCopyNoFields => 'No quick-copy fields for this item type';
+  String get vaultListQuickCopyNoFields =>
+      'No quick-copy fields for this item type';
 
   @override
   String get vaultListQuickCopyCopyUsername => 'Copy username';
@@ -370,7 +375,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultListDbIntegrityTitle => 'Database Integrity Check Failed';
 
   @override
-  String get vaultListDbIntegrityContent => 'The database may be corrupted.\n\nIt is recommended to restore from a backup immediately, or contact the developer for help.';
+  String get vaultListDbIntegrityContent =>
+      'The database may be corrupted.\n\nIt is recommended to restore from a backup immediately, or contact the developer for help.';
 
   @override
   String get vaultListDbIntegrityIgnore => 'Ignore';
@@ -382,7 +388,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultListIosBackupTitle => 'Configure Auto Backup';
 
   @override
-  String get vaultListIosBackupContent => 'To prevent data loss if the app crashes or is deleted, it is strongly recommended to enable auto backup now.\n\niOS requires one of the following:\n1. Choose an external folder via the Files app (iCloud Drive or a third-party cloud folder recommended)\n2. Enable iCloud Drive backup\n\nYou can change this later in Settings.';
+  String get vaultListIosBackupContent =>
+      'To prevent data loss if the app crashes or is deleted, it is strongly recommended to enable auto backup now.\n\niOS requires one of the following:\n1. Choose an external folder via the Files app (iCloud Drive or a third-party cloud folder recommended)\n2. Enable iCloud Drive backup\n\nYou can change this later in Settings.';
 
   @override
   String get vaultListIosBackupLater => 'Later';
@@ -394,16 +401,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultListIosBackupChooseDir => 'Choose folder';
 
   @override
-  String get vaultListIosIcloudUnavailable => 'iCloud is not available on this device. Please choose an external folder instead.';
+  String get vaultListIosIcloudUnavailable =>
+      'iCloud is not available on this device. Please choose an external folder instead.';
 
   @override
-  String get vaultListIosIcloudSignIn => 'iCloud is unavailable. Please sign in to iCloud Drive in system Settings.';
+  String get vaultListIosIcloudSignIn =>
+      'iCloud is unavailable. Please sign in to iCloud Drive in system Settings.';
 
   @override
   String get vaultListIosIcloudEnabled => 'iCloud Drive backup enabled';
 
   @override
-  String get vaultListIosNoDirSelected => 'No folder selected. You will be reminded on next launch.';
+  String get vaultListIosNoDirSelected =>
+      'No folder selected. You will be reminded on next launch.';
 
   @override
   String vaultListIosDirEnabled(String dir) {
@@ -429,7 +439,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultEditDiscardSubtitle => 'DISCARD UNSAVED CHANGES?';
 
   @override
-  String get vaultEditDiscardContent => 'You have unsaved changes.\nDiscarding cannot be undone.';
+  String get vaultEditDiscardContent =>
+      'You have unsaved changes.\nDiscarding cannot be undone.';
 
   @override
   String get vaultEditDiscardKeepEditing => 'Keep editing';
@@ -560,7 +571,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultEditNoteRequired => 'Please enter content';
 
   @override
-  String get vaultEditPasswordHintAutoGenerate => 'Leave empty to auto-generate';
+  String get vaultEditPasswordHintAutoGenerate =>
+      'Leave empty to auto-generate';
 
   @override
   String get vaultEditTotpHint => 'Scan QR or enter manually';
@@ -682,7 +694,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultTrashConfirmEmptyTitle => 'Empty Trash';
 
   @override
-  String get vaultTrashConfirmEmptyContent => 'All items in the Trash will be permanently deleted and cannot be recovered.';
+  String get vaultTrashConfirmEmptyContent =>
+      'All items in the Trash will be permanently deleted and cannot be recovered.';
 
   @override
   String get vaultTrashConfirmEmptyAction => 'Empty';
@@ -760,6 +773,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vaultHealthKindReused => 'Reused';
+
+  @override
+  String get vaultHealthKindUnreadable => 'Unreadable';
 
   @override
   String get vaultHealthAllClearTitle => 'All clear';
@@ -1008,7 +1024,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsChangePwdCurrentLabel => 'Current password';
 
   @override
-  String get settingsChangePwdCurrentRequired => 'Please enter current password';
+  String get settingsChangePwdCurrentRequired =>
+      'Please enter current password';
 
   @override
   String get settingsChangePwdNewLabel => 'New password';
@@ -1044,10 +1061,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsBackupSuccess => 'Backup completed';
 
   @override
-  String get settingsBackupFailed => 'Backup failed. Check folder permissions or cloud connection';
+  String get settingsBackupFailed =>
+      'Backup failed. Check folder permissions or cloud connection';
 
   @override
-  String get settingsAutoBackupDirSet => 'Backup folder set. iOS auto-backup enabled';
+  String get settingsAutoBackupDirSet =>
+      'Backup folder set. iOS auto-backup enabled';
 
   @override
   String get settingsAutoBackupDirSetGeneric => 'Backup folder set';
@@ -1056,16 +1075,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPickFolderDialogTitle => 'Select backup folder';
 
   @override
-  String get settingsBackupDirCleared => 'Restored default folder. iOS auto-backup requires reconfiguration';
+  String get settingsBackupDirCleared =>
+      'Restored default folder. iOS auto-backup requires reconfiguration';
 
   @override
-  String get settingsBackupDirClearedGeneric => 'Restored default backup folder';
+  String get settingsBackupDirClearedGeneric =>
+      'Restored default backup folder';
 
   @override
-  String get settingsSandboxWarningTitle => 'Warning: folder is inside the app sandbox';
+  String get settingsSandboxWarningTitle =>
+      'Warning: folder is inside the app sandbox';
 
   @override
-  String get settingsSandboxWarningContent => 'The folder you selected is inside the current app sandbox. Uninstalling or reinstalling the app will delete all backup files permanently.\n\nPlease choose a folder outside the app, for example:\n• macOS: ~/Documents, external drive, iCloud Drive\n• Android: Downloads, Documents, or a public folder on an SD card\n• iOS: Use the Files app to pick a folder in iCloud Drive or outside the app\n\nUse this folder anyway?';
+  String get settingsSandboxWarningContent =>
+      'The folder you selected is inside the current app sandbox. Uninstalling or reinstalling the app will delete all backup files permanently.\n\nPlease choose a folder outside the app, for example:\n• macOS: ~/Documents, external drive, iCloud Drive\n• Android: Downloads, Documents, or a public folder on an SD card\n• iOS: Use the Files app to pick a folder in iCloud Drive or outside the app\n\nUse this folder anyway?';
 
   @override
   String get settingsSandboxWarningUseAnyway => 'Use anyway';
@@ -1074,7 +1097,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsIosAutoBackupSetupTitle => 'Enable iOS auto-backup';
 
   @override
-  String get settingsIosAutoBackupSetupContent => 'To prevent the default Documents folder from being cleared by the system when the app is uninstalled or reinstalled, iOS auto-backup requires a one-time setup.\n\nChoose one of the following:\n1. Select a folder outside the app sandbox (iCloud Drive recommended)\n2. Enable iCloud Drive cloud backup';
+  String get settingsIosAutoBackupSetupContent =>
+      'To prevent the default Documents folder from being cleared by the system when the app is uninstalled or reinstalled, iOS auto-backup requires a one-time setup.\n\nChoose one of the following:\n1. Select a folder outside the app sandbox (iCloud Drive recommended)\n2. Enable iCloud Drive cloud backup';
 
   @override
   String get settingsIosAutoBackupSetupEnableIcloud => 'Enable iCloud';
@@ -1083,19 +1107,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsIosAutoBackupSetupChooseFolder => 'Choose folder';
 
   @override
-  String get settingsBannerIosNotConfigured => 'iOS auto-backup is not enabled. You must first select a folder outside the app sandbox or enable iCloud Drive backup.';
+  String get settingsBannerIosNotConfigured =>
+      'iOS auto-backup is not enabled. You must first select a folder outside the app sandbox or enable iCloud Drive backup.';
 
   @override
-  String get settingsBannerAndroidDefault => 'When no folder is configured, auto-backup writes to \"PasswordVault Backups\" in the system Downloads folder, which is preserved after uninstalling. It is recommended to also enable cloud backup.';
+  String get settingsBannerAndroidDefault =>
+      'When no folder is configured, auto-backup writes to \"PasswordVault Backups\" in the system Downloads folder, which is preserved after uninstalling. It is recommended to also enable cloud backup.';
 
   @override
-  String get settingsBannerIosCloudOnly => 'On iOS, local auto-backup requires selecting an external folder via the Files app. Currently only cloud backup is enabled; consider also selecting an external folder as a second layer.';
+  String get settingsBannerIosCloudOnly =>
+      'On iOS, local auto-backup requires selecting an external folder via the Files app. Currently only cloud backup is enabled; consider also selecting an external folder as a second layer.';
 
   @override
-  String get settingsBannerDefault => 'When no folder is configured, backup writes to the default location. It is recommended to also enable cloud backup or choose a folder outside the app.';
+  String get settingsBannerDefault =>
+      'When no folder is configured, backup writes to the default location. It is recommended to also enable cloud backup or choose a folder outside the app.';
 
   @override
-  String get settingsBannerSandboxWarning => '⚠ The current backup folder is inside the app sandbox. Uninstalling or reinstalling the app will delete all backups. Please switch to a folder outside the sandbox or enable cloud backup.';
+  String get settingsBannerSandboxWarning =>
+      '⚠ The current backup folder is inside the app sandbox. Uninstalling or reinstalling the app will delete all backups. Please switch to a folder outside the sandbox or enable cloud backup.';
 
   @override
   String get settingsBackupDirDetailNotConfigured => 'Not configured';
@@ -1113,13 +1142,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsICloudBackup => 'iCloud Drive backup';
 
   @override
-  String get settingsICloudUnavailable => 'iCloud is currently unavailable. Please sign in to iCloud Drive in system Settings';
+  String get settingsICloudUnavailable =>
+      'iCloud is currently unavailable. Please sign in to iCloud Drive in system Settings';
 
   @override
   String get settingsICloudEnabled => 'iCloud Drive backup enabled';
 
   @override
-  String get settingsICloudDisabledIosWarning => 'iCloud Drive backup disabled. iOS auto-backup is now paused';
+  String get settingsICloudDisabledIosWarning =>
+      'iCloud Drive backup disabled. iOS auto-backup is now paused';
 
   @override
   String get settingsICloudDisabled => 'iCloud Drive backup disabled';
@@ -1134,7 +1165,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsGDriveSignInRequired => 'Sign in to Google required';
 
   @override
-  String get settingsGDriveSignInFailed => 'Google sign-in failed. Please try again';
+  String get settingsGDriveSignInFailed =>
+      'Google sign-in failed. Please try again';
 
   @override
   String get settingsGDriveEnabled => 'Google Drive backup enabled';
@@ -1158,7 +1190,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsExportCsvTitle => 'Export plaintext CSV';
 
   @override
-  String get settingsExportCsvContent => 'The CSV file will contain all plaintext passwords (including username, password, and TOTP secret).\n\nOnly do this in a secure environment. Delete the file promptly after export and do not transmit it over insecure channels.';
+  String get settingsExportCsvContent =>
+      'The CSV file will contain all plaintext passwords (including username, password, and TOTP secret).\n\nOnly do this in a secure environment. Delete the file promptly after export and do not transmit it over insecure channels.';
 
   @override
   String get settingsExportCsvConfirm => 'Export';
@@ -1175,7 +1208,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsImportModeTitle => 'Choose import mode';
 
   @override
-  String get settingsImportModeContent => 'Overwrite restore: items from the backup overwrite existing data; items only in the current vault are kept.\n\nAppend merge: only items not already in the vault are imported; existing items are skipped.';
+  String get settingsImportModeContent =>
+      'Overwrite restore: items from the backup overwrite existing data; items only in the current vault are kept.\n\nAppend merge: only items not already in the vault are imported; existing items are skipped.';
 
   @override
   String get settingsImportModeAppend => 'Append merge';
@@ -1220,7 +1254,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String settingsImportSuccess(int added, String replaced, String skipped, String errors) {
+  String settingsImportSuccess(
+      int added, String replaced, String skipped, String errors) {
     return 'Backup restored: $added added$replaced$skipped$errors';
   }
 
@@ -1240,7 +1275,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String settingsImportBitwardenSuccess(int imported, String skipped, String errors) {
+  String settingsImportBitwardenSuccess(
+      int imported, String skipped, String errors) {
     return 'Imported $imported items$skipped$errors';
   }
 
@@ -1316,35 +1352,69 @@ class AppLocalizationsEn extends AppLocalizations {
   String get brandCatSecurity => 'Security & Tools';
 
   @override
-  String get vaultErrorSetupFailed => 'Failed to initialize vault, please try again';
+  String get vaultErrorSetupFailed =>
+      'Failed to initialize vault, please try again';
 
   @override
   String get vaultErrorUnlockUnknown => 'Vault error, please try again later';
 
   @override
-  String get vaultErrorBiometricFailed => 'Biometric unlock failed, please use master password';
+  String get vaultErrorBiometricFailed =>
+      'Biometric unlock failed, please use master password';
 
   @override
   String get vaultErrorOldPasswordWrong => 'Current password is incorrect';
 
   @override
-  String get vaultErrorSaveNewMasterFailed => 'Failed to save new master password';
+  String get vaultErrorSaveNewMasterFailed =>
+      'Failed to save new master password';
 
   @override
-  String get vaultErrorChangeMasterRollbackFailed => 'Failed to change master password and rollback incomplete, please check data immediately';
+  String get vaultErrorChangeMasterRollbackFailed =>
+      'Failed to change master password and rollback incomplete, please check data immediately';
 
   @override
-  String get vaultErrorChangeMasterRolledBack => 'Failed to change master password, data has been rolled back';
+  String get vaultErrorChangeMasterRolledBack =>
+      'Failed to change master password, data has been rolled back';
 
   @override
   String get vaultErrorEncryptedFormat => 'Encrypted data format error';
 
   @override
-  String get vaultErrorBackupCorrupted => 'Wrong password or backup file is corrupted / unsupported';
+  String get vaultErrorBackupCorrupted =>
+      'Wrong password or backup file is corrupted / unsupported';
 
   @override
-  String get authLockBiometricReason => 'Verify your identity to unlock the vault';
+  String get authLockBiometricReason =>
+      'Verify your identity to unlock the vault';
 
   @override
   String get settingsExportShareSubject => 'Password Vault Backup';
+
+  @override
+  String get vaultDetailOpenUrlFailed => 'Couldn\'t open this link';
+
+  @override
+  String get vaultEditLabelUrl => 'URL';
+
+  @override
+  String get vaultEditLabelTotp => 'TOTP';
+
+  @override
+  String get vaultEditLabelCvv => 'CVV';
+
+  @override
+  String get vaultTotpUnsupportedCode =>
+      'This QR code isn\'t supported. Scan a TOTP two-factor code.';
+
+  @override
+  String get catNameRequired => 'Enter a category name';
+
+  @override
+  String get catNameDuplicate => 'A category with this name already exists';
+
+  @override
+  String catDeleteFailed(String error) {
+    return 'Delete failed: $error';
+  }
 }

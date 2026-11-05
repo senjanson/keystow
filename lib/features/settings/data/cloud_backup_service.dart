@@ -17,6 +17,8 @@ const _gDriveFolderName = 'PasswordVault';
 // 避免与用户云盘里已有的同名目录混淆
 const _gDriveAppMarker = 'com.sen.passwordVault';
 const _maxCloudBackups = 5;
+// 网络卡住时不能永远占着“备份在途”，否则后续备份全部排队，改主密码也会一直等
+const _uploadTimeout = Duration(minutes: 2);
 
 /// 云备份服务（iCloud Drive + Google Drive）
 ///
@@ -81,7 +83,7 @@ class CloudBackupService {
 
       if (futures.isEmpty) return true;
 
-      final results = await Future.wait(futures);
+      final results = await Future.wait(futures).timeout(_uploadTimeout);
       return results.every((ok) => ok);
     } finally {
       // 清理临时文件

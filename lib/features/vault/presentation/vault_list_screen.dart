@@ -44,6 +44,15 @@ const _kGlassPillFill = Color(0x99FFFFFF); // 60%
 
 const _kMonoFamily = 'monospace';
 
+/// 本次解锁是否已跑过启动检查。
+///
+/// 切 tab 会重建 VaultListScreen，标记不能放在 State 里。依赖 repo 后，
+/// 锁定再解锁时 repo 重建，标记随之重置。
+final _startupChecksDoneProvider = StateProvider<bool>((ref) {
+  ref.watch(vaultRepositoryProvider);
+  return false;
+});
+
 class VaultListScreen extends ConsumerStatefulWidget {
   const VaultListScreen({super.key});
 
@@ -55,19 +64,14 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
   bool _searching = false;
   final _searchCtrl = TextEditingController();
   String? _filterCategoryId; // null = 全部
-  bool _integrityChecked = false;
-  bool _iosBackupGuideChecked = false;
 
   static const _iosBackupGuideShownKey = 'ios_backup_guide_shown_v1';
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
-      await _runIntegrityCheck();
-      if (!mounted) return;
-      await _maybeShowIosBackupGuide();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _runStartupChecks();
     });
   }
 
@@ -77,64 +81,102 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
     super.dispose();
   }
 
-  // ── 数据库完整性校验 ─────────────────────────────────────────────────
-  Future<void> _runIntegrityCheck() async {
-    if (_integrityChecked) return;
-    _integrityChecked = true;
-    final db = ref.read(sessionManagerProvider).database;
-    if (db == null) return;
-    final ok = await db.integrityCheck();
-    if (!ok && mounted) {
-      final loc = AppLocalizations.of(context);
-      showDialog<void>(
-        context: context,
-        barrierColor: const Color(0x52141416),
-        builder: (ctx) => GlassDialog(
-          maxWidth: 290,
-          radius: 20,
-          headerIconBg: GlassDialogIcon.warn.bg,
-          headerIconRadius: GlassDialogIcon.warn.radius,
-          headerIcon: Icon(
-            GlassDialogIcon.warn.icon,
-            size: GlassDialogIcon.warn.size,
-            color: GlassDialogIcon.warn.color,
-          ),
-          title: loc.vaultListDbIntegrityTitle,
-          body: Padding(
-            padding: const EdgeInsets.fromLTRB(0, 4, 0, 14),
-            child: Text(
-              loc.vaultListDbIntegrityContent,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 13,
-                height: 1.5,
-                color: Color(0x8C000000),
-              ),
-            ),
-          ),
-          actions: [
-            GlassDialogAction(
-              label: loc.vaultListDbIntegrityIgnore,
-              onPressed: () => Navigator.pop(ctx),
-            ),
-            GlassDialogAction(
-              label: loc.vaultListDbIntegrityRestore,
-              emphasized: true,
-              onPressed: () {
-                Navigator.pop(ctx);
-                context.push('/settings');
-              },
-            ),
-          ],
-        ),
-      );
+  // ── 启动检查（每次解锁一次，按顺序执行） ─────────────────────────────
+  Future<void> _runStartupChecks() async {
+    final repo = ref.read(vaultRepositoryProvider);
+    if (repo == null) return;
+    final done = ref.read(_startupChecksDoneProvider.notifier);
+    if (done.state) return;
+    done.state = true;
+
+    final healthy = await _checkIntegrity();
+    // 库已损坏时不再做删除操作
+    if (healthy) {
+      try {
+        await repo.purgeExpiredTrash();
+      } catch (e) {
+        debugPrint('Purging expired trash failed: ${e.runtimeType}');
+      }
     }
+
+    // 检查期间可能已离开页面或已锁定
+    if (!mounted || !identical(ref.read(vaultRepositoryProvider), repo)) return;
+    if (!healthy) {
+      final goRestore = await _showIntegrityDialog();
+      if (!mounted) return;
+      if (goRestore) {
+        context.push('/settings');
+        return;
+      }
+    }
+
+    try {
+      await _maybeShowIosBackupGuide();
+    } catch (e) {
+      debugPrint('iOS backup guide failed: ${e.runtimeType}');
+    }
+  }
+
+  // ── 数据库完整性校验 ─────────────────────────────────────────────────
+  Future<bool> _checkIntegrity() async {
+    final db = ref.read(sessionManagerProvider).database;
+    if (db == null) return true;
+    try {
+      return await db.integrityCheck();
+    } catch (e) {
+      // 严重损坏时 PRAGMA 本身会报错，同样要提示用户
+      debugPrint('Integrity check failed: ${e.runtimeType}');
+      return false;
+    }
+  }
+
+  /// 返回 true 表示用户选择去恢复备份。
+  Future<bool> _showIntegrityDialog() async {
+    final loc = AppLocalizations.of(context);
+    final goRestore = await showDialog<bool>(
+      context: context,
+      barrierColor: const Color(0x52141416),
+      builder: (ctx) => GlassDialog(
+        maxWidth: 290,
+        radius: 20,
+        headerIconBg: GlassDialogIcon.warn.bg,
+        headerIconRadius: GlassDialogIcon.warn.radius,
+        headerIcon: Icon(
+          GlassDialogIcon.warn.icon,
+          size: GlassDialogIcon.warn.size,
+          color: GlassDialogIcon.warn.color,
+        ),
+        title: loc.vaultListDbIntegrityTitle,
+        body: Padding(
+          padding: const EdgeInsets.fromLTRB(0, 4, 0, 14),
+          child: Text(
+            loc.vaultListDbIntegrityContent,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 13,
+              height: 1.5,
+              color: Color(0x8C000000),
+            ),
+          ),
+        ),
+        actions: [
+          GlassDialogAction(
+            label: loc.vaultListDbIntegrityIgnore,
+            onPressed: () => Navigator.pop(ctx, false),
+          ),
+          GlassDialogAction(
+            label: loc.vaultListDbIntegrityRestore,
+            emphasized: true,
+            onPressed: () => Navigator.pop(ctx, true),
+          ),
+        ],
+      ),
+    );
+    return goRestore ?? false;
   }
 
   // ── iOS 首次启动：引导配置外部备份目录 ──────────────────────────────
   Future<void> _maybeShowIosBackupGuide() async {
-    if (_iosBackupGuideChecked) return;
-    _iosBackupGuideChecked = true;
     if (!Platform.isIOS) return;
 
     if (await AutoBackupService.isAutoBackupConfigured()) return;
@@ -275,6 +317,17 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
   Widget build(BuildContext context) {
     ref.listen<int>(searchActivateProvider, (prev, next) {
       if ((prev ?? 0) != next && !_searching) _startSearch();
+    });
+
+    // 所选分类已没有条目时筛选栏不再显示它，甚至整栏隐藏，用户无法取消筛选，
+    // 会误以为密码库空了。
+    ref.listen<AsyncValue<List<VaultItemModel>>>(vaultListProvider, (_, next) {
+      final filter = _filterCategoryId;
+      final items = next.valueOrNull;
+      if (filter == null || items == null || next.isLoading) return;
+      if (!items.any((i) => i.categoryId == filter)) {
+        setState(() => _filterCategoryId = null);
+      }
     });
 
     final sortOrder = ref.watch(vaultSortOrderProvider);
@@ -1185,6 +1238,14 @@ class _SearchBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final loc = AppLocalizations.of(context);
     final state = ref.watch(searchNotifierProvider);
+
+    // 搜索结果是一次性查询：条目增删改后要重新查，否则已删除的条目还能点开。
+    ref.listen<AsyncValue<List<VaultItemModel>>>(vaultListProvider, (_, next) {
+      if (next.isLoading || !next.hasValue) return;
+      if (ctrl.text.trim().isEmpty) return;
+      ref.read(searchNotifierProvider.notifier).search(ctrl.text);
+    });
+
     return state.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) =>
@@ -1206,8 +1267,11 @@ class _SearchBody extends ConsumerWidget {
             ),
           );
         }
-        final bottomPad = MediaQuery.of(context).padding.bottom + 80;
+        // paddingOf：键盘动画不触发重建，避免滑动删除的条目在结果刷新前被重建而断言
+        final bottomPad = MediaQuery.paddingOf(context).bottom + 80;
         return ListView(
+          // 刷新时列表会短暂卸载，靠 PageStorageKey 保留滚动位置
+          key: const PageStorageKey('vault_search_results'),
           padding: EdgeInsets.fromLTRB(0, 6, 0, bottomPad),
           children: [
             _GlassCard(
@@ -1316,10 +1380,7 @@ class _VaultItemTile extends ConsumerWidget {
         await repo?.delete(item.id);
       },
       child: InkWell(
-        onTap: () {
-          ref.read(vaultRepositoryProvider)?.recordUsage(item.id);
-          context.push('/vault/${item.id}');
-        },
+        onTap: () => context.push('/vault/${item.id}'),
         onLongPress: () => _onLongPress(context),
         child: Container(
           decoration: BoxDecoration(

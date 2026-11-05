@@ -5,10 +5,10 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:otp/otp.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/crypto/password_generator.dart';
+import '../../../core/crypto/totp.dart';
 import '../../../core/security/clipboard_service.dart';
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/glass_dialog.dart';
@@ -29,6 +29,35 @@ class VaultItemDetailScreen extends ConsumerStatefulWidget {
 class _VaultItemDetailScreenState
     extends ConsumerState<VaultItemDetailScreen> {
   bool _usageRecorded = false;
+  bool _openingEdit = false;
+
+  /// 进编辑页前重新读库：屏幕上这份 detail 是进入详情时取的，可能已过期，
+  /// 拿它保存会把期间的改动写回旧值。
+  Future<void> _openEdit() async {
+    if (_openingEdit) return;
+    _openingEdit = true;
+    final loc = AppLocalizations.of(context);
+    try {
+      final fresh =
+          await ref.read(vaultRepositoryProvider)?.getDetail(widget.itemId);
+      if (!mounted) return;
+      if (fresh == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(loc.vaultDetailNotFound)),
+        );
+        return;
+      }
+      await context.push('/vault/${widget.itemId}/edit', extra: fresh);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(loc.vaultDetailLoadError(e.toString()))),
+        );
+      }
+    } finally {
+      _openingEdit = false;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +92,7 @@ class _VaultItemDetailScreenState
                   ?.recordUsage(widget.itemId)
                   .catchError((_) {});
             }
-            return _DetailView(detail: detail);
+            return _DetailView(detail: detail, onEdit: _openEdit);
           },
         ),
       ),
@@ -73,7 +102,8 @@ class _VaultItemDetailScreenState
 
 class _DetailView extends ConsumerWidget {
   final VaultItemDetail detail;
-  const _DetailView({required this.detail});
+  final VoidCallback onEdit;
+  const _DetailView({required this.detail, required this.onEdit});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -118,7 +148,9 @@ class _DetailView extends ConsumerWidget {
                   onTap: () async {
                     final repo = ref.read(vaultRepositoryProvider);
                     await repo?.toggleFavorite(item);
-                    ref.invalidate(vaultItemDetailProvider(item.id));
+                    if (context.mounted) {
+                      ref.invalidate(vaultItemDetailProvider(item.id));
+                    }
                   },
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Icon(
@@ -133,8 +165,7 @@ class _DetailView extends ConsumerWidget {
                 ),
                 const SizedBox(width: 6),
                 GlassPill(
-                  onTap: () =>
-                      context.push('/vault/${item.id}/edit', extra: detail),
+                  onTap: onEdit,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Text(
                     loc.commonEdit,
@@ -187,11 +218,12 @@ class _DetailView extends ConsumerWidget {
     final widgets = <Widget>[];
     final credentials = <Widget>[];
 
-    if (d.urls.isNotEmpty) {
+    for (final url in d.urls) {
+      if (url.trim().isEmpty) continue;
       credentials.add(_FieldRow(
         icon: Icons.link_rounded,
         label: loc.vaultDetailFieldWebsite,
-        value: d.urls.first,
+        value: url,
         mono: true,
         copyable: true,
         launchable: true,
@@ -232,6 +264,8 @@ class _DetailView extends ConsumerWidget {
           icon: Icons.note_outlined,
           label: loc.vaultEditFieldNote,
           value: d.notes!,
+          maxLines: null,
+          copyable: true,
         ),
       ));
     }
@@ -248,6 +282,7 @@ class _DetailView extends ConsumerWidget {
                 label: f.name,
                 value: f.value,
                 obscure: f.hidden,
+                maxLines: null,
                 copyable: true,
               ),
           ],
@@ -319,6 +354,8 @@ class _DetailView extends ConsumerWidget {
             icon: Icons.note_outlined,
             label: loc.vaultEditFieldNote,
             value: d.notes!,
+            maxLines: null,
+            copyable: true,
           ),
         ),
       ],
@@ -363,6 +400,8 @@ class _DetailView extends ConsumerWidget {
         icon: Icons.location_on_outlined,
         label: loc.vaultEditFieldAddress,
         value: d.address!,
+        maxLines: null,
+        copyable: true,
       ));
     }
     return [
@@ -381,6 +420,8 @@ class _DetailView extends ConsumerWidget {
             icon: Icons.note_outlined,
             label: loc.vaultEditFieldNote,
             value: d.notes!,
+            maxLines: null,
+            copyable: true,
           ),
         ),
       ],
@@ -400,6 +441,8 @@ class _DetailView extends ConsumerWidget {
           icon: Icons.note_outlined,
           label: loc.vaultDetailFieldContent,
           value: d.notes,
+          maxLines: null,
+          copyable: d.notes.isNotEmpty,
         ),
       ),
       _SectionHeader(label: loc.vaultDetailSectionHistory),
@@ -571,6 +614,9 @@ class _FieldRow extends StatelessWidget {
   final bool copyable;
   final bool launchable;
 
+  /// null 表示不限行数（备注、地址这类内容不能截断）
+  final int? maxLines;
+
   const _FieldRow({
     required this.icon,
     required this.label,
@@ -579,6 +625,7 @@ class _FieldRow extends StatelessWidget {
     this.obscure = false,
     this.copyable = false,
     this.launchable = false,
+    this.maxLines = 6,
   });
 
   @override
@@ -607,8 +654,8 @@ class _FieldRow extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   display,
-                  maxLines: 6,
-                  overflow: TextOverflow.ellipsis,
+                  maxLines: maxLines,
+                  overflow: maxLines == null ? null : TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 14,
                     color: GlassColors.ink,
@@ -622,17 +669,7 @@ class _FieldRow extends StatelessWidget {
           if (launchable)
             _ActionIcon(
               icon: Icons.open_in_new_rounded,
-              onTap: () async {
-                var raw = value.trim();
-                if (!raw.startsWith('http://') &&
-                    !raw.startsWith('https://')) {
-                  raw = 'https://$raw';
-                }
-                final uri = Uri.tryParse(raw);
-                if (uri != null) {
-                  await launchUrl(uri, mode: LaunchMode.externalApplication);
-                }
-              },
+              onTap: () => _openUrl(context, value),
             ),
           if (copyable)
             _ActionIcon(
@@ -641,6 +678,43 @@ class _FieldRow extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// 条目网址允许打开的 scheme。条目可能来自导入文件，这里只放行白名单：
+/// javascript:、file:、data:、intent: 以及其他 App 的自定义 scheme 一律不打开。
+const _launchableSchemes = {'http', 'https', 'ftp', 'ftps', 'sftp', 'ssh'};
+
+/// `scheme:` 开头视为已写 scheme；`example.com:8443` 这种 host:port 不算。
+final _explicitSchemePattern =
+    RegExp(r'^[a-zA-Z][a-zA-Z0-9+.\-]*:(?!\d+(?:[/?#]|$))');
+
+/// 解析条目里保存的网址，不能打开时返回 null。没写 scheme 的按 https 处理。
+Uri? _parseLaunchableUrl(String raw) {
+  final value = raw.trim();
+  if (value.isEmpty) return null;
+  final hasScheme = _explicitSchemePattern.hasMatch(value);
+  // Uri 会把 scheme 转成小写，HTTPS:// 也能匹配白名单
+  final uri = Uri.tryParse(hasScheme ? value : 'https://$value');
+  if (uri == null || uri.host.isEmpty) return null;
+  return _launchableSchemes.contains(uri.scheme) ? uri : null;
+}
+
+Future<void> _openUrl(BuildContext context, String value) async {
+  final loc = AppLocalizations.of(context);
+  final uri = _parseLaunchableUrl(value);
+  var opened = false;
+  if (uri != null) {
+    try {
+      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      opened = false;
+    }
+  }
+  if (!opened && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(loc.vaultDetailOpenUrlFailed)),
     );
   }
 }
@@ -758,14 +832,27 @@ class _TotpRow extends StatefulWidget {
 
 class _TotpRowState extends State<_TotpRow> {
   late Timer _timer;
-  String _code = '------';
-  int _secondsLeft = 30;
+  TotpConfig? _config;
+  String _code = '';
+  int _secondsLeft = 0;
 
   @override
   void initState() {
     super.initState();
-    _update();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _update());
+    _config = TotpConfig.tryParse(widget.secret);
+    _refresh();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(_refresh);
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _TotpRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.secret != widget.secret) {
+      _config = TotpConfig.tryParse(widget.secret);
+      _refresh();
+    }
   }
 
   @override
@@ -774,39 +861,31 @@ class _TotpRowState extends State<_TotpRow> {
     super.dispose();
   }
 
-  void _update() {
+  void _refresh() {
+    final config = _config;
+    if (config == null) {
+      _code = '';
+      _secondsLeft = 0;
+      return;
+    }
     final nowMs = DateTime.now().millisecondsSinceEpoch;
-    final secondsLeft = 30 - ((nowMs ~/ 1000) % 30);
-    String code;
-    try {
-      final clean =
-          widget.secret.replaceAll(RegExp(r'\s+'), '').toUpperCase();
-      code = OTP.generateTOTPCodeString(
-        clean,
-        nowMs,
-        length: 6,
-        interval: 30,
-        algorithm: Algorithm.SHA1,
-        isGoogle: true,
-      );
-    } catch (_) {
-      code = '';
-    }
-    if (mounted) {
-      setState(() {
-        _code = code;
-        _secondsLeft = secondsLeft;
-      });
-    }
+    _code = config.generate(nowMs);
+    _secondsLeft = config.secondsLeft(nowMs);
+  }
+
+  /// 从中间分成两段，6 位仍是 123 456，8 位是 1234 5678。
+  String _formatCode(String code) {
+    if (code.length < 4) return code;
+    final mid = code.length ~/ 2;
+    return '${code.substring(0, mid)} ${code.substring(mid)}';
   }
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    final rawCode = _code.isEmpty ? loc.vaultDetailTotpInvalidKey : _code;
-    final display = _code.length == 6
-        ? '${_code.substring(0, 3)} ${_code.substring(3)}'
-        : rawCode;
+    final config = _config;
+    final display =
+        config == null ? loc.vaultDetailTotpInvalidKey : _formatCode(_code);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -829,42 +908,49 @@ class _TotpRowState extends State<_TotpRow> {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  display,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w600,
-                    color: GlassColors.ink,
-                    fontFamily: kMonoFamily,
-                    letterSpacing: 4,
-                    fontFeatures: [FontFeature.tabularFigures()],
+                // 位数多时缩小显示，避免换行
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    display,
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w600,
+                      color: GlassColors.ink,
+                      fontFamily: kMonoFamily,
+                      letterSpacing: 4,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-          SizedBox(
-            width: 32,
-            height: 32,
-            child: CustomPaint(
-              painter: _TotpRingPainter(_secondsLeft / 30),
-              child: Center(
-                child: Text(
-                  '$_secondsLeft',
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    color: GlassColors.ink,
-                    fontFamily: kMonoFamily,
+          if (config != null) ...[
+            SizedBox(
+              width: 32,
+              height: 32,
+              child: CustomPaint(
+                painter: _TotpRingPainter(_secondsLeft / config.period),
+                child: Center(
+                  child: Text(
+                    '$_secondsLeft',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: GlassColors.ink,
+                      fontFamily: kMonoFamily,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-          _ActionIcon(
-            icon: Icons.content_copy_rounded,
-            onTap: () => _copy(context, _code, loc.vaultEditFieldTotp),
-          ),
+            _ActionIcon(
+              icon: Icons.content_copy_rounded,
+              onTap: () => _copy(context, _code, loc.vaultEditFieldTotp),
+            ),
+          ],
         ],
       ),
     );

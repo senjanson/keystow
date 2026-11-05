@@ -98,8 +98,11 @@ class AutoBackupService {
       final docsDir = await getApplicationDocumentsDirectory();
       final cacheDir = await getApplicationCacheDirectory();
       final tmpDir = await getTemporaryDirectory();
-      final externalDir = await getExternalStorageDirectory();
-      final externalDirs = await getExternalStorageDirectories();
+      // 这两个 API 只有 Android 支持，其他平台会抛异常，整个判断就失效了
+      final externalDir =
+          Platform.isAndroid ? await getExternalStorageDirectory() : null;
+      final externalDirs =
+          Platform.isAndroid ? await getExternalStorageDirectories() : null;
       final normalized = p.normalize(path);
       bool under(Directory dir) =>
           p.isWithin(p.normalize(dir.path), normalized) ||
@@ -211,7 +214,8 @@ class AutoBackupService {
   /// 必须同步设置 [_scheduled] / [_debounceTimer] / [_pending]，否则
   /// [SessionManager.lock] 随后调用的 [waitForIdle] 会看不到这次调度，
   /// 等 lock 清零 fieldKey 之后调度才落地，触发已释放资源的使用。
-  /// `isAutoBackupConfigured()` 的异步检查挪到 timer 回调内部。
+  /// `isAutoBackupConfigured()` 的异步检查放在 [_performBackup] 内部，
+  /// timer 回调里同步登记 [_currentBackup]，同样不留看不见的空档。
   static void scheduleBackup(
     VaultRepository repo,
     CategoryRepository categoryRepo,
@@ -228,23 +232,16 @@ class AutoBackupService {
       _scheduled = null;
       _debounceTimer = null;
       if (scheduled == null) return;
-      Future<void>(() async {
-        if (!await isAutoBackupConfigured()) {
-          debugPrint('[AutoBackup] 当前平台未完成安全配置，跳过自动备份');
-          return;
-        }
-        // 二次检查：等 isAutoBackupConfigured 异步返回时，可能已经有
-        // 新的备份在途（例如 backupNow 手动触发），避免并发启动。
-        if (_currentBackup != null) {
-          _pending = scheduled;
-          return;
-        }
-        _startBackup(
-          scheduled.repo,
-          scheduled.categoryRepo,
-          scheduled.fieldKey,
-        );
-      });
+      // 防抖期间可能已有备份在途（例如 backupNow 手动触发），避免并发启动
+      if (_currentBackup != null) {
+        _pending = scheduled;
+        return;
+      }
+      _startBackup(
+        scheduled.repo,
+        scheduled.categoryRepo,
+        scheduled.fieldKey,
+      );
     });
   }
 
@@ -362,6 +359,10 @@ class AutoBackupService {
     Uint8List fieldKey,
   ) async {
     try {
+      if (!await isAutoBackupConfigured()) {
+        debugPrint('[AutoBackup] 当前平台未完成安全配置，跳过自动备份');
+        return false;
+      }
       final savedDir = await getBackupDirectory();
       final hasCloud = await _hasCloudEnabled();
       // iOS 下没有"默认备份目录"，dir 只给非 iOS 分支使用

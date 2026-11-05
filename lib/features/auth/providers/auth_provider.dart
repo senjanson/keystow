@@ -23,7 +23,9 @@ class VaultStatusNotifier extends StateNotifier<VaultStatus> {
   final Ref _ref;
   final SessionManager _manager;
 
-  VaultStatusNotifier(this._ref, this._manager) : super(VaultStatus.uninitialized) {
+  // 初始值取 manager 当前状态：main() 里已提前初始化，首帧就能进入正确页面，
+  // 不会先闪一下“设置主密码”。
+  VaultStatusNotifier(this._ref, this._manager) : super(_manager.status) {
     _init();
   }
 
@@ -63,15 +65,24 @@ class VaultStatusNotifier extends StateNotifier<VaultStatus> {
   }
 
   /// 修改主密码后刷新依赖当前 session key 的 provider。
+  ///
+  /// 失败回滚时数据库连接也会被重开，所以无论成败都要刷新。
   Future<void> changeMasterPassword(String oldPassword, String newPassword) async {
-    await _manager.changeMasterPassword(oldPassword, newPassword);
-    _ref.read(sessionRevisionProvider.notifier).state++;
-    state = _manager.status;
+    try {
+      await _manager.changeMasterPassword(oldPassword, newPassword);
+    } finally {
+      _ref.read(sessionRevisionProvider.notifier).state++;
+      state = _manager.status;
+    }
   }
 
   /// 锁定
+  ///
+  /// [SessionManager.lock] 的同步部分已把会话置为已锁定，这里立刻同步状态让路由
+  /// 跳到锁屏，不等后面的备份收尾。
   Future<void> lock() async {
-    await _manager.lock();
+    final done = _manager.lock();
     state = VaultStatus.locked;
+    await done;
   }
 }

@@ -7,8 +7,12 @@ import '../../../core/security/session_manager.dart';
 import '../../auth/providers/auth_provider.dart';
 
 /// 生成器历史记录（最近 10 条，持久化到 AppSettings）
+///
+/// watch 会话状态：锁定时丢弃内存里的明文历史，解锁后重新从数据库加载。
 final generatorHistoryProvider =
     StateNotifierProvider<GeneratorHistoryNotifier, List<String>>((ref) {
+  ref.watch(vaultStatusProvider);
+  ref.watch(sessionRevisionProvider);
   final manager = ref.watch(sessionManagerProvider);
   return GeneratorHistoryNotifier(manager);
 });
@@ -27,6 +31,7 @@ class GeneratorHistoryNotifier extends StateNotifier<List<String>> {
     if (db == null) return;
     try {
       final raw = await db.getSetting(_key);
+      if (!mounted) return;
       if (raw != null) {
         state = (jsonDecode(raw) as List).cast<String>();
       }

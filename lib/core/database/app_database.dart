@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart'
+    show debugPrint, kDebugMode, visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlcipher_flutter_libs/sqlcipher_flutter_libs.dart';
@@ -122,6 +124,11 @@ class AppDatabase extends _$AppDatabase {
   Future<bool> updateVaultItem(VaultItemsCompanion entry) =>
       update(vaultItems).replace(entry);
 
+  /// 只写 [entry] 里给出的列。`replace` 会把没给的列重置为默认值，
+  /// 编辑条目时不能用它，否则使用次数等统计会被清零。
+  Future<int> patchVaultItem(String id, VaultItemsCompanion entry) =>
+      (update(vaultItems)..where((t) => t.id.equals(id))).write(entry);
+
   /// 硬删除（彻底删除，仅废纸篓清空时使用）
   Future<int> deleteVaultItem(String id) =>
       (delete(vaultItems)..where((t) => t.id.equals(id))).go();
@@ -155,9 +162,11 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> incrementUseCount(String id) async {
     final now = DateTime.now().millisecondsSinceEpoch;
-    await customStatement(
+    // customStatement 不会通知 drift 的 stream，“最近使用”排序会一直不刷新
+    await customUpdate(
       'UPDATE vault_items SET use_count = use_count + 1, last_used_at = ? WHERE id = ?',
-      [now, id],
+      variables: [Variable.withInt(now), Variable.withString(id)],
+      updates: {vaultItems},
     );
   }
 
@@ -187,13 +196,17 @@ class AppDatabase extends _$AppDatabase {
   }
 }
 
+Future<String> _encryptedDatabasePath() async {
+  final dir = await getApplicationSupportDirectory();
+  return p.join(dir.path, 'vault.db');
+}
+
 /// 删除加密数据库文件及相关 WAL/SHM/journal 附属文件
 ///
 /// 供 [SessionManager.setupMasterPassword] 在初始化失败时调用，
 /// 避免遗留一个用过期 key 加密的空库，导致下次设置主密码时文件冲突。
 Future<void> deleteEncryptedDatabaseFile() async {
-  final dir = await getApplicationSupportDirectory();
-  final dbPath = p.join(dir.path, 'vault.db');
+  final dbPath = await _encryptedDatabasePath();
   for (final suffix in ['', '-wal', '-shm', '-journal']) {
     final f = File('$dbPath$suffix');
     if (await f.exists()) {
@@ -206,12 +219,63 @@ Future<void> deleteEncryptedDatabaseFile() async {
   }
 }
 
+/// 把当前数据库文件快照到 `vault.db.bak`，供修改主密码中断时恢复。
+///
+/// 先写临时文件并落盘，再 rename，保证 `.bak` 只要存在就是完整的。
+Future<void> snapshotEncryptedDatabase() async {
+  final dbPath = await _encryptedDatabasePath();
+  final tmp = File('$dbPath.bak.tmp');
+  await File(dbPath).copy(tmp.path);
+  final raf = await tmp.open(mode: FileMode.append);
+  try {
+    await raf.flush();
+  } finally {
+    await raf.close();
+  }
+  await tmp.rename('$dbPath.bak');
+}
+
+/// 用快照覆盖数据库文件。调用前必须已关闭所有连接。
+///
+/// 可重复执行：`.bak` 已不存在说明上一次恢复已完成，直接返回。
+Future<void> restoreEncryptedDatabaseSnapshot() async {
+  final dbPath = await _encryptedDatabasePath();
+  final snapshot = File('$dbPath.bak');
+  if (!await snapshot.exists()) return;
+  // 必须先删 journal：残留的回滚日志会被 SQLite 重放到恢复后的文件上，把它写坏
+  for (final suffix in ['-wal', '-shm', '-journal']) {
+    final f = File('$dbPath$suffix');
+    if (await f.exists()) await f.delete();
+  }
+  await snapshot.rename(dbPath);
+}
+
+/// 删除数据库快照及其临时文件。
+Future<void> deleteEncryptedDatabaseSnapshot() async {
+  final dbPath = await _encryptedDatabasePath();
+  for (final suffix in ['.bak', '.bak.tmp']) {
+    final f = File('$dbPath$suffix');
+    if (await f.exists()) await f.delete();
+  }
+}
+
+/// 测试专用：host 上的 sqlite3 没有 SQLCipher，放行后只记日志。
+@visibleForTesting
+bool debugAllowPlainSqlite = false;
+
 /// 用 SQLCipher 打开加密数据库
 ///
 /// [dbKey] 来自 KeyDerivationService.deriveKeys() 的 32 bytes dbKey（hex 格式传入）
-Future<AppDatabase> openEncryptedDatabase(String dbKeyHex) async {
-  final dir = await getApplicationSupportDirectory();
-  final dbPath = p.join(dir.path, 'vault.db');
+///
+/// 普通 sqlite3 会静默忽略 `PRAGMA key`，数据就以明文落盘，所以这里检查
+/// `cipher_version`。[requireCipher] 为 true（新建密码库）时直接失败；打开已有
+/// 密码库时只记错误日志，否则旧版本写下的库会完全打不开。
+Future<AppDatabase> openEncryptedDatabase(
+  String dbKeyHex, {
+  bool requireCipher = false,
+}) async {
+  final dbPath = await _encryptedDatabasePath();
+  final enforceCipher = requireCipher && !debugAllowPlainSqlite;
 
   return AppDatabase(
     NativeDatabase.createInBackground(
@@ -225,6 +289,15 @@ Future<AppDatabase> openEncryptedDatabase(String dbKeyHex) async {
         }
       },
       setup: (db) {
+        final cipherVersion = db.select('PRAGMA cipher_version;');
+        if (cipherVersion.isEmpty) {
+          debugPrint('[DB] 当前链接的不是 SQLCipher，数据库不会被加密');
+          if (enforceCipher) {
+            throw StateError('SQLCipher library is not available');
+          }
+        } else if (kDebugMode) {
+          debugPrint('[DB] SQLCipher ${cipherVersion.first.values.first}');
+        }
         // 使用 PRAGMA key 解锁 SQLCipher 数据库
         db.execute("PRAGMA key = \"x'$dbKeyHex'\";");
         db.execute('PRAGMA cipher_page_size = 4096;');

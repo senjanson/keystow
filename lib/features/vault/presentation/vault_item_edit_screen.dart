@@ -18,6 +18,10 @@ import 'totp_scanner_screen.dart';
 
 const _uuid = Uuid();
 
+/// 英文标签加中文小字的双语样式只用于中文环境；其他语言只显示一种，不出现重复或中文。
+bool _isZhLocale(BuildContext context) =>
+    Localizations.localeOf(context).languageCode == 'zh';
+
 class VaultItemEditScreen extends ConsumerStatefulWidget {
   /// null = 新建；非 null = 编辑
   final VaultItemDetail? existing;
@@ -207,8 +211,26 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
     super.dispose();
   }
 
+  /// Form.validate() 只校验已构建的字段：必填项滚出 ListView 缓存区后已被卸载，
+  /// 校验会跳过它，所以这里按控制器内容再查一次。
+  String? _missingRequiredField(AppLocalizations loc) {
+    if (_titleCtrl.text.trim().isEmpty) return loc.vaultEditFieldTitleRequired;
+    if (_type == VaultItemType.secureNote && _noteCtrl.text.trim().isEmpty) {
+      return loc.vaultEditNoteRequired;
+    }
+    return null;
+  }
+
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    final formValid = _formKey.currentState!.validate();
+    final missing = _missingRequiredField(AppLocalizations.of(context));
+    if (missing != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(missing)),
+      );
+      return;
+    }
+    if (!formValid) return;
     setState(() => _saving = true);
 
     try {
@@ -241,6 +263,8 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
             notes: _loginNotesCtrl.text.trim().isEmpty
                 ? null
                 : _loginNotesCtrl.text.trim(),
+            // 编辑页没有自定义字段的 UI，必须原样带回，否则保存就清空了
+            customFields: ex?.loginData?.customFields ?? const [],
           );
           plainJson = VaultItemDetail(
             item: VaultItemModel(
@@ -464,16 +488,18 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                                 color: GlassColors.ink,
                               ),
                             ),
-                            const SizedBox(height: 1),
-                            Text(
-                              isNew ? 'NEW ITEM' : 'EDIT',
-                              style: const TextStyle(
-                                fontSize: 9.5,
-                                color: GlassColors.ink40,
-                                letterSpacing: 0.8,
-                                fontWeight: FontWeight.w500,
+                            if (_isZhLocale(context)) ...[
+                              const SizedBox(height: 1),
+                              Text(
+                                isNew ? 'NEW ITEM' : 'EDIT',
+                                style: const TextStyle(
+                                  fontSize: 9.5,
+                                  color: GlassColors.ink40,
+                                  letterSpacing: 0.8,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
-                            ),
+                            ],
                           ],
                         ),
                         const Spacer(),
@@ -651,7 +677,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                   _LabeledFieldRow(
                     icon: Icons.link_rounded,
                     en: 'URL',
-                    zh: '网址',
+                    zh: loc.vaultEditLabelUrl,
                     isLast: false,
                     controller: _urlCtrls[i],
                     hint: 'https://example.com',
@@ -681,7 +707,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                 _LabeledFieldRow(
                   icon: Icons.person_outline_rounded,
                   en: 'USERNAME',
-                  zh: '用户名',
+                  zh: loc.vaultEditFieldUsername,
                   controller: _usernameCtrl,
                   hint: 'user@example.com',
                   mono: true,
@@ -689,7 +715,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                 _LabeledFieldRow(
                   icon: Icons.lock_outline_rounded,
                   en: 'PASSWORD',
-                  zh: '密码',
+                  zh: loc.vaultEditFieldPassword,
                   controller: _passwordCtrl,
                   hint: loc.vaultEditPasswordHintAutoGenerate,
                   mono: true,
@@ -719,7 +745,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                 _LabeledFieldRow(
                   icon: Icons.timer_outlined,
                   en: 'TOTP',
-                  zh: '动态码',
+                  zh: loc.vaultEditLabelTotp,
                   controller: _totpCtrl,
                   hint: loc.vaultEditTotpHint,
                   mono: true,
@@ -775,14 +801,14 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                 _LabeledFieldRow(
                   icon: Icons.person_outline_rounded,
                   en: 'CARDHOLDER',
-                  zh: '持卡人',
+                  zh: loc.vaultEditFieldCardholder,
                   controller: _cardholderCtrl,
                   hint: loc.vaultEditHintCardholderName,
                 ),
                 _LabeledFieldRow(
                   icon: Icons.credit_card_rounded,
                   en: 'CARD NUMBER',
-                  zh: '卡号',
+                  zh: loc.vaultEditFieldCardNumber,
                   controller: _cardNumberCtrl,
                   hint: loc.vaultEditHintCardNumber,
                   keyboard: TextInputType.number,
@@ -791,14 +817,14 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                 _LabeledFieldRow(
                   icon: Icons.payment_rounded,
                   en: 'BRAND',
-                  zh: '品牌',
+                  zh: loc.vaultEditFieldCardBrand,
                   controller: _brandCtrl,
                   hint: loc.vaultEditHintCardBrand,
                 ),
                 _LabeledFieldRow(
                   icon: Icons.calendar_today_outlined,
                   en: 'EXP MONTH',
-                  zh: '有效月',
+                  zh: loc.vaultEditFieldExpMonth,
                   controller: _expMonthCtrl,
                   hint: loc.vaultEditHintExpMonth,
                   keyboard: TextInputType.number,
@@ -807,7 +833,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                 _LabeledFieldRow(
                   icon: Icons.calendar_today_outlined,
                   en: 'EXP YEAR',
-                  zh: '有效年',
+                  zh: loc.vaultEditFieldExpYear,
                   controller: _expYearCtrl,
                   hint: loc.vaultEditHintExpYear,
                   keyboard: TextInputType.number,
@@ -816,7 +842,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                 _LabeledFieldRow(
                   icon: Icons.security_rounded,
                   en: 'CVV',
-                  zh: '安全码',
+                  zh: loc.vaultEditLabelCvv,
                   controller: _cvvCtrl,
                   hint: loc.vaultEditHintCvv,
                   keyboard: TextInputType.number,
@@ -852,21 +878,21 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                 _LabeledFieldRow(
                   icon: Icons.badge_outlined,
                   en: 'FIRST NAME',
-                  zh: '名',
+                  zh: loc.vaultEditFieldFirstName,
                   controller: _firstNameCtrl,
                   hint: '',
                 ),
                 _LabeledFieldRow(
                   icon: Icons.badge_outlined,
                   en: 'LAST NAME',
-                  zh: '姓',
+                  zh: loc.vaultEditFieldLastName,
                   controller: _lastNameCtrl,
                   hint: '',
                 ),
                 _LabeledFieldRow(
                   icon: Icons.alternate_email_rounded,
                   en: 'EMAIL',
-                  zh: '邮箱',
+                  zh: loc.vaultEditFieldEmail,
                   controller: _emailCtrl,
                   keyboard: TextInputType.emailAddress,
                   hint: 'user@example.com',
@@ -875,7 +901,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                 _LabeledFieldRow(
                   icon: Icons.phone_outlined,
                   en: 'PHONE',
-                  zh: '手机',
+                  zh: loc.vaultEditFieldPhone,
                   controller: _phoneCtrl,
                   keyboard: TextInputType.phone,
                   hint: '',
@@ -1035,15 +1061,17 @@ class _BiSectionHeader extends StatelessWidget {
               letterSpacing: 0.6,
             ),
           ),
-          const SizedBox(width: 6),
-          Text(
-            '· $en',
-            style: const TextStyle(
-              fontSize: 10,
-              color: GlassColors.ink30,
-              letterSpacing: 0.4,
+          if (_isZhLocale(context)) ...[
+            const SizedBox(width: 6),
+            Text(
+              '· $en',
+              style: const TextStyle(
+                fontSize: 10,
+                color: GlassColors.ink30,
+                letterSpacing: 0.4,
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -1072,15 +1100,17 @@ class _BiFieldLabel extends StatelessWidget {
             letterSpacing: 0.6,
           ),
         ),
-        const SizedBox(width: 5),
-        Text(
-          zh,
-          style: const TextStyle(
-            fontSize: 10,
-            color: GlassColors.ink30,
-            letterSpacing: 0.04,
+        if (_isZhLocale(context)) ...[
+          const SizedBox(width: 5),
+          Text(
+            zh,
+            style: const TextStyle(
+              fontSize: 10,
+              color: GlassColors.ink30,
+              letterSpacing: 0.04,
+            ),
           ),
-        ),
+        ],
       ],
     );
   }

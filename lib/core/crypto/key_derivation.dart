@@ -3,6 +3,11 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
+import 'package:flutter/foundation.dart' show compute;
+
+// compute() 要求顶层函数
+Future<DerivedKeys> _deriveKeysWorker(List<String> args) =>
+    KeyDerivationService.deriveKeys(password: args[0], saltBase64: args[1]);
 
 /// 密钥派生结果
 class DerivedKeys {
@@ -40,6 +45,13 @@ class KeyDerivationService {
     );
     return base64Encode(bytes);
   }
+
+  /// 在后台 isolate 里执行 [deriveKeys]。PBKDF2 要跑好几秒，放在主 isolate 会卡住界面。
+  static Future<DerivedKeys> deriveKeysInBackground({
+    required String password,
+    required String saltBase64,
+  }) =>
+      compute(_deriveKeysWorker, [password, saltBase64]);
 
   /// 从主密码和 salt 派生 MasterKey，再用 HKDF 分发出 dbKey 和 fieldKey
   ///

@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:ui';
 
 import 'package:flutter/gestures.dart';
@@ -6,17 +7,16 @@ import 'package:flutter/widgets.dart';
 
 /// 无侵入式屏幕适配
 ///
-/// 通过自定义 [WidgetsFlutterBinding] 重写两个钩子：
+/// 通过自定义 [WidgetsFlutterBinding] 改两处：
 ///
 /// 1. [createViewConfigurationFor]：把 `devicePixelRatio` 乘以
 ///    `realLogicalWidth / 375`，让 RenderView 的逻辑宽度恒等于设计稿
 ///    宽度。所有写死的 `width / fontSize / padding` 都按比例渲染，无需
 ///    改业务代码。
 ///
-/// 2. [hitTestInView]：渲染坐标系被缩了，但 pointer 事件的位置仍然来
-///    自 [FlutterView] 的原始 dpr，两者会差一个 scale 倍。这里把
-///    pointer position 也按相同比例缩，保证点击位置准确（否则右下角
-///    的 FAB / 底部导航会"点不到"）。
+/// 2. [initInstances]：接管引擎的 pointer 数据，用同一个缩放后的 dpr 转换
+///    成事件。框架默认用 [FlutterView] 的原始 dpr，得到的坐标和渲染坐标系
+///    差一个 scale 倍，光标落点、Slider 取值、滚动距离都会偏。
 ///
 /// 配合 [ScreenAdapterMediaQuery] 在 [MaterialApp.builder] 里把
 /// `MediaQuery.size / padding / viewPadding / viewInsets` 也同步缩，
@@ -47,16 +47,20 @@ class ScreenAdapter extends WidgetsFlutterBinding {
     return (logicalWidth / designWidth).clamp(minScale, maxScale);
   }
 
+  /// 渲染和 pointer 事件共用的 dpr，两边必须一致。
+  static double _scaledDevicePixelRatio(FlutterView view) {
+    final double originalDpr = view.devicePixelRatio;
+    return originalDpr * scaleFor(view.physicalSize.width / originalDpr);
+  }
+
   @override
   ViewConfiguration createViewConfigurationFor(RenderView renderView) {
     final FlutterView view = renderView.flutterView;
-    final double originalDpr = view.devicePixelRatio;
-    final double logicalWidth = view.physicalSize.width / originalDpr;
+    final double logicalWidth = view.physicalSize.width / view.devicePixelRatio;
     if (logicalWidth <= 0) {
       return super.createViewConfigurationFor(renderView);
     }
-    final double scale = scaleFor(logicalWidth);
-    final double newDpr = originalDpr * scale;
+    final double newDpr = _scaledDevicePixelRatio(view);
     return ViewConfiguration(
       physicalConstraints: BoxConstraints.tight(view.physicalSize),
       logicalConstraints:
@@ -66,31 +70,59 @@ class ScreenAdapter extends WidgetsFlutterBinding {
   }
 
   @override
-  void hitTestInView(HitTestResult result, Offset position, int viewId) {
-    // 找到对应的 RenderView，把 pointer 位置缩到与渲染坐标系一致再
-    // 交给 super 完成命中测试。super.hitTestInView 内部会调用
-    // _viewIdToRenderView[viewId]?.hitTest(...) 以及 GestureBinding
-    // 的 add-self；我们只需要修正传入的 position。
-    Offset adjusted = position;
-    for (final renderView in renderViews) {
-      if (renderView.flutterView.viewId == viewId) {
-        final double origDpr = renderView.flutterView.devicePixelRatio;
-        final double newDpr = renderView.configuration.devicePixelRatio;
-        if (origDpr > 0 && newDpr > 0 && newDpr != origDpr) {
-          final double ratio = newDpr / origDpr;
-          adjusted = position / ratio;
-        }
-        break;
+  void initInstances() {
+    super.initInstances();
+    // 不在 handlePointerEvent 里改事件：各事件的 copyWith 会丢字段（PanZoom 的
+    // pointer、Move 的 platformData），也改不了 scrollDelta。这里只换 dpr，
+    // 所有坐标类字段都由框架的 converter 统一换算。
+    platformDispatcher.onPointerDataPacket = _handleScaledPointerData;
+  }
+
+  /// 对应 GestureBinding 的私有队列：事件被锁定时先存着，解锁后再分发。
+  final Queue<PointerEvent> _pendingScaledEvents = Queue<PointerEvent>();
+
+  void _handleScaledPointerData(PointerDataPacket packet) {
+    try {
+      _pendingScaledEvents.addAll(
+        PointerEventConverter.expand(packet.data, _scaledDprForView),
+      );
+      if (!locked) {
+        _flushScaledEvents();
       }
+    } catch (error, stack) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'gestures library',
+          context: ErrorDescription('while handling a pointer data packet'),
+        ),
+      );
     }
-    super.hitTestInView(result, adjusted, viewId);
+  }
+
+  double? _scaledDprForView(int viewId) {
+    final FlutterView? view = platformDispatcher.view(id: viewId);
+    return view == null ? null : _scaledDevicePixelRatio(view);
+  }
+
+  void _flushScaledEvents() {
+    while (_pendingScaledEvents.isNotEmpty) {
+      handlePointerEvent(_pendingScaledEvents.removeFirst());
+    }
+  }
+
+  @override
+  void unlocked() {
+    super.unlocked();
+    _flushScaledEvents();
   }
 }
 
 /// 把 MediaQuery 的 size / padding / viewPadding 一并按相同 scale 缩，
 /// 避免业务里读到的 MediaQuery 数值和 binding 改写后的渲染坐标系对不上
 /// （否则 SafeArea / MainShell 等位置会出现 ~scale 倍的尺寸偏差导致
-/// overflow）。
+/// overflow）。同时限制系统字体缩放，避免定高控件里的文字溢出。
 ///
 /// 用法：在 [MaterialApp.builder] 里 `return ScreenAdapterMediaQuery(child: child!);`。
 class ScreenAdapterMediaQuery extends StatelessWidget {
@@ -98,11 +130,13 @@ class ScreenAdapterMediaQuery extends StatelessWidget {
 
   final Widget child;
 
+  static const double _minTextScale = 1.0;
+  static const double _maxTextScale = 1.2;
+
   @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
     final s = ScreenAdapter.scaleFor(mq.size.width);
-    if (s == 1.0) return child;
     return MediaQuery(
       data: mq.copyWith(
         size: Size(mq.size.width / s, mq.size.height / s),
@@ -110,6 +144,10 @@ class ScreenAdapterMediaQuery extends StatelessWidget {
         padding: _div(mq.padding, s),
         viewInsets: _div(mq.viewInsets, s),
         systemGestureInsets: _div(mq.systemGestureInsets, s),
+        textScaler: mq.textScaler.clamp(
+          minScaleFactor: _minTextScale,
+          maxScaleFactor: _maxTextScale,
+        ),
       ),
       child: child,
     );

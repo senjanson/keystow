@@ -1,7 +1,10 @@
+import 'dart:async';
+import 'dart:io' show File, Platform;
 import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -59,6 +62,11 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
   late VaultIconType _pendingType;
   late String? _pendingValue;
 
+  // 本次打开期间存到磁盘的图标。文件名只有通过 Done 的返回值才会进入条目，
+  // 所以这里面除了被选中的那个，都不可能被任何条目引用，关闭时可以放心删。
+  final _savedThisSession = <String>{};
+  String? _committedFilename;
+
   @override
   void initState() {
     super.initState();
@@ -72,6 +80,11 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
   @override
   void dispose() {
     _searchCtrl.dispose();
+    for (final filename in _savedThisSession) {
+      if (filename != _committedFilename) {
+        IconStorage.delete(filename).ignore();
+      }
+    }
     super.dispose();
   }
 
@@ -103,54 +116,77 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
 
   Future<void> _pickFromGallery() async {
     final loc = AppLocalizations.of(context);
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(source: ImageSource.gallery);
-    if (picked == null || !mounted) return;
-
-    final cropped = await ImageCropper().cropImage(
-      sourcePath: picked.path,
-      aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
-      uiSettings: [
-        IOSUiSettings(
-          title: loc.vaultIconCropTitle,
-          aspectRatioLockEnabled: true,
-          aspectRatioPickerButtonHidden: true,
-          rotateButtonsHidden: true,
-          resetButtonHidden: true,
-        ),
-        AndroidUiSettings(
-          toolbarTitle: loc.vaultIconCropTitle,
-          lockAspectRatio: true,
-          hideBottomControls: false,
-        ),
-      ],
-    );
-    if (cropped == null || !mounted) return;
-
-    setState(() => _uploading = true);
+    String? pickedPath;
+    String? croppedPath;
     try {
+      final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
+      pickedPath = picked?.path;
+      if (picked == null || !mounted) return;
+
+      final cropped = await ImageCropper().cropImage(
+        sourcePath: picked.path,
+        aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+        uiSettings: [
+          IOSUiSettings(
+            title: loc.vaultIconCropTitle,
+            aspectRatioLockEnabled: true,
+            aspectRatioPickerButtonHidden: true,
+            rotateButtonsHidden: true,
+            resetButtonHidden: true,
+          ),
+          AndroidUiSettings(
+            toolbarTitle: loc.vaultIconCropTitle,
+            lockAspectRatio: true,
+            hideBottomControls: false,
+          ),
+        ],
+      );
+      croppedPath = cropped?.path;
+      if (cropped == null || !mounted) return;
+
+      setState(() => _uploading = true);
       final bytes = await cropped.readAsBytes();
       final filename = '${DateTime.now().millisecondsSinceEpoch}.png';
+      _savedThisSession.add(filename);
       await IconStorage.saveImage(Uint8List.fromList(bytes), filename);
       if (mounted) {
         setState(() {
           _pendingType = VaultIconType.custom;
           _pendingValue = filename;
         });
+      } else {
+        // 保存期间弹窗已关闭，dispose 时文件还没写完，这里补删
+        IconStorage.delete(filename).ignore();
       }
     } catch (e) {
+      debugPrint('Icon pick failed: $e');
       if (mounted) {
-        final loc2 = AppLocalizations.of(context);
+        // PlatformException 的 toString 带整段原生堆栈，不适合展示
+        final detail =
+            e is PlatformException ? (e.message ?? e.code) : e.toString();
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(loc2.vaultIconUploadError(e.toString()))),
+          SnackBar(content: Text(loc.vaultIconUploadError(detail))),
         );
       }
     } finally {
+      _deleteTempFile(pickedPath);
+      _deleteTempFile(croppedPath);
       if (mounted) setState(() => _uploading = false);
     }
   }
 
+  /// 删 image_picker / image_cropper 留下的临时副本。
+  ///
+  /// 只在移动端删：桌面端（本项目有 macOS）的 picker 返回的是用户的原文件。
+  void _deleteTempFile(String? path) {
+    if (path == null || !(Platform.isIOS || Platform.isAndroid)) return;
+    File(path).delete().ignore();
+  }
+
   void _done() {
+    if (_pendingType == VaultIconType.custom) {
+      _committedFilename = _pendingValue;
+    }
     Navigator.pop(
       context,
       IconPickResult(iconType: _pendingType, iconValue: _pendingValue),

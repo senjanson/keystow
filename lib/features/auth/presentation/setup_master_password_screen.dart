@@ -50,31 +50,35 @@ class _SetupMasterPasswordScreenState
     if (!_formKey.currentState!.validate()) return;
 
     final loc = AppLocalizations.of(context);
+    // setup 成功后路由立刻离开本页，后面 mounted 为 false，要提前取到 messenger。
+    final messenger = ScaffoldMessenger.of(context);
     setState(() => _loading = true);
     try {
       final notifier = ref.read(vaultStatusProvider.notifier);
       await notifier.setup(_passwordCtrl.text);
 
       if (_enableBiometrics) {
-        final authenticated = await BiometricService.authenticate(
+        var enabled = await BiometricService.authenticate(
           reason: loc.authSetupBiometricReason,
         );
-        if (!authenticated) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(loc.authSetupBiometricSkipped)),
-            );
+        if (enabled) {
+          try {
+            await notifier.saveBiometricKey();
+          } catch (e, st) {
+            debugPrint('Save biometric key failed: $e\n$st');
+            enabled = false;
           }
-        } else {
-          await notifier.saveBiometricKey();
+        }
+        if (!enabled) {
+          messenger.showSnackBar(
+            SnackBar(content: Text(loc.authSetupBiometricSkipped)),
+          );
         }
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(localizeVaultError(loc, e))),
-        );
-      }
+      messenger.showSnackBar(
+        SnackBar(content: Text(localizeVaultError(loc, e))),
+      );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -272,6 +276,8 @@ class _FieldCard extends StatelessWidget {
                 child: TextFormField(
                   controller: controller,
                   obscureText: obscure,
+                  autocorrect: false,
+                  enableSuggestions: false,
                   textAlignVertical: TextAlignVertical.center,
                   style: const TextStyle(
                     fontFamily: kMonoFamily,

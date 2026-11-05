@@ -53,7 +53,11 @@ final vaultListProvider = StreamProvider<List<VaultItemModel>>((ref) {
 });
 
 /// 单条密码详情（解密）
-final vaultItemDetailProvider = FutureProvider.family<VaultItemDetail?, String>((ref, id) async {
+///
+/// 必须 autoDispose：否则解密后的明文会缓存到进程结束，锁定后也还在内存里，
+/// 恢复备份后还会读到旧内容。
+final vaultItemDetailProvider =
+    FutureProvider.autoDispose.family<VaultItemDetail?, String>((ref, id) async {
   final repo = ref.watch(vaultRepositoryProvider);
   if (repo == null) return null;
   return repo.getDetail(id);

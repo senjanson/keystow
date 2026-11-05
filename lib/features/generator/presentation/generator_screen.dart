@@ -19,6 +19,18 @@ final _passphraseOptionsProvider =
     StateProvider.autoDispose<PassphraseOptions>((_) => const PassphraseOptions());
 final _generatedPasswordProvider = StateProvider.autoDispose<String>((_) => '');
 
+// ── 助记词识别 ────────────────────────────────────────────────────────────────
+
+final _passphrasePattern = RegExp(r'^[a-z]+([-_. ])[a-z]+(?:\1[a-z]+)*$');
+
+/// 返回助记词的词数，不是助记词时返回 null。
+///
+/// 看内容而不是当前模式：从历史记录取回的密码可能来自另一种模式或另一个分隔符。
+int? _passphraseWordCount(String password) {
+  final separator = _passphrasePattern.firstMatch(password)?.group(1);
+  return separator == null ? null : password.split(separator).length;
+}
+
 // ── Screen ────────────────────────────────────────────────────────────────────
 
 class GeneratorScreen extends ConsumerStatefulWidget {
@@ -97,7 +109,6 @@ class _GeneratorScreenState extends ConsumerState<GeneratorScreen> {
                     _PasswordHeroCard(
                       password: password,
                       strength: strength,
-                      mode: mode,
                       onCopy: password.isEmpty ? null : () => _copy(password),
                       onRefresh: _generate,
                     ),
@@ -212,14 +223,12 @@ class _Header extends StatelessWidget {
 class _PasswordHeroCard extends StatelessWidget {
   final String password;
   final PasswordStrength strength;
-  final _GenMode mode;
   final VoidCallback? onCopy;
   final VoidCallback onRefresh;
 
   const _PasswordHeroCard({
     required this.password,
     required this.strength,
-    required this.mode,
     required this.onCopy,
     required this.onRefresh,
   });
@@ -230,7 +239,7 @@ class _PasswordHeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    final wordCount = password.split(' ').where((w) => w.isNotEmpty).length;
+    final wordCount = _passphraseWordCount(password);
     return GlassCard(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
       child: Column(
@@ -251,7 +260,7 @@ class _PasswordHeroCard extends StatelessWidget {
               ),
               const Spacer(),
               Text(
-                mode == _GenMode.passphrase
+                wordCount != null
                     ? loc.genWordCount(wordCount)
                     : loc.genCharCount(password.length),
                 style: const TextStyle(
@@ -390,6 +399,13 @@ class _StrengthBlock extends StatelessWidget {
   }
 
   static int _estimateBits(String pwd) {
+    // 助记词的熵取决于词表大小和词数，和字符数无关
+    final wordCount = _passphraseWordCount(pwd);
+    if (wordCount != null) {
+      return (wordCount * math.log(PasswordGenerator.wordListSize) / math.ln2)
+          .round();
+    }
+
     // 粗略估算：字符集大小取自实际出现过的字符类
     int alphabet = 0;
     bool hasUpper = false, hasLower = false, hasDigit = false, hasSym = false;

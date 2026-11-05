@@ -26,6 +26,7 @@ class _LockScreenState extends ConsumerState<LockScreen>
 
   bool _biometricAvailable = false;
   bool _hasFaceId = false;
+  bool _hasTouchId = false;
 
   late final AnimationController _fadeCtrl;
   late final Animation<double> _fadeAnim;
@@ -56,13 +57,13 @@ class _LockScreenState extends ConsumerState<LockScreen>
         await ref.read(vaultStatusProvider.notifier).hasBiometricKey();
     if (!hasKey || !mounted) return;
 
+    // Android 只返回 strong/weak，表示安全等级而不是具体方式，要用通用文案。
     final types = await BiometricService.getAvailableBiometrics();
-    final hasFace = types.contains(BiometricType.face) ||
-        types.contains(BiometricType.strong);
 
     setState(() {
       _biometricAvailable = true;
-      _hasFaceId = hasFace;
+      _hasFaceId = types.contains(BiometricType.face);
+      _hasTouchId = types.contains(BiometricType.fingerprint);
     });
 
     _tryBiometrics();
@@ -96,6 +97,9 @@ class _LockScreenState extends ConsumerState<LockScreen>
   }
 
   Future<void> _unlockWithPassword() async {
+    // 键盘提交不经过按钮的禁用状态，连按回车会并发派生密钥、失败计数翻倍。
+    if (_loading) return;
+
     final password = _passwordCtrl.text;
     if (password.isEmpty) return;
 
@@ -247,6 +251,8 @@ class _LockScreenState extends ConsumerState<LockScreen>
                               child: TextField(
                                 controller: _passwordCtrl,
                                 obscureText: _obscure,
+                                autocorrect: false,
+                                enableSuggestions: false,
                                 autofocus: !_biometricAvailable,
                                 onSubmitted: (_) => _unlockWithPassword(),
                                 textAlignVertical: TextAlignVertical.center,
@@ -370,7 +376,9 @@ class _LockScreenState extends ConsumerState<LockScreen>
                                       Text(
                                         _hasFaceId
                                             ? loc.authLockFaceId
-                                            : loc.authLockTouchId,
+                                            : _hasTouchId
+                                                ? loc.authLockTouchId
+                                                : loc.authSetupBiometricUnlock,
                                         style: const TextStyle(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w500,

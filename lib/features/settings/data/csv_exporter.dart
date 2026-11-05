@@ -28,7 +28,8 @@ class CsvExporter {
             d.notes ?? '',
             '',
             '0',
-            d.urls.firstOrNull ?? '',
+            // Bitwarden 格式：多个网址用逗号拼在一列
+            d.urls.join(','),
             d.username ?? '',
             d.password ?? '',
             d.totp ?? '',

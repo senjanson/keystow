@@ -339,6 +339,7 @@
   "vaultHealthStatReused": "Reused",
   "vaultHealthKindWeak": "Weak",
   "vaultHealthKindReused": "Reused",
+  "vaultHealthKindUnreadable": "Unreadable",
   "vaultHealthAllClearTitle": "All clear",
   "vaultHealthAllClearSubtitle": "No weak or reused passwords found",
 
@@ -607,5 +608,21 @@
 
   "authLockBiometricReason": "Verify your identity to unlock the vault",
 
-  "settingsExportShareSubject": "Password Vault Backup"
+  "settingsExportShareSubject": "Password Vault Backup",
+
+  "vaultDetailOpenUrlFailed": "Couldn't open this link",
+  "vaultEditLabelUrl": "URL",
+  "vaultEditLabelTotp": "TOTP",
+  "vaultEditLabelCvv": "CVV",
+  "vaultTotpUnsupportedCode": "This QR code isn't supported. Scan a TOTP two-factor code.",
+  "catNameRequired": "Enter a category name",
+  "catNameDuplicate": "A category with this name already exists",
+  "catDeleteFailed": "Delete failed: {error}",
+  "@catDeleteFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  }
 }

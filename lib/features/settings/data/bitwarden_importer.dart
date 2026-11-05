@@ -86,11 +86,12 @@ class BwImporter {
           }
           existingKeys.add(dupKey); // 同一批次内也去重
           final loginData = LoginData(
-            urls: _nonEmpty(row['login_uri']) != null
-                ? [row['login_uri']!]
-                : const [],
+            urls: _splitUris(row['login_uri']),
             username: username,
-            password: _nonEmpty(row['login_password']),
+            // 密码首尾的空格也是密码的一部分，不能 trim
+            password: (row['login_password']?.isEmpty ?? true)
+                ? null
+                : row['login_password'],
             totp: _nonEmpty(row['login_totp']),
             notes: _nonEmpty(row['notes']),
           );
@@ -130,12 +131,21 @@ class BwImporter {
         }
       } catch (e) {
         errors.add('行 $i: $e');
+      } finally {
+        // 放在 finally：跳过的行也要算进度
+        onProgress?.call(i, lines.length - 1);
       }
-      onProgress?.call(i, lines.length - 1);
     }
 
     return ImportResult(imported: imported, skipped: skipped, errors: errors);
   }
+
+  /// Bitwarden 把一个条目的多个网址用逗号拼在 login_uri 一列里
+  static List<String> _splitUris(String? raw) => (raw ?? '')
+      .split(',')
+      .map((u) => u.trim())
+      .where((u) => u.isNotEmpty)
+      .toList();
 
   static String? _nonEmpty(String? s) =>
       (s == null || s.trim().isEmpty) ? null : s.trim();

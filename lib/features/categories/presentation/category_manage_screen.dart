@@ -114,13 +114,34 @@ class CategoryManageScreen extends ConsumerWidget {
 
 // ── 列表 ─────────────────────────────────────────────────────────────
 
-class _CategoryList extends ConsumerWidget {
+class _CategoryList extends ConsumerStatefulWidget {
   final List<CategoryModel> cats;
   const _CategoryList({required this.cats});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_CategoryList> createState() => _CategoryListState();
+}
+
+class _CategoryListState extends ConsumerState<_CategoryList> {
+  late List<CategoryModel> _cats;
+
+  @override
+  void initState() {
+    super.initState();
+    _cats = widget.cats;
+  }
+
+  @override
+  void didUpdateWidget(covariant _CategoryList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 只在拿到新数据时同步，无关的重建不能冲掉拖动后的本地顺序
+    if (!identical(oldWidget.cats, widget.cats)) _cats = widget.cats;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final cats = _cats;
     return ListView(
       padding: const EdgeInsets.fromLTRB(0, 6, 0, 24),
       children: [
@@ -150,9 +171,21 @@ class _CategoryList extends ConsumerWidget {
               if (newIndex > oldIndex) newIndex--;
               final reordered = List<CategoryModel>.from(cats);
               reordered.insert(newIndex, reordered.removeAt(oldIndex));
-              await ref
-                  .read(categoryNotifierProvider.notifier)
-                  .reorder(reordered);
+              // 数据库在后台 isolate，等 Stream 回写前会先渲染一帧旧顺序，所以先改本地
+              setState(() => _cats = reordered);
+              try {
+                await ref
+                    .read(categoryNotifierProvider.notifier)
+                    .reorder(reordered);
+              } catch (e) {
+                if (!context.mounted) return;
+                setState(() => _cats = widget.cats);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(loc.vaultEditSaveFailed(e.toString())),
+                  ),
+                );
+              }
             },
             proxyDecorator: (child, _, __) => Material(
               color: Colors.transparent,
@@ -319,8 +352,15 @@ class _CategoryRow extends ConsumerWidget {
       destructive: true,
       icon: GlassDialogIcon.trash,
     );
-    if (ok) {
+    if (!ok || !context.mounted) return;
+    try {
       await ref.read(categoryNotifierProvider.notifier).delete(cat.id);
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(loc.catDeleteFailed(e.toString()))),
+        );
+      }
     }
   }
 }
@@ -394,6 +434,7 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
   String _icon = 'folder';
   Color _color = kCategoryColors.first;
   bool _saving = false;
+  String? _nameError;
 
   @override
   void initState() {
@@ -453,11 +494,17 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
                     controller: _nameCtrl,
                     autofocus: true,
                     cursorColor: GlassColors.ink,
+                    onChanged: (_) {
+                      if (_nameError != null) {
+                        setState(() => _nameError = null);
+                      }
+                    },
                     style: const TextStyle(
                       fontSize: 14,
                       color: GlassColors.ink,
                     ),
                     decoration: InputDecoration(
+                      errorText: _nameError,
                       isDense: true,
                       filled: false,
                       fillColor: Colors.transparent,
@@ -585,8 +632,28 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
     );
   }
 
+  /// 名字没改时放行：存量数据里可能已有重名分类，不能因此卡住改图标或颜色。
+  bool _isDuplicateName(String name, List<CategoryModel> cats) {
+    final key = name.toLowerCase();
+    final ex = widget.existing;
+    if (ex != null && ex.name.trim().toLowerCase() == key) return false;
+    return cats.any(
+      (c) => c.id != ex?.id && c.name.trim().toLowerCase() == key,
+    );
+  }
+
   Future<void> _save() async {
-    if (_nameCtrl.text.trim().isEmpty) return;
+    final loc = AppLocalizations.of(context);
+    final name = _nameCtrl.text.trim();
+    final cats = ref.read(categoryListProvider).valueOrNull ?? [];
+    if (name.isEmpty) {
+      setState(() => _nameError = loc.catNameRequired);
+      return;
+    }
+    if (_isDuplicateName(name, cats)) {
+      setState(() => _nameError = loc.catNameDuplicate);
+      return;
+    }
     setState(() => _saving = true);
 
     try {
@@ -597,8 +664,6 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
           ((_color.g * 255).round() << 8) |
           (_color.b * 255).round();
       if (ex == null) {
-        final cats =
-            ref.read(categoryListProvider).valueOrNull ?? [];
         final maxSort = cats.isEmpty
             ? -1
             : cats
@@ -607,7 +672,7 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
         await notifier.create(
           CategoryModel(
             id: _uuid.v4(),
-            name: _nameCtrl.text.trim(),
+            name: name,
             icon: _icon,
             colorValue: colorInt,
             sortOrder: maxSort + 1,
@@ -616,13 +681,19 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
       } else {
         await notifier.update(
           ex.copyWith(
-            name: _nameCtrl.text.trim(),
+            name: name,
             icon: _icon,
             colorValue: colorInt,
           ),
         );
       }
       if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(loc.vaultEditSaveFailed(e.toString()))),
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }

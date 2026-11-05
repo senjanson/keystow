@@ -136,23 +136,22 @@ class VaultRepository {
     );
   }
 
+  /// 保存编辑。不写 createdAt 和使用统计：[item] 是打开编辑页时的快照，
+  /// 写回去会让这期间的使用记录丢失。
   Future<void> update(VaultItemModel item, String plainJson) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final encryptedData = await FieldEncryptor.encrypt(plainJson, _fieldKey);
 
-    await _db.updateVaultItem(
+    await _db.patchVaultItem(
+      item.id,
       VaultItemsCompanion(
-        id: Value(item.id),
         categoryId: Value(item.categoryId),
         type: Value(item.type.dbValue),
         title: Value(item.title),
         subtitle: Value(item.subtitle),
         isFavorite: Value(item.isFavorite ? 1 : 0),
         encryptedData: Value(encryptedData),
-        createdAt: Value(item.createdAt),
         updatedAt: Value(now),
-        lastUsedAt: Value(item.lastUsedAt),
-        useCount: Value(item.useCount),
         iconType: Value(item.iconType.dbValue),
         iconValue: Value(item.iconValue),
       ),
@@ -190,6 +189,41 @@ class VaultRepository {
     }
     await _db.deleteVaultItem(id);
     onChanged?.call();
+  }
+
+  /// 彻底删除在废纸篓里超过 [retention] 的条目（废纸篓页面向用户承诺了 30 天清除），
+  /// 返回删除的条数。
+  Future<int> purgeExpiredTrash({
+    Duration retention = const Duration(days: 30),
+  }) async {
+    final cutoff = DateTime.now().subtract(retention).millisecondsSinceEpoch;
+    final expired = await (_db.select(_db.vaultItems)
+          ..where((t) => t.deletedAt.isSmallerThanValue(cutoff)))
+        .get();
+    if (expired.isEmpty) return 0;
+
+    var purged = 0;
+    for (final row in expired) {
+      // 上面查询之后用户可能已恢复这一条，删除时要再判断一次
+      final deleted = await (_db.delete(_db.vaultItems)
+            ..where(
+              (t) =>
+                  t.id.equals(row.id) & t.deletedAt.isSmallerThanValue(cutoff),
+            ))
+          .go();
+      if (deleted == 0) continue;
+      purged++;
+      if (row.iconType == VaultIconType.custom.dbValue &&
+          row.iconValue != null) {
+        try {
+          await IconStorage.delete(row.iconValue!);
+        } catch (_) {
+          // 单个图标删除失败不阻塞清理
+        }
+      }
+    }
+    if (purged > 0) onChanged?.call();
+    return purged;
   }
 
   /// 清空废纸篓（同时清理自定义图标文件，避免明文残留）

@@ -31,7 +31,8 @@ class MainShell extends StatelessWidget {
       ];
 
   int _currentIndex(BuildContext context, List<_TabItem> tabs) {
-    final location = GoRouterState.of(context).matchedLocation;
+    // Shell 的 matchedLocation 在 push 后不变，uri 才是当前实际路径。
+    final location = GoRouterState.of(context).uri.path;
     for (int i = 0; i < tabs.length; i++) {
       if (location.startsWith(tabs[i].path)) return i;
     }
