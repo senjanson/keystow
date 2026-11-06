@@ -22,6 +22,7 @@ final vaultStatusProvider = StateNotifierProvider<VaultStatusNotifier, VaultStat
 class VaultStatusNotifier extends StateNotifier<VaultStatus> {
   final Ref _ref;
   final SessionManager _manager;
+  bool _manuallyLocked = false;
 
   // 初始值取 manager 当前状态：main() 里已提前初始化，首帧就能进入正确页面，
   // 不会先闪一下“设置主密码”。
@@ -80,9 +81,19 @@ class VaultStatusNotifier extends StateNotifier<VaultStatus> {
   ///
   /// [SessionManager.lock] 的同步部分已把会话置为已锁定，这里立刻同步状态让路由
   /// 跳到锁屏，不等后面的备份收尾。
-  Future<void> lock() async {
+  ///
+  /// [auto] 表示超时自动锁定，其余都算用户手动锁定。
+  Future<void> lock({bool auto = false}) async {
+    _manuallyLocked = !auto;
     final done = _manager.lock();
     state = VaultStatus.locked;
     await done;
+  }
+
+  /// 锁屏用：上一次是否手动锁定，读一次后清除。
+  bool takeManualLock() {
+    final manuallyLocked = _manuallyLocked;
+    _manuallyLocked = false;
+    return manuallyLocked;
   }
 }

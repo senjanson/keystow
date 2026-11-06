@@ -1145,7 +1145,7 @@ abstract class AppLocalizations {
   /// No description provided for @vaultEditPasswordHintAutoGenerate.
   ///
   /// In en, this message translates to:
-  /// **'Leave empty to auto-generate'**
+  /// **'Tap the button to generate'**
   String get vaultEditPasswordHintAutoGenerate;
 
   /// No description provided for @vaultEditTotpHint.
@@ -2595,6 +2595,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete failed: {error}'**
   String catDeleteFailed(String error);
+
+  /// No description provided for @settingsBannerLastBackupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'⚠ The last backup failed, so recent changes may not be backed up. Check the backup folder permission or cloud connection, then tap \"Back up now\" to retry.'**
+  String get settingsBannerLastBackupFailed;
+
+  /// No description provided for @settingsExportCsvNotIncluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards, identities and items in the trash are not included, because the Bitwarden CSV format does not support them.'**
+  String get settingsExportCsvNotIncluded;
 }
 
 class _AppLocalizationsDelegate

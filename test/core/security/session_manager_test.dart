@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
@@ -8,6 +9,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import 'package:password_vault/core/crypto/field_encryptor.dart';
 import 'package:password_vault/core/database/app_database.dart';
@@ -16,6 +19,21 @@ import 'package:password_vault/features/categories/data/category_repository.dart
 import 'package:password_vault/features/settings/data/auto_backup_service.dart';
 import 'package:password_vault/features/vault/data/vault_repository.dart';
 import 'package:password_vault/features/vault/domain/vault_item_model.dart';
+
+/// 写 salt 时平台报错。SharedPreferences 在调用平台前已经改了缓存。
+class _FailingSaltStore extends InMemorySharedPreferencesStore {
+  _FailingSaltStore() : super.empty();
+
+  bool failSalt = false;
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) {
+    if (failSalt && key == 'flutter.vault_salt') {
+      throw PlatformException(code: 'write_failed');
+    }
+    return super.setValue(valueType, key, value);
+  }
+}
 
 /// 读取数据时卡住，模拟长时间在途的备份。
 class _StuckRepository extends VaultRepository {
@@ -193,6 +211,29 @@ void main() {
   });
 
   group('修改主密码', () {
+    test('提交后写 salt 失败，不重新解锁也能认出当前密码', () async {
+      final store = _FailingSaltStore();
+      SharedPreferencesStorePlatform.instance = store;
+      SharedPreferences.resetStatic();
+      final manager = await newVaultWithItem();
+
+      SessionManager.debugChangePasswordFaultHook = (current) async {
+        if (current == 'committed') store.failSalt = true;
+      };
+      await manager.changeMasterPassword(_oldPassword, _newPassword);
+      SessionManager.debugChangePasswordFaultHook = null;
+      store.failSalt = false;
+
+      // 不锁定，紧接着再改一次：缓存里的 salt 和验证块必须配套
+      await manager.changeMasterPassword(_newPassword, 'third-password');
+
+      await manager.lock();
+      expect(await manager.unlockWithPassword('third-password'), isTrue);
+      expect(await readItem(manager), _plainJson);
+
+      await manager.lock();
+    }, timeout: _slow);
+
     test('成功后只能用新密码解锁，数据可读，不留恢复文件', () async {
       final manager = await newVaultWithItem();
       final databaseBefore = manager.database;
@@ -302,8 +343,7 @@ void main() {
       await manager.lock();
     }, timeout: _slow);
 
-    // journal：删除恢复日志失败。SharedPreferences 会先清缓存，回滚读不到日志
-    for (final stage in ['rows', 'rekey', 'prefs', 'journal']) {
+    for (final stage in ['rows', 'rekey']) {
       test('在 $stage 阶段失败时回滚到旧密码', () async {
         final manager = await newVaultWithItem();
         SessionManager.debugChangePasswordFaultHook = (current) async {
@@ -336,8 +376,14 @@ void main() {
       }, timeout: _slow);
     }
 
-    for (final stage in ['rows', 'prefs']) {
-      test('进程在 $stage 阶段被杀后，下次启动恢复到旧密码', () async {
+    // 提交点是恢复记录原子替换。'rekey' 在它之前，'committed' 在它之后。
+    for (final (stage, good, bad) in [
+      ('rows', _oldPassword, _newPassword),
+      ('rekey', _oldPassword, _newPassword),
+      ('committed', _newPassword, _oldPassword),
+      ('prefs', _newPassword, _oldPassword),
+    ]) {
+      test('进程在 $stage 阶段被杀后，重启只能用 $good 解锁', () async {
         final manager = await newVaultWithItem();
         final zombieDatabase = manager.database!;
 
@@ -359,13 +405,245 @@ void main() {
 
         expect(restarted.status, VaultStatus.locked);
         expect(await snapshotFile().exists(), isFalse);
-        expect(await restarted.unlockWithPassword(_newPassword), isFalse);
-        expect(await restarted.unlockWithPassword(_oldPassword), isTrue);
+        expect(await restarted.unlockWithPassword(bad), isFalse);
+        expect(await restarted.unlockWithPassword(good), isTrue);
         expect(await readItem(restarted), _plainJson);
 
         await restarted.lock();
       }, timeout: _slow);
     }
+
+    test('升级前留下的旧版恢复日志（在 SharedPreferences 里）也能恢复到旧密码', () async {
+      final manager = await newVaultWithItem();
+      final zombieDatabase = manager.database!;
+      final prefs = await SharedPreferences.getInstance();
+      final oldSalt = prefs.getString('vault_salt')!;
+      final oldVerify = prefs.getString('vault_verify')!;
+
+      // 停在 rekey 之后：数据已用新密钥重写，快照还在，和旧版本被杀时的现场一样
+      final reached = Completer<void>();
+      SessionManager.debugChangePasswordFaultHook = (current) async {
+        if (current == 'rekey') {
+          reached.complete();
+          await Completer<void>().future;
+        }
+      };
+      unawaited(manager.changeMasterPassword(_oldPassword, _newPassword));
+      await reached.future;
+      SessionManager.debugChangePasswordFaultHook = null;
+      await zombieDatabase.close();
+
+      // 旧版本没有恢复记录文件，日志在 SharedPreferences 里，而且提交前就写了新 salt
+      await File(p.join(dir.path, 'vault.db.change')).delete();
+      await prefs.setString(
+        'vault_change_journal',
+        jsonEncode({'salt': oldSalt, 'verify': oldVerify}),
+      );
+      await prefs.setString('vault_salt', 'bmV3LXNhbHQtbmV3LXNhbHQ=');
+      await prefs.setString('vault_verify', 'not-the-old-verify');
+
+      final restarted = SessionManager();
+      await restarted.initialize();
+
+      expect(await snapshotFile().exists(), isFalse);
+      expect(prefs.getString('vault_change_journal'), isNull);
+      expect(await restarted.unlockWithPassword(_newPassword), isFalse);
+      expect(await restarted.unlockWithPassword(_oldPassword), isTrue);
+      expect(await readItem(restarted), _plainJson);
+
+      await restarted.lock();
+    }, timeout: _slow);
+
+    test('恢复快照后、更新记录前再次崩溃，重启后还能接着恢复', () async {
+      final manager = await newVaultWithItem();
+      final zombieDatabase = manager.database!;
+      final reached = Completer<void>();
+      SessionManager.debugChangePasswordFaultHook = (current) async {
+        if (current == 'rows') {
+          reached.complete();
+          await Completer<void>().future;
+        }
+      };
+      unawaited(manager.changeMasterPassword(_oldPassword, _newPassword));
+      await reached.future;
+      SessionManager.debugChangePasswordFaultHook = null;
+      await zombieDatabase.close();
+      await restoreEncryptedDatabaseSnapshot();
+
+      final restarted = SessionManager();
+      await restarted.initialize();
+
+      expect(await restarted.unlockWithPassword(_newPassword), isFalse);
+      expect(await restarted.unlockWithPassword(_oldPassword), isTrue);
+      expect(await readItem(restarted), _plainJson);
+
+      await restarted.lock();
+    }, timeout: _slow);
+
+    test('提交后写 SharedPreferences 失败不算修改失败，下次解锁补上', () async {
+      final manager = await newVaultWithItem();
+      SessionManager.debugChangePasswordFaultHook = (current) async {
+        if (current == 'committed') throw StateError('injected failure');
+      };
+
+      await manager.changeMasterPassword(_oldPassword, _newPassword);
+      SessionManager.debugChangePasswordFaultHook = null;
+
+      expect(manager.status, VaultStatus.unlocked);
+      expect(await readItem(manager), _plainJson);
+      expect(await snapshotFile().exists(), isFalse);
+
+      await manager.lock();
+      expect(await manager.unlockWithPassword(_oldPassword), isFalse);
+      expect(await manager.unlockWithPassword(_newPassword), isTrue);
+      expect(await readItem(manager), _plainJson);
+
+      await manager.lock();
+    }, timeout: _slow);
+
+    test('连续改两次，都能生效', () async {
+      const third = 'third-password';
+      final manager = await newVaultWithItem();
+
+      await manager.changeMasterPassword(_oldPassword, _newPassword);
+      await manager.changeMasterPassword(_newPassword, third);
+      await manager.lock();
+
+      final restarted = SessionManager();
+      await restarted.initialize();
+      expect(await restarted.unlockWithPassword(_newPassword), isFalse);
+      expect(await restarted.unlockWithPassword(third), isTrue);
+      expect(await readItem(restarted), _plainJson);
+
+      await restarted.lock();
+    }, timeout: _slow);
+
+    // UserDefaults 不保证写入在 Future 完成前落盘，系统崩溃后磁盘上可能只留下其中一部分。
+    // 这里把 SharedPreferences 换成各种“磁盘上的样子”再重启。
+    group('系统崩溃后 SharedPreferences 只落盘了一部分', () {
+      Map<String, Object> keyInfo(SharedPreferences prefs) => {
+            'vault_salt': prefs.getString('vault_salt')!,
+            'vault_verify': prefs.getString('vault_verify')!,
+          };
+
+      Future<SessionManager> restartWithPrefs(Map<String, Object> onDisk) async {
+        SharedPreferences.setMockInitialValues(onDisk);
+        final restarted = SessionManager();
+        await restarted.initialize();
+        return restarted;
+      }
+
+      Future<void> expectOnlyUnlocksWith(
+        SessionManager manager,
+        String good,
+        String bad,
+      ) async {
+        expect(manager.status, VaultStatus.locked);
+        expect(await snapshotFile().exists(), isFalse);
+        expect(await manager.unlockWithPassword(bad), isFalse);
+        expect(await manager.unlockWithPassword(good), isTrue);
+        expect(await readItem(manager), _plainJson);
+        await manager.lock();
+      }
+
+      /// 改完密码并锁定后，返回修改前和修改后的 salt、验证块。
+      Future<(Map<String, Object>, Map<String, Object>)> changeAndLock() async {
+        final manager = await newVaultWithItem();
+        final prefs = await SharedPreferences.getInstance();
+        final before = keyInfo(prefs);
+        await manager.changeMasterPassword(_oldPassword, _newPassword);
+        final after = keyInfo(prefs);
+        await manager.lock();
+        return (before, after);
+      }
+
+      /// 挂在 [stage] 永不返回，等同于在此处崩溃。
+      Future<void> crashChangeAt(
+        SessionManager manager,
+        String stage,
+        String oldPassword,
+        String newPassword,
+      ) async {
+        final database = manager.database!;
+        final reached = Completer<void>();
+        SessionManager.debugChangePasswordFaultHook = (current) async {
+          if (current == stage) {
+            reached.complete();
+            await Completer<void>().future;
+          }
+        };
+        unawaited(manager.changeMasterPassword(oldPassword, newPassword));
+        await reached.future;
+        SessionManager.debugChangePasswordFaultHook = null;
+        await database.close();
+      }
+
+      test('提交后什么都没落盘：用新密码', () async {
+        final (before, _) = await changeAndLock();
+
+        final restarted = await restartWithPrefs(before);
+
+        await expectOnlyUnlocksWith(restarted, _newPassword, _oldPassword);
+      }, timeout: _slow);
+
+      test('提交后只落盘了新 salt：用新密码', () async {
+        final (before, after) = await changeAndLock();
+
+        final restarted = await restartWithPrefs({
+          'vault_salt': after['vault_salt']!,
+          'vault_verify': before['vault_verify']!,
+        });
+
+        await expectOnlyUnlocksWith(restarted, _newPassword, _oldPassword);
+      }, timeout: _slow);
+
+      test('提交后只落盘了新验证块：用新密码', () async {
+        final (before, after) = await changeAndLock();
+
+        final restarted = await restartWithPrefs({
+          'vault_salt': before['vault_salt']!,
+          'vault_verify': after['vault_verify']!,
+        });
+
+        await expectOnlyUnlocksWith(restarted, _newPassword, _oldPassword);
+      }, timeout: _slow);
+
+      test('提交后 SharedPreferences 全丢：salt 也能找回，不会被当成新用户删库', () async {
+        await changeAndLock();
+
+        final restarted = await restartWithPrefs({});
+
+        await expectOnlyUnlocksWith(restarted, _newPassword, _oldPassword);
+      }, timeout: _slow);
+
+      for (final stage in ['rows', 'rekey']) {
+        test('$stage 阶段崩溃且写入都没落盘：快照还在，回到旧密码', () async {
+          final manager = await newVaultWithItem();
+          final onDisk = keyInfo(await SharedPreferences.getInstance());
+          await crashChangeAt(manager, stage, _oldPassword, _newPassword);
+
+          final restarted = await restartWithPrefs(onDisk);
+
+          await expectOnlyUnlocksWith(restarted, _oldPassword, _newPassword);
+        }, timeout: _slow);
+      }
+
+      test('第二次修改崩溃，上一次修改的 prefs 也没落盘：回到上一次的新密码', () async {
+        const third = 'third-password';
+        final (before, _) = await changeAndLock();
+        final manager = SessionManager();
+        await manager.initialize();
+        expect(await manager.unlockWithPassword(_newPassword), isTrue);
+        await crashChangeAt(manager, 'rows', _newPassword, third);
+
+        final restarted = await restartWithPrefs(before);
+        // 恢复完再崩溃一次，这次恢复写的 prefs 同样没落盘
+        final again = await restartWithPrefs(before);
+
+        await expectOnlyUnlocksWith(restarted, _newPassword, third);
+        await expectOnlyUnlocksWith(again, _newPassword, third);
+      }, timeout: _slow);
+    });
 
     test('已启用生物识别时更新为新密钥，仍能解锁', () async {
       messenger.setMockMethodCallHandler(authChannel, (_) async => true);
@@ -410,6 +688,65 @@ void main() {
       expect(manager.status, VaultStatus.uninitialized);
       expect(await manager.hasBiometricKey(), isFalse);
     });
+
+    test('启动时的恢复没成功：生物识别解锁前也要恢复，不能打开半写状态的数据库', () async {
+      messenger.setMockMethodCallHandler(authChannel, (_) async => true);
+      final manager = await newVaultWithItem();
+      await manager.saveMasterKeyForBiometrics();
+      final database = manager.database!;
+      final reached = Completer<void>();
+      SessionManager.debugChangePasswordFaultHook = (current) async {
+        if (current == 'rows') {
+          reached.complete();
+          await Completer<void>().future;
+        }
+      };
+      unawaited(manager.changeMasterPassword(_oldPassword, _newPassword));
+      await reached.future;
+      SessionManager.debugChangePasswordFaultHook = null;
+      await database.close();
+
+      // 不调 initialize，相当于启动时那次恢复失败了
+      final restarted = SessionManager();
+      expect(await restarted.unlockWithBiometrics(reason: 'test'), isTrue);
+
+      expect(await readItem(restarted), _plainJson);
+      expect(await snapshotFile().exists(), isFalse);
+
+      await restarted.lock();
+    }, timeout: _slow);
+  });
+
+  group('设置主密码', () {
+    test('只写入了 salt 就崩溃时不算已初始化，可以重新设置', () async {
+      SharedPreferences.setMockInitialValues({'vault_salt': 'AAAAAAAAAAAAAAAAAAAAAA=='});
+      final manager = SessionManager();
+      await manager.initialize();
+      expect(manager.status, VaultStatus.uninitialized);
+
+      await manager.setupMasterPassword(_oldPassword);
+      await manager.lock();
+
+      expect(await manager.unlockWithPassword(_oldPassword), isTrue);
+
+      await manager.lock();
+    }, timeout: _slow);
+
+    test('新建密码库时清掉残留的恢复记录，它对应的是已删除的旧库', () async {
+      final record = File(p.join(dir.path, 'vault.db.change'));
+      await record.writeAsString('not json');
+      final manager = SessionManager();
+      await manager.initialize();
+      expect(manager.status, VaultStatus.uninitialized);
+
+      await manager.setupMasterPassword(_oldPassword);
+      await manager.lock();
+
+      expect(await record.exists(), isFalse);
+      expect(await manager.unlockWithPassword(_oldPassword), isTrue);
+
+      await manager.lock();
+    }, timeout: _slow);
   });
 
   group('SQLCipher 检查', () {

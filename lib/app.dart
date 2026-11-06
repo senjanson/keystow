@@ -26,6 +26,10 @@ class App extends ConsumerStatefulWidget {
 class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
   DateTime? _pausedAt;
 
+  /// 进后台时读好的超时设置。回到前台要在同一个回调里决定锁不锁，异步读的话，
+  /// 读到之前会先画出已解锁的内容。
+  int? _timeoutAtPause;
+
   @override
   void initState() {
     super.initState();
@@ -49,7 +53,10 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
       // macOS 窗口隐藏或最小化时只会到 hidden，不会到 paused
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
-        _pausedAt ??= DateTime.now();
+        if (_pausedAt == null) {
+          _pausedAt = DateTime.now();
+          _cacheLockTimeout();
+        }
       case AppLifecycleState.resumed:
         ClipboardService.onAppResumed();
         _checkAutoLock();
@@ -59,24 +66,34 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _cacheLockTimeout() async {
+    _timeoutAtPause = null;
+    // 还没解锁时读不到用户的设置，留到回到前台再读：那时可能已经解锁了
+    if (ref.read(sessionManagerProvider).database == null) return;
+    _timeoutAtPause = await _readLockTimeout();
+  }
+
+  Future<int> _readLockTimeout() async {
+    const defaultTimeout = 30;
+    final db = ref.read(sessionManagerProvider).database;
+    if (db == null) return defaultTimeout;
+    try {
+      final setting = await db.getSetting('lockTimeout');
+      return int.tryParse(setting ?? '') ?? defaultTimeout;
+    } catch (e, st) {
+      // 读不到设置时按默认超时处理，不能因此跳过锁定
+      debugPrint('Read lockTimeout failed: $e\n$st');
+      return defaultTimeout;
+    }
+  }
+
   Future<void> _checkAutoLock() async {
     final pausedAt = _pausedAt;
     if (pausedAt == null) return;
     final elapsed = DateTime.now().difference(pausedAt).inSeconds;
     _pausedAt = null;
 
-    final manager = ref.read(sessionManagerProvider);
-    final db = manager.database;
-    int timeoutSeconds = 30; // 默认 30 秒
-    if (db != null) {
-      try {
-        final setting = await db.getSetting('lockTimeout');
-        timeoutSeconds = int.tryParse(setting ?? '30') ?? 30;
-      } catch (e, st) {
-        // 读不到设置时按默认超时处理，不能因此跳过锁定
-        debugPrint('Read lockTimeout failed: $e\n$st');
-      }
-    }
+    final timeoutSeconds = _timeoutAtPause ?? await _readLockTimeout();
 
     if (timeoutSeconds == 0) return; // 不锁定
 
@@ -84,7 +101,7 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     if (elapsed < 0 || elapsed >= timeoutSeconds) {
       final vaultStatus = ref.read(vaultStatusProvider);
       if (vaultStatus == VaultStatus.unlocked) {
-        ref.read(vaultStatusProvider.notifier).lock();
+        ref.read(vaultStatusProvider.notifier).lock(auto: true);
       }
     }
   }

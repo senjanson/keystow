@@ -17,8 +17,6 @@ const _gDriveFolderName = 'PasswordVault';
 // 避免与用户云盘里已有的同名目录混淆
 const _gDriveAppMarker = 'com.sen.passwordVault';
 const _maxCloudBackups = 5;
-// 网络卡住时不能永远占着“备份在途”，否则后续备份全部排队，改主密码也会一直等
-const _uploadTimeout = Duration(minutes: 2);
 
 /// 云备份服务（iCloud Drive + Google Drive）
 ///
@@ -26,6 +24,24 @@ const _uploadTimeout = Duration(minutes: 2);
 /// 开启后，每次自动备份完成时同步上传加密 .pvbak 到云端。
 /// 备份文件本身已用 AES-256-GCM 加密，上传到云端也是安全的。
 class CloudBackupService {
+  /// 网络卡住时不能永远占着“备份在途”，否则后续备份全部排队，改主密码也会一直等
+  @visibleForTesting
+  static Duration uploadTimeout = const Duration(minutes: 2);
+
+  // 超时只是调用方不再等，底层上传还在跑，这期间临时文件不能删，也不能再发一批。
+  // 但 Google 的 client 关不掉底层请求，它可能永远不结束，所以占用超过
+  // [_abandonAfterTimeouts] 个超时就放弃那一批，否则重启前所有云上传都会被拒。
+  static const _abandonAfterTimeouts = 5;
+  static int _uploadGeneration = 0;
+  static bool _uploadRunning = false;
+  static DateTime? _uploadStartedAt;
+  static bool _uploadTimedOut = false;
+  static void Function()? _closeDriveClient;
+
+  /// [generation] 那一批已超时或已被放弃，不该再发请求。
+  static bool _isStale(int generation) =>
+      generation != _uploadGeneration || _uploadTimedOut;
+
   // ── 平台检测 ────────────────────────────────────────────────────────
 
   /// iCloud 仅在 iOS / macOS 上可用
@@ -59,35 +75,71 @@ class CloudBackupService {
   ///
   /// [zipBytes]  加密备份 zip 字节
   /// [fileName]  备份文件名（如 pv_auto_2026-04-09T12-30-00.pvbak）
-  static Future<bool> uploadIfEnabled(
+  ///
+  /// 超过 [uploadTimeout] 或上一批还没结束时返回 false，不会一直挂起。
+  static Future<bool> uploadIfEnabled(Uint8List zipBytes, String fileName) {
+    final startedAt = _uploadStartedAt;
+    if (_uploadRunning && startedAt != null) {
+      if (DateTime.now().difference(startedAt) <
+          uploadTimeout * _abandonAfterTimeouts) {
+        debugPrint('Cloud upload skipped: previous upload still running');
+        return Future.value(false);
+      }
+      debugPrint('Cloud upload: giving up on a stalled upload');
+    }
+    final generation = ++_uploadGeneration;
+    _uploadRunning = true;
+    _uploadStartedAt = DateTime.now();
+    _uploadTimedOut = false;
+    return _runUpload(zipBytes, fileName, generation).timeout(
+      uploadTimeout,
+      onTimeout: () {
+        if (generation == _uploadGeneration) {
+          _uploadTimedOut = true;
+          _closeDriveClient?.call();
+        }
+        return false;
+      },
+    );
+  }
+
+  /// 一批上传的完整过程。超时后还会继续跑到底，由这里负责删临时文件和解除占用。
+  static Future<bool> _runUpload(
     Uint8List zipBytes,
     String fileName,
+    int generation,
   ) async {
-    // 写入临时文件供上传使用
-    // 前缀 microseconds 防止同一 fileName 的并发上传互相覆盖
-    final tmpDir = await getTemporaryDirectory();
-    final tmpFile = File(
-      '${tmpDir.path}/cloud_${DateTime.now().microsecondsSinceEpoch}_$fileName',
-    );
-    await tmpFile.writeAsBytes(zipBytes);
-
+    File? tmpFile;
     try {
-      final futures = <Future<bool>>[];
+      final useICloud = isICloudAvailable && await isICloudEnabled();
+      final useGDrive = await isGDriveEnabled();
+      if (!useICloud && !useGDrive) return true;
 
-      if (isICloudAvailable && await isICloudEnabled()) {
-        futures.add(_uploadToICloud(tmpFile.path, fileName));
-      }
-      if (await isGDriveEnabled()) {
-        futures.add(_uploadToGDrive(tmpFile, fileName));
-      }
+      // 写入临时文件供上传使用
+      // 前缀 microseconds 防止同一 fileName 的并发上传互相覆盖
+      final tmpDir = await getTemporaryDirectory();
+      final file = File(
+        '${tmpDir.path}/cloud_${DateTime.now().microsecondsSinceEpoch}_$fileName',
+      );
+      tmpFile = file;
+      await file.writeAsBytes(zipBytes);
 
-      if (futures.isEmpty) return true;
-
-      final results = await Future.wait(futures).timeout(_uploadTimeout);
+      final results = await Future.wait([
+        if (useICloud) _uploadToICloud(file.path, fileName),
+        if (useGDrive) _uploadToGDrive(file, fileName, generation),
+      ]);
       return results.every((ok) => ok);
+    } catch (e, st) {
+      debugPrint('Cloud upload failed: $e\n$st');
+      return false;
     } finally {
-      // 清理临时文件
-      if (await tmpFile.exists()) await tmpFile.delete();
+      try {
+        if (tmpFile != null && await tmpFile.exists()) await tmpFile.delete();
+      } catch (e, st) {
+        debugPrint('Deleting cloud temp file failed: $e\n$st');
+      }
+      // 被放弃的那一批不能解除新一批的占用
+      if (generation == _uploadGeneration) _uploadRunning = false;
     }
   }
 
@@ -218,20 +270,40 @@ class CloudBackupService {
     }
   }
 
-  static Future<bool> _uploadToGDrive(File localFile, String fileName) async {
+  static Future<bool> _uploadToGDrive(
+    File localFile,
+    String fileName,
+    int generation,
+  ) async {
     var account = _signIn.currentUser;
     account ??= await _signIn.signInSilently();
-    if (account == null) return false;
+    if (account == null || _isStale(generation)) return false;
 
     final client = await _signIn.authenticatedClient();
     if (client == null) return false;
+
+    // authenticatedClient 不关底层 http.Client，这里的 close 中止不了在途请求，
+    // 只能让后面的请求不再发出。重复 close 会抛异常。
+    var closed = false;
+    void closeClient() {
+      if (closed) return;
+      closed = true;
+      client.close();
+    }
+
+    if (_isStale(generation)) {
+      closeClient();
+      return false;
+    }
+    _closeDriveClient = closeClient;
 
     try {
       final api = drive.DriveApi(client);
 
       // 查找或创建备份文件夹
       final folderId = await _getOrCreateDriveFolder(api);
-      if (folderId == null) return false;
+      // close() 拦不住后续请求，超时或被放弃后不能再上传、轮转
+      if (folderId == null || _isStale(generation)) return false;
 
       // 上传
       final driveFile = drive.File()
@@ -244,6 +316,7 @@ class CloudBackupService {
       );
 
       await api.files.create(driveFile, uploadMedia: media);
+      if (_isStale(generation)) return false;
 
       // 轮转旧备份
       await _rotateDriveBackups(api, folderId);
@@ -252,7 +325,8 @@ class CloudBackupService {
       debugPrint('Google Drive upload failed: $e\n$st');
       return false;
     } finally {
-      client.close();
+      if (identical(_closeDriveClient, closeClient)) _closeDriveClient = null;
+      closeClient();
     }
   }
 

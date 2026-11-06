@@ -10,6 +10,7 @@ import '../../../core/theme/glass_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../categories/providers/category_provider.dart';
 import '../../generator/presentation/generator_bottom_sheet.dart';
+import '../data/icon_storage.dart';
 import '../domain/vault_item_model.dart';
 import '../providers/vault_providers.dart';
 import 'vault_icon_picker.dart';
@@ -43,6 +44,9 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
   String? _categoryId;
   VaultIconType _iconType = VaultIconType.auto;
   String? _iconValue;
+
+  /// 这次编辑选过、还没写进条目的图标文件。放弃表单或再次换图后它们就没人引用了。
+  final _unsavedIcons = <String>{};
 
   // Login
   final List<TextEditingController> _urlCtrls = [];
@@ -208,7 +212,36 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
     ]) {
       c.dispose();
     }
+    // 保存还没出结果时不能删，可能正要写进条目，由 _save 收尾
+    if (!_saving) _deleteUnsavedIcons();
     super.dispose();
+  }
+
+  void _deleteUnsavedIcons() {
+    for (final filename in _unsavedIcons) {
+      IconStorage.delete(filename).ignore();
+    }
+    _unsavedIcons.clear();
+  }
+
+  Future<void> _pickIcon() async {
+    final result = await showIconPicker(
+      context,
+      currentType: _iconType,
+      currentValue: _iconValue,
+    );
+    if (result == null || !mounted) return;
+    final filename = result.iconValue;
+    if (result.iconType == VaultIconType.custom &&
+        filename != null &&
+        filename != widget.existing?.item.iconValue) {
+      _unsavedIcons.add(filename);
+    }
+    setState(() {
+      _iconType = result.iconType;
+      _iconValue = filename;
+      _isDirty = true;
+    });
   }
 
   /// Form.validate() 只校验已构建的字段：必填项滚出 ListView 缓存区后已被卸载，
@@ -389,10 +422,14 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
         await repo.create(model, plainJson);
       } else {
         await repo.update(model, plainJson);
-        ref.invalidate(vaultItemDetailProvider(model.id));
       }
+      // 要在用 ref 之前：页面已关闭时 ref 会抛异常，finally 会把刚存进条目的图标也删掉
+      _unsavedIcons.remove(model.iconValue);
+      _deleteUnsavedIcons();
+      if (!mounted) return;
 
-      if (mounted) context.pop();
+      if (ex != null) ref.invalidate(vaultItemDetailProvider(model.id));
+      context.pop();
     } catch (e) {
       if (mounted) {
         final loc = AppLocalizations.of(context);
@@ -401,7 +438,12 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
         );
       }
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        setState(() => _saving = false);
+      } else {
+        // 页面在保存途中关闭，dispose 跳过了清理：这里只剩没写进条目的文件
+        _deleteUnsavedIcons();
+      }
     }
   }
 
@@ -539,20 +581,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               GestureDetector(
-                                onTap: () async {
-                                  final result = await showIconPicker(
-                                    context,
-                                    currentType: _iconType,
-                                    currentValue: _iconValue,
-                                  );
-                                  if (result != null) {
-                                    setState(() {
-                                      _iconType = result.iconType;
-                                      _iconValue = result.iconValue;
-                                      _isDirty = true;
-                                    });
-                                  }
-                                },
+                                onTap: _pickIcon,
                                 child: _iconType == VaultIconType.auto
                                     ? const _IconPlaceholder()
                                     : VaultItemIcon(
@@ -1168,6 +1197,10 @@ class _LabeledFieldRow extends StatelessWidget {
                       controller: controller,
                       obscureText: obscure,
                       keyboardType: keyboard,
+                      // 等宽字段是账号、密码、密钥、卡号这类内容：明文显示时
+                      // 不能被自动更正改写，也不能进键盘词库
+                      autocorrect: !mono,
+                      enableSuggestions: !mono,
                       textAlignVertical: TextAlignVertical.center,
                       style: TextStyle(
                         fontSize: 14.5,
@@ -1433,37 +1466,51 @@ class _CategoryPickerSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            ListTile(
-              leading: const Icon(Icons.block_rounded,
-                  size: 20, color: GlassColors.ink60),
-              title: Text(loc.vaultEditCategoryPickerNone),
-              trailing: current == null
-                  ? const Icon(Icons.check_rounded,
-                      size: 18, color: GlassColors.ink)
-                  : null,
-              onTap: () =>
-                  Navigator.pop(context, const _PickResult(null)),
-            ),
-            ...cats.map((c) {
-              return ListTile(
-                leading: Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    color: GlassColors.ink06,
-                    borderRadius: BorderRadius.circular(7),
-                  ),
-                  child: Icon(c.iconData, size: 16, color: GlassColors.ink),
+            // 弹窗最高只有屏幕的 9/16，分类多了必须能滚动，否则后面的选不到
+            Flexible(
+              // ListTile 的水波纹画在最近的 Material 上，外层彩色 Container 会挡住
+              child: Material(
+                type: MaterialType.transparency,
+                child: ListView(
+                  shrinkWrap: true,
+                  padding: EdgeInsets.zero,
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.block_rounded,
+                          size: 20, color: GlassColors.ink60),
+                      title: Text(loc.vaultEditCategoryPickerNone),
+                      trailing: current == null
+                          ? const Icon(Icons.check_rounded,
+                              size: 18, color: GlassColors.ink)
+                          : null,
+                      onTap: () =>
+                          Navigator.pop(context, const _PickResult(null)),
+                    ),
+                    ...cats.map((c) {
+                      return ListTile(
+                        leading: Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: GlassColors.ink06,
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                          child: Icon(c.iconData,
+                              size: 16, color: GlassColors.ink),
+                        ),
+                        title: Text(c.name),
+                        trailing: current == c.id
+                            ? const Icon(Icons.check_rounded,
+                                size: 18, color: GlassColors.ink)
+                            : null,
+                        onTap: () => Navigator.pop(
+                            context, _PickResult(c.id as String)),
+                      );
+                    }),
+                  ],
                 ),
-                title: Text(c.name),
-                trailing: current == c.id
-                    ? const Icon(Icons.check_rounded,
-                        size: 18, color: GlassColors.ink)
-                    : null,
-                onTap: () =>
-                    Navigator.pop(context, _PickResult(c.id as String)),
-              );
-            }),
+              ),
+            ),
           ],
         ),
       ),

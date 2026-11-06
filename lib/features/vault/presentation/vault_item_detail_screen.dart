@@ -74,16 +74,11 @@ class _VaultItemDetailScreenState
               color: GlassColors.ink,
             ),
           ),
-          error: (e, _) => Center(
-            child: Text(loc.vaultDetailLoadError(e.toString()),
-                style: const TextStyle(color: GlassColors.ink55)),
-          ),
+          error: (e, _) =>
+              _MessageView(message: loc.vaultDetailLoadError(e.toString())),
           data: (detail) {
             if (detail == null) {
-              return Center(
-                child: Text(loc.vaultDetailNotFound,
-                    style: const TextStyle(color: GlassColors.ink55)),
-              );
+              return _MessageView(message: loc.vaultDetailNotFound);
             }
             if (!_usageRecorded) {
               _usageRecorded = true;
@@ -95,6 +90,69 @@ class _VaultItemDetailScreenState
             return _DetailView(detail: detail, onEdit: _openEdit);
           },
         ),
+      ),
+    );
+  }
+}
+
+class _BackPill extends StatelessWidget {
+  const _BackPill();
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    return GlassPill(
+      onTap: () => context.canPop() ? context.pop() : context.go('/vault'),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.arrow_back_rounded,
+            size: 16,
+            color: GlassColors.ink60,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            loc.navVault,
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: GlassColors.ink60,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 读取失败或条目不存在时的页面。macOS 没有返回手势，不留按钮就退不出去。
+class _MessageView extends StatelessWidget {
+  final String message;
+  const _MessageView({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      bottom: false,
+      child: Column(
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(kHPadding, 8, kHPadding, 6),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: _BackPill(),
+            ),
+          ),
+          Expanded(
+            child: Center(
+              child: Text(
+                message,
+                style: const TextStyle(color: GlassColors.ink55),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -119,30 +177,7 @@ class _DetailView extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(kHPadding, 8, kHPadding, 6),
             child: Row(
               children: [
-                GlassPill(
-                  onTap: () => context.canPop()
-                      ? context.pop()
-                      : context.go('/vault'),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.arrow_back_rounded,
-                        size: 16,
-                        color: GlassColors.ink60,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        loc.navVault,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: GlassColors.ink60,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                const _BackPill(),
                 const Spacer(),
                 GlassPill(
                   onTap: () async {

@@ -1,8 +1,26 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+
 import '../../vault/data/vault_repository.dart';
 import '../../vault/domain/vault_item_model.dart';
 
 /// 将密码库导出为 Bitwarden 兼容的明文 CSV
 class CsvExporter {
+  /// share_plus 在 Android 上把文件另存到 `<缓存目录>/share_plus/`，下次分享才清，
+  /// 所以明文 CSV 会一直留着。分享返回时接收方可能还在读，不能马上删，过一会儿再删；
+  /// 这期间进程被杀的话，启动时的清理会兜底。
+  static void scheduleShareCopyCleanup(
+    String exportedPath, {
+    Duration delay = const Duration(minutes: 5),
+  }) {
+    final copy = File(
+      p.join(p.dirname(exportedPath), 'share_plus', p.basename(exportedPath)),
+    );
+    Timer(delay, () => copy.delete().ignore());
+  }
+
   /// 生成 CSV 字符串（仅含 login 和 note 类型）
   static Future<String> generate(VaultRepository repo) async {
     final details = await repo.getAllDetails();
@@ -26,7 +44,8 @@ class CsvExporter {
             'login',
             model.title,
             d.notes ?? '',
-            '',
+            // Bitwarden 格式：每行一个 name: value
+            d.customFields.map((f) => '${f.name}: ${f.value}').join('\n'),
             '0',
             // Bitwarden 格式：多个网址用逗号拼在一列
             d.urls.join(','),

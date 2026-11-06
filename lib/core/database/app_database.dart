@@ -160,6 +160,20 @@ class AppDatabase extends _$AppDatabase {
       (update(vaultItems)..where((t) => t.id.equals(id)))
           .write(VaultItemsCompanion(encryptedData: Value(newEncryptedData)));
 
+  /// 更换数据库密钥。
+  ///
+  /// SQLite 的异常文本带完整语句，也就是新密钥，而调用方会把异常写进日志
+  /// （debugPrint 在 release 下也输出），所以不能原样抛出。
+  Future<void> rekey(String dbKeyHex) async {
+    try {
+      await customStatement("PRAGMA rekey = \"x'$dbKeyHex'\";");
+    } catch (e) {
+      throw StateError(
+        'PRAGMA rekey failed: ${e.toString().replaceAll(dbKeyHex, '<key>')}',
+      );
+    }
+  }
+
   Future<void> incrementUseCount(String id) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     // customStatement 不会通知 drift 的 stream，“最近使用”排序会一直不刷新
@@ -201,13 +215,20 @@ Future<String> _encryptedDatabasePath() async {
   return p.join(dir.path, 'vault.db');
 }
 
-/// 删除加密数据库文件及相关 WAL/SHM/journal 附属文件
+/// 删除加密数据库文件及相关 WAL/SHM/journal 附属文件和修改主密码的恢复记录
 ///
 /// 供 [SessionManager.setupMasterPassword] 在初始化失败时调用，
 /// 避免遗留一个用过期 key 加密的空库，导致下次设置主密码时文件冲突。
 Future<void> deleteEncryptedDatabaseFile() async {
   final dbPath = await _encryptedDatabasePath();
-  for (final suffix in ['', '-wal', '-shm', '-journal']) {
+  for (final suffix in [
+    '',
+    '-wal',
+    '-shm',
+    '-journal',
+    '.change',
+    '.change.tmp',
+  ]) {
     final f = File('$dbPath$suffix');
     if (await f.exists()) {
       try {
@@ -257,6 +278,24 @@ Future<void> deleteEncryptedDatabaseSnapshot() async {
     final f = File('$dbPath$suffix');
     if (await f.exists()) await f.delete();
   }
+}
+
+/// 原子地写入修改主密码的恢复记录（`vault.db.change`）。
+///
+/// 记录必须放文件：写临时文件、fsync、再 rename，返回时已落盘，崩溃后要么是旧内容
+/// 要么是新内容。iOS/macOS 的 UserDefaults 不保证写入在 Future 完成前落盘。
+/// Dart 不能 fsync 目录，rename 的持久化靠文件系统日志按序提交（APFS、ext4、f2fs）。
+Future<void> writePasswordChangeRecord(String contents) async {
+  final path = '${await _encryptedDatabasePath()}.change';
+  final tmp = File('$path.tmp');
+  await tmp.writeAsString(contents, flush: true);
+  await tmp.rename(path);
+}
+
+/// 读取修改主密码的恢复记录，没有时返回 null。
+Future<String?> readPasswordChangeRecord() async {
+  final file = File('${await _encryptedDatabasePath()}.change');
+  return await file.exists() ? file.readAsString() : null;
 }
 
 /// 测试专用：host 上的 sqlite3 没有 SQLCipher，放行后只记日志。

@@ -22,8 +22,12 @@ class GeneratorHistoryNotifier extends StateNotifier<List<String>> {
   static const _key = 'generatorHistory';
   static const _max = 10;
 
+  // 写入前要等加载完：生成器弹窗第一次用到这个 provider 时会立刻 add，
+  // 此时 state 还是空的，直接写会把数据库里的历史全部覆盖掉。
+  late final Future<void> _loaded;
+
   GeneratorHistoryNotifier(this._manager) : super([]) {
-    _load();
+    _loaded = _load();
   }
 
   Future<void> _load() async {
@@ -43,6 +47,8 @@ class GeneratorHistoryNotifier extends StateNotifier<List<String>> {
   Future<void> add(String password) async {
     final db = _manager.database;
     if (db == null) return;
+    await _loaded;
+    if (!mounted) return;
     final updated = [
       password,
       ...state.where((p) => p != password),
@@ -54,6 +60,8 @@ class GeneratorHistoryNotifier extends StateNotifier<List<String>> {
   Future<void> clear() async {
     final db = _manager.database;
     if (db == null) return;
+    await _loaded;
+    if (!mounted) return;
     state = [];
     await db.setSetting(_key, '[]');
   }

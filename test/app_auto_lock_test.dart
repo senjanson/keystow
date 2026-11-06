@@ -1,0 +1,145 @@
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:password_vault/app.dart';
+import 'package:password_vault/core/database/app_database.dart';
+import 'package:password_vault/core/router/app_router.dart';
+import 'package:password_vault/core/security/session_manager.dart';
+import 'package:password_vault/features/auth/providers/auth_provider.dart';
+
+class _FakeSessionManager extends SessionManager {
+  final AppDatabase db;
+  bool locked = false;
+
+  _FakeSessionManager(this.db);
+
+  @override
+  VaultStatus get status =>
+      locked ? VaultStatus.locked : VaultStatus.unlocked;
+
+  @override
+  AppDatabase? get database => locked ? null : db;
+
+  @override
+  Future<void> initialize() async {}
+
+  @override
+  Future<void> lock() async => locked = true;
+}
+
+void main() {
+  late AppDatabase db;
+  late _FakeSessionManager manager;
+  late ProviderContainer container;
+
+  Future<void> pumpApp(WidgetTester tester, String timeout) async {
+    SharedPreferences.setMockInitialValues({});
+    db = AppDatabase(NativeDatabase.memory());
+    await tester.runAsync(() => db.setSetting('lockTimeout', timeout));
+    manager = _FakeSessionManager(db);
+    container = ProviderContainer(
+      overrides: [
+        sessionManagerProvider.overrideWithValue(manager),
+        routerProvider.overrideWithValue(
+          GoRouter(
+            routes: [
+              GoRoute(path: '/', builder: (_, __) => const SizedBox.shrink()),
+            ],
+          ),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: container, child: const App()),
+    );
+    await tester.pump();
+  }
+
+  Future<void> cleanUp(WidgetTester tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await tester.runAsync(db.close);
+  }
+
+  /// 进后台，等真实时间过去 [away]。读超时设置要经过 pump 才能完成。
+  Future<void> goBackground(WidgetTester tester, Duration away) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(away));
+    await tester.pump();
+  }
+
+  testWidgets('超时后在回到前台的同一个回调里就锁定，不先画出已解锁的内容', (tester) async {
+    await pumpApp(tester, '1');
+
+    await goBackground(tester, const Duration(milliseconds: 1100));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
+    // 这里不能 pump：pump 就是画下一帧
+    expect(container.read(vaultStatusProvider), VaultStatus.locked);
+
+    await cleanUp(tester);
+  });
+
+  testWidgets('没到超时不锁定', (tester) async {
+    await pumpApp(tester, '900');
+
+    await goBackground(tester, const Duration(milliseconds: 1100));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+
+    expect(container.read(vaultStatusProvider), VaultStatus.unlocked);
+
+    await cleanUp(tester);
+  });
+
+  testWidgets('设置为从不锁定时不锁定', (tester) async {
+    await pumpApp(tester, '0');
+
+    await goBackground(tester, const Duration(milliseconds: 1100));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+
+    expect(container.read(vaultStatusProvider), VaultStatus.unlocked);
+
+    await cleanUp(tester);
+  });
+
+  testWidgets('进后台时没来得及读完设置，回到前台时再读，仍然锁定', (tester) async {
+    await pumpApp(tester, '1');
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    // 不 pump，读取还没完成
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 1100)),
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+
+    expect(container.read(vaultStatusProvider), VaultStatus.locked);
+
+    await cleanUp(tester);
+  });
+
+  testWidgets('自动锁定不影响下次回到锁屏时自动弹生物识别', (tester) async {
+    await pumpApp(tester, '1');
+
+    await goBackground(tester, const Duration(milliseconds: 1100));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+
+    expect(
+      container.read(vaultStatusProvider.notifier).takeManualLock(),
+      isFalse,
+    );
+
+    await cleanUp(tester);
+  });
+}

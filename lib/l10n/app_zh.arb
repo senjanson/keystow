@@ -203,7 +203,7 @@
   "vaultEditHintCvv": "•••",
   "vaultEditHintSecureNote": "在此输入加密备注内容…",
   "vaultEditNoteRequired": "请输入内容",
-  "vaultEditPasswordHintAutoGenerate": "留空将自动生成",
+  "vaultEditPasswordHintAutoGenerate": "点右侧按钮生成",
   "vaultEditTotpHint": "扫码或手动输入",
   "vaultEditNotesHint": "添加备注…",
 
@@ -502,5 +502,8 @@
   "vaultTotpUnsupportedCode": "不支持这个二维码，请扫描 TOTP 两步验证码",
   "catNameRequired": "请输入分类名称",
   "catNameDuplicate": "已有同名分类",
-  "catDeleteFailed": "删除失败：{error}"
+  "catDeleteFailed": "删除失败：{error}",
+
+  "settingsBannerLastBackupFailed": "⚠ 最近一次备份失败，新的改动可能没有备份。请检查备份目录权限或云端连接，然后点“立即备份”重试。",
+  "settingsExportCsvNotIncluded": "银行卡、身份信息和废纸篓中的条目不会导出（Bitwarden CSV 不支持）。"
 }

@@ -87,7 +87,8 @@ class SearchNotifier extends StateNotifier<AsyncValue<List<VaultItemModel>>> {
     }
     state = const AsyncValue.loading();
     try {
-      final results = await repo.search(query);
+      // iOS 键盘选联想词后会自动补空格，带着它去 LIKE 就匹配不到了
+      final results = await repo.search(query.trim());
       state = AsyncValue.data(results);
     } catch (e, st) {
       state = AsyncValue.error(e, st);

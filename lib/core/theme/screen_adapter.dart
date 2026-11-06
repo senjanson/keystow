@@ -144,6 +144,20 @@ class ScreenAdapterMediaQuery extends StatelessWidget {
         padding: _div(mq.padding, s),
         viewInsets: _div(mq.viewInsets, s),
         systemGestureInsets: _div(mq.systemGestureInsets, s),
+        // showDialog、菜单靠它避开折叠屏铰链，不缩放的话会算错弹窗该放在哪一半。
+        displayFeatures: [
+          for (final feature in mq.displayFeatures)
+            DisplayFeature(
+              bounds: Rect.fromLTRB(
+                feature.bounds.left / s,
+                feature.bounds.top / s,
+                feature.bounds.right / s,
+                feature.bounds.bottom / s,
+              ),
+              type: feature.type,
+              state: feature.state,
+            ),
+        ],
         textScaler: mq.textScaler.clamp(
           minScaleFactor: _minTextScale,
           maxScaleFactor: _maxTextScale,

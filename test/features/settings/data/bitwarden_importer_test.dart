@@ -68,4 +68,118 @@ void main() {
 
     expect(progress, [1, 2, 3]);
   });
+
+  test('没有用户名的登录和同名安全备注都要导入', () async {
+    final result = await BwImporter.importCsv(
+      '$_header\n,0,login,Bank,,,0,,,pw,\n,0,note,Bank,recovery code,,0,,,,',
+      repo,
+    );
+
+    expect(result.imported, 2);
+    expect(result.skipped, 0);
+    expect(await repo.getAll(), hasLength(2));
+  });
+
+  test('同类型同名同用户名的仍然算重复', () async {
+    final result = await BwImporter.importCsv(
+      '$_header\n,0,note,Memo,a,,0,,,,\n,0,note,Memo,b,,0,,,,\n'
+      ',0,login,Site,,,0,,me,pw,\n,0,login,Site,,,0,,me,pw2,',
+      repo,
+    );
+
+    expect(result.imported, 2);
+    expect(result.skipped, 2);
+  });
+
+  test('fields 列导入为隐藏的自定义字段，导出再导入不丢失', () async {
+    await BwImporter.importCsv(
+      '$_header\n,0,login,Site,,"Q: first pet\nanswer: a: b\nmore",0,,me,pw,',
+      repo,
+    );
+
+    var fields = (await repo.getAllDetails()).single.loginData!.customFields;
+    expect(fields.map((f) => f.name), ['Q', 'answer']);
+    expect(fields.map((f) => f.value), ['first pet', 'a: b\nmore']);
+    expect(fields.every((f) => f.hidden), isTrue);
+
+    final csv = await CsvExporter.generate(repo);
+    final otherDb = AppDatabase(NativeDatabase.memory());
+    addTearDown(otherDb.close);
+    final otherRepo = VaultRepository(
+      db: otherDb,
+      fieldKey: Uint8List.fromList(List<int>.filled(32, 6)),
+    );
+    await BwImporter.importCsv(csv, otherRepo);
+
+    fields = (await otherRepo.getAllDetails()).single.loginData!.customFields;
+    expect(fields.map((f) => f.name), ['Q', 'answer']);
+    expect(fields.map((f) => f.value), ['first pet', 'a: b\nmore']);
+  });
+
+  test('多行字段值里的空行原样保留，导出再导入也不变', () async {
+    await BwImporter.importCsv(
+      '$_header\n,0,login,Site,,"secret: first\n\nlast\nnext: x",0,,me,pw,',
+      repo,
+    );
+
+    var fields = (await repo.getAllDetails()).single.loginData!.customFields;
+    expect(fields.map((f) => f.value), ['first\n\nlast', 'x']);
+
+    final csv = await CsvExporter.generate(repo);
+    final otherDb = AppDatabase(NativeDatabase.memory());
+    addTearDown(otherDb.close);
+    final otherRepo = VaultRepository(
+      db: otherDb,
+      fieldKey: Uint8List.fromList(List<int>.filled(32, 6)),
+    );
+    await BwImporter.importCsv(csv, otherRepo);
+
+    fields = (await otherRepo.getAllDetails()).single.loginData!.customFields;
+    expect(fields.map((f) => f.value), ['first\n\nlast', 'x']);
+  });
+
+  test('安全备注的 fields 并进正文', () async {
+    await BwImporter.importCsv(
+      '$_header\n,0,note,Memo,body,"k: v",0,,,,',
+      repo,
+    );
+
+    final note = (await repo.getAllDetails()).single.secureNoteData!;
+    expect(note.notes, 'body\n\nk: v');
+  });
+
+  test('字段中间的引号是普通字符，不会吞掉后面的行', () async {
+    final result = await BwImporter.importCsv(
+      '$_header\n,0,login,A,,,0,,u1,pa"ss,\n,0,login,B,,,0,,u2,p2,',
+      repo,
+    );
+
+    expect(result.imported, 2);
+    final details = await repo.getAllDetails();
+    final a = details.firstWhere((d) => d.item.title == 'A');
+    expect(a.loginData!.password, 'pa"ss');
+  });
+
+  test('引号字段的转义和换行照常解析', () async {
+    await BwImporter.importCsv(
+      '$_header\n,0,login,"A, ""B""",,,0,,me,"p,""w\nx",',
+      repo,
+    );
+
+    final detail = (await repo.getAllDetails()).single;
+    expect(detail.item.title, 'A, "B"');
+    expect(detail.loginData!.password, 'p,"w\nx');
+  });
+
+  test('文件在引号字段中间被截断时报错，不导入半截数据', () async {
+    await expectLater(
+      BwImporter.importCsv(
+        '$_header\n,0,login,A,,,0,,u1,p1,\n,0,login,B,"truncated no',
+        repo,
+      ),
+      throwsFormatException,
+    );
+
+    expect(await repo.getAll(), isEmpty);
+  });
 }

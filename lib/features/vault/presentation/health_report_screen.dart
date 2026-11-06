@@ -161,6 +161,9 @@ class HealthReportScreen extends ConsumerWidget {
 
               Expanded(
                 child: reportAsync.when(
+                  // 点开条目会记录使用并触发重新扫描，这里切成加载态的话
+                  // 列表被卸载，返回时滚动位置就丢了
+                  skipLoadingOnReload: true,
                   loading: () => const _LoadingView(),
                   error: (e, _) => Center(
                     child: Text(
@@ -228,7 +231,13 @@ class _ReportBody extends StatelessWidget {
     ];
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(0, 16, 0, 24),
+      // 底部 padding 里有浮动导航栏的高度
+      padding: EdgeInsets.fromLTRB(
+        0,
+        16,
+        0,
+        MediaQuery.paddingOf(context).bottom + 24,
+      ),
       children: [
         _ScoreCard(report: report),
         const SizedBox(height: 16),

@@ -3,7 +3,7 @@ import UIKit
 import UniformTypeIdentifiers
 
 @main
-@objc class AppDelegate: FlutterAppDelegate, UIDocumentPickerDelegate {
+@objc class AppDelegate: FlutterAppDelegate, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {
   private let bookmarkKey = "pv_backup_dir_bookmark"
   private let displayNameKey = "pv_backup_dir_display_name"
   private var pickResult: FlutterResult?
@@ -80,6 +80,7 @@ import UniformTypeIdentifiers
       asCopy: false
     )
     picker.delegate = self
+    picker.presentationController?.delegate = self
     picker.allowsMultipleSelection = false
     pickResult = result
 
@@ -118,6 +119,14 @@ import UniformTypeIdentifiers
   }
 
   func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+    let cb = pickResult
+    pickResult = nil
+    cb?(nil)
+  }
+
+  // 下滑关闭选择器不走 documentPickerWasCancelled。不在这里回调的话 Dart 会一直等，
+  // pickResult 也清不掉，之后每次选目录都报 PICKER_BUSY，只能杀进程。
+  func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
     let cb = pickResult
     pickResult = nil
     cb?(nil)

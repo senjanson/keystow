@@ -16,8 +16,8 @@ const _verifyKey = 'vault_verify';
 const _bioKeyAlias = 'vault_master_key';
 const _knownPlaintext = 'vault_ok';
 
-/// 修改主密码的恢复日志：写入后到提交前，崩溃或失败都能回到旧密码的状态
-const _changeJournalKey = 'vault_change_journal';
+/// 旧版本修改主密码的恢复日志（存在 SharedPreferences），升级后只读不写
+const _legacyChangeJournalKey = 'vault_change_journal';
 
 /// 锁定时最多等多久让在途备份收尾。界面在等待前已锁定，这里只影响密钥在内存里多留多久。
 const _lockBackupGrace = Duration(seconds: 10);
@@ -83,7 +83,7 @@ class SessionManager {
   String? _dbKeyHex;
   AppDatabase? _database;
 
-  /// 修改主密码进入写入阶段（快照、恢复日志、写新数据）时非空。这期间的恢复日志
+  /// 修改主密码进入写入阶段（快照、恢复记录、写新数据）时非空。这期间的恢复记录
   /// 表示修改正在进行，不是上次被中断，解锁和恢复逻辑都要等它结束。
   Completer<void>? _passwordChangeWrite;
 
@@ -97,9 +97,12 @@ class SessionManager {
   Uint8List? get fieldKey => _status == VaultStatus.unlocked ? _fieldKey : null;
 
   /// 检查是否已初始化（是否已设置主密码）
+  ///
+  /// 设置主密码时写完 salt、没写验证块就崩溃的话，这个库永远解不开，不能算已初始化，
+  /// 否则用户只能卡在锁屏。
   Future<bool> isInitialized() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.containsKey(_saltKey);
+    return prefs.containsKey(_saltKey) && prefs.containsKey(_verifyKey);
   }
 
   /// 初始化 session 状态
@@ -225,6 +228,11 @@ class SessionManager {
 
       // ② 认证通过后才读取密钥。正在修改主密码时，要等它结束再读，否则读到的是旧密钥
       await _passwordChangeWrite?.future;
+      // 启动时的恢复或当场回滚可能失败过。不恢复的话，旧密钥能通过校验，
+      // 打开的却是写了一半的数据库。
+      final prefs = await SharedPreferences.getInstance();
+      await _recoverInterruptedPasswordChange(prefs);
+
       final savedFieldKey = await _storage.read(key: '$_bioKeyAlias.field');
       final savedDbKeyHex = await _storage.read(key: '$_bioKeyAlias.db');
 
@@ -234,7 +242,6 @@ class SessionManager {
 
       // 保存的密钥可能已过期（比如修改主密码时写新密钥失败）。不校验的话，
       // 这里会“解锁成功”，随后所有读取都报错。
-      final prefs = await SharedPreferences.getInstance();
       final encryptedVerify = prefs.getString(_verifyKey);
       if (encryptedVerify == null ||
           !await _fieldKeyMatches(encryptedVerify, fieldKeyBytes)) {
@@ -307,12 +314,13 @@ class SessionManager {
 
   /// 修改主密码
   ///
-  /// 流程：校验旧密码 → 在内存里重加密所有条目 → 快照数据库并写恢复日志 →
-  /// 写入新密文、PRAGMA rekey、更新 salt 和验证块 → 删除恢复日志（提交点）。
+  /// 流程：校验旧密码 → 在内存里重加密所有条目 → 快照数据库并写恢复记录（进行中，
+  /// 含旧 salt 和验证块）→ 写入新密文、PRAGMA rekey → 把恢复记录原子替换为新
+  /// salt 和验证块（提交点）→ 更新 SharedPreferences、删除快照。
   ///
-  /// 提交点之前，无论当场失败还是进程被杀，都恢复快照回到旧密码的状态
-  /// （见 [_recoverInterruptedPasswordChange]）；否则密码库会卡在新旧密钥之间，
-  /// 而新 salt 只在内存里，新旧密码都打不开。
+  /// 提交点之前，无论当场失败还是进程被杀，都恢复快照回到旧密码的状态；提交点之后
+  /// 都以恢复记录为准（见 [_recoverInterruptedPasswordChange]）。SharedPreferences
+  /// 只是缓存：它不保证及时落盘，系统崩溃后可能停在任何一次写入之前。
   Future<void> changeMasterPassword(
     String oldPassword,
     String newPassword,
@@ -394,19 +402,12 @@ class SessionManager {
         // 文件复制不受 SQLite 的锁保护，放进事务让其他写入排队，否则可能拷到写了
         // 一半的页。启动时的废纸篓清理就可能和这里同时进行。
         await currentDb.transaction(snapshotEncryptedDatabase);
-        final journaled = await prefs.setString(
-          _changeJournalKey,
-          jsonEncode({'salt': oldSalt, 'verify': oldVerify}),
+        await writePasswordChangeRecord(
+          _encodeChangeRecord(pending: true, salt: oldSalt, verify: oldVerify),
         );
-        if (!journaled) {
-          throw const VaultOperationException(
-            VaultErrorKind.saveNewMasterFailed,
-          );
-        }
       } catch (e, st) {
         debugPrint('changeMasterPassword snapshot failed: $e\n$st');
         await _deleteSnapshotQuietly();
-        if (e is VaultOperationException) rethrow;
         throw const VaultOperationException(
           VaultErrorKind.changeMasterRolledBack,
         );
@@ -420,26 +421,17 @@ class SessionManager {
         });
         await debugChangePasswordFaultHook?.call('rows');
 
-        await currentDb.customStatement("PRAGMA rekey = \"x'$newDbKeyHex'\";");
+        await currentDb.rekey(newDbKeyHex);
         await debugChangePasswordFaultHook?.call('rekey');
 
-        final savedSalt = await prefs.setString(_saltKey, newSalt);
-        final savedVerify = await prefs.setString(_verifyKey, encryptedVerify);
-        if (!savedSalt || !savedVerify) {
-          throw const VaultOperationException(
-            VaultErrorKind.saveNewMasterFailed,
-          );
-        }
-        await debugChangePasswordFaultHook?.call('prefs');
-
-        // 提交点：这一行之后，修改就算生效了
-        final committed = await prefs.remove(_changeJournalKey);
-        await debugChangePasswordFaultHook?.call('journal');
-        if (!committed) {
-          throw const VaultOperationException(
-            VaultErrorKind.saveNewMasterFailed,
-          );
-        }
+        // 提交点：rename 完成后，修改就算生效了
+        await writePasswordChangeRecord(
+          _encodeChangeRecord(
+            pending: false,
+            salt: newSalt,
+            verify: encryptedVerify,
+          ),
+        );
       } catch (e, st) {
         debugPrint('changeMasterPassword failed: $e\n$st');
         await _rollBackPasswordChange(
@@ -449,7 +441,6 @@ class SessionManager {
           oldSalt,
           oldVerify,
         );
-        if (e is VaultOperationException) rethrow;
         throw const VaultOperationException(
           VaultErrorKind.changeMasterRolledBack,
         );
@@ -461,7 +452,14 @@ class SessionManager {
         _dbKeyHex = newDbKeyHex;
       }
 
-      // 下面都已在提交点之后，失败也不能让修改失败
+      // 下面都已在提交点之后，失败也不能让修改失败，恢复记录会在下次解锁时补上
+      try {
+        await debugChangePasswordFaultHook?.call('committed');
+        await _saveKeyInfo(prefs, newSalt, encryptedVerify);
+        await debugChangePasswordFaultHook?.call('prefs');
+      } catch (e, st) {
+        debugPrint('Saving new salt failed: $e\n$st');
+      }
       await _deleteSnapshotQuietly();
       try {
         // 用户刚刚验证过主密码，已启用的生物识别继续可用
@@ -484,7 +482,7 @@ class SessionManager {
 
   /// 修改主密码当场失败：关连接 → 恢复快照 → 用旧密钥重新打开。
   ///
-  /// 恢复也失败时把会话置为已锁定，恢复日志还在，下次启动或解锁时会再试一次。
+  /// 恢复也失败时把会话置为已锁定，恢复记录还在，下次启动或解锁时会再试一次。
   Future<void> _rollBackPasswordChange(
     AppDatabase currentDb,
     String oldDbKeyHex,
@@ -500,8 +498,6 @@ class SessionManager {
     _database = null;
 
     try {
-      // 不能读恢复日志：remove 失败时 SharedPreferences 的缓存里已经没有它了，
-      // 会被当成没有中断，反而把快照删掉
       await _restorePasswordChangeSnapshot(prefs, oldSalt, oldVerify);
       final reopened = await _openVerifiedDatabase(oldDbKeyHex);
       // 回滚途中可能已被自动锁定，此时不保留连接
@@ -522,36 +518,90 @@ class SessionManager {
     }
   }
 
-  /// 有恢复日志说明修改主密码没走到提交点：恢复快照和旧的 salt、验证块。
+  /// 恢复记录里的 salt 和验证块永远是和数据库配套的那一份：
+  /// - [pending] 为 true：修改没走到提交点，数据库可能写了一半，恢复快照后才配套；
+  /// - [pending] 为 false：数据库已经确定，直接配套。
+  String _encodeChangeRecord({
+    required bool pending,
+    required String salt,
+    required String verify,
+  }) =>
+      jsonEncode({'pending': pending, 'salt': salt, 'verify': verify});
+
+  /// 按恢复记录把数据库、salt、验证块恢复到配套的状态。可重复执行。
   ///
-  /// 可重复执行，日志最后才删，中途再次中断也能接着恢复。没有日志时残留的快照
-  /// 只可能来自写日志之前或提交之后，都已无用。
+  /// 没有记录说明这个库没改过主密码，或者还没开始写新数据，SharedPreferences 就是
+  /// 准的，残留的快照已无用。
   Future<void> _recoverInterruptedPasswordChange(
     SharedPreferences prefs,
   ) async {
-    final raw = prefs.getString(_changeJournalKey);
+    final raw = await readPasswordChangeRecord();
     if (raw == null) {
+      // 旧版本把恢复日志放在 SharedPreferences，内容是修改前的 salt 和验证块，
+      // 存在就说明修改没提交。必须先按它恢复，否则下面会把唯一的快照删掉。
+      final legacy = prefs.getString(_legacyChangeJournalKey);
+      if (legacy != null) {
+        final journal = jsonDecode(legacy) as Map<String, dynamic>;
+        await _restorePasswordChangeSnapshot(
+          prefs,
+          journal['salt'] as String,
+          journal['verify'] as String,
+        );
+        await prefs.remove(_legacyChangeJournalKey);
+        return;
+      }
       await _deleteSnapshotQuietly();
       return;
     }
-    final journal = jsonDecode(raw) as Map<String, dynamic>;
-    await _restorePasswordChangeSnapshot(
-      prefs,
-      journal['salt'] as String,
-      journal['verify'] as String,
-    );
+    final record = jsonDecode(raw) as Map<String, dynamic>;
+    final salt = record['salt'] as String;
+    final verify = record['verify'] as String;
+    if (record['pending'] == true) {
+      await _restorePasswordChangeSnapshot(prefs, salt, verify);
+    } else {
+      await _deleteSnapshotQuietly();
+      await _saveKeyInfo(prefs, salt, verify);
+    }
   }
 
-  /// 恢复快照和旧的 salt、验证块，日志最后才删。
+  /// 恢复快照和旧的 salt、验证块。
+  ///
+  /// 记录不删，改成已确定：删了之后，还没落盘的 prefs 就没有东西能补了。
+  /// 所以改过一次主密码后，这个文件会一直留着，下次修改时覆盖。
   Future<void> _restorePasswordChangeSnapshot(
     SharedPreferences prefs,
     String oldSalt,
     String oldVerify,
   ) async {
     await restoreEncryptedDatabaseSnapshot();
-    await prefs.setString(_saltKey, oldSalt);
-    await prefs.setString(_verifyKey, oldVerify);
-    await prefs.remove(_changeJournalKey);
+    await writePasswordChangeRecord(
+      _encodeChangeRecord(pending: false, salt: oldSalt, verify: oldVerify),
+    );
+    await _saveKeyInfo(prefs, oldSalt, oldVerify);
+  }
+
+  /// 把和数据库配套的 salt、验证块写进 SharedPreferences。每次解锁都会走到，
+  /// 值没变时不写。
+  ///
+  /// SharedPreferences 先改缓存再写平台，所以前一个写入抛异常也要接着写后一个：
+  /// 否则缓存里是新 salt 配旧验证块，再改密码时正确的当前密码会被判成错误。
+  Future<void> _saveKeyInfo(
+    SharedPreferences prefs,
+    String salt,
+    String verify,
+  ) async {
+    Object? firstError;
+    StackTrace? firstStack;
+    for (final (key, value) in [(_saltKey, salt), (_verifyKey, verify)]) {
+      if (prefs.getString(key) == value) continue;
+      try {
+        await prefs.setString(key, value);
+      } catch (e, st) {
+        firstError ??= e;
+        firstStack ??= st;
+      }
+    }
+    if (firstError != null) Error.throwWithStackTrace(firstError, firstStack!);
   }
 
   Future<void> _deleteSnapshotQuietly() async {

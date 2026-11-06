@@ -28,7 +28,7 @@ class TotpConfig {
       final config = value.toLowerCase().startsWith('otpauth:')
           ? _fromUri(value)
           : TotpConfig(secret: _normalizeSecret(value));
-      if (config == null) return null;
+      if (config == null || !_hasValidBase32Length(config.secret)) return null;
       // 密钥不是合法 Base32 时这里会抛异常
       config.generate(0);
       return config;
@@ -77,6 +77,13 @@ class TotpConfig {
 
   static String _normalizeSecret(String secret) =>
       secret.replaceAll(RegExp(r'[\s-]+'), '').toUpperCase();
+
+  /// base32 库遇到这些长度不报错，只是丢掉结尾的字符；全丢光时就用空密钥算出一个
+  /// 看起来正常的假验证码。
+  static bool _hasValidBase32Length(String secret) {
+    final length = secret.replaceAll('=', '').length;
+    return length > 0 && !const {1, 3, 6}.contains(length % 8);
+  }
 
   /// 计算 [nowMs] 时刻的验证码。
   String generate(int nowMs) => OTP.generateTOTPCodeString(

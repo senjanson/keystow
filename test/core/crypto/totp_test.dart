@@ -50,9 +50,26 @@ void main() {
         'otpauth://totp/x?secret=$sha1Secret&algorithm=MD5',
         'otpauth://totp/x?secret=$sha1Secret&digits=0',
         'otpauth://totp/x?secret=$sha1Secret&period=0',
+        // 规范化后为空，或长度不是合法 Base32：密钥库会静默丢字符，用空密钥算出假验证码
+        '---',
+        '=',
+        'otpauth://totp/x?secret=--',
+        'A',
+        'ABC',
+        'ABCDEF',
+        'GEZDGNBVG',
+        'otpauth://totp/x?secret=A',
       ]) {
         expect(TotpConfig.tryParse(raw), isNull, reason: raw);
       }
+    });
+
+    test('带 = 补位的密钥和不带的算出同样的验证码', () {
+      final padded = TotpConfig.tryParse('MZXW6===');
+      final bare = TotpConfig.tryParse('MZXW6');
+
+      expect(padded, isNotNull);
+      expect(padded!.generate(59000), bare!.generate(59000));
     });
 
     test('label 不是合法 UTF-8 编码时仍能解析', () {

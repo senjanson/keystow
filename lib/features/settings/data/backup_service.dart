@@ -265,7 +265,8 @@ class BackupService {
       );
     }
 
-    final version = map['version'] as int? ?? 0;
+    // 文件选择器不限类型，选到别的 JSON 时字段类型可能不对，要当作无效文件而不是抛类型错误
+    final version = map['version'];
     if (version != 2 && version != 3) {
       throw VaultOperationException(
         VaultErrorKind.backupCorrupted,
@@ -273,20 +274,19 @@ class BackupService {
       );
     }
 
-    final pbkdf2Salt = map['pbkdf2SaltBase64'] as String? ?? '';
-    final encryptedPayload = map['encryptedPayload'] as String? ?? '';
-    if (pbkdf2Salt.isEmpty || encryptedPayload.isEmpty) {
+    final pbkdf2Salt = map['pbkdf2SaltBase64'];
+    final encryptedPayload = map['encryptedPayload'];
+    if (pbkdf2Salt is! String ||
+        pbkdf2Salt.isEmpty ||
+        encryptedPayload is! String ||
+        encryptedPayload.isEmpty) {
       throw const VaultOperationException(
         VaultErrorKind.backupCorrupted,
         detail: 'missing salt or payload',
       );
     }
 
-    // 派生密钥并解密（放到后台 isolate，否则界面会卡住好几秒）
-    final keys = await KeyDerivationService.deriveKeysInBackground(
-      password: password,
-      saltBase64: pbkdf2Salt,
-    );
+    final keys = await _deriveBackupKeys(password, pbkdf2Salt);
     final String payloadStr;
     try {
       payloadStr = await FieldEncryptor.decrypt(encryptedPayload, keys.fieldKey);
@@ -347,7 +347,7 @@ class BackupService {
       );
     }
 
-    final version = map['version'] as int? ?? 0;
+    final version = map['version'];
     if (version != 1) {
       throw VaultOperationException(
         VaultErrorKind.backupCorrupted,
@@ -355,19 +355,19 @@ class BackupService {
       );
     }
 
-    final pbkdf2Salt = map['pbkdf2SaltBase64'] as String? ?? '';
-    final encryptedPayload = map['encryptedPayload'] as String? ?? '';
-    if (pbkdf2Salt.isEmpty || encryptedPayload.isEmpty) {
+    final pbkdf2Salt = map['pbkdf2SaltBase64'];
+    final encryptedPayload = map['encryptedPayload'];
+    if (pbkdf2Salt is! String ||
+        pbkdf2Salt.isEmpty ||
+        encryptedPayload is! String ||
+        encryptedPayload.isEmpty) {
       throw const VaultOperationException(
         VaultErrorKind.backupCorrupted,
         detail: 'missing salt or payload',
       );
     }
 
-    final keys = await KeyDerivationService.deriveKeysInBackground(
-      password: password,
-      saltBase64: pbkdf2Salt,
-    );
+    final keys = await _deriveBackupKeys(password, pbkdf2Salt);
     final String payloadStr;
     try {
       payloadStr = await FieldEncryptor.decrypt(encryptedPayload, keys.fieldKey);
@@ -398,6 +398,24 @@ class BackupService {
     );
   }
 
+  /// 放到后台 isolate，否则界面会卡住好几秒
+  static Future<DerivedKeys> _deriveBackupKeys(
+    String password,
+    String pbkdf2Salt,
+  ) async {
+    try {
+      return await KeyDerivationService.deriveKeysInBackground(
+        password: password,
+        saltBase64: pbkdf2Salt,
+      );
+    } on FormatException {
+      throw const VaultOperationException(
+        VaultErrorKind.backupCorrupted,
+        detail: 'invalid salt',
+      );
+    }
+  }
+
   // ── 统一写入 ──────────────────────────────────────────────────────
   //
   // 在单个事务内：先写分类、再写条目。
@@ -425,7 +443,6 @@ class BackupService {
     int skipped = 0;
     int replaced = 0;
     int categoriesImported = 0;
-    int categoriesSkipped = 0;
     final errors = <String>[];
 
     // overwrite 模式下被覆盖的旧自定义图标文件名，事务提交后再删除
@@ -450,10 +467,7 @@ class BackupService {
               continue;
             }
             final exists = existingCategoryIds.contains(id);
-            if (exists && mode == BackupImportMode.merge) {
-              categoriesSkipped++;
-              continue;
-            }
+            if (exists && mode == BackupImportMode.merge) continue;
             final companion = CategoriesCompanion(
               id: drift.Value(id),
               name: drift.Value(cat['name'] as String? ?? 'Untitled'),
@@ -591,9 +605,10 @@ class BackupService {
       prevOnChanged?.call();
     }
 
+    // 界面上显示的是“跳过 N 条”，不能把分类算进去
     return ImportResult(
       imported: imported,
-      skipped: skipped + categoriesSkipped,
+      skipped: skipped,
       replaced: replaced,
       errors: errors,
     );

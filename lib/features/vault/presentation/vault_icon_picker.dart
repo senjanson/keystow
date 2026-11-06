@@ -57,6 +57,7 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
   final _searchCtrl = TextEditingController();
   String _query = '';
   bool _uploading = false;
+  bool _picking = false;
 
   // pending selection（可在按 Done 时一次性提交）
   late VaultIconType _pendingType;
@@ -115,6 +116,9 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
       };
 
   Future<void> _pickFromGallery() async {
+    // 相册打开前连点第二下，原生层会报错（already_active），弹出“上传失败”
+    if (_picking) return;
+    _picking = true;
     final loc = AppLocalizations.of(context);
     String? pickedPath;
     String? croppedPath;
@@ -123,29 +127,35 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
       pickedPath = picked?.path;
       if (picked == null || !mounted) return;
 
-      final cropped = await ImageCropper().cropImage(
-        sourcePath: picked.path,
-        aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
-        uiSettings: [
-          IOSUiSettings(
-            title: loc.vaultIconCropTitle,
-            aspectRatioLockEnabled: true,
-            aspectRatioPickerButtonHidden: true,
-            rotateButtonsHidden: true,
-            resetButtonHidden: true,
-          ),
-          AndroidUiSettings(
-            toolbarTitle: loc.vaultIconCropTitle,
-            lockAspectRatio: true,
-            hideBottomControls: false,
-          ),
-        ],
-      );
-      croppedPath = cropped?.path;
-      if (cropped == null || !mounted) return;
+      var readBytes = picked.readAsBytes;
+      // image_cropper 没有 macOS 实现，调用只会报 MissingPlugin；
+      // 跳过也不影响结果，saveImage 会居中裁成正方形
+      if (!Platform.isMacOS) {
+        final cropped = await ImageCropper().cropImage(
+          sourcePath: picked.path,
+          aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+          uiSettings: [
+            IOSUiSettings(
+              title: loc.vaultIconCropTitle,
+              aspectRatioLockEnabled: true,
+              aspectRatioPickerButtonHidden: true,
+              rotateButtonsHidden: true,
+              resetButtonHidden: true,
+            ),
+            AndroidUiSettings(
+              toolbarTitle: loc.vaultIconCropTitle,
+              lockAspectRatio: true,
+              hideBottomControls: false,
+            ),
+          ],
+        );
+        croppedPath = cropped?.path;
+        if (cropped == null || !mounted) return;
+        readBytes = cropped.readAsBytes;
+      }
 
       setState(() => _uploading = true);
-      final bytes = await cropped.readAsBytes();
+      final bytes = await readBytes();
       final filename = '${DateTime.now().millisecondsSinceEpoch}.png';
       _savedThisSession.add(filename);
       await IconStorage.saveImage(Uint8List.fromList(bytes), filename);
@@ -169,6 +179,7 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
         );
       }
     } finally {
+      _picking = false;
       _deleteTempFile(pickedPath);
       _deleteTempFile(croppedPath);
       if (mounted) setState(() => _uploading = false);

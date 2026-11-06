@@ -97,7 +97,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/lock',
-        builder: (_, __) => const LockScreen(),
+        // 带转场时旧页面要等动画结束才移除，已解锁的内容会在锁屏下面再露几百毫秒。
+        pageBuilder: (_, state) => NoTransitionPage(
+          key: state.pageKey,
+          child: const LockScreen(),
+        ),
       ),
       // 全屏页面（不带底部导航）
       GoRoute(

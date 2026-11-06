@@ -14,6 +14,7 @@ import 'backup_service.dart';
 import 'cloud_backup_service.dart';
 
 const _backupDirKey = 'auto_backup_directory';
+const _lastBackupFailedKey = 'auto_backup_last_failed';
 const _maxBackups = 5;
 const _debounceDuration = Duration(seconds: 5);
 const _androidPublicBackupSubdir = 'PasswordVault Backups';
@@ -23,7 +24,7 @@ const _androidPublicBackupSubdir = 'PasswordVault Backups';
 /// 数据变更后自动将加密 .pvbak 写入用户选择的外部目录，
 /// 保留最近 [_maxBackups] 份，自动轮转删除旧备份。
 ///
-/// 备份文件命名：pv_auto_2026-04-09T12-30-00.pvbak（按时间戳排序）。
+/// 备份文件命名：pv_auto_u2026-04-09T12-30-00.pvbak（UTC，按时间戳排序）。
 ///
 /// 并发模型：
 ///   - 至多一个备份在途（`_currentBackup`）；
@@ -204,6 +205,22 @@ class AutoBackupService {
     }
   }
 
+  /// 最近一次备份是否失败。自动备份在后台跑，失败了用户看不到，设置页据此提示。
+  static Future<bool> lastBackupFailed() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_lastBackupFailedKey) ?? false;
+  }
+
+  static Future<bool> _recordResult(bool ok) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_lastBackupFailedKey, !ok);
+    } catch (e, st) {
+      debugPrint('[AutoBackup] 记录备份结果失败: $e\n$st');
+    }
+    return ok;
+  }
+
   // ── 触发 ──────────────────────────────────────────────────────────
 
   /// 调度一次自动备份（5 秒防抖，批量操作只触发一次）
@@ -322,8 +339,11 @@ class AutoBackupService {
       return false;
     }
     cancelPendingBackup();
-    final inFlight = _currentBackup;
-    if (inFlight != null) {
+    // 连点时多个调用都在等同一个备份，它结束后不能一起启动：先结束的那个会把
+    // _currentBackup 清空，waitForIdle 就看不到还在跑的另一个了。
+    while (true) {
+      final inFlight = _currentBackup;
+      if (inFlight == null) break;
       try {
         await inFlight;
       } catch (_) {}
@@ -375,7 +395,7 @@ class AutoBackupService {
       // 备份前先在内存中验证 zip 可解析（防止写入损坏内容覆盖已有备份）
       if (!_verifyZipBytes(zipBytes)) {
         debugPrint('[AutoBackup] 生成的 zip 字节校验失败，放弃写入');
-        return false;
+        return _recordResult(false);
       }
 
       // 毫秒 + 自增序号，确保同一毫秒内多次调用也不冲突
@@ -383,7 +403,9 @@ class AutoBackupService {
       String pad2(int v) => v.toString().padLeft(2, '0');
       String pad3(int v) => v.toString().padLeft(3, '0');
       String pad4(int v) => v.toString().padLeft(4, '0');
-      final now = DateTime.now();
+      // 必须用 UTC：所有轮转（含原生和云端）都按文件名排序。用本地时间的话，
+      // 往西跨时区或夏令时回拨后，新备份排在最前面，写完就被当成最旧的删掉。
+      final now = DateTime.now().toUtc();
       // 必须用 % 10000 而不是 & 0xFFFF：后者范围 0..65535，超过 9999 后
       // toString() 变成 5 位，pad4 只补最短 4 位不会截断，导致文件名长度
       // 变化、字符串字典序与时间序错位，_rotateBackups 会删错文件。
@@ -392,7 +414,9 @@ class AutoBackupService {
           'T${pad2(now.hour)}-${pad2(now.minute)}-${pad2(now.second)}'
           '-${pad3(now.millisecond)}'
           '-${pad4(_fileNameSeq)}';
-      final fileName = 'pv_auto_$ts.pvbak';
+      // u 排在数字后面：旧版本文件名是本地时间，东八区的旧备份比 UTC 的新备份“晚”
+      // 8 小时。不加的话，升级后新备份会排在它们前面，写完就被轮转删掉。
+      final fileName = 'pv_auto_u$ts.pvbak';
 
       // 本地备份：
       // - iOS：只要原生侧有持久化 bookmark，就通过 MethodChannel 写入
@@ -455,10 +479,10 @@ class AutoBackupService {
         }
       }
 
-      return localOk && cloudOk;
+      return _recordResult(localOk && cloudOk);
     } catch (e, st) {
       debugPrint('[AutoBackup] 备份失败: $e\n$st');
-      return false;
+      return _recordResult(false);
     }
   }
 
@@ -469,6 +493,7 @@ class AutoBackupService {
   /// 供启动时调用，避免上次进程被 kill 时遗留的 .tmp 积累。
   /// 同时清理用户已配置目录与默认目录（可能都用过）。
   static Future<void> cleanupStaleTempFiles() async {
+    await _cleanupCacheResidue();
     if (Platform.isIOS) {
       if (await _iosHasBookmark()) {
         try {
@@ -503,6 +528,36 @@ class AutoBackupService {
       } catch (e, st) {
         debugPrint('[AutoBackup] 清理临时文件失败 ($dir): $e\n$st');
       }
+    }
+  }
+
+  /// 清理缓存目录里导出和上传留下的文件，其中 CSV 是明文。
+  ///
+  /// 分享时进程被杀，删除临时文件的 finally 就跑不到；share_plus 在 Android 上
+  /// 还会另存一份到 share_plus/，下次分享才清。刚启动时没有进行中的分享和上传。
+  static Future<void> _cleanupCacheResidue() async {
+    try {
+      final tmp = await getTemporaryDirectory();
+      for (final dir in [tmp, Directory(p.join(tmp.path, 'share_plus'))]) {
+        if (!await dir.exists()) continue;
+        await for (final entity in dir.list()) {
+          if (entity is! File) continue;
+          final name = p.basename(entity.path);
+          final isResidue =
+              (name.startsWith('passwords_export_') && name.endsWith('.csv')) ||
+                  (name.startsWith('password_vault_backup_') &&
+                      name.endsWith('.pvbak')) ||
+                  (name.startsWith('cloud_') && name.endsWith('.pvbak'));
+          if (!isResidue) continue;
+          try {
+            await entity.delete();
+          } catch (e, st) {
+            debugPrint('[AutoBackup] 删除残留文件失败: $e\n$st');
+          }
+        }
+      }
+    } catch (e, st) {
+      debugPrint('[AutoBackup] 清理缓存残留失败: $e\n$st');
     }
   }
 

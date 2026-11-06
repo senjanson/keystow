@@ -1,0 +1,277 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:password_vault/core/database/app_database.dart';
+import 'package:password_vault/core/router/app_router.dart';
+import 'package:password_vault/core/router/main_shell.dart';
+import 'package:password_vault/core/security/session_manager.dart';
+import 'package:password_vault/features/auth/presentation/lock_screen.dart';
+import 'package:password_vault/features/auth/presentation/setup_master_password_screen.dart';
+import 'package:password_vault/features/auth/providers/auth_provider.dart';
+import 'package:password_vault/features/vault/presentation/trash_screen.dart';
+import 'package:password_vault/l10n/generated/app_localizations.dart';
+
+/// 只提供路由关心的状态，不碰存储和数据库。
+class _FakeSessionManager implements SessionManager {
+  _FakeSessionManager(this.status);
+
+  @override
+  VaultStatus status;
+
+  @override
+  AppDatabase? get database => null;
+
+  @override
+  Uint8List? get fieldKey => null;
+
+  @override
+  Future<void> initialize() async {}
+
+  @override
+  Future<bool> unlockWithPassword(String password) async {
+    status = VaultStatus.unlocked;
+    return true;
+  }
+
+  @override
+  Future<void> setupMasterPassword(String password) async {
+    status = VaultStatus.unlocked;
+  }
+
+  @override
+  Future<void> lock() async {
+    status = VaultStatus.locked;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+void main() {
+  group('redirect', () {
+    late ProviderContainer container;
+
+    String location() => container
+        .read(routerProvider)
+        .routerDelegate
+        .currentConfiguration
+        .uri
+        .path;
+
+    Future<void> pumpRouter(WidgetTester tester, VaultStatus initial) async {
+      container = ProviderContainer(
+        overrides: [
+          sessionManagerProvider.overrideWithValue(_FakeSessionManager(initial)),
+        ],
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            routerConfig: container.read(routerProvider),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    /// 状态变化后路由要两帧才落到树上：先解析地址，再构建页面。
+    Future<void> pumpRoute(WidgetTester tester) async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1));
+    }
+
+    /// 等页面转场结束。密码库页没有数据时一直在转圈，不能用 pumpAndSettle。
+    Future<void> pumpTransition(WidgetTester tester) async {
+      await pumpRoute(tester);
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets('未初始化只能进入 setup，设置完进入密码库', (tester) async {
+      await pumpRouter(tester, VaultStatus.uninitialized);
+      expect(location(), '/setup');
+      expect(find.byType(SetupMasterPasswordScreen), findsOneWidget);
+
+      container.read(routerProvider).go('/vault');
+      await tester.pump();
+      expect(location(), '/setup');
+
+      await container.read(vaultStatusProvider.notifier).setup('password');
+      await tester.pump();
+      expect(location(), '/vault');
+    });
+
+    testWidgets('锁定时任何地址都回到锁屏', (tester) async {
+      await pumpRouter(tester, VaultStatus.locked);
+      expect(location(), '/lock');
+      expect(find.byType(LockScreen), findsOneWidget);
+
+      for (final path in const ['/vault', '/settings', '/trash', '/vault/abc']) {
+        container.read(routerProvider).go(path);
+        await tester.pump();
+        expect(location(), '/lock', reason: path);
+      }
+    });
+
+    testWidgets('解锁后离开锁屏，锁定时丢掉 push 出来的页面', (tester) async {
+      await pumpRouter(tester, VaultStatus.locked);
+
+      final notifier = container.read(vaultStatusProvider.notifier);
+      await notifier.unlockWithPassword('password');
+      await pumpTransition(tester);
+      expect(location(), '/vault');
+      expect(find.byType(MainShell), findsOneWidget);
+
+      final router = container.read(routerProvider);
+      router.push('/categories');
+      await pumpTransition(tester);
+      router.push('/trash');
+      await pumpTransition(tester);
+      expect(find.byType(TrashScreen), findsOneWidget);
+
+      await notifier.lock();
+      await pumpTransition(tester);
+
+      expect(location(), '/lock');
+      expect(router.routerDelegate.currentConfiguration.matches, hasLength(1));
+      expect(find.byType(LockScreen), findsOneWidget);
+    });
+
+    // 回前台时超时锁定也走这里：带转场的话，已解锁的页面还会露几百毫秒。
+    for (final pushed in const [false, true]) {
+      testWidgets('锁定后锁屏立刻盖住已解锁的页面，pushed=$pushed', (tester) async {
+        await pumpRouter(tester, VaultStatus.locked);
+        final notifier = container.read(vaultStatusProvider.notifier);
+        await notifier.unlockWithPassword('password');
+        await pumpTransition(tester);
+
+        if (pushed) {
+          container.read(routerProvider).push('/trash');
+          await pumpTransition(tester);
+          expect(find.byType(TrashScreen), findsOneWidget);
+        } else {
+          expect(find.byType(MainShell), findsOneWidget);
+        }
+
+        await notifier.lock();
+        await pumpRoute(tester);
+
+        expect(find.byType(LockScreen), findsOneWidget);
+        expect(find.byType(MainShell), findsNothing);
+        expect(find.byType(TrashScreen), findsNothing);
+      });
+    }
+
+    testWidgets('锁定时盖在上面的弹窗和底部面板一起消失', (tester) async {
+      await pumpRouter(tester, VaultStatus.locked);
+      final notifier = container.read(vaultStatusProvider.notifier);
+      await notifier.unlockWithPassword('password');
+      await pumpTransition(tester);
+
+      final context = tester.element(find.byType(MainShell));
+      showDialog<void>(
+        context: context,
+        builder: (_) => const Text('dialog-secret'),
+      );
+      showModalBottomSheet<void>(
+        context: context,
+        useRootNavigator: true,
+        builder: (_) => const Text('sheet-secret'),
+      );
+      await pumpTransition(tester);
+      expect(find.text('sheet-secret'), findsOneWidget);
+
+      await notifier.lock();
+      await pumpRoute(tester);
+
+      expect(find.text('dialog-secret'), findsNothing);
+      expect(find.text('sheet-secret'), findsNothing);
+      expect(find.byType(LockScreen), findsOneWidget);
+    });
+  });
+
+  group('MainShell 高亮', () {
+    late GoRouter router;
+
+    /// 底部导航只给选中的 tab 显示文字。
+    Future<void> pumpShell(WidgetTester tester) async {
+      Widget page(String name) => Scaffold(body: Text('page:$name'));
+      router = GoRouter(
+        initialLocation: '/vault',
+        routes: [
+          GoRoute(path: '/vault/edit', builder: (_, __) => page('edit')),
+          ShellRoute(
+            builder: (_, __, child) => MainShell(child: child),
+            routes: [
+              GoRoute(path: '/vault', builder: (_, __) => page('vault')),
+              GoRoute(path: '/generator', builder: (_, __) => page('generator')),
+              GoRoute(path: '/health', builder: (_, __) => page('health')),
+              GoRoute(path: '/settings', builder: (_, __) => page('settings')),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        MaterialApp.router(
+          routerConfig: router,
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('切 tab 后高亮跟随', (tester) async {
+      await pumpShell(tester);
+      expect(find.text('Vault'), findsOneWidget);
+
+      router.go('/generator');
+      await tester.pumpAndSettle();
+      expect(find.text('Gen'), findsOneWidget);
+      expect(find.text('Vault'), findsNothing);
+    });
+
+    testWidgets('在 Shell 内 push 兄弟路由时高亮跟随，pop 后恢复', (tester) async {
+      await pumpShell(tester);
+
+      router.go('/settings');
+      await tester.pumpAndSettle();
+      expect(find.text('Settings'), findsOneWidget);
+
+      router.push('/health');
+      await tester.pumpAndSettle();
+      expect(find.text('page:health'), findsOneWidget);
+      expect(find.text('Health'), findsOneWidget);
+      expect(find.text('Settings'), findsNothing);
+
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(find.text('page:settings'), findsOneWidget);
+      expect(find.text('Settings'), findsOneWidget);
+      expect(find.text('Health'), findsNothing);
+    });
+
+    testWidgets('push 到 Shell 外的页面不改变高亮', (tester) async {
+      await pumpShell(tester);
+
+      router.go('/health');
+      await tester.pumpAndSettle();
+
+      router.push('/vault/edit');
+      await tester.pumpAndSettle();
+      expect(find.text('page:edit'), findsOneWidget);
+
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(find.text('Health'), findsOneWidget);
+    });
+  });
+}

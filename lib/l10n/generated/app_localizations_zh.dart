@@ -562,7 +562,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultEditNoteRequired => '请输入内容';
 
   @override
-  String get vaultEditPasswordHintAutoGenerate => '留空将自动生成';
+  String get vaultEditPasswordHintAutoGenerate => '点右侧按钮生成';
 
   @override
   String get vaultEditTotpHint => '扫码或手动输入';
@@ -1378,4 +1378,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String catDeleteFailed(String error) {
     return '删除失败：$error';
   }
+
+  @override
+  String get settingsBannerLastBackupFailed =>
+      '⚠ 最近一次备份失败，新的改动可能没有备份。请检查备份目录权限或云端连接，然后点“立即备份”重试。';
+
+  @override
+  String get settingsExportCsvNotIncluded =>
+      '银行卡、身份信息和废纸篓中的条目不会导出（Bitwarden CSV 不支持）。';
 }

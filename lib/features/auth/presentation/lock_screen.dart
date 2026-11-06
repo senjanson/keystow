@@ -50,11 +50,14 @@ class _LockScreenState extends ConsumerState<LockScreen>
   }
 
   Future<void> _initBiometrics() async {
+    final notifier = ref.read(vaultStatusProvider.notifier);
+    // 手动锁定后不自动弹：用户的脸就在屏幕前，一弹就又解开了，等于没锁
+    final autoPrompt = !notifier.takeManualLock();
+
     final available = await BiometricService.isAvailable();
     if (!available || !mounted) return;
 
-    final hasKey =
-        await ref.read(vaultStatusProvider.notifier).hasBiometricKey();
+    final hasKey = await notifier.hasBiometricKey();
     if (!hasKey || !mounted) return;
 
     // Android 只返回 strong/weak，表示安全等级而不是具体方式，要用通用文案。
@@ -66,7 +69,7 @@ class _LockScreenState extends ConsumerState<LockScreen>
       _hasTouchId = types.contains(BiometricType.fingerprint);
     });
 
-    _tryBiometrics();
+    if (autoPrompt) _tryBiometrics();
   }
 
   Future<void> _tryBiometrics() async {
@@ -79,10 +82,14 @@ class _LockScreenState extends ConsumerState<LockScreen>
       _errorText = null;
     });
 
+    final notifier = ref.read(vaultStatusProvider.notifier);
+    var hasKey = true;
     try {
-      await ref
-          .read(vaultStatusProvider.notifier)
-          .unlockWithBiometrics(reason: loc.authLockBiometricReason);
+      final ok = await notifier.unlockWithBiometrics(
+        reason: loc.authLockBiometricReason,
+      );
+      // 密钥对不上当前密码库时已被清除。按钮留着的话，用户每次认证都通过，却没有任何结果
+      if (!ok) hasKey = await notifier.hasBiometricKey();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -93,7 +100,10 @@ class _LockScreenState extends ConsumerState<LockScreen>
     }
 
     if (!mounted) return;
-    setState(() => _loading = false);
+    setState(() {
+      _loading = false;
+      _biometricAvailable = hasKey;
+    });
   }
 
   Future<void> _unlockWithPassword() async {

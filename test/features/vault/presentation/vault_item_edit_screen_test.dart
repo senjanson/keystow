@@ -1,0 +1,610 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:image/image.dart' as img;
+import 'package:path/path.dart' as p;
+
+import 'package:password_vault/core/database/app_database.dart';
+import 'package:password_vault/features/categories/data/category_repository.dart';
+import 'package:password_vault/features/categories/domain/category_model.dart';
+import 'package:password_vault/features/categories/providers/category_provider.dart';
+import 'package:password_vault/features/vault/data/vault_repository.dart';
+import 'package:password_vault/features/vault/domain/vault_item_model.dart';
+import 'package:password_vault/features/vault/presentation/vault_item_edit_screen.dart';
+import 'package:password_vault/features/vault/presentation/widgets/vault_item_icon.dart';
+import 'package:password_vault/features/vault/providers/vault_providers.dart';
+import 'package:password_vault/l10n/generated/app_localizations.dart';
+
+/// create、update 卡在 [gate] 上，用来模拟保存途中页面被关闭。
+class _GatedRepository extends VaultRepository {
+  final Completer<void> gate;
+
+  _GatedRepository({
+    required super.db,
+    required super.fieldKey,
+    required this.gate,
+  });
+
+  @override
+  Future<VaultItemModel> create(
+    VaultItemModel item,
+    String plainJson, {
+    bool preserveMetadata = false,
+  }) async {
+    await gate.future;
+    return super.create(item, plainJson, preserveMetadata: preserveMetadata);
+  }
+
+  @override
+  Future<void> update(VaultItemModel item, String plainJson) async {
+    await gate.future;
+    return super.update(item, plainJson);
+  }
+}
+
+void main() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  // 测试字体每个字符都是 1em 宽，英文按钮文字会撑破对话框，所以用中文
+  const locale = Locale('zh');
+  final loc = lookupAppLocalizations(locale);
+
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  const pathChannel = MethodChannel('plugins.flutter.io/path_provider');
+  const pickerChannel = MethodChannel('plugins.flutter.io/image_picker');
+  const cropperChannel = MethodChannel('plugins.hunghd.vn/image_cropper');
+
+  late Directory supportDir;
+  late String sourceImagePath;
+  late int pickCalls;
+  late int cropCalls;
+  Completer<void>? pickGate;
+
+  setUpAll(() async {
+    supportDir = await Directory.systemTemp.createTemp('vault_edit_test');
+    sourceImagePath = p.join(supportDir.path, 'source.png');
+    await File(sourceImagePath).writeAsBytes(
+      img.encodePng(img.Image(width: 4, height: 4)),
+    );
+    messenger.setMockMethodCallHandler(
+      pathChannel,
+      (_) async => supportDir.path,
+    );
+    messenger.setMockMethodCallHandler(pickerChannel, (_) async {
+      pickCalls++;
+      await pickGate?.future;
+      return sourceImagePath;
+    });
+    messenger.setMockMethodCallHandler(cropperChannel, (_) async {
+      cropCalls++;
+      return sourceImagePath;
+    });
+  });
+
+  tearDownAll(() async {
+    messenger.setMockMethodCallHandler(pathChannel, null);
+    messenger.setMockMethodCallHandler(pickerChannel, null);
+    messenger.setMockMethodCallHandler(cropperChannel, null);
+    await supportDir.delete(recursive: true);
+  });
+
+  setUp(() async {
+    pickCalls = 0;
+    cropCalls = 0;
+    pickGate = null;
+    final icons = Directory(p.join(supportDir.path, 'custom_icons'));
+    if (await icons.exists()) await icons.delete(recursive: true);
+    await icons.create(recursive: true);
+  });
+
+  Future<Set<String>> iconFiles() async {
+    final icons = Directory(p.join(supportDir.path, 'custom_icons'));
+    final names = await icons.list().map((e) => p.basename(e.path)).toSet();
+    return names;
+  }
+
+  Future<void> settle(WidgetTester tester, {int rounds = 10}) async {
+    for (var i = 0; i < rounds; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+  }
+
+  /// 卸载并走完 drift 取消 stream 的定时器，否则测试结束时会报 Timer 未完成。
+  Future<void> disposeAll(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  Future<GoRouter> pumpEdit(
+    WidgetTester tester,
+    AppDatabase db,
+    VaultRepository repo, {
+    VaultItemDetail? existing,
+  }) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    final router = GoRouter(
+      initialLocation: '/',
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, __) => const Scaffold(body: Text('home')),
+        ),
+        GoRoute(
+          path: '/edit',
+          builder: (_, state) => VaultItemEditScreen(
+            existing: state.extra as VaultItemDetail?,
+          ),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          vaultRepositoryProvider.overrideWithValue(repo),
+          categoryRepositoryProvider.overrideWithValue(
+            CategoryRepository(db: db),
+          ),
+        ],
+        child: MaterialApp.router(
+          routerConfig: router,
+          locale: locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      ),
+    );
+    await tester.pump();
+    router.push('/edit', extra: existing);
+    await settle(tester);
+    return router;
+  }
+
+  VaultRepository newRepo(AppDatabase db) => VaultRepository(
+        db: db,
+        fieldKey: Uint8List.fromList(List<int>.filled(32, 4)),
+      );
+
+  Finder iconTapTarget() {
+    final custom = find.byType(VaultItemIcon);
+    return custom.evaluate().isNotEmpty
+        ? custom.first
+        : find.byIcon(Icons.add_rounded).first;
+  }
+
+  /// 打开图标选择器，走一遍“选图 → 裁剪 → 保存”，再点 Done。
+  Future<void> uploadIcon(WidgetTester tester) async {
+    await tester.tap(iconTapTarget());
+    await settle(tester);
+    if (find.text(loc.vaultIconSelectButton).evaluate().isEmpty) {
+      await tester.tap(find.text(loc.vaultIconTabUpload));
+      await settle(tester);
+    }
+    await tester.tap(find.text(loc.vaultIconSelectButton));
+    await settle(tester);
+    await tester.tap(find.text(loc.commonDone));
+    await settle(tester);
+  }
+
+  Future<void> enterTitle(WidgetTester tester, String title) async {
+    await tester.enterText(find.byType(TextFormField).first, title);
+    await tester.pump();
+  }
+
+  VaultItemModel model(VaultItemType type) => VaultItemModel(
+        id: 'a',
+        type: type,
+        title: 'old',
+        isFavorite: false,
+        createdAt: 1,
+        updatedAt: 1,
+        useCount: 0,
+      );
+
+  group('图标文件清理', () {
+    testWidgets('放弃表单时删除这次选的图标', (tester) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      await pumpEdit(tester, db, newRepo(db));
+
+      await uploadIcon(tester);
+      await tester.runAsync(() async {
+        expect(await iconFiles(), hasLength(1));
+      });
+
+      await tester.tap(find.text(loc.vaultEditNavCancel));
+      await settle(tester);
+      await tester.tap(find.text(loc.vaultEditDiscardConfirm));
+      await settle(tester);
+
+      await tester.runAsync(() async {
+        expect(await iconFiles(), isEmpty);
+      });
+      await disposeAll(tester);
+      await tester.runAsync(db.close);
+    });
+
+    testWidgets('连续换图只保留最后保存的那张', (tester) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      await pumpEdit(tester, db, newRepo(db));
+
+      await uploadIcon(tester);
+      await uploadIcon(tester);
+      await enterTitle(tester, 'x');
+      await tester.tap(find.text(loc.vaultEditNavSave));
+      await settle(tester);
+
+      await tester.runAsync(() async {
+        final rows = await db.getAllVaultItems();
+        expect(rows.single.iconType, VaultIconType.custom.dbValue);
+        expect(await iconFiles(), {rows.single.iconValue});
+      });
+      await disposeAll(tester);
+      await tester.runAsync(db.close);
+    });
+
+    testWidgets('放弃编辑时不动条目原来的图标', (tester) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      final repo = newRepo(db);
+      final original = File(
+        p.join(supportDir.path, 'custom_icons', 'original.png'),
+      );
+      late VaultItemModel created;
+      await tester.runAsync(() async {
+        await original.writeAsBytes(
+          img.encodePng(img.Image(width: 4, height: 4)),
+        );
+        created = await repo.create(
+          model(VaultItemType.login).copyWith(
+            iconType: VaultIconType.custom,
+            iconValue: 'original.png',
+          ),
+          '{}',
+        );
+      });
+      await pumpEdit(
+        tester,
+        db,
+        repo,
+        existing: VaultItemDetail(
+          item: created,
+          loginData: const LoginData(),
+        ),
+      );
+
+      await uploadIcon(tester);
+      await tester.tap(find.text(loc.vaultEditNavCancel));
+      await settle(tester);
+      await tester.tap(find.text(loc.vaultEditDiscardConfirm));
+      await settle(tester);
+
+      await tester.runAsync(() async {
+        expect(await iconFiles(), {'original.png'});
+      });
+      await disposeAll(tester);
+      await tester.runAsync(db.close);
+    });
+
+    testWidgets('保存途中页面关闭时不删正在写入条目的图标', (tester) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      final gate = Completer<void>();
+      final repo = _GatedRepository(
+        db: db,
+        fieldKey: Uint8List.fromList(List<int>.filled(32, 4)),
+        gate: gate,
+      );
+      final router = await pumpEdit(tester, db, repo);
+
+      await uploadIcon(tester);
+      await enterTitle(tester, 'x');
+      await tester.tap(find.text(loc.vaultEditNavSave));
+      await settle(tester);
+
+      router.pop();
+      await settle(tester);
+      expect(find.byType(VaultItemEditScreen), findsNothing);
+
+      gate.complete();
+      await settle(tester);
+
+      await tester.runAsync(() async {
+        final rows = await db.getAllVaultItems();
+        expect(await iconFiles(), {rows.single.iconValue});
+      });
+      await disposeAll(tester);
+      await tester.runAsync(db.close);
+    });
+
+    testWidgets('编辑时保存途中页面关闭，新图标保留，旧图标清理', (tester) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      final repo = newRepo(db);
+      final original = File(
+        p.join(supportDir.path, 'custom_icons', 'original.png'),
+      );
+      await tester.runAsync(() async {
+        await original.writeAsBytes(
+          img.encodePng(img.Image(width: 4, height: 4)),
+        );
+        await repo.create(
+          model(VaultItemType.login).copyWith(
+            iconType: VaultIconType.custom,
+            iconValue: 'original.png',
+          ),
+          '{}',
+        );
+      });
+      final blocked = _GatedRepository(
+        db: db,
+        fieldKey: Uint8List.fromList(List<int>.filled(32, 4)),
+        gate: Completer<void>(),
+      );
+      late VaultItemDetail existing;
+      await tester.runAsync(() async {
+        existing = (await repo.getDetail('a'))!;
+      });
+      final router = await pumpEdit(tester, db, blocked, existing: existing);
+
+      await uploadIcon(tester);
+      await tester.tap(find.text(loc.vaultEditNavSave));
+      await settle(tester);
+
+      router.pop();
+      await settle(tester);
+      expect(find.byType(VaultItemEditScreen), findsNothing);
+
+      blocked.gate.complete();
+      await settle(tester);
+
+      await tester.runAsync(() async {
+        final row = (await db.getAllVaultItems()).single;
+        expect(row.iconValue, isNot('original.png'));
+        expect(await iconFiles(), {row.iconValue});
+      });
+      await disposeAll(tester);
+      await tester.runAsync(db.close);
+    });
+
+    testWidgets('连点选图按钮只打开一次相册', (tester) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      await pumpEdit(tester, db, newRepo(db));
+      pickGate = Completer<void>();
+
+      await tester.tap(iconTapTarget());
+      await settle(tester);
+      await tester.tap(find.text(loc.vaultIconTabUpload));
+      await settle(tester);
+      await tester.tap(find.text(loc.vaultIconSelectButton));
+      await tester.pump();
+      await tester.tap(find.text(loc.vaultIconSelectButton));
+      await settle(tester, rounds: 2);
+
+      expect(pickCalls, 1);
+
+      pickGate!.complete();
+      await settle(tester);
+      await disposeAll(tester);
+      await tester.runAsync(db.close);
+    });
+  });
+
+  testWidgets(
+    'macOS 上不调用没有实现的裁剪插件，图标照样存得上',
+    (tester) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      await pumpEdit(tester, db, newRepo(db));
+
+      await uploadIcon(tester);
+
+      expect(cropCalls, 0);
+      expect(find.byType(VaultItemIcon), findsOneWidget);
+      await tester.runAsync(() async {
+        expect(await iconFiles(), hasLength(1));
+      });
+      await disposeAll(tester);
+      await tester.runAsync(db.close);
+    },
+    skip: !Platform.isMacOS,
+  );
+
+  testWidgets('分类很多时选择弹窗不溢出，最后一个也选得到', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await tester.runAsync(() async {
+      final categories = CategoryRepository(db: db);
+      for (var i = 0; i < 20; i++) {
+        await categories.create(
+          CategoryModel(id: '', name: 'Cat$i', sortOrder: i),
+        );
+      }
+    });
+    await pumpEdit(tester, db, newRepo(db));
+
+    final categoryRow = find.text(loc.vaultEditFieldCategory);
+    await tester.dragUntilVisible(
+      categoryRow,
+      find.byType(ListView).first,
+      const Offset(0, -200),
+    );
+    await settle(tester, rounds: 2);
+    await tester.tap(categoryRow);
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+
+    await tester.dragUntilVisible(
+      find.text('Cat19'),
+      find.byType(ListView).last,
+      const Offset(0, -200),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Cat19'));
+    await settle(tester);
+
+    expect(find.text('Cat19'), findsOneWidget);
+    await disposeAll(tester);
+    await tester.runAsync(db.close);
+  });
+
+  testWidgets('明文显示的密码和 TOTP 密钥不走自动更正和键盘联想', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await pumpEdit(
+      tester,
+      db,
+      newRepo(db),
+      existing: VaultItemDetail(
+        item: model(VaultItemType.login),
+        loginData: const LoginData(password: 'pw-secret', totp: 'JBSWY3DP'),
+      ),
+    );
+
+    await tester.tap(find.byIcon(Icons.visibility_outlined));
+    await tester.pump();
+
+    EditableText field(String text) => tester
+        .widgetList<EditableText>(find.byType(EditableText))
+        .singleWhere((e) => e.controller.text == text);
+
+    for (final text in ['pw-secret', 'JBSWY3DP']) {
+      expect(field(text).obscureText, isFalse);
+      expect(field(text).autocorrect, isFalse);
+      expect(field(text).enableSuggestions, isFalse);
+    }
+    await disposeAll(tester);
+    await tester.runAsync(db.close);
+  });
+
+  group('编辑保存不丢字段', () {
+    Future<void> roundTrip(
+      WidgetTester tester,
+      VaultItemDetail Function(VaultItemModel) build,
+    ) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      final repo = newRepo(db);
+      final original = build(model(VaultItemType.login));
+      late VaultItemDetail stored;
+      await tester.runAsync(() async {
+        await repo.create(original.item, original.toEncryptedJson());
+        stored = (await repo.getDetail('a'))!;
+      });
+      await pumpEdit(tester, db, repo, existing: stored);
+
+      await enterTitle(tester, 'renamed');
+      await tester.tap(find.text(loc.vaultEditNavSave));
+      await settle(tester);
+      expect(find.byType(VaultItemEditScreen), findsNothing);
+
+      await tester.runAsync(() async {
+        final after = (await repo.getDetail('a'))!;
+        expect(after.item.title, 'renamed');
+        expect(
+          jsonDecode(after.toEncryptedJson()),
+          jsonDecode(original.toEncryptedJson()),
+        );
+      });
+      await disposeAll(tester);
+      await tester.runAsync(db.close);
+    }
+
+    testWidgets('登录', (tester) async {
+      await roundTrip(
+        tester,
+        (m) => VaultItemDetail(
+          item: m,
+          loginData: const LoginData(
+            urls: ['https://a.example', 'https://b.example'],
+            username: 'me',
+            password: ' keep spaces ',
+            totp: 'JBSWY3DPEHPK3PXP',
+            notes: 'line1\nline2',
+            customFields: [
+              CustomField(name: 'pin', value: '1234', hidden: true),
+            ],
+          ),
+        ),
+      );
+    });
+
+    testWidgets('银行卡', (tester) async {
+      await roundTrip(
+        tester,
+        (m) => VaultItemDetail(
+          item: m.copyWith(type: VaultItemType.card),
+          cardData: const CardData(
+            cardholderName: 'A B',
+            number: '4111111111111111',
+            brand: 'Visa',
+            expMonth: '12',
+            expYear: '2030',
+            cvv: '123',
+            notes: 'n',
+          ),
+        ),
+      );
+    });
+
+    testWidgets('身份', (tester) async {
+      await roundTrip(
+        tester,
+        (m) => VaultItemDetail(
+          item: m.copyWith(type: VaultItemType.identity),
+          identityData: const IdentityData(
+            firstName: 'A',
+            lastName: 'B',
+            email: 'a@b.c',
+            phone: '123',
+            address: 'addr',
+            notes: 'n',
+          ),
+        ),
+      );
+    });
+
+    testWidgets('安全备注', (tester) async {
+      await roundTrip(
+        tester,
+        (m) => VaultItemDetail(
+          item: m.copyWith(type: VaultItemType.secureNote),
+          secureNoteData: const SecureNoteData(notes: '  keep\nme  '),
+        ),
+      );
+    });
+  });
+
+  testWidgets('多个网址时可以删掉中间一个', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await pumpEdit(
+      tester,
+      db,
+      newRepo(db),
+      existing: VaultItemDetail(
+        item: model(VaultItemType.login),
+        loginData: const LoginData(urls: ['u1', 'u2', 'u3']),
+      ),
+    );
+
+    await tester.tap(find.byIcon(Icons.remove_circle_outline_rounded).at(1));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+
+    final texts = tester
+        .widgetList<EditableText>(find.byType(EditableText))
+        .map((e) => e.controller.text)
+        .toList();
+    expect(texts, containsAll(['u1', 'u3']));
+    expect(texts, isNot(contains('u2')));
+    await disposeAll(tester);
+    await tester.runAsync(db.close);
+  });
+}

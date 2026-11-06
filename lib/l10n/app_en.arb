@@ -237,7 +237,7 @@
   "vaultEditHintCvv": "•••",
   "vaultEditHintSecureNote": "Enter encrypted note here…",
   "vaultEditNoteRequired": "Please enter content",
-  "vaultEditPasswordHintAutoGenerate": "Leave empty to auto-generate",
+  "vaultEditPasswordHintAutoGenerate": "Tap the button to generate",
   "vaultEditTotpHint": "Scan QR or enter manually",
   "vaultEditNotesHint": "Add notes…",
 
@@ -624,5 +624,8 @@
         "type": "String"
       }
     }
-  }
+  },
+
+  "settingsBannerLastBackupFailed": "⚠ The last backup failed, so recent changes may not be backed up. Check the backup folder permission or cloud connection, then tap \"Back up now\" to retry.",
+  "settingsExportCsvNotIncluded": "Cards, identities and items in the trash are not included, because the Bitwarden CSV format does not support them."
 }

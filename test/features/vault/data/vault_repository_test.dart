@@ -1,8 +1,11 @@
-import 'dart:typed_data';
+import 'dart:io';
 
 import 'package:drift/drift.dart' show ComparableExpr, Value;
 import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 
 import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/security/session_manager.dart';
@@ -10,6 +13,7 @@ import 'package:password_vault/features/categories/data/category_repository.dart
 import 'package:password_vault/features/settings/data/backup_service.dart';
 import 'package:password_vault/features/vault/data/vault_repository.dart';
 import 'package:password_vault/features/vault/domain/vault_item_model.dart';
+import 'package:password_vault/features/vault/providers/vault_providers.dart';
 
 VaultItemModel _model(String id) => VaultItemModel(
       id: id,
@@ -149,6 +153,115 @@ void main() {
       expect(await repo.purgeExpiredTrash(), 0);
       expect(changed, 0);
     });
+  });
+
+  group('自定义图标文件', () {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const pathChannel = MethodChannel('plugins.flutter.io/path_provider');
+    late Directory supportDir;
+
+    setUpAll(() async {
+      supportDir = await Directory.systemTemp.createTemp('vault_repo_test');
+      messenger.setMockMethodCallHandler(
+        pathChannel,
+        (_) async => supportDir.path,
+      );
+    });
+
+    tearDownAll(() async {
+      messenger.setMockMethodCallHandler(pathChannel, null);
+      await supportDir.delete(recursive: true);
+    });
+
+    Future<File> iconFile(String name) async {
+      final file = File(p.join(supportDir.path, 'custom_icons', name));
+      await file.create(recursive: true);
+      return file;
+    }
+
+    Future<VaultItemModel> withIcon(String id, String filename) => repo.create(
+          _model(id).copyWith(
+            iconType: VaultIconType.custom,
+            iconValue: filename,
+          ),
+          '{}',
+        );
+
+    test('换图保存后删除旧文件，新文件保留', () async {
+      final oldIcon = await iconFile('old.png');
+      final newIcon = await iconFile('new.png');
+      final created = await withIcon('a', 'old.png');
+
+      await repo.update(created.copyWith(iconValue: 'new.png'), '{}');
+
+      expect((await row('a')).iconValue, 'new.png');
+      expect(await oldIcon.exists(), isFalse);
+      expect(await newIcon.exists(), isTrue);
+    });
+
+    test('换成非自定义图标也删除旧文件', () async {
+      final oldIcon = await iconFile('old2.png');
+      final created = await withIcon('a', 'old2.png');
+
+      await repo.update(
+        created.copyWith(iconType: VaultIconType.auto, iconValue: null),
+        '{}',
+      );
+
+      expect(await oldIcon.exists(), isFalse);
+    });
+
+    test('图标没变时不删文件', () async {
+      final icon = await iconFile('same.png');
+      final created = await withIcon('a', 'same.png');
+
+      await repo.update(created.copyWith(title: 'renamed'), '{}');
+
+      expect(await icon.exists(), isTrue);
+    });
+
+    test('旧文件删不掉不影响保存', () async {
+      final created = await withIcon('a', '../unsafe.png');
+
+      await repo.update(
+        created.copyWith(iconType: VaultIconType.auto, iconValue: null),
+        '{}',
+      );
+
+      expect((await row('a')).iconType, VaultIconType.auto.dbValue);
+    });
+
+    test('彻底删除时图标文件删不掉也要删掉条目', () async {
+      await withIcon('a', '../unsafe.png');
+
+      await repo.deletePermanently('a');
+
+      expect(await db.getAllVaultItemsIncludingTrash(), isEmpty);
+    });
+
+    test('彻底删除会清理图标文件', () async {
+      final icon = await iconFile('gone.png');
+      await withIcon('a', 'gone.png');
+
+      await repo.deletePermanently('a');
+
+      expect(await icon.exists(), isFalse);
+    });
+  });
+
+  test('搜索词首尾的空格不参与匹配', () async {
+    await repo.create(_model('github'), '{}');
+    final container = ProviderContainer(
+      overrides: [vaultRepositoryProvider.overrideWithValue(repo)],
+    );
+    addTearDown(container.dispose);
+
+    // iOS 键盘选联想词后会自动补一个空格
+    await container.read(searchNotifierProvider.notifier).search('github ');
+
+    final results = container.read(searchNotifierProvider).value!;
+    expect(results.map((i) => i.id), ['github']);
   });
 
   group('备份', () {

@@ -571,8 +571,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultEditNoteRequired => 'Please enter content';
 
   @override
-  String get vaultEditPasswordHintAutoGenerate =>
-      'Leave empty to auto-generate';
+  String get vaultEditPasswordHintAutoGenerate => 'Tap the button to generate';
 
   @override
   String get vaultEditTotpHint => 'Scan QR or enter manually';
@@ -1417,4 +1416,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String catDeleteFailed(String error) {
     return 'Delete failed: $error';
   }
+
+  @override
+  String get settingsBannerLastBackupFailed =>
+      '⚠ The last backup failed, so recent changes may not be backed up. Check the backup folder permission or cloud connection, then tap \"Back up now\" to retry.';
+
+  @override
+  String get settingsExportCsvNotIncluded =>
+      'Cards, identities and items in the trash are not included, because the Bitwarden CSV format does not support them.';
 }

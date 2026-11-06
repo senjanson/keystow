@@ -47,10 +47,10 @@ class BwImporter {
       return const ImportResult(imported: 0, skipped: 0);
     }
 
-    // 构建现有条目的去重 key 集合（title|subtitle）
+    // 构建现有条目的去重 key 集合（type|title|subtitle）
     final existing = await repo.getAll();
     final existingKeys = existing
-        .map((m) => '${m.title}|${m.subtitle ?? ''}')
+        .map((m) => _dupKey(m.type, m.title, m.subtitle))
         .toSet();
 
     final headers = _parseCsvLine(lines[0]);
@@ -79,7 +79,7 @@ class BwImporter {
 
         if (type == 'login') {
           final username = _nonEmpty(row['login_username']);
-          final dupKey = '$name|${username ?? ''}';
+          final dupKey = _dupKey(VaultItemType.login, name, username);
           if (existingKeys.contains(dupKey)) {
             skipped++;
             continue;
@@ -94,6 +94,7 @@ class BwImporter {
                 : row['login_password'],
             totp: _nonEmpty(row['login_totp']),
             notes: _nonEmpty(row['notes']),
+            customFields: _parseCustomFields(row['fields']),
           );
           final model = VaultItemModel(
             id: _uuid.v4(),
@@ -108,13 +109,19 @@ class BwImporter {
           await repo.create(model, jsonEncode(loginData.toJson()));
           imported++;
         } else if (type == 'note') {
-          final noteDupKey = '$name|';
+          final noteDupKey = _dupKey(VaultItemType.secureNote, name, null);
           if (existingKeys.contains(noteDupKey)) {
             skipped++;
             continue;
           }
           existingKeys.add(noteDupKey);
-          final noteData = SecureNoteData(notes: row['notes'] ?? '');
+          // 安全备注没有自定义字段，并进正文，不能丢
+          final noteData = SecureNoteData(
+            notes: [
+              if (row['notes']?.isNotEmpty ?? false) row['notes']!,
+              if (row['fields']?.isNotEmpty ?? false) row['fields']!,
+            ].join('\n\n'),
+          );
           final model = VaultItemModel(
             id: _uuid.v4(),
             type: VaultItemType.secureNote,
@@ -140,6 +147,10 @@ class BwImporter {
     return ImportResult(imported: imported, skipped: skipped, errors: errors);
   }
 
+  /// 同名不同类型不算重复：没有用户名的登录和同名的安全备注是两条数据
+  static String _dupKey(VaultItemType type, String title, String? subtitle) =>
+      '${type.dbValue}|$title|${subtitle ?? ''}';
+
   /// Bitwarden 把一个条目的多个网址用逗号拼在 login_uri 一列里
   static List<String> _splitUris(String? raw) => (raw ?? '')
       .split(',')
@@ -147,35 +158,78 @@ class BwImporter {
       .where((u) => u.isNotEmpty)
       .toList();
 
+  /// Bitwarden 的 fields 列：每行一个 `name: value`。没有分隔符的行算上一个值的换行。
+  /// CSV 不带字段类型，默认隐藏，免得密保答案之类的直接显示出来。
+  static List<CustomField> _parseCustomFields(String? raw) {
+    final fields = <CustomField>[];
+    for (final line in (raw ?? '').split(RegExp(r'\r\n|\r|\n'))) {
+      // 字段开始之后的空行是值的一部分，跳过就会悄悄改掉多行的值
+      if (line.isEmpty && fields.isEmpty) continue;
+      final delimiter = line.indexOf(': ');
+      if (delimiter >= 0) {
+        fields.add(CustomField(
+          name: line.substring(0, delimiter),
+          value: line.substring(delimiter + 2),
+          hidden: true,
+        ));
+      } else if (fields.isNotEmpty) {
+        final last = fields.removeLast();
+        fields.add(CustomField(
+          name: last.name,
+          value: '${last.value}\n$line',
+          hidden: true,
+        ));
+      } else {
+        fields.add(CustomField(name: '', value: line, hidden: true));
+      }
+    }
+    return fields;
+  }
+
   static String? _nonEmpty(String? s) =>
       (s == null || s.trim().isEmpty) ? null : s.trim();
 
   /// RFC 4180 兼容的 CSV 行拆分（支持引号内换行）
+  ///
+  /// 引号只在字段开头才有特殊含义，否则密码里的一个 `"` 会把后面的行都吞进这一行。
+  /// 文件结束时引号还没闭合说明文件被截断或已损坏，直接报错，不导入半截数据。
   static List<String> _splitCsvRows(String content) {
     final rows = <String>[];
     final buf = StringBuffer();
     bool inQuote = false;
+    bool atFieldStart = true;
 
     for (int i = 0; i < content.length; i++) {
       final c = content[i];
-      if (c == '"') {
+      if (inQuote) {
         buf.write(c);
-        if (inQuote && i + 1 < content.length && content[i + 1] == '"') {
-          buf.write('"');
-          i++;
-        } else {
-          inQuote = !inQuote;
+        if (c == '"') {
+          if (i + 1 < content.length && content[i + 1] == '"') {
+            buf.write('"');
+            i++;
+          } else {
+            inQuote = false;
+          }
         }
-      } else if ((c == '\n' || c == '\r') && !inQuote) {
+      } else if (c == '"' && atFieldStart) {
+        buf.write(c);
+        inQuote = true;
+        atFieldStart = false;
+      } else if (c == '\n' || c == '\r') {
         final row = buf.toString().trimRight();
         if (row.isNotEmpty) rows.add(row);
         buf.clear();
+        atFieldStart = true;
         if (c == '\r' && i + 1 < content.length && content[i + 1] == '\n') {
           i++;
         }
       } else {
         buf.write(c);
+        atFieldStart = c == ',';
       }
+    }
+    if (inQuote) {
+      throw const FormatException('Unterminated quote in CSV');
     }
     final last = buf.toString().trimRight();
     if (last.isNotEmpty) rows.add(last);
@@ -187,22 +241,30 @@ class BwImporter {
     final fields = <String>[];
     final buf = StringBuffer();
     bool inQuote = false;
+    bool atFieldStart = true;
 
     for (int i = 0; i < line.length; i++) {
       final c = line[i];
-      if (c == '"') {
-        if (inQuote && i + 1 < line.length && line[i + 1] == '"') {
+      if (inQuote) {
+        if (c != '"') {
+          buf.write(c);
+        } else if (i + 1 < line.length && line[i + 1] == '"') {
           // 双引号转义 → 输出单个 "
           buf.write('"');
           i++;
         } else {
-          inQuote = !inQuote;
+          inQuote = false;
         }
-      } else if (c == ',' && !inQuote) {
+      } else if (c == '"' && atFieldStart) {
+        inQuote = true;
+        atFieldStart = false;
+      } else if (c == ',') {
         fields.add(buf.toString());
         buf.clear();
+        atFieldStart = true;
       } else {
         buf.write(c);
+        atFieldStart = false;
       }
     }
     fields.add(buf.toString());

@@ -132,6 +132,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   String? _defaultBackupDir;
   bool _autoBackupDirInsideSandbox = false;
+  bool _lastBackupFailed = false;
 
   Future<void> _loadAutoBackupDir() async {
     final dir = await AutoBackupService.getBackupDirectory();
@@ -139,12 +140,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final insideSandbox =
         dir != null ? await AutoBackupService.isInsideSandbox(dir) : false;
     final configured = await AutoBackupService.isAutoBackupConfigured();
+    final lastFailed = await AutoBackupService.lastBackupFailed();
     if (mounted) {
       setState(() {
         _autoBackupDir = dir;
         _defaultBackupDir = defaultDir;
         _autoBackupDirInsideSandbox = insideSandbox;
         _autoBackupConfigured = configured;
+        _lastBackupFailed = lastFailed;
       });
     }
   }
@@ -289,6 +292,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
     final ok = await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
     if (mounted) {
+      setState(() => _lastBackupFailed = !ok);
       _showSnack(ok ? loc.settingsBackupSuccess : loc.settingsBackupFailed);
     }
   }
@@ -458,7 +462,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final confirmed = await showGlassConfirm(
       context: context,
       title: loc.settingsExportCsvTitle,
-      content: loc.settingsExportCsvContent,
+      // 不说的话，用 CSV 迁移的用户会以为银行卡和身份信息也导出了
+      content:
+          '${loc.settingsExportCsvContent}\n\n${loc.settingsExportCsvNotIncluded}',
       cancelLabel: loc.commonCancel,
       confirmLabel: loc.settingsExportCsvConfirm,
       icon: GlassDialogIcon.warn,
@@ -480,11 +486,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     } catch (e) {
       if (mounted) _showSnack(loc.settingsExportFailed(e.toString()));
     } finally {
-      if (file != null && await file.exists()) {
-        try {
-          await file.delete();
-        } catch (_) {}
+      if (file != null) {
+        if (Platform.isAndroid) CsvExporter.scheduleShareCopyCleanup(file.path);
+        if (await file.exists()) {
+          try {
+            await file.delete();
+          } catch (_) {}
+        }
       }
+    }
+  }
+
+  /// file_picker 把选中的文件复制到 App 缓存目录（Android cache/file_picker，iOS tmp），
+  /// 不会自己清。Bitwarden CSV 是明文，字节读进内存后就要删。
+  Future<void> _clearPickerCache() async {
+    try {
+      await FilePicker.platform.clearTemporaryFiles();
+    } catch (e) {
+      // 桌面端没有实现这个方法，也不会产生副本
+      debugPrint('Clearing file picker cache failed: $e');
     }
   }
 
@@ -522,6 +542,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (result == null || result.files.isEmpty) return;
 
     final bytes = result.files.first.bytes;
+    await _clearPickerCache();
     if (bytes == null) {
       _showSnack(loc.settingsImportReadFileFailed);
       return;
@@ -630,6 +651,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (result == null || result.files.isEmpty) return;
 
     final bytes = result.files.first.bytes;
+    await _clearPickerCache();
     if (bytes == null) {
       _showSnack(loc.settingsImportReadFileFailed);
       return;
@@ -738,6 +760,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (Platform.isIOS && !_autoBackupConfigured) {
       return loc.settingsBannerIosNotConfigured;
     }
+    if (_lastBackupFailed) {
+      return loc.settingsBannerLastBackupFailed;
+    }
     if (_autoBackupDir == null) {
       if (Platform.isAndroid) {
         return loc.settingsBannerAndroidDefault;
@@ -755,6 +780,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   bool get _autoBackupBannerIsWarning =>
       (Platform.isIOS && !_autoBackupConfigured) ||
+      _lastBackupFailed ||
       (_autoBackupDir != null && _autoBackupDirInsideSandbox);
 
   String _backupDirDetail(AppLocalizations loc) {
@@ -1164,84 +1190,89 @@ class _ChangeMasterPasswordDialogState
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    return GlassDialog(
-      maxWidth: 320,
-      headerIconBg: GlassColors.ink05,
-      headerIconRadius: 12,
-      headerIcon: const Icon(
-        Icons.lock_outline_rounded,
-        size: 20,
-        color: GlassColors.ink,
-      ),
-      title: loc.settingsChangePwdTitle,
-      subtitle: loc.settingsChangePwdSubtitle,
-      body: Padding(
-        padding: const EdgeInsets.fromLTRB(0, 0, 0, 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _PwdFieldCard(
-              en: 'CURRENT',
-              zh: loc.settingsChangePwdCurrentLabel,
-              hint: loc.settingsChangePwdInputHint,
-              controller: _oldCtrl,
-              autofocus: true,
-            ),
-            const SizedBox(height: 6),
-            _PwdFieldCard(
-              en: 'NEW',
-              zh: loc.settingsChangePwdNewLabel,
-              hint: loc.settingsChangePwdInputHint,
-              controller: _newCtrl,
-            ),
-            const SizedBox(height: 6),
-            _PwdFieldCard(
-              en: 'CONFIRM',
-              zh: loc.settingsChangePwdConfirmLabel,
-              hint: loc.settingsChangePwdInputHint,
-              controller: _confirmCtrl,
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(2, 10, 2, 12),
-              child: _PwdStrengthMeter(password: _newCtrl.text),
-            ),
-            if (_error != null)
+    // 取消按钮提交时已禁用，系统返回键也要拦住：修改还在后台进行，用户却以为取消了，
+    // 结果成败都看不到提示。
+    return PopScope(
+      canPop: !_submitting,
+      child: GlassDialog(
+        maxWidth: 320,
+        headerIconBg: GlassColors.ink05,
+        headerIconRadius: 12,
+        headerIcon: const Icon(
+          Icons.lock_outline_rounded,
+          size: 20,
+          color: GlassColors.ink,
+        ),
+        title: loc.settingsChangePwdTitle,
+        subtitle: loc.settingsChangePwdSubtitle,
+        body: Padding(
+          padding: const EdgeInsets.fromLTRB(0, 0, 0, 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _PwdFieldCard(
+                en: 'CURRENT',
+                zh: loc.settingsChangePwdCurrentLabel,
+                hint: loc.settingsChangePwdInputHint,
+                controller: _oldCtrl,
+                autofocus: true,
+              ),
+              const SizedBox(height: 6),
+              _PwdFieldCard(
+                en: 'NEW',
+                zh: loc.settingsChangePwdNewLabel,
+                hint: loc.settingsChangePwdInputHint,
+                controller: _newCtrl,
+              ),
+              const SizedBox(height: 6),
+              _PwdFieldCard(
+                en: 'CONFIRM',
+                zh: loc.settingsChangePwdConfirmLabel,
+                hint: loc.settingsChangePwdInputHint,
+                controller: _confirmCtrl,
+              ),
               Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Text(
-                  _error!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    color: GlassColors.warn,
+                padding: const EdgeInsets.fromLTRB(2, 10, 2, 12),
+                child: _PwdStrengthMeter(password: _newCtrl.text),
+              ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    _error!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: GlassColors.warn,
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
+        actions: [
+          GlassDialogAction(
+            label: loc.commonCancel,
+            onPressed:
+                _submitting ? null : () => Navigator.of(context).pop(),
+          ),
+          GlassDialogAction(
+            label: loc.commonConfirm,
+            emphasized: true,
+            onPressed: _canSubmit ? _handleSubmit : null,
+            leading: _submitting
+                ? const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: GlassColors.ink,
+                    ),
+                  )
+                : null,
+          ),
+        ],
       ),
-      actions: [
-        GlassDialogAction(
-          label: loc.commonCancel,
-          onPressed:
-              _submitting ? null : () => Navigator.of(context).pop(),
-        ),
-        GlassDialogAction(
-          label: loc.commonConfirm,
-          emphasized: true,
-          onPressed: _canSubmit ? _handleSubmit : null,
-          leading: _submitting
-              ? const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: GlassColors.ink,
-                  ),
-                )
-              : null,
-        ),
-      ],
     );
   }
 }

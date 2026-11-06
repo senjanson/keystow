@@ -1498,7 +1498,10 @@ class _QuickCopySheetState extends ConsumerState<_QuickCopySheet> {
   }
 
   Future<void> _copy(String value, String label) async {
+    final repo = ref.read(vaultRepositoryProvider);
     await ClipboardService.copyWithAutoClear(value);
+    // 快速复制不经过详情页，不在这里记录的话“最近使用”排序不会更新
+    repo?.recordUsage(widget.item.id).catchError((_) {});
     if (mounted) {
       final loc = AppLocalizations.of(context);
       Navigator.pop(context);

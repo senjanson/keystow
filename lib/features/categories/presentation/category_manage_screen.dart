@@ -35,7 +35,7 @@ class CategoryManageScreen extends ConsumerWidget {
                     GlassPill(
                       onTap: () => context.canPop()
                           ? context.pop()
-                          : context.go('/settings'),
+                          : context.go('/vault'),
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -44,7 +44,7 @@ class CategoryManageScreen extends ConsumerWidget {
                               size: 16, color: GlassColors.ink60),
                           const SizedBox(width: 4),
                           Text(
-                            loc.settingsTitle,
+                            loc.navVault,
                             style: const TextStyle(
                               fontSize: 12.5,
                               color: GlassColors.ink60,

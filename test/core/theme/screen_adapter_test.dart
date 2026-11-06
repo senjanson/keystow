@@ -489,5 +489,34 @@ void main() {
       expect(data.viewInsets.bottom, moreOrLessEquals(200));
       expect(data.systemGestureInsets.left, moreOrLessEquals(10));
     });
+
+    test('折叠屏铰链按 scale 缩放，弹窗才能避开铰链', () {
+      final data = adapted(
+        const MediaQueryData(
+          size: Size(525, 700),
+          displayFeatures: [
+            DisplayFeature(
+              bounds: Rect.fromLTRB(252, 0, 273, 700),
+              type: DisplayFeatureType.hinge,
+              state: DisplayFeatureState.postureHalfOpened,
+            ),
+          ],
+        ),
+      );
+
+      final feature = data.displayFeatures.single;
+      expect(feature.type, DisplayFeatureType.hinge);
+      expect(feature.state, DisplayFeatureState.postureHalfOpened);
+
+      // 铰链两侧的子屏幕要和渲染坐标系对上，showDialog 靠它决定弹窗放在哪一半。
+      final subScreens = DisplayFeatureSubScreen.subScreensInBounds(
+        Offset.zero & data.size,
+        DisplayFeatureSubScreen.avoidBounds(data),
+      ).toList();
+      expect(subScreens, hasLength(2));
+      expect(subScreens[0].right, moreOrLessEquals(180));
+      expect(subScreens[1].left, moreOrLessEquals(195));
+      expect(subScreens[1].right, moreOrLessEquals(375));
+    });
   });
 }

@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:uuid/uuid.dart';
 
 import '../../../core/crypto/field_encryptor.dart';
@@ -141,6 +142,9 @@ class VaultRepository {
   Future<void> update(VaultItemModel item, String plainJson) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final encryptedData = await FieldEncryptor.encrypt(plainJson, _fieldKey);
+    final old = await (_db.select(_db.vaultItems)
+          ..where((t) => t.id.equals(item.id)))
+        .getSingleOrNull();
 
     await _db.patchVaultItem(
       item.id,
@@ -156,6 +160,12 @@ class VaultRepository {
         iconValue: Value(item.iconValue),
       ),
     );
+    // 换图后旧文件不再被引用，留着就是磁盘上的明文残留
+    if (old != null &&
+        (item.iconType != VaultIconType.custom ||
+            item.iconValue != old.iconValue)) {
+      await _deleteIconFile(old);
+    }
     onChanged?.call();
   }
 
@@ -182,13 +192,21 @@ class VaultRepository {
     final row = await (_db.select(_db.vaultItems)
           ..where((t) => t.id.equals(id)))
         .getSingleOrNull();
-    if (row != null &&
-        row.iconType == VaultIconType.custom.dbValue &&
-        row.iconValue != null) {
-      await IconStorage.delete(row.iconValue!);
-    }
     await _db.deleteVaultItem(id);
+    if (row != null) await _deleteIconFile(row);
     onChanged?.call();
+  }
+
+  /// 删除 [row] 的自定义图标文件。文件是附属品，删不掉不能拦住条目本身的操作。
+  Future<void> _deleteIconFile(VaultItem row) async {
+    if (row.iconType != VaultIconType.custom.dbValue || row.iconValue == null) {
+      return;
+    }
+    try {
+      await IconStorage.delete(row.iconValue!);
+    } catch (e) {
+      debugPrint('Deleting icon file failed: ${e.runtimeType}');
+    }
   }
 
   /// 彻底删除在废纸篓里超过 [retention] 的条目（废纸篓页面向用户承诺了 30 天清除），
