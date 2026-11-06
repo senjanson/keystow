@@ -750,7 +750,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String vaultHealthIssuesCount(int count) {
-    return '$count items';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1276,7 +1282,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String settingsImportBitwardenSuccess(
       int imported, String skipped, String errors) {
-    return 'Imported $imported items$skipped$errors';
+    String _temp0 = intl.Intl.pluralLogic(
+      imported,
+      locale: localeName,
+      other: 'Imported $imported items$skipped$errors',
+      one: 'Imported 1 item$skipped$errors',
+    );
+    return '$_temp0';
   }
 
   @override

@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 /// 无侵入式屏幕适配
@@ -17,6 +18,9 @@ import 'package:flutter/widgets.dart';
 /// 2. [initInstances]：接管引擎的 pointer 数据，用同一个缩放后的 dpr 转换
 ///    成事件。框架默认用 [FlutterView] 的原始 dpr，得到的坐标和渲染坐标系
 ///    差一个 scale 倍，光标落点、Slider 取值、滚动距离都会偏。
+///
+/// 3. [createBinaryMessenger]：反方向，发给引擎的全局坐标乘回 scale，
+///    见 [ScaledEngineMessenger]。
 ///
 /// 配合 [ScreenAdapterMediaQuery] 在 [MaterialApp.builder] 里把
 /// `MediaQuery.size / padding / viewPadding / viewInsets` 也同步缩，
@@ -116,6 +120,93 @@ class ScreenAdapter extends WidgetsFlutterBinding {
   void unlocked() {
     super.unlocked();
     _flushScaledEvents();
+  }
+
+  // 发给引擎的位置也要换回原始坐标系：引擎按原始 dpr 理解这些数，不换算的话
+  // iOS 的复制粘贴菜单、macOS 的输入法候选框都会偏到 1/scale 的位置。
+  @override
+  BinaryMessenger createBinaryMessenger() =>
+      ScaledEngineMessenger(super.createBinaryMessenger(), _currentScale);
+
+  double _currentScale() {
+    final FlutterView? view = platformDispatcher.implicitView;
+    if (view == null || view.devicePixelRatio <= 0) return 1.0;
+    return _scaledDevicePixelRatio(view) / view.devicePixelRatio;
+  }
+}
+
+/// 把发给引擎的消息里的全局坐标从渲染坐标系换回引擎的坐标系，其余原样转发。
+///
+/// 只有两处是全局坐标：输入框的 transform（引擎用它算输入法候选框、iOS 自动纠错
+/// 高亮和 Android 自动填充的位置）和 iOS 系统编辑菜单的 targetRect。
+/// caret、marked text、选区这些矩形是输入框的局部坐标，由 transform 换算，不用改。
+@visibleForTesting
+class ScaledEngineMessenger implements BinaryMessenger {
+  ScaledEngineMessenger(this._inner, this._scale);
+
+  final BinaryMessenger _inner;
+  final double Function() _scale;
+
+  static const JSONMethodCodec _codec = JSONMethodCodec();
+
+  @override
+  Future<void> handlePlatformMessage(
+    String channel,
+    ByteData? data,
+    PlatformMessageResponseCallback? callback,
+  ) {
+    // ignore: deprecated_member_use
+    return _inner.handlePlatformMessage(channel, data, callback);
+  }
+
+  @override
+  Future<ByteData?>? send(String channel, ByteData? message) =>
+      _inner.send(channel, _rewrite(channel, message));
+
+  @override
+  void setMessageHandler(String channel, MessageHandler? handler) =>
+      _inner.setMessageHandler(channel, handler);
+
+  ByteData? _rewrite(String channel, ByteData? message) {
+    if (message == null) return message;
+    if (channel != SystemChannels.textInput.name &&
+        channel != SystemChannels.platform.name) {
+      return message;
+    }
+    final double s = _scale();
+    if (s == 1.0) return message;
+    try {
+      final MethodCall call = _codec.decodeMethodCall(message);
+      final Object? args = call.arguments;
+      if (args is! Map) return message;
+      switch (call.method) {
+        case 'TextInput.setEditableSizeAndTransform':
+          final Object? transform = args['transform'];
+          if (transform is! List || transform.length != 16) return message;
+          // 列主序，i % 4 是行号；前两行是输出的 x、y，左乘 diag(s, s, 1, 1)。
+          final scaled = [
+            for (var i = 0; i < 16; i++)
+              i % 4 < 2 ? (transform[i] as num) * s : transform[i],
+          ];
+          return _codec.encodeMethodCall(
+            MethodCall(call.method, {...args, 'transform': scaled}),
+          );
+        case 'ContextMenu.showSystemContextMenu':
+          final Object? rect = args['targetRect'];
+          if (rect is! Map) return message;
+          return _codec.encodeMethodCall(
+            MethodCall(call.method, {
+              ...args,
+              'targetRect': {
+                for (final e in rect.entries) e.key: (e.value as num) * s,
+              },
+            }),
+          );
+      }
+    } catch (_) {
+      // 解不开就原样发，最多位置不准，不能把消息弄丢
+    }
+    return message;
   }
 }
 

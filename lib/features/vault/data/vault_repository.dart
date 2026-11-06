@@ -249,17 +249,11 @@ class VaultRepository {
     final trashed = await (_db.select(_db.vaultItems)
           ..where((t) => t.deletedAt.isNotNull()))
         .get();
-    for (final row in trashed) {
-      if (row.iconType == VaultIconType.custom.dbValue &&
-          row.iconValue != null) {
-        try {
-          await IconStorage.delete(row.iconValue!);
-        } catch (_) {
-          // 单个图标删除失败不阻塞清空操作
-        }
-      }
-    }
+    // 先删行：删行失败时条目还在，图标不能先没了
     await _db.emptyTrash();
+    for (final row in trashed) {
+      await _deleteIconFile(row);
+    }
     onChanged?.call();
   }
 

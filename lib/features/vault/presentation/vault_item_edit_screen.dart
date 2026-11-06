@@ -123,7 +123,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
     if (_urlCtrls.isEmpty) _urlCtrls.add(TextEditingController());
 
     for (final c in _urlCtrls) {
-      c.addListener(_markDirty);
+      _watchEdits(c);
     }
     for (final c in [
       _titleCtrl, _usernameCtrl, _passwordCtrl, _totpCtrl, _loginNotesCtrl,
@@ -131,8 +131,18 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
       _cvvCtrl, _cardNotesCtrl, _firstNameCtrl, _lastNameCtrl, _emailCtrl,
       _phoneCtrl, _addressCtrl, _identityNotesCtrl, _noteCtrl,
     ]) {
-      c.addListener(_markDirty);
+      _watchEdits(c);
     }
+  }
+
+  /// 控制器在光标、选区变化时也会通知，只点一下输入框不能算改过
+  void _watchEdits(TextEditingController c) {
+    var lastText = c.text;
+    c.addListener(() {
+      if (c.text == lastText) return;
+      lastText = c.text;
+      _markDirty();
+    });
   }
 
   void _markDirty() {
@@ -237,10 +247,12 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
         filename != widget.existing?.item.iconValue) {
       _unsavedIcons.add(filename);
     }
+    // 没换图直接点 Done 不算改动
+    final changed = result.iconType != _iconType || filename != _iconValue;
     setState(() {
       _iconType = result.iconType;
       _iconValue = filename;
-      _isDirty = true;
+      if (changed) _isDirty = true;
     });
   }
 
@@ -563,8 +575,8 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                       child: _TypeSegment(
                         value: _type,
                         onChanged: (t) => setState(() {
+                          if (t != _type) _isDirty = true;
                           _type = t;
-                          _isDirty = true;
                         }),
                       ),
                     ),
@@ -653,8 +665,8 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                               _CategoryRow(
                                 value: _categoryId,
                                 onChanged: (v) => setState(() {
+                                  if (v != _categoryId) _isDirty = true;
                                   _categoryId = v;
-                                  _isDirty = true;
                                 }),
                               ),
                               GlassRow(
@@ -728,7 +740,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                   label: loc.vaultEditAddUrl,
                   onTap: () => setState(() {
                     final ctrl = TextEditingController();
-                    ctrl.addListener(_markDirty);
+                    _watchEdits(ctrl);
                     _urlCtrls.add(ctrl);
                     _isDirty = true;
                   }),

@@ -6,6 +6,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:password_vault/core/crypto/field_encryptor.dart';
 import 'package:password_vault/core/crypto/key_derivation.dart';
 import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/security/session_manager.dart';
@@ -81,6 +82,58 @@ void main() {
         );
       });
     });
+  });
+
+  test('条目类型不认识时跳过并记错误，不写进数据库，列表还能读', () async {
+    for (final id in ['good', 'bad']) {
+      await repo.create(
+        VaultItemModel(
+          id: id,
+          type: VaultItemType.login,
+          title: id,
+          isFavorite: false,
+          createdAt: 1,
+          updatedAt: 1,
+          useCount: 0,
+        ),
+        jsonEncode(const LoginData(password: 'pw').toJson()),
+      );
+    }
+    final backup = await BackupService.generateBackupBytes(
+      repo,
+      categoryRepo,
+      repo.fieldKey,
+    );
+
+    // 模拟别的工具或更新版本写的备份：把其中一条的类型改成不认识的值
+    final entry = ZipDecoder().decodeBytes(backup).findFile('data.json')!;
+    final header = jsonDecode(utf8.decode(entry.content as List<int>))
+        as Map<String, dynamic>;
+    final payload = jsonDecode(
+      await FieldEncryptor.decrypt(
+        header['encryptedPayload'] as String,
+        repo.fieldKey,
+      ),
+    ) as Map<String, dynamic>;
+    for (final item in payload['items'] as List<dynamic>) {
+      if ((item as Map<String, dynamic>)['id'] == 'bad') item['type'] = 99;
+    }
+    header['encryptedPayload'] =
+        await FieldEncryptor.encrypt(jsonEncode(payload), repo.fieldKey);
+
+    final otherDb = AppDatabase(NativeDatabase.memory());
+    addTearDown(otherDb.close);
+    final otherRepo = VaultRepository(db: otherDb, fieldKey: repo.fieldKey);
+    final result = await BackupService.import(
+      zipOf(jsonEncode(header)),
+      _password,
+      otherRepo,
+      CategoryRepository(db: otherDb),
+    );
+
+    expect(result.imported, 1);
+    expect(result.errors, hasLength(1));
+    expect((await otherRepo.getAll()).map((m) => m.id), ['good']);
   });
 
   test('追加导入时“跳过”只算条目，不把分类算进去', () async {

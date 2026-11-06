@@ -505,6 +505,16 @@ class BackupService {
               continue;
             }
 
+            // 别的工具或更新版本写的备份可能带着不认识的类型。写进去的话，读列表时
+            // VaultItemTypeX.fromDb 会抛 RangeError，整个密码库和自动备份都没法用
+            final type = item['type'];
+            if (type is! int ||
+                type < 0 ||
+                type >= VaultItemType.values.length) {
+              errors.add('条目 $i: 不支持的类型 $type');
+              continue;
+            }
+
             // 读取图标信息
             var iconType = VaultIconTypeX.fromDb(item['iconType'] as int? ?? 0);
             var iconValue = item['iconValue'] as String?;
@@ -547,7 +557,7 @@ class BackupService {
             final companion = VaultItemsCompanion(
               id: drift.Value(originalId),
               categoryId: drift.Value(categoryId),
-              type: drift.Value(item['type'] as int),
+              type: drift.Value(type),
               title: drift.Value(item['title'] as String),
               subtitle: drift.Value(item['subtitle'] as String?),
               isFavorite:

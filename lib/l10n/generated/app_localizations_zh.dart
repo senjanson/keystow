@@ -225,7 +225,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get authLockFaceId => '面容 ID';
 
   @override
-  String get authLockTouchId => 'Touch ID';
+  String get authLockTouchId => '触控 ID';
 
   @override
   String get vaultListTitle => '密码库';

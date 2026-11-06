@@ -1463,7 +1463,7 @@ abstract class AppLocalizations {
   /// No description provided for @vaultHealthIssuesCount.
   ///
   /// In en, this message translates to:
-  /// **'{count} items'**
+  /// **'{count, plural, =1{1 item} other{{count} items}}'**
   String vaultHealthIssuesCount(int count);
 
   /// No description provided for @vaultHealthNeedsAttentionDetail.
@@ -2376,7 +2376,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsImportBitwardenSuccess.
   ///
   /// In en, this message translates to:
-  /// **'Imported {imported} items{skipped}{errors}'**
+  /// **'{imported, plural, =1{Imported 1 item{skipped}{errors}} other{Imported {imported} items{skipped}{errors}}}'**
   String settingsImportBitwardenSuccess(
       int imported, String skipped, String errors);
 

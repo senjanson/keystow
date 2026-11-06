@@ -87,6 +87,10 @@ class SessionManager {
   /// 表示修改正在进行，不是上次被中断，解锁和恢复逻辑都要等它结束。
   Completer<void>? _passwordChangeWrite;
 
+  /// 每次解锁加一。锁定时等备份超时后据此判断期间有没有解锁过：只看当前状态的话，
+  /// 解锁后又锁定（A-B-A）会被当成没变，误清新会话排队的备份。
+  int _sessionEpoch = 0;
+
   /// 当前会话状态
   VaultStatus get status => _status;
 
@@ -254,6 +258,7 @@ class SessionManager {
       _dbKeyHex = savedDbKeyHex;
       _database = database;
       _status = VaultStatus.unlocked;
+      _sessionEpoch++;
       return true;
     } catch (e, st) {
       debugPrint('unlockWithBiometrics failed: $e\n$st');
@@ -270,11 +275,15 @@ class SessionManager {
   /// 将当前 session key 保存到 Keychain（供生物识别使用）
   Future<void> saveMasterKeyForBiometrics() async {
     if (_fieldKey == null || _dbKeyHex == null) return;
+    await _writeBiometricKeys(_fieldKey!, _dbKeyHex!);
+  }
+
+  Future<void> _writeBiometricKeys(Uint8List fieldKey, String dbKeyHex) async {
     await _storage.write(
       key: '$_bioKeyAlias.field',
-      value: base64Encode(_fieldKey!),
+      value: base64Encode(fieldKey),
     );
-    await _storage.write(key: '$_bioKeyAlias.db', value: _dbKeyHex!);
+    await _storage.write(key: '$_bioKeyAlias.db', value: dbKeyHex);
   }
 
   // ── 锁定 ─────────────────────────────────────────────────────
@@ -289,6 +298,7 @@ class SessionManager {
   Future<void> lock() async {
     final fieldKey = _fieldKey;
     final database = _database;
+    final epoch = _sessionEpoch;
     _fieldKey = null;
     _dbKeyHex = null;
     _database = null;
@@ -298,8 +308,9 @@ class SessionManager {
       await AutoBackupService.waitForIdle().timeout(_lockBackupGrace);
     } catch (e, st) {
       debugPrint('Waiting for backup before lock failed: $e\n$st');
-      // 等待期间用户可能已重新解锁，这时排队的是新会话的备份，不能取消
-      if (_status != VaultStatus.unlocked) {
+      // 等待期间用户可能已重新解锁（之后也许又锁定了），这时排队的是新会话的备份，
+      // 不能取消，留给新会话自己的锁定处理
+      if (_sessionEpoch == epoch) {
         AutoBackupService.cancelPendingBackup();
       }
     }
@@ -462,9 +473,11 @@ class SessionManager {
       }
       await _deleteSnapshotQuietly();
       try {
-        // 用户刚刚验证过主密码，已启用的生物识别继续可用
+        // 用户刚刚验证过主密码，已启用的生物识别继续可用。用局部的新密钥：途中被
+        // 自动锁定时会话里已没有密钥，不写的话 Keychain 里留着旧密钥，下次认证通过
+        // 也解不开，还会被当成过期清掉
         if (await hasBiometricKey()) {
-          await saveMasterKeyForBiometrics();
+          await _writeBiometricKeys(newKeys.fieldKey, newDbKeyHex);
         }
       } catch (e, st) {
         debugPrint('Updating biometric keys failed: $e\n$st');
@@ -661,5 +674,6 @@ class SessionManager {
     _dbKeyHex = dbKeyHex;
     _database = database;
     _status = VaultStatus.unlocked;
+    _sessionEpoch++;
   }
 }

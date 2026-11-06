@@ -208,6 +208,36 @@ void main() {
       await manager.lock();
       await db.close();
     }, timeout: _slow);
+
+    test('等备份期间解锁又锁定，先前那次锁定超时后不取消新会话排队的备份', () async {
+      messenger.setMockMethodCallHandler(authChannel, (_) async => true);
+      final manager = await newVaultWithItem();
+      await manager.saveMasterKeyForBiometrics();
+
+      final db = AppDatabase(NativeDatabase.memory());
+      final key = Uint8List.fromList(List<int>.filled(32, 7));
+      final categories = CategoryRepository(db: db);
+      final stuck = _StuckRepository(db: db, fieldKey: key);
+      final next = _SignalRepository(db: db, fieldKey: key);
+
+      unawaited(AutoBackupService.backupNow(stuck, categories, key));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+
+      final firstLock = manager.lock();
+      expect(await manager.unlockWithBiometrics(reason: 'test'), isTrue);
+      AutoBackupService.scheduleBackup(next, categories, key);
+      // 错开两次锁定的超时：第一次超时时，第二次锁定还在等
+      await Future<void>.delayed(const Duration(seconds: 2));
+      final secondLock = manager.lock();
+
+      await firstLock;
+      stuck.release.complete();
+      await next.called.future.timeout(const Duration(seconds: 5));
+
+      await secondLock;
+      await AutoBackupService.waitForIdle();
+      await db.close();
+    }, timeout: _slow);
   });
 
   group('修改主密码', () {
@@ -653,6 +683,24 @@ void main() {
       await manager.changeMasterPassword(_oldPassword, _newPassword);
       await manager.lock();
 
+      expect(await manager.unlockWithBiometrics(reason: 'test'), isTrue);
+      expect(await readItem(manager), _plainJson);
+
+      await manager.lock();
+    }, timeout: _slow);
+
+    test('修改途中被自动锁定，已启用的生物识别也换成新密钥', () async {
+      messenger.setMockMethodCallHandler(authChannel, (_) async => true);
+      final manager = await newVaultWithItem();
+      await manager.saveMasterKeyForBiometrics();
+      SessionManager.debugChangePasswordFaultHook = (current) async {
+        if (current == 'rekey') await manager.lock();
+      };
+
+      await manager.changeMasterPassword(_oldPassword, _newPassword);
+      SessionManager.debugChangePasswordFaultHook = null;
+
+      expect(manager.status, VaultStatus.locked);
       expect(await manager.unlockWithBiometrics(reason: 'test'), isTrue);
       expect(await readItem(manager), _plainJson);
 

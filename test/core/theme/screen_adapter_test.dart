@@ -433,6 +433,105 @@ void main() {
     expect(log, ['down', 'up']);
   });
 
+  group('发给引擎的坐标', () {
+    const codec = JSONMethodCodec();
+    late _RecordingMessenger inner;
+
+    ByteData? sendThrough(double scale, String channel, ByteData message) {
+      inner = _RecordingMessenger();
+      ScaledEngineMessenger(inner, () => scale).send(channel, message);
+      return inner.sent.single.$2;
+    }
+
+    test('binding 的消息都经过换算', () {
+      expect(binding.defaultBinaryMessenger, isA<ScaledEngineMessenger>());
+    });
+
+    test('输入框 transform 乘回 scale，引擎算出的位置落在真实屏幕上', () {
+      // 渲染坐标系里输入框在 (100, 200)，自身放大 2 倍；框架发的就是 storage。
+      final transform = Matrix4.translationValues(100, 200, 0)
+        ..multiply(Matrix4.diagonal3Values(2, 2, 1));
+      final sent = sendThrough(
+        1.4,
+        SystemChannels.textInput.name,
+        codec.encodeMethodCall(
+          MethodCall('TextInput.setEditableSizeAndTransform', {
+            'width': 50.0,
+            'height': 20.0,
+            'transform': transform.storage,
+          }),
+        ),
+      );
+
+      final call = codec.decodeMethodCall(sent);
+      final args = call.arguments as Map;
+      expect(args['width'], 50.0);
+      expect(args['height'], 20.0);
+      final engine = Matrix4.fromList(
+        (args['transform'] as List).cast<num>().map((e) => e.toDouble()).toList(),
+      );
+      // 局部 (10, 5) 在渲染坐标系是 (120, 210)，引擎坐标系里要再乘 1.4。
+      expect(
+        MatrixUtils.transformPoint(engine, const Offset(10, 5)),
+        offsetMoreOrLessEquals(const Offset(120 * 1.4, 210 * 1.4)),
+      );
+      // z 和 w 两行不动，引擎的透视除法照旧。
+      for (final i in const [2, 3, 6, 7, 10, 11, 14, 15]) {
+        expect(engine.storage[i], transform.storage[i], reason: 'index $i');
+      }
+    });
+
+    test('iOS 编辑菜单的 targetRect 乘回 scale，菜单项不变', () {
+      final items = [
+        {'type': 'copy'},
+        {'type': 'paste'},
+      ];
+      final sent = sendThrough(
+        1.147,
+        SystemChannels.platform.name,
+        codec.encodeMethodCall(
+          MethodCall('ContextMenu.showSystemContextMenu', {
+            'targetRect': {'x': 100.0, 'y': 600.0, 'width': 40.0, 'height': 20.0},
+            'items': items,
+          }),
+        ),
+      );
+
+      final args = codec.decodeMethodCall(sent).arguments as Map;
+      final rect = args['targetRect'] as Map;
+      expect(rect['x'], moreOrLessEquals(100 * 1.147));
+      expect(rect['y'], moreOrLessEquals(600 * 1.147));
+      expect(rect['width'], moreOrLessEquals(40 * 1.147));
+      expect(rect['height'], moreOrLessEquals(20 * 1.147));
+      expect(args['items'], items);
+    });
+
+    test('局部坐标、其他通道和 scale 为 1 时原样转发', () {
+      // caret 是输入框的局部坐标，引擎会用 transform 换算，不能再乘一次。
+      final caret = codec.encodeMethodCall(
+        const MethodCall('TextInput.setCaretRect', {
+          'x': 1.0,
+          'y': 2.0,
+          'width': 3.0,
+          'height': 4.0,
+        }),
+      );
+      expect(sendThrough(1.4, SystemChannels.textInput.name, caret), same(caret));
+
+      final other = const StandardMethodCodec().encodeMethodCall(
+        const MethodCall('write', {'x': 1.0}),
+      );
+      expect(sendThrough(1.4, 'plugins.example/storage', other), same(other));
+
+      final menu = codec.encodeMethodCall(
+        const MethodCall('ContextMenu.showSystemContextMenu', {
+          'targetRect': {'x': 1.0, 'y': 2.0, 'width': 3.0, 'height': 4.0},
+        }),
+      );
+      expect(sendThrough(1.0, SystemChannels.platform.name, menu), same(menu));
+    });
+  });
+
   group('ScreenAdapterMediaQuery', () {
     MediaQueryData adapted(MediaQueryData outer) {
       late MediaQueryData result;
@@ -519,4 +618,24 @@ void main() {
       expect(subScreens[1].right, moreOrLessEquals(375));
     });
   });
+}
+
+class _RecordingMessenger implements BinaryMessenger {
+  final sent = <(String, ByteData?)>[];
+
+  @override
+  Future<ByteData?>? send(String channel, ByteData? message) {
+    sent.add((channel, message));
+    return Future.value();
+  }
+
+  @override
+  void setMessageHandler(String channel, MessageHandler? handler) {}
+
+  @override
+  Future<void> handlePlatformMessage(
+    String channel,
+    ByteData? data,
+    PlatformMessageResponseCallback? callback,
+  ) async {}
 }

@@ -41,7 +41,10 @@ class BwImporter {
     VaultRepository repo, {
     void Function(int current, int total)? onProgress,
   }) async {
-    final lines = _splitCsvRows(csvContent);
+    // Excel 等存的 UTF-8 CSV 开头有 BOM，留着的话首列表头的引号认不出来
+    final content =
+        csvContent.startsWith('\uFEFF') ? csvContent.substring(1) : csvContent;
+    final lines = _splitCsvRows(content);
 
     if (lines.isEmpty) {
       return const ImportResult(imported: 0, skipped: 0);
@@ -66,7 +69,8 @@ class BwImporter {
           row[headers[j].trim()] = fields[j];
         }
 
-        final type = row['type'] ?? '';
+        // 这两列是关键字不是用户数据，放在最后一列时可能带着行尾空白
+        final type = (row['type'] ?? '').trim();
         final name = row['name'] ?? '';
 
         if (name.isEmpty) {
@@ -74,7 +78,7 @@ class BwImporter {
           continue;
         }
 
-        final isFavorite = row['favorite'] == '1';
+        final isFavorite = row['favorite']?.trim() == '1';
         final now = DateTime.now().millisecondsSinceEpoch;
 
         if (type == 'login') {
@@ -216,8 +220,9 @@ class BwImporter {
         inQuote = true;
         atFieldStart = false;
       } else if (c == '\n' || c == '\r') {
-        final row = buf.toString().trimRight();
-        if (row.isNotEmpty) rows.add(row);
+        // 只用空白判断空行，不能 trim 整行：最后一列没加引号时末尾空格是值的一部分
+        final row = buf.toString();
+        if (row.trim().isNotEmpty) rows.add(row);
         buf.clear();
         atFieldStart = true;
         if (c == '\r' && i + 1 < content.length && content[i + 1] == '\n') {
@@ -231,8 +236,8 @@ class BwImporter {
     if (inQuote) {
       throw const FormatException('Unterminated quote in CSV');
     }
-    final last = buf.toString().trimRight();
-    if (last.isNotEmpty) rows.add(last);
+    final last = buf.toString();
+    if (last.trim().isNotEmpty) rows.add(last);
     return rows;
   }
 

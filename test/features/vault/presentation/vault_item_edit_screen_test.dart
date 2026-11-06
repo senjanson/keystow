@@ -582,6 +582,89 @@ void main() {
     });
   });
 
+  group('未修改时不提示放弃', () {
+    Finder field(String text) => find.byWidgetPredicate(
+          (w) => w is EditableText && w.controller.text == text,
+        );
+
+    Future<void> pumpExisting(WidgetTester tester, AppDatabase db) =>
+        pumpEdit(
+          tester,
+          db,
+          newRepo(db),
+          existing: VaultItemDetail(
+            item: model(VaultItemType.login),
+            loginData: const LoginData(urls: ['u1'], username: 'me'),
+          ),
+        );
+
+    testWidgets('只点进输入框、移动光标，取消时直接关闭', (tester) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      await pumpExisting(tester, db);
+
+      await tester.tap(field('me'));
+      await tester.pump();
+      await tester.tap(field('u1'));
+      await tester.pump();
+
+      await tester.tap(find.text(loc.vaultEditNavCancel));
+      await settle(tester);
+
+      expect(find.text(loc.vaultEditDiscardTitle), findsNothing);
+      expect(find.byType(VaultItemEditScreen), findsNothing);
+      await disposeAll(tester);
+      await tester.runAsync(db.close);
+    });
+
+    testWidgets('图标、分类、类型选回原值，取消时直接关闭', (tester) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      await pumpEdit(tester, db, newRepo(db));
+
+      await tester.tap(find.text(loc.vaultEditTypeLogin));
+      await tester.pump();
+
+      await tester.tap(iconTapTarget());
+      await settle(tester);
+      await tester.tap(find.text(loc.commonDone));
+      await settle(tester);
+
+      final categoryRow = find.text(loc.vaultEditFieldCategory);
+      await tester.dragUntilVisible(
+        categoryRow,
+        find.byType(ListView).first,
+        const Offset(0, -200),
+      );
+      await settle(tester, rounds: 2);
+      await tester.tap(categoryRow);
+      await settle(tester);
+      // 行上的“无”和弹窗里的“无”同名，弹窗在最上面
+      await tester.tap(find.text(loc.vaultEditCategoryPickerNone).last);
+      await settle(tester);
+
+      await tester.tap(find.text(loc.vaultEditNavCancel));
+      await settle(tester);
+
+      expect(find.text(loc.vaultEditDiscardTitle), findsNothing);
+      expect(find.byType(VaultItemEditScreen), findsNothing);
+      await disposeAll(tester);
+      await tester.runAsync(db.close);
+    });
+
+    testWidgets('改了内容仍然提示放弃', (tester) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      await pumpExisting(tester, db);
+
+      await tester.enterText(field('u1'), 'u2');
+      await tester.pump();
+      await tester.tap(find.text(loc.vaultEditNavCancel));
+      await settle(tester);
+
+      expect(find.text(loc.vaultEditDiscardTitle), findsOneWidget);
+      await disposeAll(tester);
+      await tester.runAsync(db.close);
+    });
+  });
+
   testWidgets('多个网址时可以删掉中间一个', (tester) async {
     final db = AppDatabase(NativeDatabase.memory());
     await pumpEdit(

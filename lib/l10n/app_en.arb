@@ -323,7 +323,7 @@
   "vaultHealthHeadlineNeedsAttention": "Needs attention",
   "vaultHealthScoreOf100": "OF 100",
   "vaultHealthIssuesSectionLabel": "ISSUES",
-  "vaultHealthIssuesCount": "{count} items",
+  "vaultHealthIssuesCount": "{count, plural, =1{1 item} other{{count} items}}",
   "@vaultHealthIssuesCount": {
     "placeholders": {"count": {"type": "int"}}
   },
@@ -558,7 +558,7 @@
   "@settingsImportSuccessErrors": {
     "placeholders": {"n": {"type": "int"}}
   },
-  "settingsImportBitwardenSuccess": "Imported {imported} items{skipped}{errors}",
+  "settingsImportBitwardenSuccess": "{imported, plural, =1{Imported 1 item{skipped}{errors}} other{Imported {imported} items{skipped}{errors}}}",
   "@settingsImportBitwardenSuccess": {
     "placeholders": {"imported": {"type": "int"}, "skipped": {"type": "String"}, "errors": {"type": "String"}}
   },

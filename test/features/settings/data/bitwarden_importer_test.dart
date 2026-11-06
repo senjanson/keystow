@@ -182,4 +182,44 @@ void main() {
 
     expect(await repo.getAll(), isEmpty);
   });
+
+  test('密码在最后一列且没加引号时，末尾空格也原样保留', () async {
+    final result = await BwImporter.importCsv(
+      'type,name,login_username,login_password\r\n'
+      'login,A,u1,pw  \r\n'
+      '   \r\n'
+      'login,B,u2,p2\t',
+      repo,
+    );
+
+    expect(result.imported, 2);
+    expect(result.skipped, 0);
+    final details = await repo.getAllDetails();
+    String passwordOf(String title) =>
+        details.firstWhere((d) => d.item.title == title).loginData!.password!;
+    expect(passwordOf('A'), 'pw  ');
+    expect(passwordOf('B'), 'p2\t');
+  });
+
+  test('type 和 favorite 在最后一列时，行尾空白不影响识别', () async {
+    final result = await BwImporter.importCsv(
+      'name,login_password,favorite,type\nA,pw,1,login \nB,pw,1 ,note\t',
+      repo,
+    );
+
+    expect(result.imported, 2);
+    final items = await repo.getAll();
+    expect(items.every((i) => i.isFavorite), isTrue);
+  });
+
+  test('带 BOM 且表头都加了引号的文件能认出第一列', () async {
+    final result = await BwImporter.importCsv(
+      '\uFEFF"type","name","login_username","login_password"\n'
+      '"login","Site","me","pw"',
+      repo,
+    );
+
+    expect(result.imported, 1);
+    expect(result.skipped, 0);
+  });
 }
