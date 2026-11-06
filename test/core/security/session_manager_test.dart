@@ -766,7 +766,63 @@ void main() {
   });
 
   group('设置主密码', () {
-    test('只写入了 salt 就崩溃时不算已初始化，可以重新设置', () async {
+    test('设置后验证块没落盘：不当成未初始化删库，用主密码解锁后补回验证块', () async {
+      messenger.setMockMethodCallHandler(authChannel, (_) async => true);
+      final manager = await newVaultWithItem();
+      await manager.saveMasterKeyForBiometrics();
+      final salt =
+          (await SharedPreferences.getInstance()).getString('vault_salt')!;
+      await manager.lock();
+
+      SharedPreferences.setMockInitialValues({'vault_salt': salt});
+      final restarted = SessionManager();
+      await restarted.initialize();
+
+      expect(restarted.status, VaultStatus.locked);
+      await expectLater(
+        restarted.setupMasterPassword(_newPassword),
+        throwsA(isA<VaultOperationException>()),
+      );
+      // 没有验证块无法核对保存的密钥，先不放行，但也不删
+      expect(await restarted.unlockWithBiometrics(reason: 'test'), isFalse);
+      expect(await restarted.hasBiometricKey(), isTrue);
+
+      expect(await restarted.unlockWithPassword(_oldPassword), isTrue);
+      expect(await readItem(restarted), _plainJson);
+      expect(
+        (await SharedPreferences.getInstance()).containsKey('vault_verify'),
+        isTrue,
+      );
+      await restarted.lock();
+
+      // 验证块补回后走正常校验，生物识别也恢复可用
+      expect(await restarted.unlockWithPassword(_newPassword), isFalse);
+      expect(await restarted.unlockWithBiometrics(reason: 'test'), isTrue);
+      expect(await readItem(restarted), _plainJson);
+      await restarted.lock();
+    }, timeout: _slow);
+
+    test('缺验证块又没有 SQLCipher 时不放行：明文库用什么密码都能打开', () async {
+      final manager = await newVaultWithItem();
+      final salt =
+          (await SharedPreferences.getInstance()).getString('vault_salt')!;
+      await manager.lock();
+
+      SharedPreferences.setMockInitialValues({'vault_salt': salt});
+      debugAllowPlainSqlite = false;
+      final restarted = SessionManager();
+      await restarted.initialize();
+
+      expect(restarted.status, VaultStatus.locked);
+      expect(await restarted.unlockWithPassword(_oldPassword), isFalse);
+      expect(restarted.status, VaultStatus.locked);
+      expect(
+        (await SharedPreferences.getInstance()).containsKey('vault_verify'),
+        isFalse,
+      );
+    }, timeout: _slow);
+
+    test('只写入了 salt、也没有数据库文件时不算已初始化，可以重新设置', () async {
       SharedPreferences.setMockInitialValues({'vault_salt': 'AAAAAAAAAAAAAAAAAAAAAA=='});
       final manager = SessionManager();
       await manager.initialize();

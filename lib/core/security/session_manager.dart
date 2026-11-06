@@ -102,11 +102,15 @@ class SessionManager {
 
   /// 检查是否已初始化（是否已设置主密码）
   ///
-  /// 设置主密码时写完 salt、没写验证块就崩溃的话，这个库永远解不开，不能算已初始化，
-  /// 否则用户只能卡在锁屏。
+  /// 有 salt 却缺验证块时，要看数据库文件在不在：UserDefaults 不保证及时落盘，
+  /// 系统崩溃可能只丢验证块，这时数据库里可能已有数据，解锁时靠数据库本身核对密码
+  /// （见 [unlockWithPassword]），绝不能当成未初始化，否则重新设置会删掉它。
+  /// 数据库也不在才说明什么都没留下，可以重新设置。
   Future<bool> isInitialized() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.containsKey(_saltKey) && prefs.containsKey(_verifyKey);
+    if (!prefs.containsKey(_saltKey)) return false;
+    if (prefs.containsKey(_verifyKey)) return true;
+    return encryptedDatabaseExists();
   }
 
   /// 初始化 session 状态
@@ -198,14 +202,17 @@ class SessionManager {
       await _recoverInterruptedPasswordChange(prefs);
 
       final salt = prefs.getString(_saltKey);
+      if (salt == null) return false;
       final encryptedVerify = prefs.getString(_verifyKey);
-      if (salt == null || encryptedVerify == null) return false;
 
       final keys = await KeyDerivationService.deriveKeysInBackground(
         password: password,
         saltBase64: salt,
       );
 
+      if (encryptedVerify == null) {
+        return _unlockWithoutVerifyBlock(prefs, keys);
+      }
       if (!await _fieldKeyMatches(encryptedVerify, keys.fieldKey)) return false;
 
       await _activateSession(keys);
@@ -247,8 +254,9 @@ class SessionManager {
       // 保存的密钥可能已过期（比如修改主密码时写新密钥失败）。不校验的话，
       // 这里会“解锁成功”，随后所有读取都报错。
       final encryptedVerify = prefs.getString(_verifyKey);
-      if (encryptedVerify == null ||
-          !await _fieldKeyMatches(encryptedVerify, fieldKeyBytes)) {
+      // 验证块没落盘时先用主密码解锁一次把它补回来，保存的密钥不一定过期，不删
+      if (encryptedVerify == null) return false;
+      if (!await _fieldKeyMatches(encryptedVerify, fieldKeyBytes)) {
         await _deleteBiometricKeys();
         return false;
       }
@@ -638,6 +646,33 @@ class SessionManager {
     } on SecretBoxAuthenticationError {
       return false;
     }
+  }
+
+  /// 验证块没落盘时用数据库本身核对密码：SQLCipher 用错的密钥读不出 sqlite_master。
+  ///
+  /// 数据库必须确实加密，否则明文库用什么密钥都能“打开”。数据库文件不在时不能打开，
+  /// 那样会用随便输入的密码新建一个空库。核对通过后补写验证块，补写失败下次解锁再补。
+  Future<bool> _unlockWithoutVerifyBlock(
+    SharedPreferences prefs,
+    DerivedKeys keys,
+  ) async {
+    if (!await encryptedDatabaseExists()) return false;
+    try {
+      await _activateSession(keys, requireCipher: true);
+    } catch (e) {
+      debugPrint('Unlock without verify block failed: ${e.runtimeType}');
+      return false;
+    }
+    try {
+      final verify = await FieldEncryptor.encrypt(
+        _knownPlaintext,
+        keys.fieldKey,
+      );
+      await prefs.setString(_verifyKey, verify);
+    } catch (e, st) {
+      debugPrint('Restore verify block failed: $e\n$st');
+    }
+    return true;
   }
 
   /// drift 是懒打开：不跑一次查询，密钥不对或迁移失败要到列表页才暴露，

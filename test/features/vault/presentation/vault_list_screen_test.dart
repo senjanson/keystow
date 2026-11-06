@@ -23,10 +23,17 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
   setUp(() {
-    messenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (_) async => null,
-    );
+    // 剪贴板要能读回写入的内容：清除前会读剪贴板确认是自己复制的
+    String? clipboard;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      switch (call.method) {
+        case 'Clipboard.setData':
+          clipboard = (call.arguments as Map)['text'] as String?;
+        case 'Clipboard.getData':
+          return clipboard == null ? null : {'text': clipboard};
+      }
+      return null;
+    });
   });
 
   tearDown(() {

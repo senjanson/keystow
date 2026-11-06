@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
@@ -292,7 +293,8 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
   }
 
   void _lock() async {
-    await ClipboardService.clear();
+    // 清除前要读剪贴板确认归属，iOS 可能为此弹粘贴授权，不能让锁定等它
+    unawaited(ClipboardService.clear());
     await ref.read(vaultStatusProvider.notifier).lock();
   }
 

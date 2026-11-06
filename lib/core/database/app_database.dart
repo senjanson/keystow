@@ -215,6 +215,10 @@ Future<String> _encryptedDatabasePath() async {
   return p.join(dir.path, 'vault.db');
 }
 
+/// 加密数据库文件是否存在。
+Future<bool> encryptedDatabaseExists() async =>
+    File(await _encryptedDatabasePath()).exists();
+
 /// 删除加密数据库文件及相关 WAL/SHM/journal 附属文件和修改主密码的恢复记录
 ///
 /// 供 [SessionManager.setupMasterPassword] 在初始化失败时调用，
