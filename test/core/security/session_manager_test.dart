@@ -182,6 +182,48 @@ void main() {
       await manager.lock();
     }, timeout: _slow);
 
+    test('锁定时还在进行的写入不会用清零的 key 落库', () async {
+      final manager = await newVaultWithItem();
+      final repo = VaultRepository(
+        db: manager.database!,
+        fieldKey: manager.fieldKey!,
+      );
+      VaultItemModel model(int i) => VaultItemModel(
+            id: 'w$i',
+            type: VaultItemType.login,
+            title: 'w$i',
+            isFavorite: false,
+            createdAt: 1,
+            updatedAt: 1,
+            useCount: 0,
+          );
+
+      // 模拟导入到一半时被锁定：一直写到数据库关闭为止
+      final locking = manager.lock();
+      var written = 0;
+      var failed = false;
+      while (!failed && written < 2000) {
+        try {
+          await repo.create(model(written), '{"n":$written}');
+          written++;
+        } catch (_) {
+          failed = true;
+        }
+      }
+      await locking;
+      expect(failed, isTrue);
+
+      expect(await manager.unlockWithPassword(_oldPassword), isTrue);
+      final rows = await manager.database!.getAllVaultItems();
+      expect(rows.length, written + 1);
+      for (final row in rows) {
+        // 用全零 key 加密的行在这里会解密失败
+        await FieldEncryptor.decrypt(row.encryptedData, manager.fieldKey!);
+      }
+
+      await manager.lock();
+    }, timeout: _slow);
+
     test('等备份超时后，不取消重新解锁后排队的备份', () async {
       messenger.setMockMethodCallHandler(authChannel, (_) async => true);
       final manager = await newVaultWithItem();
@@ -279,6 +321,27 @@ void main() {
       expect(await manager.unlockWithPassword(_oldPassword), isFalse);
       expect(await manager.unlockWithPassword(_newPassword), isTrue);
       expect(await readItem(manager), _plainJson);
+
+      await manager.lock();
+    }, timeout: _slow);
+
+    test('生成器历史跟着换成新 key 加密，改完还能读', () async {
+      final manager = await newVaultWithItem();
+      await manager.database!.setSetting(
+        generatorHistorySettingKey,
+        await FieldEncryptor.encrypt('["generated-1"]', manager.fieldKey!),
+      );
+
+      await manager.changeMasterPassword(_oldPassword, _newPassword);
+      await manager.lock();
+      expect(await manager.unlockWithPassword(_newPassword), isTrue);
+
+      final raw =
+          await manager.database!.getSetting(generatorHistorySettingKey);
+      expect(
+        await FieldEncryptor.decrypt(raw!, manager.fieldKey!),
+        '["generated-1"]',
+      );
 
       await manager.lock();
     }, timeout: _slow);
@@ -762,6 +825,58 @@ void main() {
       expect(await snapshotFile().exists(), isFalse);
 
       await restarted.lock();
+    }, timeout: _slow);
+  });
+
+  group('旧版明文库和生物识别', () {
+    test('数据库还是明文时不用生物识别迁移，刷脸前就要求主密码', () async {
+      var prompted = false;
+      messenger.setMockMethodCallHandler(authChannel, (_) async {
+        prompted = true;
+        return true;
+      });
+      // 测试环境没有 SQLCipher，建出来的库就是明文的
+      final manager = await newVaultWithItem();
+      await manager.saveMasterKeyForBiometrics();
+      await manager.lock();
+      debugAllowPlainSqlite = false;
+
+      expect(await manager.needsPasswordUnlock(), isTrue);
+      await expectLater(
+        manager.unlockWithBiometrics(reason: 'test'),
+        throwsA(
+          isA<VaultOperationException>().having(
+            (e) => e.kind,
+            'kind',
+            VaultErrorKind.biometricNeedsPassword,
+          ),
+        ),
+      );
+
+      expect(prompted, isFalse);
+      expect(manager.status, VaultStatus.locked);
+      // 密钥不能删：迁移完还要用
+      expect(await manager.hasBiometricKey(), isTrue);
+      final header = await File(p.join(dir.path, 'vault.db'))
+          .openRead(0, 15)
+          .expand((b) => b)
+          .toList();
+      expect(String.fromCharCodes(header), 'SQLite format 3');
+    }, timeout: _slow);
+
+    test('保存的数据库密钥打不开数据库时不解锁，并清除生物识别密钥', () async {
+      messenger.setMockMethodCallHandler(authChannel, (_) async => true);
+      final manager = await newVaultWithItem();
+      await manager.saveMasterKeyForBiometrics();
+      await manager.lock();
+      // 用错的密钥打开 SQLCipher 库，报的就是“不是数据库文件”
+      await File(p.join(dir.path, 'vault.db'))
+          .writeAsBytes(List<int>.filled(4096, 0x5a));
+
+      expect(await manager.unlockWithBiometrics(reason: 'test'), isFalse);
+
+      expect(manager.status, VaultStatus.locked);
+      expect(await manager.hasBiometricKey(), isFalse);
     }, timeout: _slow);
   });
 

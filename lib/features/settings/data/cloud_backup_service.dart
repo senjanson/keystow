@@ -47,6 +47,11 @@ class CloudBackupService {
   /// iCloud 仅在 iOS / macOS 上可用
   static bool get isICloudAvailable => Platform.isIOS || Platform.isMacOS;
 
+  /// Google Drive 登录目前只有 Android 能走到失败提示。iOS / macOS 的 Info.plist
+  /// 还没配 GIDClientID，发起登录时原生 SDK 抛 NSException，插件捕获后又重新抛出，
+  /// Dart 的 try/catch 接不住，App 直接闪退。配好之前这两个平台不提供入口。
+  static bool get isGDriveAvailable => !(Platform.isIOS || Platform.isMacOS);
+
   // ── 配置读写 ────────────────────────────────────────────────────────
 
   static Future<bool> isICloudEnabled() async {
@@ -229,6 +234,7 @@ class CloudBackupService {
 
   /// 登录 Google 账号（设置页开启 Google Drive 时调用）
   static Future<bool> signInGoogle() async {
+    if (!isGDriveAvailable) return false;
     try {
       final account = await _signIn.signIn();
       return account != null;

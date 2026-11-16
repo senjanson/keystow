@@ -15,6 +15,9 @@ class _FakeSessionManager extends SessionManager {
   /// 模拟密钥已过期：这次认证通过，但密钥对不上，被清除。
   bool keysAreStale = false;
 
+  /// 模拟旧版明文库，要先用主密码解锁一次完成迁移。
+  bool needsPassword = false;
+
   @override
   VaultStatus get status => VaultStatus.locked;
 
@@ -26,6 +29,9 @@ class _FakeSessionManager extends SessionManager {
 
   @override
   Future<bool> hasBiometricKey() async => hasKey;
+
+  @override
+  Future<bool> needsPasswordUnlock() async => needsPassword;
 
   @override
   Future<bool> unlockWithBiometrics({required String reason}) async {
@@ -88,6 +94,15 @@ void main() {
     await pumpLockScreen(tester);
 
     expect(manager.biometricAttempts, 1);
+  });
+
+  testWidgets('旧版明文库要先用主密码迁移时不自动弹生物识别，按钮还在', (tester) async {
+    manager.needsPassword = true;
+
+    await pumpLockScreen(tester);
+
+    expect(manager.biometricAttempts, 0);
+    expect(biometricButton, findsOneWidget);
   });
 
   testWidgets('超时自动锁定后自动弹生物识别', (tester) async {

@@ -133,6 +133,10 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
       if (!Platform.isMacOS) {
         final cropped = await ImageCropper().cropImage(
           sourcePath: picked.path,
+          // 最终只存 256x256。不限的话裁出来还是原图分辨率，saveImage 在界面线程
+          // 解码几千万像素的图会卡住好几秒，低内存设备可能被系统杀掉
+          maxWidth: 1024,
+          maxHeight: 1024,
           aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
           uiSettings: [
             IOSUiSettings(

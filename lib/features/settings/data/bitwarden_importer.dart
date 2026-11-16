@@ -2,6 +2,9 @@ import 'dart:convert';
 
 import 'package:uuid/uuid.dart';
 
+import '../../../core/crypto/field_encryptor.dart';
+import '../../categories/data/category_repository.dart';
+import '../../categories/domain/category_model.dart';
 import '../../vault/data/vault_repository.dart';
 import '../../vault/domain/vault_item_model.dart';
 
@@ -13,11 +16,19 @@ class ImportResult {
   final int replaced;
   final List<String> errors;
 
+  /// 导入到一半时密码库被锁定，后面的行没有处理。
+  final bool interrupted;
+
+  /// 文件里的数据行数，[interrupted] 时用来告诉用户还差多少。
+  final int total;
+
   const ImportResult({
     required this.imported,
     required this.skipped,
     this.replaced = 0,
     this.errors = const [],
+    this.interrupted = false,
+    this.total = 0,
   });
 }
 
@@ -36,10 +47,19 @@ class BwImporter {
   /// 解析 Bitwarden CSV 并批量导入到 VaultRepository
   ///
   /// [onProgress] 每处理一行调用一次：(已处理行数, 总数据行数)
+  ///
+  /// 传了 [categoryRepo] 时，CSV 里的 folder 会变成分类：同名分类已存在就直接用，
+  /// 没有就新建。不传则忽略 folder。
+  ///
+  /// [shouldStop] 返回 true（密码库已锁定）时停止处理剩下的行，结果里
+  /// [ImportResult.interrupted] 为 true。不停的话后面每一行都会写入失败，
+  /// 几千行的文件要白跑很久，错误数也没有意义。
   static Future<ImportResult> importCsv(
     String csvContent,
     VaultRepository repo, {
+    CategoryRepository? categoryRepo,
     void Function(int current, int total)? onProgress,
+    bool Function()? shouldStop,
   }) async {
     // Excel 等存的 UTF-8 CSV 开头有 BOM，留着的话首列表头的引号认不出来
     final content =
@@ -56,12 +76,44 @@ class BwImporter {
         .map((m) => _dupKey(m.type, m.title, m.subtitle))
         .toSet();
 
+    // 分类名（小写）→ id。用到某个 folder 时才建分类：整行被跳过的话不该留下空分类。
+    final categoryIds = <String, String>{};
+    var nextCategorySort = 0;
+    if (categoryRepo != null) {
+      for (final c in await categoryRepo.getAll()) {
+        categoryIds.putIfAbsent(c.name.trim().toLowerCase(), () => c.id);
+        if (c.sortOrder >= nextCategorySort) nextCategorySort = c.sortOrder + 1;
+      }
+    }
+    Future<String?> categoryIdFor(String? folder) async {
+      final name = folder?.trim() ?? '';
+      if (categoryRepo == null || name.isEmpty) return null;
+      final key = name.toLowerCase();
+      final known = categoryIds[key];
+      if (known != null) return known;
+      final created = await categoryRepo.create(
+        CategoryModel(
+          id: '',
+          name: name,
+          icon: 'folder',
+          colorValue: kCategoryColors.first.toARGB32(),
+          sortOrder: nextCategorySort++,
+        ),
+      );
+      return categoryIds[key] = created.id;
+    }
+
     final headers = _parseCsvLine(lines[0]);
     int imported = 0;
     int skipped = 0;
     final errors = <String>[];
+    bool interrupted = false;
 
     for (int i = 1; i < lines.length; i++) {
+      if (shouldStop?.call() ?? false) {
+        interrupted = true;
+        break;
+      }
       try {
         final fields = _parseCsvLine(lines[i]);
         final row = <String, String>{};
@@ -102,6 +154,7 @@ class BwImporter {
           );
           final model = VaultItemModel(
             id: _uuid.v4(),
+            categoryId: await categoryIdFor(row['folder']),
             type: VaultItemType.login,
             title: name,
             subtitle: username,
@@ -128,6 +181,7 @@ class BwImporter {
           );
           final model = VaultItemModel(
             id: _uuid.v4(),
+            categoryId: await categoryIdFor(row['folder']),
             type: VaultItemType.secureNote,
             title: name,
             isFavorite: isFavorite,
@@ -140,6 +194,9 @@ class BwImporter {
         } else {
           skipped++;
         }
+      } on FieldKeyWipedError {
+        interrupted = true;
+        break;
       } catch (e) {
         errors.add('行 $i: $e');
       } finally {
@@ -148,7 +205,14 @@ class BwImporter {
       }
     }
 
-    return ImportResult(imported: imported, skipped: skipped, errors: errors);
+    return ImportResult(
+      imported: imported,
+      skipped: skipped,
+      // 锁定时数据库先关、密钥后清，中间那几行报的是“数据库已关闭”，不是文件的问题
+      errors: interrupted ? const [] : errors,
+      interrupted: interrupted,
+      total: lines.length - 1,
+    );
   }
 
   /// 同名不同类型不算重复：没有用户名的登录和同名的安全备注是两条数据

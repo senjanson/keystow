@@ -1,4 +1,6 @@
+import 'dart:ffi';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
@@ -8,6 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlcipher_flutter_libs/sqlcipher_flutter_libs.dart';
 import 'package:sqlite3/open.dart';
+import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 import 'tables.dart';
 
@@ -210,10 +213,22 @@ class AppDatabase extends _$AppDatabase {
   }
 }
 
+/// 生成器历史在 app_settings 里的 key。值用 fieldKey 加密，修改主密码时要跟着重新
+/// 加密（见 SessionManager.changeMasterPassword）。旧版本存的是明文 JSON 数组。
+const generatorHistorySettingKey = 'generatorHistory';
+
 Future<String> _encryptedDatabasePath() async {
   final dir = await getApplicationSupportDirectory();
   return p.join(dir.path, 'vault.db');
 }
+
+/// 数据库文件还是旧版本留下的明文库，打开时要先转成加密库。
+///
+/// 转换要用主密码推出的密钥：生物识别存的数据库密钥没有校验块，万一和字段
+/// 密钥错配，会用错的密钥把库锁死。
+Future<bool> plainDatabaseNeedsMigration() async =>
+    !debugAllowPlainSqlite &&
+    await _isPlainSqliteFile(await _encryptedDatabasePath());
 
 /// 加密数据库文件是否存在。
 Future<bool> encryptedDatabaseExists() async =>
@@ -232,6 +247,7 @@ Future<void> deleteEncryptedDatabaseFile() async {
     '-journal',
     '.change',
     '.change.tmp',
+    '.enc.tmp',
   ]) {
     final f = File('$dbPath$suffix');
     if (await f.exists()) {
@@ -306,31 +322,169 @@ Future<String?> readPasswordChangeRecord() async {
 @visibleForTesting
 bool debugAllowPlainSqlite = false;
 
+/// 让 sqlite3 包加载 SQLCipher 而不是系统自带的 sqlite3。
+///
+/// override 不跨 isolate，每个要打开数据库的 isolate 都要调一次。
+///
+/// iOS：sqlite3 包默认在进程里按符号名找，而 MLKit 让 Runner 直接链接了系统的
+/// libsqlite3，找到的是它，`PRAGMA key` 被静默忽略，数据库是明文。Podfile 把
+/// SQLCipher 编成动态 framework，这里按路径加载它。
+Future<void> useSqlCipher() async {
+  if (Platform.isAndroid) {
+    // Drift 默认会去加载 libsqlite3.so，而 sqlcipher_flutter_libs 只提供
+    // libsqlcipher.so，不重定向会报 "libsqlite3.so not found"。
+    await applyWorkaroundToOpenSqlCipherOnOldAndroidVersions();
+    open.overrideFor(OperatingSystem.android, openCipherOnAndroid);
+  } else if (Platform.isIOS) {
+    open.overrideFor(OperatingSystem.iOS, _openCipherOnIOS);
+  }
+}
+
+DynamicLibrary _openCipherOnIOS() {
+  try {
+    return DynamicLibrary.open('SQLCipher.framework/SQLCipher');
+    // 加载失败只会抛 ArgumentError
+    // ignore: avoid_catching_errors
+  } on ArgumentError {
+    // 回退到进程内查找。拿到的若不是 SQLCipher，打开数据库时的 cipher_version
+    // 检查会发现。
+    return DynamicLibrary.process();
+  }
+}
+
+const _plainSqliteHeader = 'SQLite format 3\u0000';
+
+Future<bool> _isPlainSqliteFile(String path) async {
+  final file = File(path);
+  if (!await file.exists()) return false;
+  final raf = await file.open();
+  try {
+    final header = await raf.read(_plainSqliteHeader.length);
+    return String.fromCharCodes(header) == _plainSqliteHeader;
+  } finally {
+    await raf.close();
+  }
+}
+
+/// 把旧版本留下的明文数据库转成加密库。
+///
+/// 旧的 iOS 构建没加载到 SQLCipher，vault.db 是明文；现在带着密钥打不开明文库。
+/// 导出到临时文件、核对表数量后再 rename 覆盖，中途失败原文件不变。当前链接的
+/// 不是 SQLCipher 时什么都不做。
+///
+/// [dbKeyHex] 必须已经核对过属于这个密码库，否则会用错的密钥把库锁死。
+Future<void> _encryptPlainDatabase(String dbPath, String dbKeyHex) async {
+  final tmpPath = '$dbPath.enc.tmp';
+  final converted = await Isolate.run(() async {
+    await useSqlCipher();
+    final tmp = File(tmpPath);
+    if (tmp.existsSync()) tmp.deleteSync();
+
+    final plain = sqlite3.open(dbPath);
+    final int tables;
+    try {
+      if (plain.select('PRAGMA cipher_version;').isEmpty) return false;
+      tables = plain
+          .select('SELECT count(*) AS c FROM sqlite_master')
+          .first['c'] as int;
+      final version = plain.userVersion;
+      try {
+        plain.execute(
+          "ATTACH DATABASE '${tmpPath.replaceAll("'", "''")}' AS encrypted "
+          "KEY \"x'$dbKeyHex'\";",
+        );
+      } catch (e) {
+        throw StateError(
+          'ATTACH failed: ${e.toString().replaceAll(dbKeyHex, '<key>')}',
+        );
+      }
+      plain.execute("SELECT sqlcipher_export('encrypted');");
+      // sqlcipher_export 不带 user_version，drift 靠它判断 schema 版本
+      plain.execute('PRAGMA encrypted.user_version = $version;');
+      plain.execute('DETACH DATABASE encrypted;');
+    } finally {
+      plain.dispose();
+    }
+
+    final encrypted = sqlite3.open(tmpPath);
+    try {
+      encrypted.execute("PRAGMA key = \"x'$dbKeyHex'\";");
+      final copied = encrypted
+          .select('SELECT count(*) AS c FROM sqlite_master')
+          .first['c'] as int;
+      if (copied != tables) {
+        throw StateError('Encrypted copy has $copied tables, expected $tables');
+      }
+    } catch (e) {
+      throw StateError(
+        'Verify encrypted copy failed: '
+        '${e.toString().replaceAll(dbKeyHex, '<key>')}',
+      );
+    } finally {
+      encrypted.dispose();
+    }
+    return true;
+  });
+  if (!converted) return;
+
+  final tmp = File(tmpPath);
+  final raf = await tmp.open(mode: FileMode.append);
+  try {
+    await raf.flush();
+  } finally {
+    await raf.close();
+  }
+  // 明文库的回滚日志不能留给加密库
+  for (final suffix in ['-wal', '-shm', '-journal']) {
+    final f = File('$dbPath$suffix');
+    if (await f.exists()) await f.delete();
+  }
+  await tmp.rename(dbPath);
+  debugPrint('[DB] 明文数据库已转成加密库');
+}
+
+/// 迁移排队执行：两次打开同时迁移会操作同一个临时文件。排到后重新看文件头，
+/// 前一次已经转好就不再转。
+Future<void> _plainMigrationQueue = Future.value();
+
+Future<void> _migratePlainDatabaseOnce(String dbPath, String dbKeyHex) {
+  final result = _plainMigrationQueue.then((_) async {
+    if (await _isPlainSqliteFile(dbPath)) {
+      await _encryptPlainDatabase(dbPath, dbKeyHex);
+    }
+  });
+  _plainMigrationQueue = result.then((_) {}, onError: (_) {});
+  return result;
+}
+
 /// 用 SQLCipher 打开加密数据库
 ///
 /// [dbKey] 来自 KeyDerivationService.deriveKeys() 的 32 bytes dbKey（hex 格式传入）
 ///
 /// 普通 sqlite3 会静默忽略 `PRAGMA key`，数据就以明文落盘，所以这里检查
-/// `cipher_version`。[requireCipher] 为 true（新建密码库）时直接失败；打开已有
-/// 密码库时只记错误日志，否则旧版本写下的库会完全打不开。
+/// `cipher_version`。[requireCipher] 为 true（新建密码库，或密码还没核对过）时
+/// 直接失败；打开已有密码库时只记错误日志，否则旧版本写下的库会完全打不开。
+///
+/// [requireCipher] 为 false 表示 [dbKeyHex] 已经核对过，遇到旧版本留下的明文库
+/// 会先把它转成加密库。[migratePlain] 为 false 时不转换（生物识别解锁用，见
+/// [plainDatabaseNeedsMigration]）。
 Future<AppDatabase> openEncryptedDatabase(
   String dbKeyHex, {
   bool requireCipher = false,
+  bool migratePlain = true,
 }) async {
   final dbPath = await _encryptedDatabasePath();
   final enforceCipher = requireCipher && !debugAllowPlainSqlite;
 
+  if (!requireCipher && migratePlain && !debugAllowPlainSqlite) {
+    await _migratePlainDatabaseOnce(dbPath, dbKeyHex);
+  }
+
   return AppDatabase(
     NativeDatabase.createInBackground(
       File(dbPath),
-      isolateSetup: () async {
-        // 后台 isolate 里也要把 open 重定向到 SQLCipher，否则 drift 仍会尝试
-        // 加载不存在的 libsqlite3.so（主 isolate 设置的 override 不会传过来）。
-        if (Platform.isAndroid) {
-          await applyWorkaroundToOpenSqlCipherOnOldAndroidVersions();
-          open.overrideFor(OperatingSystem.android, openCipherOnAndroid);
-        }
-      },
+      // 后台 isolate 里也要重定向（主 isolate 设置的 override 不会传过来）
+      isolateSetup: useSqlCipher,
       setup: (db) {
         final cipherVersion = db.select('PRAGMA cipher_version;');
         if (cipherVersion.isEmpty) {
@@ -342,7 +496,14 @@ Future<AppDatabase> openEncryptedDatabase(
           debugPrint('[DB] SQLCipher ${cipherVersion.first.values.first}');
         }
         // 使用 PRAGMA key 解锁 SQLCipher 数据库
-        db.execute("PRAGMA key = \"x'$dbKeyHex'\";");
+        // SQLite 的异常文本带完整语句，也就是密钥，调用方会把异常写进日志
+        try {
+          db.execute("PRAGMA key = \"x'$dbKeyHex'\";");
+        } catch (e) {
+          throw StateError(
+            'PRAGMA key failed: ${e.toString().replaceAll(dbKeyHex, '<key>')}',
+          );
+        }
         db.execute('PRAGMA cipher_page_size = 4096;');
         db.execute('PRAGMA kdf_iter = 256000;');
         db.execute('PRAGMA cipher_hmac_algorithm = HMAC_SHA512;');

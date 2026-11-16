@@ -104,7 +104,9 @@ class _HealthReport {
   int get score {
     if (total == 0) return 100;
     final ratio = totalIssues / total;
-    return (100 * (1 - ratio)).clamp(0, 100).round();
+    final rounded = (100 * (1 - ratio)).clamp(0, 100).round();
+    // 条目多时一两个问题会被四舍五入掉；有问题就不能显示满分
+    return totalIssues > 0 && rounded == 100 ? 99 : rounded;
   }
 }
 
@@ -135,11 +137,25 @@ class HealthReportScreen extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(kHPadding, 8, kHPadding, 6),
                 child: Row(
                   children: [
-                    GlassIconPill(
-                      icon: Icons.arrow_back_rounded,
-                      onTap: () => context.canPop()
-                          ? context.pop()
-                          : context.go('/vault'),
+                    // 作为底部页签打开时没有上一页，不显示返回箭头；占位保留，
+                    // 标题才能居中
+                    Visibility(
+                      visible: GoRouter.maybeOf(context)?.canPop() ??
+                          Navigator.canPop(context),
+                      maintainSize: true,
+                      maintainAnimation: true,
+                      maintainState: true,
+                      child: GlassIconPill(
+                        icon: Icons.arrow_back_rounded,
+                        onTap: () {
+                          final router = GoRouter.maybeOf(context);
+                          if (router != null) {
+                            router.pop();
+                          } else {
+                            Navigator.maybePop(context);
+                          }
+                        },
+                      ),
                     ),
                     const Spacer(),
                     Text(
@@ -220,12 +236,22 @@ class _ReportBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    final weakOnly = report.weak.where((w) => !report.duplicate.contains(w));
+    final weakIds = {for (final w in report.weak) w.id};
+    final duplicateIds = {for (final d in report.duplicate) d.id};
+    final weakOnly = report.weak.where((w) => !duplicateIds.contains(w.id));
     final issues = [
       for (final i in report.unreadable)
         _IssueRow(item: i, kind: loc.vaultHealthKindUnreadable, sev: _sevWeak),
       for (final i in report.duplicate)
-        _IssueRow(item: i, kind: loc.vaultHealthKindReused, sev: _sevWarn),
+        // 既弱又重复的两个问题都要标出来，只标“重复”的话改成不重复后还是弱密码
+        if (weakIds.contains(i.id))
+          _IssueRow(
+            item: i,
+            kind: '${loc.vaultHealthKindWeak} · ${loc.vaultHealthKindReused}',
+            sev: _sevWeak,
+          )
+        else
+          _IssueRow(item: i, kind: loc.vaultHealthKindReused, sev: _sevWarn),
       for (final i in weakOnly)
         _IssueRow(item: i, kind: loc.vaultHealthKindWeak, sev: _sevWeak),
     ];

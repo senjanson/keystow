@@ -11,6 +11,8 @@ String localizeVaultError(AppLocalizations loc, Object error) {
       VaultErrorKind.setupFailed => loc.vaultErrorSetupFailed,
       VaultErrorKind.unlockUnknown => loc.vaultErrorUnlockUnknown,
       VaultErrorKind.biometricFailed => loc.vaultErrorBiometricFailed,
+      VaultErrorKind.biometricNeedsPassword =>
+        loc.vaultErrorBiometricNeedsPassword,
       VaultErrorKind.oldPasswordWrong => loc.vaultErrorOldPasswordWrong,
       VaultErrorKind.saveNewMasterFailed => loc.vaultErrorSaveNewMasterFailed,
       VaultErrorKind.changeMasterRollbackFailed =>

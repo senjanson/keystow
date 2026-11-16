@@ -56,7 +56,7 @@ class BackupService {
     // 用私有副本：锁定会把会话里的 key 清零。要是中途用全零 key 加密，会写出一份
     // 谁也解不开的备份，还可能把好的备份轮转掉。
     if (fieldKey.every((b) => b == 0)) {
-      throw StateError('Field key has been wiped');
+      throw FieldKeyWipedError();
     }
     final encryptionKey = Uint8List.fromList(fieldKey);
 
@@ -515,6 +515,22 @@ class BackupService {
               continue;
             }
 
+            // 内容解析不了的条目不能写进去：详情页打不开还是小事，之后每次备份和导出
+            // 都要解析全部条目，有一条失败就整体失败。放在存图标之前，免得留下孤儿文件
+            final plainJson = item['plainJson'] as String;
+            VaultItemDetail.fromDecryptedJson(
+              VaultItemModel(
+                id: originalId,
+                type: VaultItemTypeX.fromDb(type),
+                title: '',
+                isFavorite: false,
+                createdAt: 0,
+                updatedAt: 0,
+                useCount: 0,
+              ),
+              plainJson,
+            );
+
             // 读取图标信息
             var iconType = VaultIconTypeX.fromDb(item['iconType'] as int? ?? 0);
             var iconValue = item['iconValue'] as String?;
@@ -550,9 +566,12 @@ class BackupService {
               categoryId = null;
             }
 
-            final plainJson = item['plainJson'] as String;
             final encryptedData =
                 await FieldEncryptor.encrypt(plainJson, fieldKey);
+
+            // 废纸篓里的条目从导入这一刻重新计 30 天。沿用备份里的删除时间的话，
+            // 旧备份里的条目下次解锁就被过期清理彻底删掉，想找回误删的条目也来不及
+            final deletedAt = (item['deletedAt'] as int?) == null ? null : now;
 
             final companion = VaultItemsCompanion(
               id: drift.Value(originalId),
@@ -567,7 +586,7 @@ class BackupService {
               updatedAt: drift.Value(item['updatedAt'] as int),
               lastUsedAt: drift.Value(item['lastUsedAt'] as int?),
               useCount: drift.Value(item['useCount'] as int? ?? 0),
-              deletedAt: drift.Value(item['deletedAt'] as int?),
+              deletedAt: drift.Value(deletedAt),
               iconType: drift.Value(iconType.dbValue),
               iconValue: drift.Value(iconValue),
             );

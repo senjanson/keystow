@@ -15,6 +15,7 @@ import '../../../core/theme/glass_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../domain/vault_item_model.dart';
 import '../providers/vault_providers.dart';
+import 'widgets/card_number.dart';
 import 'widgets/vault_item_icon.dart';
 
 class VaultItemDetailScreen extends ConsumerStatefulWidget {
@@ -275,6 +276,7 @@ class _DetailView extends ConsumerWidget {
     }
     if (d.password != null && d.password!.isNotEmpty) {
       credentials.add(_PasswordFieldRow(
+        key: const ValueKey('login-password'),
         value: d.password!,
         label: loc.vaultEditFieldPassword,
       ));
@@ -343,12 +345,15 @@ class _DetailView extends ConsumerWidget {
       ));
     }
     if ((d.number ?? '').isNotEmpty) {
-      rows.add(_FieldRow(
+      // 和 CVV 一样默认遮挡：卡号加有效期就足够在不少地方付款了。
+      // 按字段加 key：卡号被删掉后，CVV 行挪到这个位置，不能沿用卡号的“已显示”
+      rows.add(_PasswordFieldRow(
+        key: const ValueKey('card-number'),
         icon: Icons.credit_card_rounded,
-        label: loc.vaultEditFieldCardNumber,
         value: d.number!,
-        mono: true,
-        copyable: true,
+        label: loc.vaultEditFieldCardNumber,
+        shownText: groupCardNumber(d.number!),
+        hiddenText: maskCardNumber(d.number!),
       ));
     }
     if ((d.brand ?? '').isNotEmpty) {
@@ -368,6 +373,7 @@ class _DetailView extends ConsumerWidget {
     }
     if ((d.cvv ?? '').isNotEmpty) {
       rows.add(_PasswordFieldRow(
+        key: const ValueKey('card-cvv'),
         value: d.cvv!,
         label: loc.vaultEditFieldCvv,
       ));
@@ -756,10 +762,16 @@ Future<void> _openUrl(BuildContext context, String value) async {
 
 Future<void> _copy(BuildContext context, String value, String label) async {
   final loc = AppLocalizations.of(context);
-  await ClipboardService.copyWithAutoClear(value);
+  final copied = await ClipboardService.copyWithAutoClear(value);
   if (context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(loc.vaultDetailCopiedAutoClear(label))),
+      SnackBar(
+        content: Text(
+          copied
+              ? loc.vaultDetailCopiedAutoClear(label)
+              : loc.snackCopyFailed(label),
+        ),
+      ),
     );
   }
 }
@@ -792,9 +804,19 @@ class _ActionIcon extends StatelessWidget {
 class _PasswordFieldRow extends StatefulWidget {
   final String value;
   final String label;
+  final IconData icon;
+
+  /// 显示和遮挡时的文字；不传时分别是 [value] 和一串圆点。复制的始终是 [value]。
+  final String? shownText;
+  final String? hiddenText;
+
   const _PasswordFieldRow({
+    super.key,
     required this.value,
     required this.label,
+    this.icon = Icons.lock_outline_rounded,
+    this.shownText,
+    this.hiddenText,
   });
 
   @override
@@ -810,8 +832,7 @@ class _PasswordFieldRowState extends State<_PasswordFieldRow> {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         children: [
-          const Icon(Icons.lock_outline_rounded,
-              size: 18, color: GlassColors.ink45),
+          Icon(widget.icon, size: 18, color: GlassColors.ink45),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -828,7 +849,9 @@ class _PasswordFieldRowState extends State<_PasswordFieldRow> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  _show ? widget.value : '•' * 12,
+                  _show
+                      ? (widget.shownText ?? widget.value)
+                      : (widget.hiddenText ?? '•' * 12),
                   style: const TextStyle(
                     fontSize: 14,
                     color: GlassColors.ink,
@@ -1123,10 +1146,11 @@ class _MoreMenu extends ConsumerWidget {
         if (v == 'delete') {
           final ok = await showGlassConfirm(
             context: context,
-            title: loc.vaultDetailDeleteTitle,
-            content: loc.vaultDetailDeleteContent(detail.item.title),
+            // 和列表左滑删除用同一套文案：删的不一定是密码，而且是进废纸篓
+            title: loc.vaultListTrashDialogTitle,
+            content: loc.vaultListTrashDialogContent(detail.item.title),
             cancelLabel: loc.commonCancel,
-            confirmLabel: loc.commonDelete,
+            confirmLabel: loc.vaultListTrashConfirm,
             destructive: true,
             icon: GlassDialogIcon.trash,
           );

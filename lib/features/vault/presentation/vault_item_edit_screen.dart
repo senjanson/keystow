@@ -1,10 +1,13 @@
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/crypto/totp.dart';
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/glass_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -14,6 +17,7 @@ import '../data/icon_storage.dart';
 import '../domain/vault_item_model.dart';
 import '../providers/vault_providers.dart';
 import 'vault_icon_picker.dart';
+import 'widgets/card_number.dart';
 import 'widgets/vault_item_icon.dart';
 import 'totp_scanner_screen.dart';
 
@@ -55,6 +59,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
   final _totpCtrl = TextEditingController();
   final _loginNotesCtrl = TextEditingController();
   bool _showPassword = false;
+  final List<_CustomFieldDraft> _customFields = [];
 
   // Card
   final _cardholderCtrl = TextEditingController();
@@ -64,6 +69,15 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
   final _expYearCtrl = TextEditingController();
   final _cvvCtrl = TextEditingController();
   final _cardNotesCtrl = TextEditingController();
+
+  /// 卡号、有效期、CVV 用的是数字键盘。iOS 的数字键盘没有回车键，这几个框聚焦时
+  /// 在键盘上方加一条“下一项 / 完成”。
+  final _cardNumberFocus = FocusNode();
+  final _expMonthFocus = FocusNode();
+  final _expYearFocus = FocusNode();
+  final _cvvFocus = FocusNode();
+  List<FocusNode> get _numericFocusNodes =>
+      [_cardNumberFocus, _expMonthFocus, _expYearFocus, _cvvFocus];
 
   // Identity
   final _firstNameCtrl = TextEditingController();
@@ -99,10 +113,13 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
           _passwordCtrl.text = d.password ?? '';
           _totpCtrl.text = d.totp ?? '';
           _loginNotesCtrl.text = d.notes ?? '';
+          for (final f in d.customFields) {
+            _customFields.add(_CustomFieldDraft.from(f));
+          }
         case VaultItemType.card:
           final d = ex.cardData ?? const CardData();
           _cardholderCtrl.text = d.cardholderName ?? '';
-          _cardNumberCtrl.text = d.number ?? '';
+          _cardNumberCtrl.text = groupCardNumber(d.number ?? '');
           _brandCtrl.text = d.brand ?? '';
           _expMonthCtrl.text = d.expMonth ?? '';
           _expYearCtrl.text = d.expYear ?? '';
@@ -124,6 +141,13 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
 
     for (final c in _urlCtrls) {
       _watchEdits(c);
+    }
+    for (final f in _customFields) {
+      _watchEdits(f.name);
+      _watchEdits(f.value);
+    }
+    for (final n in _numericFocusNodes) {
+      n.addListener(_onNumericFocusChanged);
     }
     for (final c in [
       _titleCtrl, _usernameCtrl, _passwordCtrl, _totpCtrl, _loginNotesCtrl,
@@ -147,6 +171,16 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
 
   void _markDirty() {
     if (!_isDirty && mounted) setState(() => _isDirty = true);
+  }
+
+  void _onNumericFocusChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// 有改动时先问要不要放弃，再离开页面。
+  Future<void> _confirmDiscardAndPop() async {
+    final discard = await _showDiscardDialog();
+    if (discard && mounted) context.pop();
   }
 
   Future<bool> _showDiscardDialog() async {
@@ -214,6 +248,12 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
     for (final c in _urlCtrls) {
       c.dispose();
     }
+    for (final f in _customFields) {
+      f.dispose();
+    }
+    for (final n in _numericFocusNodes) {
+      n.dispose();
+    }
     for (final c in [
       _titleCtrl, _usernameCtrl, _passwordCtrl, _totpCtrl, _loginNotesCtrl,
       _cardholderCtrl, _cardNumberCtrl, _brandCtrl, _expMonthCtrl, _expYearCtrl,
@@ -266,9 +306,41 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
     return null;
   }
 
+  /// 手动输入的 TOTP 密钥算不出验证码。不拦的话保存成功，到详情页才显示“无效密钥”。
+  /// 没改过的旧值放行：导入的条目可能带着不支持的格式，不能因此连别的字段都改不了。
+  bool _hasNewInvalidTotp() {
+    if (_type != VaultItemType.login) return false;
+    final totp = _totpCtrl.text.trim();
+    if (totp.isEmpty) return false;
+    if (totp == (widget.existing?.loginData?.totp ?? '').trim()) return false;
+    return TotpConfig.tryParse(totp) == null;
+  }
+
+  /// 有效期填了不存在的月份或位数不对的年份时返回提示。没改过的旧值放行：
+  /// 导入的条目可能带着别的写法，不能因此连别的字段都改不了。
+  String? _invalidCardExpiry(AppLocalizations loc) {
+    if (_type != VaultItemType.card) return null;
+    final old = widget.existing?.cardData;
+    final month = _expMonthCtrl.text.trim();
+    if (month.isNotEmpty && month != (old?.expMonth ?? '').trim()) {
+      final value = int.tryParse(month);
+      if (value == null || value < 1 || value > 12) {
+        return loc.vaultEditExpMonthInvalid;
+      }
+    }
+    final year = _expYearCtrl.text.trim();
+    if (year.isNotEmpty && year != (old?.expYear ?? '').trim()) {
+      if (!RegExp(r'^(\d{2}|\d{4})$').hasMatch(year)) {
+        return loc.vaultEditExpYearInvalid;
+      }
+    }
+    return null;
+  }
+
   Future<void> _save() async {
     final formValid = _formKey.currentState!.validate();
-    final missing = _missingRequiredField(AppLocalizations.of(context));
+    final missing = _missingRequiredField(AppLocalizations.of(context)) ??
+        _invalidCardExpiry(AppLocalizations.of(context));
     if (missing != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(missing)),
@@ -276,6 +348,13 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
       return;
     }
     if (!formValid) return;
+    if (_hasNewInvalidTotp()) {
+      final loc = AppLocalizations.of(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('TOTP: ${loc.vaultDetailTotpInvalidKey}')),
+      );
+      return;
+    }
     setState(() => _saving = true);
 
     try {
@@ -308,8 +387,16 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
             notes: _loginNotesCtrl.text.trim().isEmpty
                 ? null
                 : _loginNotesCtrl.text.trim(),
-            // 编辑页没有自定义字段的 UI，必须原样带回，否则保存就清空了
-            customFields: ex?.loginData?.customFields ?? const [],
+            customFields: [
+              for (final f in _customFields)
+                // 值不能 trim：多行的值和首尾空格都是内容的一部分
+                if (f.name.text.trim().isNotEmpty || f.value.text.isNotEmpty)
+                  CustomField(
+                    name: f.name.text.trim(),
+                    value: f.value.text,
+                    hidden: f.hidden,
+                  ),
+            ],
           );
           plainJson = VaultItemDetail(
             item: VaultItemModel(
@@ -333,7 +420,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                 : _cardholderCtrl.text.trim(),
             number: _cardNumberCtrl.text.trim().isEmpty
                 ? null
-                : _cardNumberCtrl.text.trim(),
+                : ungroupCardNumber(_cardNumberCtrl.text),
             brand: _brandCtrl.text.trim().isEmpty
                 ? null
                 : _brandCtrl.text.trim(),
@@ -467,13 +554,8 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
 
     return PopScope(
       canPop: !_isDirty,
-      onPopInvokedWithResult: (didPop, _) async {
-        if (didPop) return;
-        final discard = await _showDiscardDialog();
-        if (discard && mounted) {
-          // ignore: use_build_context_synchronously
-          context.pop();
-        }
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmDiscardAndPop();
       },
       child: Theme(
         // 全局 InputDecorationTheme 默认 filled:true / 白底，会让本页面所有
@@ -495,7 +577,11 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
         child: Scaffold(
         backgroundColor: Colors.transparent,
         resizeToAvoidBottomInset: true,
-        body: GlassBackground(
+        body: _EdgeSwipeBack(
+          // 有改动时 canPop 为 false，iOS 的左边缘返回手势整个失效，连确认框都不弹
+          enabled: _isDirty && defaultTargetPlatform == TargetPlatform.iOS,
+          onSwipe: _confirmDiscardAndPop,
+          child: GlassBackground(
           child: SafeArea(
             bottom: false,
             child: Form(
@@ -509,10 +595,9 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                     child: Row(
                       children: [
                         GlassPill(
-                          onTap: () async {
+                          onTap: () {
                             if (_isDirty) {
-                              final ok = await _showDiscardDialog();
-                              if (ok && context.mounted) context.pop();
+                              _confirmDiscardAndPop();
                             } else {
                               context.pop();
                             }
@@ -584,6 +669,8 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                   // 内容滚动区
                   Expanded(
                     child: ListView(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
                       padding: const EdgeInsets.fromLTRB(0, 14, 0, 24),
                       children: [
                         // 图标 + 标题卡
@@ -693,10 +780,20 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                       ],
                     ),
                   ),
+                  if (defaultTargetPlatform == TargetPlatform.iOS &&
+                      MediaQuery.viewInsetsOf(context).bottom > 0 &&
+                      _numericFocusNodes.any((n) => n.hasFocus))
+                    _KeyboardBar(
+                      nextLabel: loc.vaultEditKeyboardNext,
+                      doneLabel: loc.vaultEditKeyboardDone,
+                      onNext: () => FocusScope.of(context).nextFocus(),
+                      onDone: () => FocusScope.of(context).unfocus(),
+                    ),
                 ],
               ),
             ),
           ),
+        ),
         ),
         ),
       ),
@@ -828,6 +925,43 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
               hint: loc.vaultEditNotesHint,
             ),
           ),
+          _BiSectionHeader(
+            zh: loc.vaultDetailSectionCustom,
+            en: 'CUSTOM FIELDS',
+          ),
+          GlassCard(
+            child: Column(
+              children: [
+                for (final field in _customFields)
+                  _CustomFieldRow(
+                    key: ObjectKey(field),
+                    field: field,
+                    nameHint: loc.vaultEditCustomFieldNameHint,
+                    valueHint: loc.vaultEditCustomFieldValueHint,
+                    onToggleHidden: () => setState(() {
+                      field.hidden = !field.hidden;
+                      _isDirty = true;
+                    }),
+                    onRemove: () => setState(() {
+                      _customFields.remove(field);
+                      field.dispose();
+                      _isDirty = true;
+                    }),
+                  ),
+                _AddRow(
+                  label: loc.vaultEditAddCustomField,
+                  isLast: true,
+                  onTap: () => setState(() {
+                    final field = _CustomFieldDraft();
+                    _watchEdits(field.name);
+                    _watchEdits(field.value);
+                    _customFields.add(field);
+                    _isDirty = true;
+                  }),
+                ),
+              ],
+            ),
+          ),
         ];
 
       case VaultItemType.card:
@@ -854,6 +988,8 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                   hint: loc.vaultEditHintCardNumber,
                   keyboard: TextInputType.number,
                   mono: true,
+                  focusNode: _cardNumberFocus,
+                  inputFormatters: [CardNumberFormatter()],
                 ),
                 _LabeledFieldRow(
                   icon: Icons.payment_rounded,
@@ -870,6 +1006,11 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                   hint: loc.vaultEditHintExpMonth,
                   keyboard: TextInputType.number,
                   mono: true,
+                  focusNode: _expMonthFocus,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(2),
+                  ],
                 ),
                 _LabeledFieldRow(
                   icon: Icons.calendar_today_outlined,
@@ -879,6 +1020,11 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                   hint: loc.vaultEditHintExpYear,
                   keyboard: TextInputType.number,
                   mono: true,
+                  focusNode: _expYearFocus,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(4),
+                  ],
                 ),
                 _LabeledFieldRow(
                   icon: Icons.security_rounded,
@@ -890,6 +1036,11 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                   obscure: true,
                   mono: true,
                   isLast: true,
+                  focusNode: _cvvFocus,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(4),
+                  ],
                 ),
               ],
             ),
@@ -1170,6 +1321,8 @@ class _LabeledFieldRow extends StatelessWidget {
   final bool obscure;
   final bool isLast;
   final Widget? trailing;
+  final FocusNode? focusNode;
+  final List<TextInputFormatter>? inputFormatters;
 
   const _LabeledFieldRow({
     required this.icon,
@@ -1182,6 +1335,8 @@ class _LabeledFieldRow extends StatelessWidget {
     this.obscure = false,
     this.isLast = false,
     this.trailing,
+    this.focusNode,
+    this.inputFormatters,
   });
 
   @override
@@ -1207,8 +1362,13 @@ class _LabeledFieldRow extends StatelessWidget {
                     const SizedBox(height: 3),
                     TextFormField(
                       controller: controller,
+                      focusNode: focusNode,
+                      inputFormatters: inputFormatters,
                       obscureText: obscure,
                       keyboardType: keyboard,
+                      // 输入框下方多留一些：中文键盘的候选栏、数字键盘上方的
+                      // “完成”栏都会盖住紧贴键盘的那一行
+                      scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 80),
                       // 等宽字段是账号、密码、密钥、卡号这类内容：明文显示时
                       // 不能被自动更正改写，也不能进键盘词库
                       autocorrect: !mono,
@@ -1297,7 +1457,12 @@ class _PlainNoteField extends StatelessWidget {
 class _AddRow extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
-  const _AddRow({required this.label, required this.onTap});
+  final bool isLast;
+  const _AddRow({
+    required this.label,
+    required this.onTap,
+    this.isLast = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1325,6 +1490,178 @@ class _AddRow extends StatelessWidget {
             ),
           ),
         ),
+        if (!isLast)
+          const Positioned(
+            left: 42,
+            right: 14,
+            bottom: 0,
+            child: SizedBox(
+              height: 0.5,
+              child: ColoredBox(color: GlassColors.ink06),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+// ── 自定义字段 ────────────────────────────────────────────────────────
+
+/// 编辑中的一个自定义字段。
+class _CustomFieldDraft {
+  final TextEditingController name;
+  final TextEditingController value;
+
+  /// 详情页里是否默认隐藏内容
+  bool hidden;
+
+  _CustomFieldDraft()
+      : name = TextEditingController(),
+        value = TextEditingController(),
+        hidden = false;
+
+  _CustomFieldDraft.from(CustomField field)
+      : name = TextEditingController(text: field.name),
+        value = TextEditingController(text: field.value),
+        hidden = field.hidden;
+
+  void dispose() {
+    name.dispose();
+    value.dispose();
+  }
+}
+
+class _CustomFieldRow extends StatefulWidget {
+  final _CustomFieldDraft field;
+  final String nameHint;
+  final String valueHint;
+  final VoidCallback onToggleHidden;
+  final VoidCallback onRemove;
+
+  const _CustomFieldRow({
+    super.key,
+    required this.field,
+    required this.nameHint,
+    required this.valueHint,
+    required this.onToggleHidden,
+    required this.onRemove,
+  });
+
+  @override
+  State<_CustomFieldRow> createState() => _CustomFieldRowState();
+}
+
+class _CustomFieldRowState extends State<_CustomFieldRow> {
+  final _valueFocus = FocusNode();
+
+  _CustomFieldDraft get field => widget.field;
+  String get nameHint => widget.nameHint;
+  String get valueHint => widget.valueHint;
+  VoidCallback get onToggleHidden => widget.onToggleHidden;
+  VoidCallback get onRemove => widget.onRemove;
+
+  @override
+  void initState() {
+    super.initState();
+    _valueFocus.addListener(_onFocusChange);
+  }
+
+  void _onFocusChange() => setState(() {});
+
+  @override
+  void dispose() {
+    _valueFocus
+      ..removeListener(_onFocusChange)
+      ..dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // 遮挡只能用单行密码框，而单行输入框会去掉换行：粘贴进来的恢复码、私钥会被
+    // 悄悄拼成一行。所以编辑时一律用多行明文，离开输入框才遮挡；本来就有多行的
+    // 值（比如导入的）也不遮挡，否则显示时同样会丢换行。
+    final obscure = field.hidden &&
+        !_valueFocus.hasFocus &&
+        !field.value.text.contains('\n');
+    return Stack(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              const Icon(Icons.tune_rounded,
+                  size: 16, color: GlassColors.ink35),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: field.name,
+                      textInputAction: TextInputAction.next,
+                      scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 80),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: GlassColors.ink55,
+                        height: 1.2,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: nameHint,
+                        hintStyle: const TextStyle(
+                          fontSize: 11.5,
+                          color: GlassColors.ink30,
+                          height: 1.2,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    TextField(
+                      controller: field.value,
+                      focusNode: _valueFocus,
+                      obscureText: obscure,
+                      maxLines: obscure ? 1 : null,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 80),
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        color: GlassColors.ink,
+                        fontFamily: kMonoFamily,
+                        letterSpacing: 0.1,
+                        height: 1.2,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: valueHint,
+                        hintStyle: const TextStyle(
+                          fontSize: 14.5,
+                          color: GlassColors.ink30,
+                          height: 1.2,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              _InlineIcon(
+                icon: field.hidden
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+                onTap: onToggleHidden,
+              ),
+              const SizedBox(width: 10),
+              _CompactIcon(
+                icon: Icons.remove_circle_outline_rounded,
+                color: GlassColors.warn,
+                onTap: onRemove,
+              ),
+            ],
+          ),
+        ),
         const Positioned(
           left: 42,
           right: 14,
@@ -1334,6 +1671,104 @@ class _AddRow extends StatelessWidget {
             child: ColoredBox(color: GlassColors.ink06),
           ),
         ),
+      ],
+    );
+  }
+}
+
+// ── 数字键盘上方的操作栏 ──────────────────────────────────────────────
+
+class _KeyboardBar extends StatelessWidget {
+  final String nextLabel;
+  final String doneLabel;
+  final VoidCallback onNext;
+  final VoidCallback onDone;
+
+  const _KeyboardBar({
+    required this.nextLabel,
+    required this.doneLabel,
+    required this.onNext,
+    required this.onDone,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    Widget button(String label, VoidCallback onTap, {bool bold = false}) {
+      return GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
+              color: GlassColors.ink,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: Color(0xF2F8F8FA),
+        border: Border(top: BorderSide(color: GlassColors.ink08, width: 0.5)),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          button(nextLabel, onNext),
+          button(doneLabel, onDone, bold: true),
+        ],
+      ),
+    );
+  }
+}
+
+/// 页面左边缘的右滑手势。只在系统的返回手势失效时启用（见调用处）。
+class _EdgeSwipeBack extends StatefulWidget {
+  final bool enabled;
+  final VoidCallback onSwipe;
+  final Widget child;
+
+  const _EdgeSwipeBack({
+    required this.enabled,
+    required this.onSwipe,
+    required this.child,
+  });
+
+  @override
+  State<_EdgeSwipeBack> createState() => _EdgeSwipeBackState();
+}
+
+class _EdgeSwipeBackState extends State<_EdgeSwipeBack> {
+  double _dragged = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        widget.child,
+        if (widget.enabled)
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: 20,
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onHorizontalDragStart: (_) => _dragged = 0,
+              onHorizontalDragUpdate: (d) => _dragged += d.delta.dx,
+              onHorizontalDragEnd: (d) {
+                if (_dragged > 60 || (d.primaryVelocity ?? 0) > 300) {
+                  widget.onSwipe();
+                }
+              },
+            ),
+          ),
       ],
     );
   }

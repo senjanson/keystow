@@ -36,6 +36,13 @@ import UniformTypeIdentifiers
       result(UserDefaults.standard.data(forKey: bookmarkKey) != nil)
     case "iosGetBackupDirectoryDisplayName":
       result(UserDefaults.standard.string(forKey: displayNameKey))
+    case "iosIsBackupDirectoryInsideApp":
+      // 旧版本没有拦截，可能已经存了一个指向 App 自己目录的 bookmark
+      if let url = resolveBookmarkURL() {
+        result(isInsideAppContainer(url))
+      } else {
+        result(false)
+      }
     case "iosClearBackupDirectory":
       UserDefaults.standard.removeObject(forKey: bookmarkKey)
       UserDefaults.standard.removeObject(forKey: displayNameKey)
@@ -96,6 +103,16 @@ import UniformTypeIdentifiers
       cb?(nil)
       return
     }
+    // 选择器默认就停在“我的 iPhone › Password Vault”，也就是 App 自己的 Documents。
+    // 备份放在那里会随 App 一起被卸载，起不到备份的作用，不能接受。
+    if isInsideAppContainer(url) {
+      callback(FlutterError(
+        code: "INSIDE_APP_CONTAINER",
+        message: "picked directory is inside the app container",
+        details: nil
+      ))
+      return
+    }
     let started = url.startAccessingSecurityScopedResource()
     defer { if started { url.stopAccessingSecurityScopedResource() } }
     do {
@@ -130,6 +147,20 @@ import UniformTypeIdentifiers
     let cb = pickResult
     pickResult = nil
     cb?(nil)
+  }
+
+  /// 目录是否在 App 自己的容器里（卸载时会被系统一并删除）。
+  private func isInsideAppContainer(_ url: URL) -> Bool {
+    // 选择器给的路径带 /private 前缀，NSHomeDirectory() 不带，统一去掉再比
+    func normalized(_ path: String) -> String {
+      var p = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath().path
+      if p.hasPrefix("/private/") { p = String(p.dropFirst("/private".count)) }
+      while p.count > 1 && p.hasSuffix("/") { p.removeLast() }
+      return p
+    }
+    let home = normalized(NSHomeDirectory())
+    let target = normalized(url.path)
+    return target == home || target.hasPrefix(home + "/")
   }
 
   // MARK: - Bookmark resolution

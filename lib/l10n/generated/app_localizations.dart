@@ -827,7 +827,7 @@ abstract class AppLocalizations {
   /// No description provided for @vaultListIosIcloudSignIn.
   ///
   /// In en, this message translates to:
-  /// **'iCloud is unavailable. Please sign in to iCloud Drive in system Settings.'**
+  /// **'iCloud is unavailable. Make sure you are signed in to iCloud with iCloud Drive turned on. If it still fails, this build has no iCloud access; choose a folder instead.'**
   String get vaultListIosIcloudSignIn;
 
   /// No description provided for @vaultListIosIcloudEnabled.
@@ -2153,7 +2153,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsICloudUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'iCloud is currently unavailable. Please sign in to iCloud Drive in system Settings'**
+  /// **'iCloud is unavailable. Make sure you are signed in to iCloud with iCloud Drive turned on. If it still fails, this build has no iCloud access; use a backup folder instead.'**
   String get settingsICloudUnavailable;
 
   /// No description provided for @settingsICloudEnabled.
@@ -2500,6 +2500,12 @@ abstract class AppLocalizations {
   /// **'Biometric unlock failed, please use master password'**
   String get vaultErrorBiometricFailed;
 
+  /// No description provided for @vaultErrorBiometricNeedsPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'This update needs one unlock with your master password. Biometric unlock will work again afterwards.'**
+  String get vaultErrorBiometricNeedsPassword;
+
   /// No description provided for @vaultErrorOldPasswordWrong.
   ///
   /// In en, this message translates to:
@@ -2607,6 +2613,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cards, identities and items in the trash are not included, because the Bitwarden CSV format does not support them.'**
   String get settingsExportCsvNotIncluded;
+
+  /// No description provided for @settingsBackupDirInsideApp.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t use the app\'s own folder: backups there are deleted when the app is uninstalled. Choose iCloud Drive or another folder under On My iPhone.'**
+  String get settingsBackupDirInsideApp;
+
+  /// No description provided for @settingsImportInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Import was interrupted by auto-lock: {imported} imported out of {total} rows. Import the same file again to finish; items already imported are skipped.'**
+  String settingsImportInterrupted(int imported, int total);
+
+  /// No description provided for @settingsImportBackupInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore was interrupted by auto-lock and did not finish. Please import again.'**
+  String get settingsImportBackupInterrupted;
+
+  /// No description provided for @vaultEditAddCustomField.
+  ///
+  /// In en, this message translates to:
+  /// **'Add custom field'**
+  String get vaultEditAddCustomField;
+
+  /// No description provided for @vaultEditCustomFieldNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Field name'**
+  String get vaultEditCustomFieldNameHint;
+
+  /// No description provided for @vaultEditCustomFieldValueHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Value'**
+  String get vaultEditCustomFieldValueHint;
+
+  /// No description provided for @vaultEditExpMonthInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiry month must be between 1 and 12'**
+  String get vaultEditExpMonthInvalid;
+
+  /// No description provided for @vaultEditExpYearInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiry year must be 2 or 4 digits'**
+  String get vaultEditExpYearInvalid;
+
+  /// No description provided for @vaultEditKeyboardNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get vaultEditKeyboardNext;
+
+  /// No description provided for @vaultEditKeyboardDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get vaultEditKeyboardDone;
+
+  /// No description provided for @settingsRebindBiometricsDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Biometric unlock has been set up again'**
+  String get settingsRebindBiometricsDone;
 }
 
 class _AppLocalizationsDelegate

@@ -60,6 +60,9 @@ class VaultStatusNotifier extends StateNotifier<VaultStatus> {
   /// 检查是否已有生物识别密钥（用户是否在设置里启用过）
   Future<bool> hasBiometricKey() => _manager.hasBiometricKey();
 
+  /// 旧版明文库要先用主密码解锁一次，这时锁屏不自动弹生物识别
+  Future<bool> needsPasswordUnlock() => _manager.needsPasswordUnlock();
+
   /// 保存 key 到 Keychain 以供生物识别使用
   Future<void> saveBiometricKey() async {
     await _manager.saveMasterKeyForBiometrics();

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -37,16 +38,45 @@ enum _Mode { password, passphrase, pin }
 
 class _GeneratorBottomSheetState
     extends ConsumerState<GeneratorBottomSheet> {
-  PasswordOptions _opts = const PasswordOptions();
-  PassphraseOptions _ppOpts = const PassphraseOptions();
-  int _pinLen = 6;
+  // 选项和生成器页签共用一份（见 generator_providers.dart），这里改了那边也跟着变
+  PasswordOptions get _opts => ref.read(generatorOptionsProvider);
+  set _opts(PasswordOptions v) =>
+      ref.read(generatorOptionsProvider.notifier).state = v;
+  PassphraseOptions get _ppOpts => ref.read(generatorPassphraseOptionsProvider);
+  set _ppOpts(PassphraseOptions v) =>
+      ref.read(generatorPassphraseOptionsProvider.notifier).state = v;
+  int get _pinLen => ref.read(generatorPinLengthProvider);
+  set _pinLen(int v) => ref.read(generatorPinLengthProvider.notifier).state = v;
+
   _Mode _mode = _Mode.password;
   String _password = '';
+
+  /// 刚复制过。提示条会被这个弹窗挡住，所以反馈直接显示在弹窗里。
+  bool _copied = false;
+  Timer? _copiedTimer;
 
   @override
   void initState() {
     super.initState();
     _refresh();
+  }
+
+  @override
+  void dispose() {
+    _copiedTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _copy() async {
+    final copying = _password;
+    final ok = await ClipboardService.copyWithAutoClear(copying);
+    // 复制期间刷新过的话，现在显示的已经不是剪贴板里那个
+    if (!mounted || !ok || _password != copying) return;
+    setState(() => _copied = true);
+    _copiedTimer?.cancel();
+    _copiedTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _copied = false);
+    });
   }
 
   void _refresh() {
@@ -57,21 +87,22 @@ class _GeneratorBottomSheetState
       case _Mode.passphrase:
         pwd = PasswordGenerator.generatePassphrase(_ppOpts);
       case _Mode.pin:
-        pwd = PasswordGenerator.generate(
-          PasswordOptions(
-            length: _pinLen,
-            useUppercase: false,
-            useLowercase: false,
-            useDigits: true,
-            useSymbols: false,
-          ),
-        );
+        pwd = PasswordGenerator.generate(pinOptions(_pinLen));
     }
-    setState(() => _password = pwd);
+    _copiedTimer?.cancel();
+    setState(() {
+      _password = pwd;
+      _copied = false;
+    });
   }
 
   Future<void> _use() async {
-    await ref.read(generatorHistoryProvider.notifier).add(_password);
+    // 历史只是附带功能，写不进去不能让密码回不到表单
+    try {
+      await ref.read(generatorHistoryProvider.notifier).add(_password);
+    } catch (e) {
+      debugPrint('Save generator history failed: ${e.runtimeType}');
+    }
     if (mounted) Navigator.of(context).pop(_password);
   }
 
@@ -169,18 +200,18 @@ class _GeneratorBottomSheetState
                       children: [
                         _OutputCard(
                           password: _password,
+                          copied: _copied,
                           onRefresh: _refresh,
-                          onCopy: () =>
-                              _copy(context, _password),
+                          onCopy: _copy,
                         ),
                         const SizedBox(height: 10),
                         if (_mode == _Mode.password) ...[
                           _LengthCard(
                             label: loc.genLength,
                             value: _opts.length,
-                            min: 8,
-                            max: 48,
-                            divisions: 40,
+                            min: generatorMinLength,
+                            max: generatorMaxLength,
+                            divisions: generatorMaxLength - generatorMinLength,
                             onChanged: (v) {
                               setState(() =>
                                   _opts = _opts.copyWith(length: v));
@@ -199,9 +230,9 @@ class _GeneratorBottomSheetState
                           _LengthCard(
                             label: loc.genWords,
                             value: _ppOpts.wordCount,
-                            min: 3,
-                            max: 6,
-                            divisions: 3,
+                            min: generatorMinWords,
+                            max: generatorMaxWords,
+                            divisions: generatorMaxWords - generatorMinWords,
                             onChanged: (v) {
                               setState(() => _ppOpts =
                                   _ppOpts.copyWith(wordCount: v));
@@ -221,9 +252,10 @@ class _GeneratorBottomSheetState
                           _LengthCard(
                             label: loc.genLength,
                             value: _pinLen,
-                            min: 4,
-                            max: 12,
-                            divisions: 8,
+                            min: generatorMinPinLength,
+                            max: generatorMaxPinLength,
+                            divisions:
+                                generatorMaxPinLength - generatorMinPinLength,
                             onChanged: (v) {
                               setState(() => _pinLen = v);
                               _refresh();
@@ -243,25 +275,17 @@ class _GeneratorBottomSheetState
   }
 }
 
-Future<void> _copy(BuildContext context, String value) async {
-  await ClipboardService.copyWithAutoClear(value);
-  if (context.mounted) {
-    final loc = AppLocalizations.of(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(loc.genCopiedSnack)),
-    );
-  }
-}
-
 // ── 输出卡：彩色字符 + 强度条 + 刷新/复制 ────────────────────────────
 
 class _OutputCard extends StatelessWidget {
   final String password;
+  final bool copied;
   final VoidCallback onRefresh;
   final VoidCallback onCopy;
 
   const _OutputCard({
     required this.password,
+    required this.copied,
     required this.onRefresh,
     required this.onCopy,
   });
@@ -269,9 +293,7 @@ class _OutputCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    final strength = password.isEmpty
-        ? PasswordStrength.weak
-        : PasswordGenerator.evaluate(password);
+    final strength = PasswordGenerator.evaluateGenerated(password);
     final filled = switch (strength) {
       PasswordStrength.weak => 1,
       PasswordStrength.fair => 3,
@@ -354,14 +376,25 @@ class _OutputCard extends StatelessWidget {
               ),
               GestureDetector(
                 onTap: onCopy,
-                child: const Padding(
-                  padding: EdgeInsets.all(4),
-                  child: Icon(Icons.content_copy_rounded,
-                      size: 16, color: GlassColors.ink55),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(
+                    copied ? Icons.check_rounded : Icons.content_copy_rounded,
+                    size: 16,
+                    color: copied ? GlassColors.ok : GlassColors.ink55,
+                  ),
                 ),
               ),
             ],
           ),
+          if (copied)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                loc.genCopiedSnack,
+                style: const TextStyle(fontSize: 11, color: GlassColors.ok),
+              ),
+            ),
         ],
       ),
     );

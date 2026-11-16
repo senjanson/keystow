@@ -58,6 +58,8 @@ class _TotpScannerScreenState extends State<TotpScannerScreen>
 
   void _onDetect(BarcodeCapture capture) {
     if (_detected) return;
+    // 返回的退场动画期间相机还在识别，这时 pop 关掉的是下面的编辑页
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
     String? rejected;
     for (final barcode in capture.barcodes) {
       final raw = barcode.rawValue;
@@ -341,8 +343,9 @@ class _DarkPill extends StatelessWidget {
               borderRadius: BorderRadius.circular(100),
               border: Border.all(color: const Color(0x2EFFFFFF), width: 0.5),
             ),
-            alignment: Alignment.center,
-            child: child,
+            // 不能用 Container 的 alignment：它会把药丸撑满父级给的整个空间，
+            // 顶栏里就成了从上到下的竖条。
+            child: Center(widthFactor: 1, heightFactor: 1, child: child),
           ),
         ),
       ),

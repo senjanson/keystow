@@ -406,7 +406,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vaultListIosIcloudSignIn =>
-      'iCloud is unavailable. Please sign in to iCloud Drive in system Settings.';
+      'iCloud is unavailable. Make sure you are signed in to iCloud with iCloud Drive turned on. If it still fails, this build has no iCloud access; choose a folder instead.';
 
   @override
   String get vaultListIosIcloudEnabled => 'iCloud Drive backup enabled';
@@ -1148,7 +1148,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsICloudUnavailable =>
-      'iCloud is currently unavailable. Please sign in to iCloud Drive in system Settings';
+      'iCloud is unavailable. Make sure you are signed in to iCloud with iCloud Drive turned on. If it still fails, this build has no iCloud access; use a backup folder instead.';
 
   @override
   String get settingsICloudEnabled => 'iCloud Drive backup enabled';
@@ -1374,6 +1374,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Biometric unlock failed, please use master password';
 
   @override
+  String get vaultErrorBiometricNeedsPassword =>
+      'This update needs one unlock with your master password. Biometric unlock will work again afterwards.';
+
+  @override
   String get vaultErrorOldPasswordWrong => 'Current password is incorrect';
 
   @override
@@ -1436,4 +1440,43 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsExportCsvNotIncluded =>
       'Cards, identities and items in the trash are not included, because the Bitwarden CSV format does not support them.';
+
+  @override
+  String get settingsBackupDirInsideApp =>
+      'You can\'t use the app\'s own folder: backups there are deleted when the app is uninstalled. Choose iCloud Drive or another folder under On My iPhone.';
+
+  @override
+  String settingsImportInterrupted(int imported, int total) {
+    return 'Import was interrupted by auto-lock: $imported imported out of $total rows. Import the same file again to finish; items already imported are skipped.';
+  }
+
+  @override
+  String get settingsImportBackupInterrupted =>
+      'Restore was interrupted by auto-lock and did not finish. Please import again.';
+
+  @override
+  String get vaultEditAddCustomField => 'Add custom field';
+
+  @override
+  String get vaultEditCustomFieldNameHint => 'Field name';
+
+  @override
+  String get vaultEditCustomFieldValueHint => 'Value';
+
+  @override
+  String get vaultEditExpMonthInvalid =>
+      'Expiry month must be between 1 and 12';
+
+  @override
+  String get vaultEditExpYearInvalid => 'Expiry year must be 2 or 4 digits';
+
+  @override
+  String get vaultEditKeyboardNext => 'Next';
+
+  @override
+  String get vaultEditKeyboardDone => 'Done';
+
+  @override
+  String get settingsRebindBiometricsDone =>
+      'Biometric unlock has been set up again';
 }

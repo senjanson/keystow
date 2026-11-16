@@ -47,8 +47,9 @@ class MainShell extends StatelessWidget {
     // tab bar 距屏幕底部：iPhone 用 viewPadding.bottom-24（紧贴 home indicator
     // 上方约 10px），其他设备 16 兜底。
     final baseNavBottom = math.max(16.0, mq.viewPadding.bottom - 24);
-    // 键盘弹起时，tab bar 跟着上移到键盘上方
-    final navBottom = baseNavBottom + mq.viewInsets.bottom;
+    // 键盘弹起时把 tab bar 收起来。跟着键盘上移的话，它会浮在键盘上方挡住搜索结果，
+    // 输入时也容易误触切走页面。
+    final keyboardUp = mq.viewInsets.bottom > 0;
     // 给内容留出的下边距：tab bar 高度 + 距底间距 + 一点呼吸
     const navPillHeight = 44.0;
     final navContentPadding = baseNavBottom + navPillHeight + 8;
@@ -73,13 +74,20 @@ class MainShell extends StatelessWidget {
           Positioned(
             left: 0,
             right: 0,
-            bottom: navBottom,
-            child: Center(
-              child: _FloatingNavBar(
-                currentIndex: index,
-                tabs: tabs,
-                onTap: (i) => context.go(tabs[i].path),
-                onPlus: () => context.push('/vault/edit'),
+            bottom: baseNavBottom,
+            child: IgnorePointer(
+              ignoring: keyboardUp,
+              child: AnimatedOpacity(
+                opacity: keyboardUp ? 0 : 1,
+                duration: const Duration(milliseconds: 120),
+                child: Center(
+                  child: _FloatingNavBar(
+                    currentIndex: index,
+                    tabs: tabs,
+                    onTap: (i) => context.go(tabs[i].path),
+                    onPlus: () => context.push('/vault/edit'),
+                  ),
+                ),
               ),
             ),
           ),

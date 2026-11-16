@@ -17,7 +17,7 @@ class LockScreen extends ConsumerStatefulWidget {
 }
 
 class _LockScreenState extends ConsumerState<LockScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final _passwordCtrl = TextEditingController();
   bool _obscure = true;
   bool _loading = false;
@@ -39,11 +39,21 @@ class _LockScreenState extends ConsumerState<LockScreen>
       duration: const Duration(milliseconds: 500),
     )..forward();
     _fadeAnim = CurvedAnimation(parent: _fadeCtrl, curve: Curves.easeOut);
+    WidgetsBinding.instance.addObserver(this);
     _initBiometrics();
+  }
+
+  /// 未解锁时没有隐私遮罩。主密码正以明文显示时离开前台，会被拍进任务切换器的快照。
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && !_obscure) {
+      setState(() => _obscure = true);
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _passwordCtrl.dispose();
     _fadeCtrl.dispose();
     super.dispose();
@@ -62,6 +72,7 @@ class _LockScreenState extends ConsumerState<LockScreen>
 
     // Android 只返回 strong/weak，表示安全等级而不是具体方式，要用通用文案。
     final types = await BiometricService.getAvailableBiometrics();
+    if (!mounted) return;
 
     setState(() {
       _biometricAvailable = true;
@@ -69,11 +80,14 @@ class _LockScreenState extends ConsumerState<LockScreen>
       _hasTouchId = types.contains(BiometricType.fingerprint);
     });
 
-    if (autoPrompt) _tryBiometrics();
+    // 旧版明文库要先用主密码迁移一次，自动弹出也只会报错。点按钮时会提示原因
+    if (!autoPrompt || await notifier.needsPasswordUnlock() || !mounted) return;
+    _tryBiometrics();
   }
 
   Future<void> _tryBiometrics() async {
-    if (!_biometricAvailable) return;
+    // 自动弹出前用户可能已经提交了密码，不能两边同时解锁
+    if (!_biometricAvailable || _loading) return;
 
     final loc = AppLocalizations.of(context);
 

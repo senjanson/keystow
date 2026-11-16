@@ -485,6 +485,50 @@ void main() {
     await tester.runAsync(db.close);
   });
 
+  testWidgets('隐藏的自定义字段编辑时展开为明文，粘贴多行不丢换行，离开后重新遮挡',
+      (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await pumpEdit(
+      tester,
+      db,
+      newRepo(db),
+      existing: VaultItemDetail(
+        item: model(VaultItemType.login),
+        loginData: const LoginData(
+          customFields: [
+            CustomField(name: 'codes', value: 'code-old', hidden: true),
+          ],
+        ),
+      ),
+    );
+
+    final valueField = find.byWidgetPredicate(
+      (w) => w is EditableText && w.controller.text.startsWith('code-'),
+    );
+    EditableText editable() => tester.widget<EditableText>(valueField);
+
+    await tester.ensureVisible(valueField);
+    await tester.pump();
+    expect(editable().obscureText, isTrue);
+
+    await tester.tap(valueField);
+    await tester.pump();
+    expect(editable().obscureText, isFalse);
+
+    await tester.enterText(valueField, 'code-one\ncode-two');
+    await tester.pump();
+    expect(editable().controller.text, 'code-one\ncode-two');
+
+    // 改回单行后离开输入框，重新遮挡
+    await tester.enterText(valueField, 'code-single');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    expect(editable().obscureText, isTrue);
+
+    await disposeAll(tester);
+    await tester.runAsync(db.close);
+  });
+
   group('编辑保存不丢字段', () {
     Future<void> roundTrip(
       WidgetTester tester,

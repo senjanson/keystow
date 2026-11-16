@@ -13,6 +13,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../../core/crypto/password_generator.dart';
 import '../../../core/locale/locale_provider.dart';
 import '../../../core/locale/vault_error_translator.dart';
+import '../../../core/security/post_unlock_notice.dart';
 import '../../../core/security/biometric_service.dart';
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/glass_dialog.dart';
@@ -155,7 +156,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _pickAutoBackupDir() async {
     final loc = AppLocalizations.of(context);
     if (Platform.isIOS) {
-      final displayName = await AutoBackupService.iosPickBackupDirectory();
+      final String? displayName;
+      try {
+        displayName = await AutoBackupService.iosPickBackupDirectory();
+      } on BackupDirInsideAppException {
+        _showSnack(
+          loc.settingsBackupDirInsideApp,
+          duration: const Duration(seconds: 6),
+        );
+        return;
+      }
       if (displayName == null) return;
       final configured = await AutoBackupService.isAutoBackupConfigured();
       if (mounted) {
@@ -610,6 +620,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (!mounted) return;
     // 派生密钥要跑好几秒，没有进度提示的话用户会以为没反应，重复点击
     final closeDialog = showImportProgressDialog(context, loc);
+    // 导入途中被锁定时本页已销毁，ref 不能再用，先把要用的取出来
+    final notice = ref.read(postUnlockNoticeProvider.notifier);
 
     try {
       final importResult = await BackupService.import(
@@ -620,7 +632,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         mode: mode,
       );
       closeDialog();
-      if (mounted) {
+      _reportImport(notice, (loc) {
         final replaced = importResult.replaced > 0
             ? loc.settingsImportSuccessReplaced(importResult.replaced)
             : '';
@@ -630,14 +642,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         final errors = importResult.errors.isNotEmpty
             ? loc.settingsImportSuccessErrors(importResult.errors.length)
             : '';
-        _showSnack(loc.settingsImportSuccess(
-            importResult.imported, replaced, skipped, errors));
-      }
+        return loc.settingsImportSuccess(
+            importResult.imported, replaced, skipped, errors);
+      });
     } catch (e) {
       closeDialog();
       if (mounted) {
         _showSnack(localizeVaultError(loc, e));
+      } else {
+        notice.state = (loc) => loc.settingsImportBackupInterrupted;
       }
+    }
+  }
+
+  /// 导入结束后给出结果。页面还在就直接提示；途中被锁定时页面已经没了，留到
+  /// 解锁后由密码库列表页提示，否则用户不知道导入只做了一半。
+  void _reportImport(
+    StateController<PostUnlockNotice?> notice,
+    PostUnlockNotice message, {
+    bool interrupted = false,
+    Duration? duration,
+  }) {
+    if (mounted && !interrupted) {
+      _showSnack(message(AppLocalizations.of(context)), duration: duration);
+    } else {
+      notice.state = message;
     }
   }
 
@@ -672,11 +701,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
 
     final progress = ValueNotifier<(int, int)>((0, 0));
+    // 导入途中被锁定时本页已销毁，ref 不能再用，先把要用的取出来
+    final notice = ref.read(postUnlockNoticeProvider.notifier);
+    final manager = ref.read(sessionManagerProvider);
 
     final importFuture = BwImporter.importCsv(
       csvContent,
       repo,
+      categoryRepo: ref.read(categoryRepositoryProvider),
       onProgress: (cur, tot) => progress.value = (cur, tot),
+      shouldStop: () => !identical(manager.database, repo.db),
     );
 
     final closeDialog = mounted
@@ -696,18 +730,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     closeDialog?.call();
     progress.dispose();
 
-    if (mounted) {
-      final skipped = importResult.skipped > 0
-          ? loc.settingsImportSuccessSkipped(importResult.skipped)
-          : '';
-      final errors = importResult.errors.isNotEmpty
-          ? loc.settingsImportSuccessErrors(importResult.errors.length)
-          : '';
-      _showSnack(
-        loc.settingsImportBitwardenSuccess(importResult.imported, skipped, errors),
-        duration: const Duration(seconds: 4),
+    if (importResult.interrupted) {
+      _reportImport(
+        notice,
+        (loc) => loc.settingsImportInterrupted(
+          importResult.imported,
+          importResult.total,
+        ),
+        interrupted: true,
       );
+      return;
     }
+    _reportImport(
+      notice,
+      (loc) {
+        final skipped = importResult.skipped > 0
+            ? loc.settingsImportSuccessSkipped(importResult.skipped)
+            : '';
+        final errors = importResult.errors.isNotEmpty
+            ? loc.settingsImportSuccessErrors(importResult.errors.length)
+            : '';
+        return loc.settingsImportBitwardenSuccess(
+            importResult.imported, skipped, errors);
+      },
+      duration: const Duration(seconds: 4),
+    );
   }
 
   Future<String?> _askPassword({required String title}) async {
@@ -724,14 +771,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final ok = await BiometricService.authenticate(
       reason: loc.authSetupBiometricReason,
     );
+    var bound = ok;
     if (ok) {
-      await ref.read(vaultStatusProvider.notifier).saveBiometricKey();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(loc.authSetupBiometricUnlock)),
-        );
+      try {
+        await ref.read(vaultStatusProvider.notifier).saveBiometricKey();
+      } catch (e) {
+        debugPrint('Save biometric key failed: ${e.runtimeType}');
+        bound = false;
       }
     }
+    // 识别失败或取消时也要说一声，否则用户分不清是绑上了还是没绑上
+    _showSnack(
+      bound ? loc.settingsRebindBiometricsDone : loc.authSetupBiometricSkipped,
+    );
   }
 
   void _showSnack(String msg, {Duration? duration}) {
@@ -811,8 +863,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           child: Column(
             children: [
               Padding(
+                // 下方要留空：列表滚动后是贴着这块区域的下沿被裁掉的，没有间距时
+                // 标题像是压在列表上
                 padding: const EdgeInsets.fromLTRB(
-                    kHPadding + 4, 14, kHPadding + 4, 0),
+                    kHPadding + 4, 14, kHPadding + 4, 12),
                 child: GlassLargeTitle(label: loc.settingsTitle),
               ),
               Expanded(
@@ -933,23 +987,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             GlassRow(
                               icon: Icons.cloud_outlined,
                               label: loc.settingsICloudBackup,
+                              isLast: !CloudBackupService.isGDriveAvailable,
                               trailing: GlassSwitch(
                                 value: _iCloudEnabled,
                                 onChanged: _toggleICloud,
                               ),
                             ),
-                          GlassRow(
-                            icon: Icons.add_to_drive_outlined,
-                            label: loc.settingsGDriveBackup,
-                            detail: _gDriveEnabled
-                                ? loc.settingsGDriveConnected
-                                : loc.settingsGDriveSignInRequired,
-                            isLast: true,
-                            trailing: GlassSwitch(
-                              value: _gDriveEnabled,
-                              onChanged: _toggleGDrive,
+                          if (CloudBackupService.isGDriveAvailable)
+                            GlassRow(
+                              icon: Icons.add_to_drive_outlined,
+                              label: loc.settingsGDriveBackup,
+                              detail: _gDriveEnabled
+                                  ? loc.settingsGDriveConnected
+                                  : loc.settingsGDriveSignInRequired,
+                              isLast: true,
+                              trailing: GlassSwitch(
+                                value: _gDriveEnabled,
+                                onChanged: _toggleGDrive,
+                              ),
                             ),
-                          ),
                         ],
                       ),
                     ),
@@ -1134,9 +1190,16 @@ class _ChangeMasterPasswordDialogState
   @override
   void initState() {
     super.initState();
-    _newCtrl.addListener(() => setState(() {}));
-    _oldCtrl.addListener(() => setState(() {}));
-    _confirmCtrl.addListener(() => setState(() {}));
+    _newCtrl.addListener(_onInputChanged);
+    _oldCtrl.addListener(_onInputChanged);
+    _confirmCtrl.addListener(_onInputChanged);
+  }
+
+  /// 改了输入之后上一次的错误就不再成立，留着会让人以为新输入也不对。
+  void _onInputChanged() {
+    setState(() {
+      if (!_submitting) _error = null;
+    });
   }
 
   @override
@@ -1235,21 +1298,23 @@ class _ChangeMasterPasswordDialogState
                 padding: const EdgeInsets.fromLTRB(2, 10, 2, 12),
                 child: _PwdStrengthMeter(password: _newCtrl.text),
               ),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Text(
-                    _error!,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      color: GlassColors.warn,
-                    ),
-                  ),
-                ),
             ],
           ),
         ),
+        // 放在 footer：键盘弹起时 body 只露出一部分，错误写在 body 末尾会被裁掉
+        footer: _error == null
+            ? null
+            : Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  _error!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: GlassColors.warn,
+                  ),
+                ),
+              ),
         actions: [
           GlassDialogAction(
             label: loc.commonCancel,

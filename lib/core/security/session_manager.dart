@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:cryptography/cryptography.dart';
+import 'package:drift/remote.dart' show DriftRemoteException;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
 import '../crypto/field_encryptor.dart';
 import '../crypto/key_derivation.dart';
@@ -28,6 +30,9 @@ enum VaultErrorKind {
   setupFailed,
   unlockUnknown,
   biometricFailed,
+
+  /// 旧版明文库要先用主密码解锁一次，完成加密迁移
+  biometricNeedsPassword,
   oldPasswordWrong,
   saveNewMasterFailed,
   changeMasterRollbackFailed,
@@ -189,10 +194,24 @@ class SessionManager {
 
   // ── 主密码解锁 ─────────────────────────────────────────────────
 
+  /// 解锁排队执行。锁屏上密码和自动弹出的生物识别可能同时在解锁，并发时两边
+  /// 各开一个数据库连接，后完成的覆盖先完成的，前一个连接泄漏；旧版明文库还会
+  /// 被两边同时迁移。排到的解锁会重新检查状态，已经解锁就直接返回。
+  Future<void> _unlockQueue = Future.value();
+
+  Future<T> _serialUnlock<T>(Future<T> Function() body) {
+    final result = _unlockQueue.then((_) => body());
+    _unlockQueue = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
   /// 使用主密码解锁
   ///
   /// 返回 true 表示密码正确，false 表示密码错误
-  Future<bool> unlockWithPassword(String password) async {
+  Future<bool> unlockWithPassword(String password) =>
+      _serialUnlock(() => _unlockWithPassword(password));
+
+  Future<bool> _unlockWithPassword(String password) async {
     if (_status == VaultStatus.unlocked) return true;
 
     final prefs = await SharedPreferences.getInstance();
@@ -227,11 +246,22 @@ class SessionManager {
   ///
   /// 先通过 local_auth 完成人脸/指纹认证，通过后再从 Keychain/Keystore 读取 Master Key。
   /// [reason] 是系统弹出生物识别对话框时显示的提示文案，必须由调用方传入本地化字符串。
-  Future<bool> unlockWithBiometrics({required String reason}) async {
+  Future<bool> unlockWithBiometrics({required String reason}) =>
+      _serialUnlock(() => _unlockWithBiometrics(reason));
+
+  Future<bool> _unlockWithBiometrics(String reason) async {
     if (_status == VaultStatus.unlocked) return true;
 
     try {
       // ① 必须先通过生物识别认证（Face ID / 指纹 / 设备密码）
+      // ⓪ 旧版明文库要用主密码推出的密钥迁移，不能用 Keychain 里的（见
+      // plainDatabaseNeedsMigration）。认证前就拦下，不让用户白刷一次脸
+      if (await plainDatabaseNeedsMigration()) {
+        throw const VaultOperationException(
+          VaultErrorKind.biometricNeedsPassword,
+        );
+      }
+
       final authenticated = await BiometricService.authenticate(
         reason: reason,
       );
@@ -261,17 +291,42 @@ class SessionManager {
         return false;
       }
 
-      final database = await _openVerifiedDatabase(savedDbKeyHex);
+      final AppDatabase database;
+      try {
+        database = await _openVerifiedDatabase(
+          savedDbKeyHex,
+          migratePlain: false,
+        );
+      } catch (e) {
+        // 字段密钥对、数据库密钥不对：两个密钥分两次写入 Keychain，修改主密码时
+        // 崩在中间就会错配。留着的话每次刷脸都报错，清掉后用户可以在设置里重新开启
+        if (!_isWrongKeyError(e)) rethrow;
+        debugPrint('Biometric db key does not open the vault, clearing it');
+        await _deleteBiometricKeys();
+        return false;
+      }
       _fieldKey = fieldKeyBytes;
       _dbKeyHex = savedDbKeyHex;
       _database = database;
       _status = VaultStatus.unlocked;
       _sessionEpoch++;
       return true;
+    } on VaultOperationException {
+      rethrow;
     } catch (e, st) {
       debugPrint('unlockWithBiometrics failed: $e\n$st');
       throw const VaultOperationException(VaultErrorKind.biometricFailed);
     }
+  }
+
+  /// 锁屏用：数据库还要先用主密码迁移一次，这时不自动弹生物识别。
+  Future<bool> needsPasswordUnlock() => plainDatabaseNeedsMigration();
+
+  /// SQLCipher 用错密钥打开时报 SQLITE_NOTADB（26）。经 drift 后台 isolate
+  /// 抛出来的会包一层 [DriftRemoteException]。
+  static bool _isWrongKeyError(Object e) {
+    final cause = e is DriftRemoteException ? e.remoteCause : e;
+    return cause is SqliteException && cause.resultCode == 26;
   }
 
   /// 检查是否已有生物识别密钥（即用户在设置里启用过生物识别）
@@ -323,11 +378,15 @@ class SessionManager {
       }
     }
 
-    fieldKey?.fillRange(0, fieldKey.length, 0);
+    // 先关数据库再清零 key。关闭要等好几个事件循环，反过来的话，这期间还在跑的
+    // 写入（比如导入到一半）会用全零的 key 加密并写进库里。关闭卡住时也不能让 key
+    // 一直留在内存里：超时后照样清零，FieldEncryptor 会拒绝用清零的 key 加密。
     try {
-      await database?.close();
+      await database?.close().timeout(_lockBackupGrace);
     } catch (e, st) {
       debugPrint('Closing database on lock failed: $e\n$st');
+    } finally {
+      fieldKey?.fillRange(0, fieldKey.length, 0);
     }
   }
 
@@ -380,6 +439,7 @@ class SessionManager {
 
     // 这一段只读数据库，失败时什么都还没改
     final reEncryptedData = <String, String>{};
+    String? reEncryptedHistory;
     final String encryptedVerify;
     try {
       final allItems = await currentDb.getAllVaultItemsIncludingTrash();
@@ -397,6 +457,19 @@ class SessionManager {
         _knownPlaintext,
         newKeys.fieldKey,
       );
+      // 生成器历史也用 fieldKey 加密，不跟着换的话改完密码就读不出来。它只是附带
+      // 功能，这里失败不拦修改，历史读不出时按空处理
+      try {
+        final history = await currentDb.getSetting(generatorHistorySettingKey);
+        if (history != null && !history.startsWith('[')) {
+          reEncryptedHistory = await FieldEncryptor.encrypt(
+            await FieldEncryptor.decrypt(history, oldKeys.fieldKey),
+            newKeys.fieldKey,
+          );
+        }
+      } catch (e) {
+        debugPrint('Re-encrypting generator history failed: ${e.runtimeType}');
+      }
     } catch (e, st) {
       debugPrint('changeMasterPassword preparation failed: $e\n$st');
       throw const VaultOperationException(
@@ -436,6 +509,10 @@ class SessionManager {
         await currentDb.transaction(() async {
           for (final entry in reEncryptedData.entries) {
             await currentDb.reEncryptVaultItem(entry.key, entry.value);
+          }
+          final history = reEncryptedHistory;
+          if (history != null) {
+            await currentDb.setSetting(generatorHistorySettingKey, history);
           }
         });
         await debugChangePasswordFaultHook?.call('rows');
@@ -680,10 +757,12 @@ class SessionManager {
   Future<AppDatabase> _openVerifiedDatabase(
     String dbKeyHex, {
     bool requireCipher = false,
+    bool migratePlain = true,
   }) async {
     final database = await openEncryptedDatabase(
       dbKeyHex,
       requireCipher: requireCipher,
+      migratePlain: migratePlain,
     );
     try {
       await database.customSelect('SELECT count(*) FROM sqlite_master').get();

@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,25 +9,11 @@ import '../providers/generator_providers.dart';
 
 // ── 模式 ──────────────────────────────────────────────────────────────────────
 
-enum _GenMode { random, passphrase }
+enum _GenMode { random, passphrase, pin }
 
-final _modeProvider = StateProvider.autoDispose<_GenMode>((_) => _GenMode.random);
-final _optionsProvider = StateProvider.autoDispose<PasswordOptions>((_) => const PasswordOptions());
-final _passphraseOptionsProvider =
-    StateProvider.autoDispose<PassphraseOptions>((_) => const PassphraseOptions());
+// 模式和选项一样不随页面销毁；生成出来的密码是秘密，离开页面就丢弃
+final _modeProvider = StateProvider<_GenMode>((_) => _GenMode.random);
 final _generatedPasswordProvider = StateProvider.autoDispose<String>((_) => '');
-
-// ── 助记词识别 ────────────────────────────────────────────────────────────────
-
-final _passphrasePattern = RegExp(r'^[a-z]+([-_. ])[a-z]+(?:\1[a-z]+)*$');
-
-/// 返回助记词的词数，不是助记词时返回 null。
-///
-/// 看内容而不是当前模式：从历史记录取回的密码可能来自另一种模式或另一个分隔符。
-int? _passphraseWordCount(String password) {
-  final separator = _passphrasePattern.firstMatch(password)?.group(1);
-  return separator == null ? null : password.split(separator).length;
-}
 
 // ── Screen ────────────────────────────────────────────────────────────────────
 
@@ -52,21 +36,34 @@ class _GeneratorScreenState extends ConsumerState<GeneratorScreen> {
   void _generate() {
     final mode = ref.read(_modeProvider);
     final String pwd;
-    if (mode == _GenMode.random) {
-      pwd = PasswordGenerator.generate(ref.read(_optionsProvider));
-    } else {
-      pwd = PasswordGenerator.generatePassphrase(ref.read(_passphraseOptionsProvider));
+    switch (mode) {
+      case _GenMode.random:
+        pwd = PasswordGenerator.generate(ref.read(generatorOptionsProvider));
+      case _GenMode.passphrase:
+        pwd = PasswordGenerator.generatePassphrase(
+          ref.read(generatorPassphraseOptionsProvider),
+        );
+      case _GenMode.pin:
+        pwd = PasswordGenerator.generate(
+          pinOptions(ref.read(generatorPinLengthProvider)),
+        );
     }
     ref.read(_generatedPasswordProvider.notifier).state = pwd;
   }
 
   Future<void> _copy(String password) async {
-    await ClipboardService.copyWithAutoClear(password);
+    final copied = await ClipboardService.copyWithAutoClear(password);
     await ref.read(generatorHistoryProvider.notifier).add(password);
     if (mounted) {
       final loc = AppLocalizations.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(loc.genCopiedSnack)),
+        SnackBar(
+          content: Text(
+            copied
+                ? loc.genCopiedSnack
+                : loc.snackCopyFailed(loc.genModePassword),
+          ),
+        ),
       );
     }
   }
@@ -76,10 +73,18 @@ class _GeneratorScreenState extends ConsumerState<GeneratorScreen> {
     final loc = AppLocalizations.of(context);
     final password = ref.watch(_generatedPasswordProvider);
     final mode = ref.watch(_modeProvider);
-    final opts = ref.watch(_optionsProvider);
-    final ppOpts = ref.watch(_passphraseOptionsProvider);
-    final strength = PasswordGenerator.evaluate(password);
+    final opts = ref.watch(generatorOptionsProvider);
+    final ppOpts = ref.watch(generatorPassphraseOptionsProvider);
+    final pinLength = ref.watch(generatorPinLengthProvider);
+    final strength = PasswordGenerator.evaluateGenerated(password);
     final history = ref.watch(generatorHistoryProvider);
+
+    // 选项和编辑页的生成器弹窗共用。这个页签一直挂在后台，那边改了选项，回来
+    // 时显示的密码要按新选项重新生成，不然看到的选项和复制出去的密码对不上。
+    // 这里自己改选项也靠这几个监听重新生成。
+    ref.listen(generatorOptionsProvider, (_, __) => _generate());
+    ref.listen(generatorPassphraseOptionsProvider, (_, __) => _generate());
+    ref.listen(generatorPinLengthProvider, (_, __) => _generate());
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -125,17 +130,30 @@ class _GeneratorScreenState extends ConsumerState<GeneratorScreen> {
                       _RandomOptionsCard(
                         opts: opts,
                         onChange: (o) {
-                          ref.read(_optionsProvider.notifier).state = o;
-                          _generate();
+                          ref.read(generatorOptionsProvider.notifier).state = o;
                         },
                       )
-                    else
+                    else if (mode == _GenMode.passphrase)
                       _PassphraseOptionsCard(
                         opts: ppOpts,
                         onChange: (o) {
-                          ref.read(_passphraseOptionsProvider.notifier).state = o;
-                          _generate();
+                          ref
+                              .read(generatorPassphraseOptionsProvider.notifier)
+                              .state = o;
                         },
+                      )
+                    else
+                      GlassCard(
+                        child: _LengthRow(
+                          value: pinLength,
+                          min: generatorMinPinLength,
+                          max: generatorMaxPinLength,
+                          isLast: true,
+                          onChanged: (v) {
+                            ref.read(generatorPinLengthProvider.notifier).state =
+                                v;
+                          },
+                        ),
                       ),
                     if (_showHistory && history.isNotEmpty) ...[
                       GlassSectionTitle(
@@ -239,7 +257,7 @@ class _PasswordHeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    final wordCount = _passphraseWordCount(password);
+    final wordCount = PasswordGenerator.passphraseWordCount(password);
     return GlassCard(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
       child: Column(
@@ -385,7 +403,10 @@ class _StrengthBlock extends StatelessWidget {
         Text(
           password.isEmpty
               ? '—'
-              : loc.genEntropyHint(password.length, _estimateBits(password)),
+              : loc.genEntropyHint(
+                  password.length,
+                  PasswordGenerator.estimateGeneratedBits(password),
+                ),
           style: const TextStyle(
             fontSize: 10,
             color: GlassColors.ink35,
@@ -396,36 +417,6 @@ class _StrengthBlock extends StatelessWidget {
         ),
       ],
     );
-  }
-
-  static int _estimateBits(String pwd) {
-    // 助记词的熵取决于词表大小和词数，和字符数无关
-    final wordCount = _passphraseWordCount(pwd);
-    if (wordCount != null) {
-      return (wordCount * math.log(PasswordGenerator.wordListSize) / math.ln2)
-          .round();
-    }
-
-    // 粗略估算：字符集大小取自实际出现过的字符类
-    int alphabet = 0;
-    bool hasUpper = false, hasLower = false, hasDigit = false, hasSym = false;
-    for (final code in pwd.codeUnits) {
-      if (code >= 0x41 && code <= 0x5A) {
-        hasUpper = true;
-      } else if (code >= 0x61 && code <= 0x7A) {
-        hasLower = true;
-      } else if (code >= 0x30 && code <= 0x39) {
-        hasDigit = true;
-      } else {
-        hasSym = true;
-      }
-    }
-    if (hasUpper) alphabet += 26;
-    if (hasLower) alphabet += 26;
-    if (hasDigit) alphabet += 10;
-    if (hasSym) alphabet += 32;
-    if (alphabet == 0) return 0;
-    return (pwd.length * math.log(alphabet) / math.ln2).round();
   }
 }
 
@@ -442,6 +433,7 @@ class _ModeSegment extends StatelessWidget {
     final items = [
       (_GenMode.random, loc.genModeRandom),
       (_GenMode.passphrase, loc.genModePassphrase),
+      (_GenMode.pin, loc.genModePin),
     ];
 
     return Padding(
@@ -523,6 +515,8 @@ class _RandomOptionsCard extends StatelessWidget {
         children: [
           _LengthRow(
             value: opts.length,
+            min: generatorMinLength,
+            max: generatorMaxLength,
             onChanged: (v) => onChange(opts.copyWith(length: v)),
           ),
           GlassRow(
@@ -570,18 +564,29 @@ class _RandomOptionsCard extends StatelessWidget {
 
 class _LengthRow extends StatelessWidget {
   final int value;
+  final int min;
+  final int max;
+  final bool isLast;
   final ValueChanged<int> onChanged;
-  const _LengthRow({required this.value, required this.onChanged});
+  const _LengthRow({
+    required this.value,
+    required this.min,
+    required this.max,
+    this.isLast = false,
+    required this.onChanged,
+  });
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     return Container(
-      decoration: const BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: GlassColors.ink06, width: 0.5),
-        ),
-      ),
+      decoration: isLast
+          ? null
+          : const BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: GlassColors.ink06, width: 0.5),
+              ),
+            ),
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
       child: Row(
         children: [
@@ -597,8 +602,8 @@ class _LengthRow extends StatelessWidget {
           ),
           _Stepper(
             value: value,
-            min: 4,
-            max: 64,
+            min: min,
+            max: max,
             onChanged: onChanged,
           ),
         ],
@@ -732,8 +737,8 @@ class _PassphraseOptionsCard extends StatelessWidget {
                 ),
                 _Stepper(
                   value: opts.wordCount,
-                  min: 3,
-                  max: 8,
+                  min: generatorMinWords,
+                  max: generatorMaxWords,
                   onChanged: (v) => onChange(opts.copyWith(wordCount: v)),
                 ),
               ],

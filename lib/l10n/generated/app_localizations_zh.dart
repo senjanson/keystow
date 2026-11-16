@@ -399,7 +399,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultListIosIcloudUnavailable => '当前设备 iCloud 不可用，请改为选择外部目录';
 
   @override
-  String get vaultListIosIcloudSignIn => 'iCloud 不可用，请先在系统设置登录 iCloud Drive';
+  String get vaultListIosIcloudSignIn =>
+      'iCloud 不可用。请确认已在系统设置登录 iCloud 并开启 iCloud Drive；已开启仍不可用，说明这个安装包没有开通 iCloud，请改为选择目录。';
 
   @override
   String get vaultListIosIcloudEnabled => 'iCloud Drive 备份已开启';
@@ -1125,7 +1126,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsICloudBackup => 'iCloud Drive 备份';
 
   @override
-  String get settingsICloudUnavailable => 'iCloud 当前不可用，请先确认系统已登录 iCloud Drive';
+  String get settingsICloudUnavailable =>
+      'iCloud 不可用。请确认已在系统设置登录 iCloud 并开启 iCloud Drive；已开启仍不可用，说明这个安装包没有开通 iCloud，请改用备份目录。';
 
   @override
   String get settingsICloudEnabled => 'iCloud Drive 备份已开启';
@@ -1330,6 +1332,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultErrorBiometricFailed => '生物识别解锁失败，请使用主密码解锁';
 
   @override
+  String get vaultErrorBiometricNeedsPassword => '这次升级需要先用主密码解锁一次，之后可以继续使用生物识别';
+
+  @override
   String get vaultErrorOldPasswordWrong => '旧密码错误';
 
   @override
@@ -1386,4 +1391,40 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get settingsExportCsvNotIncluded =>
       '银行卡、身份信息和废纸篓中的条目不会导出（Bitwarden CSV 不支持）。';
+
+  @override
+  String get settingsBackupDirInsideApp =>
+      '不能选 App 自己的目录：卸载 App 时里面的备份会一起被删除。请选 iCloud Drive，或“我的 iPhone”下的其他文件夹。';
+
+  @override
+  String settingsImportInterrupted(int imported, int total) {
+    return '导入被锁定打断：共 $total 行，只导入了 $imported 条。重新导入同一个文件即可补齐，已导入的会自动跳过。';
+  }
+
+  @override
+  String get settingsImportBackupInterrupted => '恢复备份被锁定打断，没有完成，请重新导入。';
+
+  @override
+  String get vaultEditAddCustomField => '添加自定义字段';
+
+  @override
+  String get vaultEditCustomFieldNameHint => '字段名';
+
+  @override
+  String get vaultEditCustomFieldValueHint => '内容';
+
+  @override
+  String get vaultEditExpMonthInvalid => '有效期月份要填 1 到 12';
+
+  @override
+  String get vaultEditExpYearInvalid => '有效期年份要填 2 位或 4 位数字';
+
+  @override
+  String get vaultEditKeyboardNext => '下一项';
+
+  @override
+  String get vaultEditKeyboardDone => '完成';
+
+  @override
+  String get settingsRebindBiometricsDone => '已重新绑定生物识别解锁';
 }

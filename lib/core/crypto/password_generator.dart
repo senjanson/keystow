@@ -5,7 +5,8 @@ class PassphraseOptions {
   final int wordCount;
   final String separator;
 
-  const PassphraseOptions({this.wordCount = 4, this.separator = '-'});
+  // 词表只有几百个词，4 个词只有约 35 bit，属于弱密码，不能当默认值
+  const PassphraseOptions({this.wordCount = 6, this.separator = '-'});
 
   PassphraseOptions copyWith({int? wordCount, String? separator}) =>
       PassphraseOptions(
@@ -29,7 +30,7 @@ class PasswordOptions {
     this.useLowercase = true,
     this.useDigits = true,
     this.useSymbols = true,
-    this.customSymbols = r'!@#$%^&*()-_=+[]{}|;:,.<>?',
+    this.customSymbols = PasswordGenerator.defaultSymbols,
   });
 
   PasswordOptions copyWith({
@@ -59,6 +60,9 @@ class PasswordGenerator {
   static const _uppercase = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   static const _lowercase = 'abcdefghijklmnopqrstuvwxyz';
   static const _digits = '0123456789';
+
+  /// 默认符号表，26 个互不相同的符号。界面上不能改。
+  static const defaultSymbols = r'!@#$%^&*()-_=+[]{}|;:,.<>?';
 
   /// 根据选项生成随机密码
   ///
@@ -136,6 +140,70 @@ class PasswordGenerator {
     if (score == 4) return PasswordStrength.strong;
     return PasswordStrength.veryStrong;
   }
+
+  /// 按熵评估助记词强度。
+  ///
+  /// [evaluate] 只看字符类别和长度，5 个小写单词就够“强”，实际只有约 44 bit。
+  static PasswordStrength evaluatePassphrase(int wordCount) =>
+      strengthForBits(wordCount * (log(wordListSize) / ln2));
+
+  static PasswordStrength strengthForBits(num bits) {
+    // 熵是取整后显示给用户的，这里也取整，免得显示 80 bits 却按 79.9 算
+    final rounded = bits.round();
+    if (rounded < 40) return PasswordStrength.weak;
+    if (rounded < 60) return PasswordStrength.fair;
+    if (rounded < 80) return PasswordStrength.strong;
+    return PasswordStrength.veryStrong;
+  }
+
+  static final _passphrasePattern =
+      RegExp(r'^[a-z]+([-_. ])[a-z]+(?:\1[a-z]+)*$');
+
+  /// 返回助记词的词数，不是助记词时返回 null。
+  ///
+  /// 看内容而不是当前模式：从历史记录取回的密码可能来自另一种模式或另一个分隔符。
+  static int? passphraseWordCount(String password) {
+    final separator = _passphrasePattern.firstMatch(password)?.group(1);
+    return separator == null ? null : password.split(separator).length;
+  }
+
+  /// 估算生成器产出的密码有多少 bit 熵。
+  ///
+  /// 只适用于随机生成的密码：按出现过的字符类推算字符集大小，用户自己起的密码
+  /// 远没有这么随机。
+  static int estimateGeneratedBits(String pwd) {
+    // 助记词的熵取决于词表大小和词数，和字符数无关
+    final wordCount = passphraseWordCount(pwd);
+    if (wordCount != null) {
+      return (wordCount * log(wordListSize) / ln2).round();
+    }
+
+    int alphabet = 0;
+    bool hasUpper = false, hasLower = false, hasDigit = false, hasSym = false;
+    for (final code in pwd.codeUnits) {
+      if (code >= 0x41 && code <= 0x5A) {
+        hasUpper = true;
+      } else if (code >= 0x61 && code <= 0x7A) {
+        hasLower = true;
+      } else if (code >= 0x30 && code <= 0x39) {
+        hasDigit = true;
+      } else {
+        hasSym = true;
+      }
+    }
+    if (hasUpper) alphabet += 26;
+    if (hasLower) alphabet += 26;
+    if (hasDigit) alphabet += 10;
+    // 按生成器实际用的符号表算，不是可打印符号的总数（32）
+    if (hasSym) alphabet += defaultSymbols.length;
+    if (alphabet == 0) return 0;
+    return (pwd.length * log(alphabet) / ln2).round();
+  }
+
+  /// 生成器产出的密码按熵评强度。[evaluate] 是给用户自己输入的密码用的，它数字符
+  /// 类别：只开符号的 16 位随机密码有 75 bit，却只能得“弱”。
+  static PasswordStrength evaluateGenerated(String password) =>
+      strengthForBits(estimateGeneratedBits(password));
 
   static String _randomChar(String pool) {
     return pool[Random.secure().nextInt(pool.length)];

@@ -170,7 +170,7 @@
   "vaultListIosBackupIcloud": "Enable iCloud",
   "vaultListIosBackupChooseDir": "Choose folder",
   "vaultListIosIcloudUnavailable": "iCloud is not available on this device. Please choose an external folder instead.",
-  "vaultListIosIcloudSignIn": "iCloud is unavailable. Please sign in to iCloud Drive in system Settings.",
+  "vaultListIosIcloudSignIn": "iCloud is unavailable. Make sure you are signed in to iCloud with iCloud Drive turned on. If it still fails, this build has no iCloud access; choose a folder instead.",
   "vaultListIosIcloudEnabled": "iCloud Drive backup enabled",
   "vaultListIosNoDirSelected": "No folder selected. You will be reminded on next launch.",
   "vaultListIosDirEnabled": "Auto backup enabled: {dir}",
@@ -489,7 +489,7 @@
   "settingsBackupDirDetailLoading": "Loading…",
 
   "settingsICloudBackup": "iCloud Drive backup",
-  "settingsICloudUnavailable": "iCloud is currently unavailable. Please sign in to iCloud Drive in system Settings",
+  "settingsICloudUnavailable": "iCloud is unavailable. Make sure you are signed in to iCloud with iCloud Drive turned on. If it still fails, this build has no iCloud access; use a backup folder instead.",
   "settingsICloudEnabled": "iCloud Drive backup enabled",
   "settingsICloudDisabledIosWarning": "iCloud Drive backup disabled. iOS auto-backup is now paused",
   "settingsICloudDisabled": "iCloud Drive backup disabled",
@@ -599,6 +599,7 @@
   "vaultErrorSetupFailed": "Failed to initialize vault, please try again",
   "vaultErrorUnlockUnknown": "Vault error, please try again later",
   "vaultErrorBiometricFailed": "Biometric unlock failed, please use master password",
+  "vaultErrorBiometricNeedsPassword": "This update needs one unlock with your master password. Biometric unlock will work again afterwards.",
   "vaultErrorOldPasswordWrong": "Current password is incorrect",
   "vaultErrorSaveNewMasterFailed": "Failed to save new master password",
   "vaultErrorChangeMasterRollbackFailed": "Failed to change master password and rollback incomplete, please check data immediately",
@@ -627,5 +628,22 @@
   },
 
   "settingsBannerLastBackupFailed": "⚠ The last backup failed, so recent changes may not be backed up. Check the backup folder permission or cloud connection, then tap \"Back up now\" to retry.",
-  "settingsExportCsvNotIncluded": "Cards, identities and items in the trash are not included, because the Bitwarden CSV format does not support them."
+  "settingsExportCsvNotIncluded": "Cards, identities and items in the trash are not included, because the Bitwarden CSV format does not support them.",
+
+  "settingsBackupDirInsideApp": "You can't use the app's own folder: backups there are deleted when the app is uninstalled. Choose iCloud Drive or another folder under On My iPhone.",
+  "settingsImportInterrupted": "Import was interrupted by auto-lock: {imported} imported out of {total} rows. Import the same file again to finish; items already imported are skipped.",
+  "@settingsImportInterrupted": {
+    "placeholders": {"imported": {"type": "int"}, "total": {"type": "int"}}
+  },
+  "settingsImportBackupInterrupted": "Restore was interrupted by auto-lock and did not finish. Please import again.",
+
+  "vaultEditAddCustomField": "Add custom field",
+  "vaultEditCustomFieldNameHint": "Field name",
+  "vaultEditCustomFieldValueHint": "Value",
+  "vaultEditExpMonthInvalid": "Expiry month must be between 1 and 12",
+  "vaultEditExpYearInvalid": "Expiry year must be 2 or 4 digits",
+  "vaultEditKeyboardNext": "Next",
+  "vaultEditKeyboardDone": "Done",
+
+  "settingsRebindBiometricsDone": "Biometric unlock has been set up again"
 }

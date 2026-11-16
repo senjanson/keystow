@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/security/clipboard_service.dart';
+import '../../../core/security/post_unlock_notice.dart';
 import '../../../core/theme/glass_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -68,12 +69,31 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
 
   static const _iosBackupGuideShownKey = 'ios_backup_guide_shown_v1';
 
+  /// 引导弹过之后，这次启动内不再弹。没配置好就每次解锁都弹的话，自动锁定设成
+  /// 30 秒的用户会被反复打断。
+  static bool _iosBackupGuideShownThisLaunch = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _runStartupChecks();
+      if (!mounted) return;
+      _showPostUnlockNotice();
+      _runStartupChecks();
     });
+  }
+
+  /// 上次锁定前没来得及展示的提示（比如导入被锁定打断），解锁后在这里补上。
+  void _showPostUnlockNotice() {
+    final notice = ref.read(postUnlockNoticeProvider);
+    if (notice == null) return;
+    ref.read(postUnlockNoticeProvider.notifier).state = null;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(notice(AppLocalizations.of(context))),
+        duration: const Duration(seconds: 8),
+      ),
+    );
   }
 
   @override
@@ -185,6 +205,8 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
     final prefs = await SharedPreferences.getInstance();
     if (prefs.getBool(_iosBackupGuideShownKey) ?? false) return;
     if (!mounted) return;
+    if (_iosBackupGuideShownThisLaunch) return;
+    _iosBackupGuideShownThisLaunch = true;
 
     final loc = AppLocalizations.of(context);
     final action = await showDialog<String>(
@@ -255,7 +277,13 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
       return;
     }
 
-    final displayName = await AutoBackupService.iosPickBackupDirectory();
+    final String? displayName;
+    try {
+      displayName = await AutoBackupService.iosPickBackupDirectory();
+    } on BackupDirInsideAppException {
+      if (mounted) _showSnack(loc.settingsBackupDirInsideApp);
+      return;
+    }
     if (!mounted) return;
     if (displayName == null) {
       _showSnack(loc.vaultListIosNoDirSelected);
@@ -317,6 +345,11 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // 导入的收尾可能比解锁晚一点点，这时页面已经建好，initState 里读不到
+    ref.listen<PostUnlockNotice?>(postUnlockNoticeProvider, (_, next) {
+      if (next != null) _showPostUnlockNotice();
+    });
+
     ref.listen<int>(searchActivateProvider, (prev, next) {
       if ((prev ?? 0) != next && !_searching) _startSearch();
     });
@@ -373,7 +406,7 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
           onMore: _showOverflow,
         ),
         const SizedBox(height: 8),
-        const _CountMeta(),
+        _CountMeta(filterCategoryId: _filterCategoryId),
         _CategoryFilterBar(
           selectedId: _filterCategoryId,
           onSelected: (id) => setState(() => _filterCategoryId = id),
@@ -521,13 +554,17 @@ class _Header extends StatelessWidget {
 
 // ── 计数元信息 ─────────────────────────────────────────────────────────
 class _CountMeta extends ConsumerWidget {
-  const _CountMeta();
+  final String? filterCategoryId;
+  const _CountMeta({this.filterCategoryId});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final loc = AppLocalizations.of(context);
-    final allAsync = ref.watch(vaultListProvider);
-    final n = allAsync.valueOrNull?.length ?? 0;
+    final all = ref.watch(vaultListProvider).valueOrNull ?? const [];
+    // 按分类筛选时显示筛出来的数量，否则数字和下面的列表对不上
+    final n = filterCategoryId == null
+        ? all.length
+        : all.where((i) => i.categoryId == filterCategoryId).length;
     return Padding(
       padding: const EdgeInsets.fromLTRB(_kHPadding + 4, 0, _kHPadding + 4, 8),
       child: Align(
@@ -1037,14 +1074,15 @@ class _ListBody extends ConsumerWidget {
   const _ListBody({this.filterCategoryId, required this.sortOrder});
 
   /// 对列表应用排序
-  List<VaultItemModel> _sorted(List<VaultItemModel> items) {
+  List<VaultItemModel> _sorted(List<VaultItemModel> items, WidgetRef ref) {
     final list = List<VaultItemModel>.from(items);
     switch (sortOrder) {
       case VaultSortOrder.grouped:
         return list;
       case VaultSortOrder.alphabetical:
-        list.sort((a, b) =>
-            a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+        final keys = ref.watch(vaultTitleSortKeysProvider);
+        String key(VaultItemModel i) => keys[i.id] ?? i.title.toLowerCase();
+        list.sort((a, b) => key(a).compareTo(key(b)));
       case VaultSortOrder.recentlyUsed:
         list.sort((a, b) {
           final at = a.lastUsedAt ?? 0;
@@ -1094,16 +1132,19 @@ class _ListBody extends ConsumerWidget {
                 allItems
                     .where((i) => i.categoryId == filterCategoryId)
                     .toList(),
+                ref,
               );
               if (filtered.isEmpty) return const _EmptyHint();
-              final cat = categories.firstWhere(
-                (c) => c.id == filterCategoryId,
-                orElse: () => categories.first,
-              );
+              // 分类刚被删掉、条目流还没更新时找不到它，categories 也可能已经空了
+              final catName = categories
+                      .where((c) => c.id == filterCategoryId)
+                      .firstOrNull
+                      ?.name ??
+                  '';
               return ListView(
                 padding: EdgeInsets.fromLTRB(0, 6, 0, bottomPad),
                 children: [
-                  _SectionHeader(label: cat.name, count: filtered.length),
+                  _SectionHeader(label: catName, count: filtered.length),
                   _GlassCard(
                     child: Column(
                       children: [
@@ -1121,7 +1162,7 @@ class _ListBody extends ConsumerWidget {
 
             // 非分组：单卡平铺
             if (sortOrder != VaultSortOrder.grouped) {
-              final sorted = _sorted(allItems);
+              final sorted = _sorted(allItems, ref);
               return ListView(
                 padding: EdgeInsets.fromLTRB(0, 6, 0, bottomPad),
                 children: [
@@ -1501,15 +1542,19 @@ class _QuickCopySheetState extends ConsumerState<_QuickCopySheet> {
 
   Future<void> _copy(String value, String label) async {
     final repo = ref.read(vaultRepositoryProvider);
-    await ClipboardService.copyWithAutoClear(value);
+    final copied = await ClipboardService.copyWithAutoClear(value);
     // 快速复制不经过详情页，不在这里记录的话“最近使用”排序不会更新
-    repo?.recordUsage(widget.item.id).catchError((_) {});
+    if (copied) repo?.recordUsage(widget.item.id).catchError((_) {});
     if (mounted) {
       final loc = AppLocalizations.of(context);
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(loc.vaultListQuickCopyCopied(label)),
+          content: Text(
+            copied
+                ? loc.vaultListQuickCopyCopied(label)
+                : loc.snackCopyFailed(label),
+          ),
           duration: const Duration(seconds: 2),
         ),
       );

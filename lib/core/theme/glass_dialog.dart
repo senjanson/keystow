@@ -17,6 +17,10 @@ class GlassDialog extends StatelessWidget {
   final String title;
   final String? subtitle;
   final Widget? body;
+
+  /// 固定在按钮上方、不随 [body] 滚动的内容。键盘弹起时 body 会被压缩成可滚动
+  /// 区域，放在 body 末尾的错误提示就看不到了，这类内容要放在这里。
+  final Widget? footer;
   final List<GlassDialogAction> actions;
   final double maxWidth;
   final double radius;
@@ -29,6 +33,7 @@ class GlassDialog extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.body,
+    this.footer,
     required this.actions,
     this.maxWidth = 320,
     this.radius = 22,
@@ -36,10 +41,16 @@ class GlassDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 键盘弹起后留给对话框的高度只剩一半左右，收起头部图标、缩小上下留白，
+    // 把地方让给输入框。
+    final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: 24,
+        vertical: keyboardUp ? 10 : 24,
+      ),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth),
         child: ClipRRect(
@@ -71,21 +82,25 @@ class GlassDialog extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(22, 20, 22, 16),
+                    padding: keyboardUp
+                        ? const EdgeInsets.fromLTRB(22, 14, 22, 12)
+                        : const EdgeInsets.fromLTRB(22, 20, 22, 16),
                     child: Column(
                       children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: headerIconBg,
-                            borderRadius:
-                                BorderRadius.circular(headerIconRadius),
+                        if (!keyboardUp) ...[
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: headerIconBg,
+                              borderRadius:
+                                  BorderRadius.circular(headerIconRadius),
+                            ),
+                            alignment: Alignment.center,
+                            child: headerIcon,
                           ),
-                          alignment: Alignment.center,
-                          child: headerIcon,
-                        ),
-                        const SizedBox(height: 10),
+                          const SizedBox(height: 10),
+                        ],
                         Text(
                           title,
                           textAlign: TextAlign.center,
@@ -118,6 +133,11 @@ class GlassDialog extends StatelessWidget {
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
                         child: body!,
                       ),
+                    ),
+                  if (footer != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                      child: footer!,
                     ),
                   if (actions.isNotEmpty) ...[
                     Container(

@@ -3,8 +3,35 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/crypto/field_encryptor.dart';
+import '../../../core/crypto/password_generator.dart';
+import '../../../core/database/app_database.dart';
 import '../../../core/security/session_manager.dart';
 import '../../auth/providers/auth_provider.dart';
+
+// 生成器的选项。页签和编辑页里的弹窗共用一份，并且不随页面销毁：选项不是秘密，
+// 每次锁定或切走就恢复默认的话，用户得反复重新设置。
+final generatorOptionsProvider =
+    StateProvider<PasswordOptions>((_) => const PasswordOptions());
+final generatorPassphraseOptionsProvider =
+    StateProvider<PassphraseOptions>((_) => const PassphraseOptions());
+final generatorPinLengthProvider = StateProvider<int>((_) => 6);
+
+const generatorMinLength = 4;
+const generatorMaxLength = 64;
+const generatorMinWords = 3;
+const generatorMaxWords = 8;
+const generatorMinPinLength = 4;
+const generatorMaxPinLength = 12;
+
+/// 纯数字码的生成选项
+PasswordOptions pinOptions(int length) => PasswordOptions(
+      length: length,
+      useUppercase: false,
+      useLowercase: false,
+      useDigits: true,
+      useSymbols: false,
+    );
 
 /// 生成器历史记录（最近 10 条，持久化到 AppSettings）
 ///
@@ -19,7 +46,6 @@ final generatorHistoryProvider =
 
 class GeneratorHistoryNotifier extends StateNotifier<List<String>> {
   final SessionManager _manager;
-  static const _key = 'generatorHistory';
   static const _max = 10;
 
   // 写入前要等加载完：生成器弹窗第一次用到这个 provider 时会立刻 add，
@@ -32,37 +58,66 @@ class GeneratorHistoryNotifier extends StateNotifier<List<String>> {
 
   Future<void> _load() async {
     final db = _manager.database;
-    if (db == null) return;
+    final fieldKey = _manager.fieldKey;
+    if (db == null || fieldKey == null) return;
     try {
-      final raw = await db.getSetting(_key);
+      final raw = await db.getSetting(generatorHistorySettingKey);
+      if (raw == null) return;
+      // 旧版本存的是明文 JSON 数组；密文是 base64，不会以 [ 开头
+      final legacy = raw.startsWith('[');
+      final json = legacy ? raw : await FieldEncryptor.decrypt(raw, fieldKey);
+      final history = (jsonDecode(json) as List).cast<String>();
       if (!mounted) return;
-      if (raw != null) {
-        state = (jsonDecode(raw) as List).cast<String>();
-      }
-    } catch (e, st) {
-      debugPrint('Load generator history failed: $e\n$st');
+      state = history;
+      if (legacy && history.isNotEmpty) await _save(db, fieldKey, history);
+    } catch (e) {
+      debugPrint('Load generator history failed: ${e.runtimeType}');
     }
   }
 
-  Future<void> add(String password) async {
-    final db = _manager.database;
-    if (db == null) return;
-    await _loaded;
-    if (!mounted) return;
-    final updated = [
-      password,
-      ...state.where((p) => p != password),
-    ].take(_max).toList();
-    state = updated;
-    await db.setSetting(_key, jsonEncode(updated));
+  /// 历史里是用户真正采用过的密码，和条目一样用 fieldKey 加密后再存，不能只靠
+  /// 数据库加密。
+  Future<void> _save(
+    AppDatabase db,
+    Uint8List fieldKey,
+    List<String> history,
+  ) async {
+    await db.setSetting(
+      generatorHistorySettingKey,
+      await FieldEncryptor.encrypt(jsonEncode(history), fieldKey),
+    );
   }
 
-  Future<void> clear() async {
-    final db = _manager.database;
-    if (db == null) return;
-    await _loaded;
-    if (!mounted) return;
-    state = [];
-    await db.setSetting(_key, '[]');
+  /// 添加和清空排队执行。添加要先加密再写库，和清空交错的话，先开始的添加会
+  /// 在清空之后才写进去，清掉的密码下次打开又回来了。
+  Future<void> _writes = Future.value();
+
+  Future<void> _enqueue(Future<void> Function() write) {
+    final result = _writes.then((_) => write());
+    _writes = result.then((_) {}, onError: (_) {});
+    return result;
   }
+
+  Future<void> add(String password) => _enqueue(() async {
+        final db = _manager.database;
+        final fieldKey = _manager.fieldKey;
+        if (db == null || fieldKey == null) return;
+        await _loaded;
+        if (!mounted) return;
+        final updated = [
+          password,
+          ...state.where((p) => p != password),
+        ].take(_max).toList();
+        state = updated;
+        await _save(db, fieldKey, updated);
+      });
+
+  Future<void> clear() => _enqueue(() async {
+        final db = _manager.database;
+        if (db == null) return;
+        await _loaded;
+        if (!mounted) return;
+        state = [];
+        await db.setSetting(generatorHistorySettingKey, '[]');
+      });
 }

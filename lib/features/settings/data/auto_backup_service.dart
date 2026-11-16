@@ -19,6 +19,11 @@ const _maxBackups = 5;
 const _debounceDuration = Duration(seconds: 5);
 const _androidPublicBackupSubdir = 'PasswordVault Backups';
 
+/// 选中的备份目录在 App 自己的容器里：卸载 App 时备份会一起被删。
+class BackupDirInsideAppException implements Exception {
+  const BackupDirInsideAppException();
+}
+
 /// 自动备份服务
 ///
 /// 数据变更后自动将加密 .pvbak 写入用户选择的外部目录，
@@ -89,11 +94,19 @@ class AutoBackupService {
   /// 判断指定目录是否位于 APP 沙盒内（卸载会被系统删除）
   ///
   /// 用于设置页向用户展示警告：选了一个沙盒内目录时提示"卸载 APP 会丢失"。
-  /// iOS 上总是返回 false：目录由 UIDocumentPicker 选出并通过 bookmark 访问，
-  /// 指向的是"文件"App 暴露的外部位置（iCloud Drive / 其他 App 容器等），不在
-  /// 当前 APP 沙盒内。
+  /// iOS 上 [path] 只是显示名，实际判断的是原生侧保存的 bookmark 指向哪里：
+  /// 系统目录选择器默认就停在 App 自己的 Documents，用户很容易直接选中它。
   static Future<bool> isInsideSandbox(String path) async {
-    if (Platform.isIOS) return false;
+    if (Platform.isIOS) {
+      // 新选的目录在原生侧就被拒绝了；这里查的是旧版本留下的配置
+      try {
+        return await _backupChannel
+                .invokeMethod<bool>('iosIsBackupDirectoryInsideApp') ??
+            false;
+      } catch (_) {
+        return false;
+      }
+    }
     try {
       final supportDir = await getApplicationSupportDirectory();
       final docsDir = await getApplicationDocumentsDirectory();
@@ -140,6 +153,8 @@ class AutoBackupService {
   ///
   /// 返回用户可见的目录显示名；用户取消或失败返回 null。
   /// 选中的目录由原生侧负责维护 bookmark，后续写入/列目录/轮转全部通过通道。
+  ///
+  /// 选的是 App 自己的目录时抛 [BackupDirInsideAppException]，原有配置不变。
   static Future<String?> iosPickBackupDirectory() async {
     if (!Platform.isIOS) return null;
     try {
@@ -148,6 +163,12 @@ class AutoBackupService {
       if (res == null) return null;
       final name = res['displayName'] as String?;
       return (name == null || name.isEmpty) ? null : name;
+    } on PlatformException catch (e) {
+      if (e.code == 'INSIDE_APP_CONTAINER') {
+        throw const BackupDirInsideAppException();
+      }
+      debugPrint('[AutoBackup] iOS 选择目录失败: ${e.code}');
+      return null;
     } catch (e, st) {
       debugPrint('[AutoBackup] iOS 选择目录失败: $e\n$st');
       return null;

@@ -4,6 +4,8 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:password_vault/core/database/app_database.dart';
+import 'package:password_vault/features/categories/data/category_repository.dart';
+import 'package:password_vault/features/categories/domain/category_model.dart';
 import 'package:password_vault/features/settings/data/bitwarden_importer.dart';
 import 'package:password_vault/features/settings/data/csv_exporter.dart';
 import 'package:password_vault/features/vault/data/vault_repository.dart';
@@ -24,6 +26,86 @@ void main() {
   });
 
   tearDown(() => db.close());
+
+  test('被锁定打断时停下，并报告只导入了一部分', () async {
+    final rows = [
+      for (var i = 0; i < 5; i++) ',0,login,Site$i,,,0,,user$i,pw$i,',
+    ].join('\n');
+    var processed = 0;
+
+    final result = await BwImporter.importCsv(
+      '$_header\n$rows',
+      repo,
+      onProgress: (cur, _) => processed = cur,
+      shouldStop: () => processed >= 2,
+    );
+
+    expect(result.interrupted, isTrue);
+    expect(result.imported, 2);
+    expect(result.total, 5);
+    expect(result.errors, isEmpty);
+    expect((await repo.getAll()).length, 2);
+  });
+
+  test('密钥被清零后不再继续，也不把后面的行都记成错误', () async {
+    final key = Uint8List.fromList(List<int>.filled(32, 5));
+    final lockedRepo = VaultRepository(db: db, fieldKey: key);
+    final rows = [
+      for (var i = 0; i < 4; i++) ',0,login,Site$i,,,0,,user$i,pw$i,',
+    ].join('\n');
+
+    final result = await BwImporter.importCsv(
+      '$_header\n$rows',
+      lockedRepo,
+      // 导入第一行之后“锁定”：会话把 key 原地清零
+      onProgress: (cur, _) {
+        if (cur == 1) key.fillRange(0, key.length, 0);
+      },
+    );
+
+    expect(result.interrupted, isTrue);
+    expect(result.imported, 1);
+    expect(result.errors, isEmpty);
+  });
+
+  test('folder 变成分类，同名分类不重复建', () async {
+    final categoryRepo = CategoryRepository(db: db);
+    await categoryRepo.create(
+      const CategoryModel(id: 'work-id', name: 'Work', sortOrder: 0),
+    );
+
+    await BwImporter.importCsv(
+      '$_header\n'
+      'work,0,login,A,,,0,,a,pw,\n'
+      'Personal,0,login,B,,,0,,b,pw,\n'
+      'Personal,0,note,C,text,,0,,,,\n'
+      ',0,login,D,,,0,,d,pw,',
+      repo,
+      categoryRepo: categoryRepo,
+    );
+
+    final categories = await categoryRepo.getAll();
+    expect(categories.map((c) => c.name).toSet(), {'Work', 'Personal'});
+    final personalId = categories.firstWhere((c) => c.name == 'Personal').id;
+
+    final byTitle = {for (final i in await repo.getAll()) i.title: i};
+    expect(byTitle['A']!.categoryId, 'work-id');
+    expect(byTitle['B']!.categoryId, personalId);
+    expect(byTitle['C']!.categoryId, personalId);
+    expect(byTitle['D']!.categoryId, isNull);
+  });
+
+  test('整行被跳过时不会留下空分类', () async {
+    final categoryRepo = CategoryRepository(db: db);
+
+    await BwImporter.importCsv(
+      '$_header\nCards,0,card,Visa,,,0,,,,',
+      repo,
+      categoryRepo: categoryRepo,
+    );
+
+    expect(await categoryRepo.getAll(), isEmpty);
+  });
 
   test('密码首尾的空格原样保留', () async {
     await BwImporter.importCsv(

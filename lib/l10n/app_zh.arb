@@ -142,7 +142,7 @@
   "vaultListIosBackupIcloud": "开启 iCloud",
   "vaultListIosBackupChooseDir": "选择目录",
   "vaultListIosIcloudUnavailable": "当前设备 iCloud 不可用，请改为选择外部目录",
-  "vaultListIosIcloudSignIn": "iCloud 不可用，请先在系统设置登录 iCloud Drive",
+  "vaultListIosIcloudSignIn": "iCloud 不可用。请确认已在系统设置登录 iCloud 并开启 iCloud Drive；已开启仍不可用，说明这个安装包没有开通 iCloud，请改为选择目录。",
   "vaultListIosIcloudEnabled": "iCloud Drive 备份已开启",
   "vaultListIosNoDirSelected": "未选择目录，下次启动还会再提醒",
   "vaultListIosDirEnabled": "已启用自动备份目录：{dir}",
@@ -416,7 +416,7 @@
   "settingsBackupDirDetailLoading": "加载中…",
 
   "settingsICloudBackup": "iCloud Drive 备份",
-  "settingsICloudUnavailable": "iCloud 当前不可用，请先确认系统已登录 iCloud Drive",
+  "settingsICloudUnavailable": "iCloud 不可用。请确认已在系统设置登录 iCloud 并开启 iCloud Drive；已开启仍不可用，说明这个安装包没有开通 iCloud，请改用备份目录。",
   "settingsICloudEnabled": "iCloud Drive 备份已开启",
   "settingsICloudDisabledIosWarning": "iCloud Drive 备份已关闭，iOS 自动备份现已暂停",
   "settingsICloudDisabled": "iCloud Drive 备份已关闭",
@@ -484,6 +484,7 @@
   "vaultErrorSetupFailed": "初始化密码库失败，请重试",
   "vaultErrorUnlockUnknown": "密码库异常，请稍后重试",
   "vaultErrorBiometricFailed": "生物识别解锁失败，请使用主密码解锁",
+  "vaultErrorBiometricNeedsPassword": "这次升级需要先用主密码解锁一次，之后可以继续使用生物识别",
   "vaultErrorOldPasswordWrong": "旧密码错误",
   "vaultErrorSaveNewMasterFailed": "保存新主密码信息失败",
   "vaultErrorChangeMasterRollbackFailed": "修改主密码失败，且回滚未完成，请立即检查数据",
@@ -505,5 +506,19 @@
   "catDeleteFailed": "删除失败：{error}",
 
   "settingsBannerLastBackupFailed": "⚠ 最近一次备份失败，新的改动可能没有备份。请检查备份目录权限或云端连接，然后点“立即备份”重试。",
-  "settingsExportCsvNotIncluded": "银行卡、身份信息和废纸篓中的条目不会导出（Bitwarden CSV 不支持）。"
+  "settingsExportCsvNotIncluded": "银行卡、身份信息和废纸篓中的条目不会导出（Bitwarden CSV 不支持）。",
+
+  "settingsBackupDirInsideApp": "不能选 App 自己的目录：卸载 App 时里面的备份会一起被删除。请选 iCloud Drive，或“我的 iPhone”下的其他文件夹。",
+  "settingsImportInterrupted": "导入被锁定打断：共 {total} 行，只导入了 {imported} 条。重新导入同一个文件即可补齐，已导入的会自动跳过。",
+  "settingsImportBackupInterrupted": "恢复备份被锁定打断，没有完成，请重新导入。",
+
+  "vaultEditAddCustomField": "添加自定义字段",
+  "vaultEditCustomFieldNameHint": "字段名",
+  "vaultEditCustomFieldValueHint": "内容",
+  "vaultEditExpMonthInvalid": "有效期月份要填 1 到 12",
+  "vaultEditExpYearInvalid": "有效期年份要填 2 位或 4 位数字",
+  "vaultEditKeyboardNext": "下一项",
+  "vaultEditKeyboardDone": "完成",
+
+  "settingsRebindBiometricsDone": "已重新绑定生物识别解锁"
 }

@@ -1,12 +1,9 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:sqlcipher_flutter_libs/sqlcipher_flutter_libs.dart';
-import 'package:sqlite3/open.dart';
 
 import 'app.dart';
+import 'core/database/app_database.dart';
 import 'core/security/session_manager.dart';
 import 'core/theme/screen_adapter.dart';
 import 'features/auth/providers/auth_provider.dart';
@@ -34,13 +31,8 @@ Future<void> main() async {
   // 锁屏和表单都会溢出，输入框还会被键盘挡住。
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
-  // Drift 默认会去加载 libsqlite3.so；本项目使用 sqlcipher_flutter_libs，
-  // 它只提供 libsqlcipher.so。必须在打开数据库前把 Android 端的 open 方式
-  // 重定向到 SQLCipher，否则会报 "libsqlite3.so not found"。
-  if (Platform.isAndroid) {
-    await applyWorkaroundToOpenSqlCipherOnOldAndroidVersions();
-    open.overrideFor(OperatingSystem.android, openCipherOnAndroid);
-  }
+  // 打开数据库前把 sqlite3 的加载方式指到 SQLCipher
+  await useSqlCipher();
 
   // 首帧前确定会话状态。失败也不拦启动，VaultStatusNotifier 还会再初始化一次。
   final sessionManager = SessionManager();

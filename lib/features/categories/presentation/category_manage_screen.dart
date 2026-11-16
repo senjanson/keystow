@@ -544,7 +544,11 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
               children: kCategoryIcons.entries.map((e) {
                 final selected = _icon == e.key;
                 return GestureDetector(
-                  onTap: () => setState(() => _icon = e.key),
+                  onTap: () {
+                    // 收起键盘，图标和颜色两行才能完整露出来
+                    FocusScope.of(context).unfocus();
+                    setState(() => _icon = e.key);
+                  },
                   child: Container(
                     width: 38,
                     height: 38,
@@ -585,7 +589,10 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
               children: kCategoryColors.map((c) {
                 final selected = _color == c;
                 return GestureDetector(
-                  onTap: () => setState(() => _color = c),
+                  onTap: () {
+                    FocusScope.of(context).unfocus();
+                    setState(() => _color = c);
+                  },
                   child: Container(
                     width: 30,
                     height: 30,

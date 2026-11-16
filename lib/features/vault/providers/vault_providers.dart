@@ -4,6 +4,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../categories/providers/category_provider.dart';
 import '../../settings/data/auto_backup_service.dart';
 import '../data/vault_repository.dart';
+import '../domain/title_sort.dart';
 import '../domain/vault_item_model.dart';
 
 /// 列表排序方式
@@ -50,6 +51,14 @@ final vaultListProvider = StreamProvider<List<VaultItemModel>>((ref) {
   final repo = ref.watch(vaultRepositoryProvider);
   if (repo == null) return const Stream.empty();
   return repo.watchAll();
+});
+
+/// 每个条目按字母排序用的键（见 [titleSortKey]）。
+///
+/// 转拼音不便宜，几千条时不能每次重建列表都算一遍；跟着列表走，锁定后随列表一起清空。
+final vaultTitleSortKeysProvider = Provider<Map<String, String>>((ref) {
+  final items = ref.watch(vaultListProvider).valueOrNull ?? const [];
+  return {for (final item in items) item.id: titleSortKey(item.title)};
 });
 
 /// 单条密码详情（解密）
