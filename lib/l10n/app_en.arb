@@ -617,5 +617,15 @@
   "vaultEditKeyboardNext": "Next",
   "vaultEditKeyboardDone": "Done",
 
-  "settingsRebindBiometricsDone": "Biometric unlock has been set up again"
+  "settingsRebindBiometricsDone": "Biometric unlock has been set up again",
+
+  "bioPromptTitle": "Verify your identity",
+  "bioPromptHint": "Verify your biometrics",
+  "bioNotRecognized": "Not recognized. Try again.",
+  "bioSuccess": "Verified",
+  "bioRequiredTitle": "Biometrics required",
+  "bioScreenLockRequiredTitle": "Screen lock required",
+  "bioScreenLockSetupDescription": "Set up a screen lock in system settings first.",
+  "bioGoToSettings": "Go to settings",
+  "bioGoToSettingsDescription": "No biometrics are enrolled on this device. Add them in system settings."
 }

@@ -1346,4 +1346,31 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsRebindBiometricsDone => '已重新绑定生物识别解锁';
+
+  @override
+  String get bioPromptTitle => '验证身份';
+
+  @override
+  String get bioPromptHint => '验证生物识别信息';
+
+  @override
+  String get bioNotRecognized => '未能识别，请重试';
+
+  @override
+  String get bioSuccess => '验证成功';
+
+  @override
+  String get bioRequiredTitle => '需要生物识别';
+
+  @override
+  String get bioScreenLockRequiredTitle => '需要设置锁屏密码';
+
+  @override
+  String get bioScreenLockSetupDescription => '请先在系统设置中设置锁屏密码';
+
+  @override
+  String get bioGoToSettings => '去设置';
+
+  @override
+  String get bioGoToSettingsDescription => '设备上还没有录入生物识别信息，请到系统设置中添加';
 }

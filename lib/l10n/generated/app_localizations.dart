@@ -2517,6 +2517,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Biometric unlock has been set up again'**
   String get settingsRebindBiometricsDone;
+
+  /// No description provided for @bioPromptTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify your identity'**
+  String get bioPromptTitle;
+
+  /// No description provided for @bioPromptHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify your biometrics'**
+  String get bioPromptHint;
+
+  /// No description provided for @bioNotRecognized.
+  ///
+  /// In en, this message translates to:
+  /// **'Not recognized. Try again.'**
+  String get bioNotRecognized;
+
+  /// No description provided for @bioSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified'**
+  String get bioSuccess;
+
+  /// No description provided for @bioRequiredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Biometrics required'**
+  String get bioRequiredTitle;
+
+  /// No description provided for @bioScreenLockRequiredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen lock required'**
+  String get bioScreenLockRequiredTitle;
+
+  /// No description provided for @bioScreenLockSetupDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up a screen lock in system settings first.'**
+  String get bioScreenLockSetupDescription;
+
+  /// No description provided for @bioGoToSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to settings'**
+  String get bioGoToSettings;
+
+  /// No description provided for @bioGoToSettingsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'No biometrics are enrolled on this device. Add them in system settings.'**
+  String get bioGoToSettingsDescription;
 }
 
 class _AppLocalizationsDelegate

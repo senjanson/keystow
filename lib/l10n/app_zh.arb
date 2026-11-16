@@ -493,5 +493,15 @@
   "vaultEditKeyboardNext": "下一项",
   "vaultEditKeyboardDone": "完成",
 
-  "settingsRebindBiometricsDone": "已重新绑定生物识别解锁"
+  "settingsRebindBiometricsDone": "已重新绑定生物识别解锁",
+
+  "bioPromptTitle": "验证身份",
+  "bioPromptHint": "验证生物识别信息",
+  "bioNotRecognized": "未能识别，请重试",
+  "bioSuccess": "验证成功",
+  "bioRequiredTitle": "需要生物识别",
+  "bioScreenLockRequiredTitle": "需要设置锁屏密码",
+  "bioScreenLockSetupDescription": "请先在系统设置中设置锁屏密码",
+  "bioGoToSettings": "去设置",
+  "bioGoToSettingsDescription": "设备上还没有录入生物识别信息，请到系统设置中添加"
 }

@@ -18,4 +18,13 @@
     </style>
     <!-- 图标裁剪页（uCrop）的主题，Android 15 的覆盖见 values-v35 -->
     <style name="Ucrop.CropTheme" parent="Theme.AppCompat.Light.NoActionBar" />
+    <!-- 自动填充认证页：透明，只显示系统认证弹窗。Android 8 的指纹弹窗是 AppCompat 对话框，
+         必须用 AppCompat 主题 -->
+    <style name="AutofillAuthTheme" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

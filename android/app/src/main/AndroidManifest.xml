@@ -5,13 +5,15 @@
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
-    <!-- 关闭系统自动备份：恢复后 Keystore 主密钥对不上，EncryptedSharedPreferences 读取会直接抛异常 -->
+    <!-- 关闭系统自动备份：恢复后 Keystore 主密钥对不上，EncryptedSharedPreferences 读取会直接抛异常。
+         Android 12 起换机迁移不看 allowBackup，要靠 dataExtractionRules 排除 -->
     <application
         android:label="Password Vault"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon"
         android:allowBackup="false"
-        android:fullBackupContent="false">
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules">
         <!-- image_cropper 依赖的裁剪页，插件自己的清单里没有声明 -->
         <activity
             android:name="com.yalantis.ucrop.UCropActivity"
@@ -44,6 +46,15 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+
+        <!-- 自动填充选中条目后的认证页，只由系统通过 PendingIntent 启动 -->
+        <activity
+            android:name=".autofill.AutofillAuthActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|locale|layoutDirection|fontScale|density|uiMode|navigation|touchscreen|mcc|mnc|colorMode"
+            android:theme="@style/AutofillAuthTheme" />
 
         <!-- AutofillService：直接读取 SQLCipher DB，无需启动 Flutter Engine -->
         <service

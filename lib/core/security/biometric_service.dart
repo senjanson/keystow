@@ -1,9 +1,31 @@
 import 'package:local_auth/local_auth.dart';
+import 'package:local_auth_android/local_auth_android.dart';
 import 'package:flutter/foundation.dart';
+
+import '../../l10n/generated/app_localizations.dart';
 
 /// 生物识别服务封装
 class BiometricService {
   static final _auth = LocalAuthentication();
+
+  /// Android 弹窗上的文案。插件默认只有英文，按当前语言替换。
+  static AndroidAuthMessages? _androidMessages;
+
+  /// 语言变化时由 App 调用。
+  static void localize(AppLocalizations loc) {
+    _androidMessages = AndroidAuthMessages(
+      signInTitle: loc.bioPromptTitle,
+      biometricHint: loc.bioPromptHint,
+      biometricNotRecognized: loc.bioNotRecognized,
+      biometricSuccess: loc.bioSuccess,
+      biometricRequiredTitle: loc.bioRequiredTitle,
+      cancelButton: loc.commonCancel,
+      deviceCredentialsRequiredTitle: loc.bioScreenLockRequiredTitle,
+      deviceCredentialsSetupDescription: loc.bioScreenLockSetupDescription,
+      goToSettingsButton: loc.bioGoToSettings,
+      goToSettingsDescription: loc.bioGoToSettingsDescription,
+    );
+  }
 
   /// 检查设备是否支持生物识别
   static Future<bool> isAvailable() async {
@@ -34,9 +56,14 @@ class BiometricService {
   static Future<bool> authenticate({
     required String reason,
   }) async {
+    final androidMessages = _androidMessages;
     try {
       return await _auth.authenticate(
         localizedReason: reason,
+        // iOS 的文案由系统按语言给出，不在这里传，用插件默认值
+        authMessages: [
+          if (androidMessages != null) androidMessages,
+        ],
         options: const AuthenticationOptions(
           biometricOnly: false, // 允许降级到设备密码
           stickyAuth: true,

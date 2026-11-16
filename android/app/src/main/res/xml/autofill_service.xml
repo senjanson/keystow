@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 不声明 supportsInlineSuggestions：条目只提供下拉列表样式，没有键盘内联样式 -->
 <autofill-service
     xmlns:android="http://schemas.android.com/apk/res/android"
-    android:settingsActivity="com.sen.password_vault.MainActivity"
-    android:supportsInlineSuggestions="true" />
+    android:settingsActivity="com.sen.password_vault.MainActivity" />

@@ -1411,4 +1411,33 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsRebindBiometricsDone =>
       'Biometric unlock has been set up again';
+
+  @override
+  String get bioPromptTitle => 'Verify your identity';
+
+  @override
+  String get bioPromptHint => 'Verify your biometrics';
+
+  @override
+  String get bioNotRecognized => 'Not recognized. Try again.';
+
+  @override
+  String get bioSuccess => 'Verified';
+
+  @override
+  String get bioRequiredTitle => 'Biometrics required';
+
+  @override
+  String get bioScreenLockRequiredTitle => 'Screen lock required';
+
+  @override
+  String get bioScreenLockSetupDescription =>
+      'Set up a screen lock in system settings first.';
+
+  @override
+  String get bioGoToSettings => 'Go to settings';
+
+  @override
+  String get bioGoToSettingsDescription =>
+      'No biometrics are enrolled on this device. Add them in system settings.';
 }

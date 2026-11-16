@@ -39,8 +39,9 @@ class StructureParser(private val structure: AssistStructure) {
 
     fun parse(): ParsedStructure {
         val windowNode = structure.getWindowNodeAt(0)
-        // windowNode.title 格式：<packageName>/<activityName>（Native）或域名（WebView）
-        val packageName = windowNode.title.toString().substringBefore("/")
+        // 窗口标题是界面自己定的，不能当包名用；包名取系统给的 Activity 组件
+        val packageName = structure.activityComponent?.packageName
+            ?: windowNode.title.toString().substringBefore("/")
 
         traverseNode(windowNode.rootViewNode)
 

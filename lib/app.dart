@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/locale/locale_provider.dart';
 import 'core/router/app_router.dart';
+import 'core/security/biometric_service.dart';
 import 'core/security/clipboard_service.dart';
 import 'core/security/privacy_shield.dart';
 import 'core/security/session_manager.dart';
@@ -230,9 +231,13 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
       supportedLocales: AppLocalizations.supportedLocales,
       // 把 MediaQuery 的 size/padding 同步按 ScreenAdapter scale 缩，
       // 让业务读到的 MediaQuery 跟 binding 改过的渲染坐标系一致。
-      builder: (context, child) => ScreenAdapterMediaQuery(
-        child: PrivacyShield(child: child ?? const SizedBox.shrink()),
-      ),
+      builder: (context, child) {
+        // 系统生物识别弹窗不在 widget 树里，语言变化时把文案同步过去
+        BiometricService.localize(AppLocalizations.of(context));
+        return ScreenAdapterMediaQuery(
+          child: PrivacyShield(child: child ?? const SizedBox.shrink()),
+        );
+      },
     );
 
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
