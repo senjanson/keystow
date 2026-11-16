@@ -862,17 +862,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           bottom: false,
           child: Column(
             children: [
-              Padding(
-                // 下方要留空：列表滚动后是贴着这块区域的下沿被裁掉的，没有间距时
-                // 标题像是压在列表上
-                padding: const EdgeInsets.fromLTRB(
-                    kHPadding + 4, 14, kHPadding + 4, 12),
-                child: GlassLargeTitle(label: loc.settingsTitle),
-              ),
               Expanded(
                 child: ListView(
-                  padding: EdgeInsets.fromLTRB(0, 8, 0, bottomPad),
+                  padding: EdgeInsets.fromLTRB(0, 0, 0, bottomPad),
                   children: [
+                    // 标题跟着列表滚走。固定在上面时它没有背景，列表滚上去
+                    // 像是从标题底下被生硬地切掉
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                          kHPadding + 4, 14, kHPadding + 4, 20),
+                      child: GlassLargeTitle(label: loc.settingsTitle),
+                    ),
                     // 通用
                     GlassSectionTitle(label: loc.settingsSectionGeneral),
                     GlassCard(

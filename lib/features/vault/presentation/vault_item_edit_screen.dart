@@ -8,9 +8,11 @@ import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/crypto/totp.dart';
+import '../../../core/security/edit_draft_store.dart';
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/glass_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../../categories/providers/category_provider.dart';
 import '../../generator/presentation/generator_bottom_sheet.dart';
 import '../data/icon_storage.dart';
@@ -57,6 +59,9 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
   final _usernameCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   final _totpCtrl = TextEditingController();
+
+  /// 扫码页点“手动输入密钥”回来时聚焦到这里
+  final _totpFocus = FocusNode();
   final _loginNotesCtrl = TextEditingController();
   bool _showPassword = false;
   final List<_CustomFieldDraft> _customFields = [];
@@ -157,6 +162,142 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
     ]) {
       _watchEdits(c);
     }
+
+    _draftStore = ref.read(editDraftStoreProvider)..register(_snapshotDraft);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _restoreDraft());
+  }
+
+  // ── 锁定时暂存草稿 ──────────────────────────────────────────────
+
+  late final EditDraftStore _draftStore;
+
+  /// 锁定前由 [EditDraftStore] 调用。没改过就不留草稿。
+  EditDraftSnapshot? _snapshotDraft() {
+    if (!_isDirty || _saving) return null;
+    // 这次选的、还没写进条目的图标交给草稿：编辑页随锁定销毁时不能删
+    final icon = _iconValue;
+    final iconOwnedByDraft = icon != null && _unsavedIcons.remove(icon);
+    return (
+      itemId: widget.existing?.item.id,
+      form: _draftForm(),
+      unsavedIcon: iconOwnedByDraft ? icon : null,
+    );
+  }
+
+  /// 表单原样记下来（不 trim），恢复时原样填回。
+  Map<String, dynamic> _draftForm() => {
+        'type': _type.name,
+        'title': _titleCtrl.text,
+        'categoryId': _categoryId,
+        'iconType': _iconType.name,
+        'iconValue': _iconValue,
+        'favorite': _favorite,
+        'urls': [for (final c in _urlCtrls) c.text],
+        'username': _usernameCtrl.text,
+        'password': _passwordCtrl.text,
+        'totp': _totpCtrl.text,
+        'loginNotes': _loginNotesCtrl.text,
+        'customFields': [
+          for (final f in _customFields)
+            {'name': f.name.text, 'value': f.value.text, 'hidden': f.hidden},
+        ],
+        'cardholder': _cardholderCtrl.text,
+        'cardNumber': _cardNumberCtrl.text,
+        'brand': _brandCtrl.text,
+        'expMonth': _expMonthCtrl.text,
+        'expYear': _expYearCtrl.text,
+        'cvv': _cvvCtrl.text,
+        'cardNotes': _cardNotesCtrl.text,
+        'firstName': _firstNameCtrl.text,
+        'lastName': _lastNameCtrl.text,
+        'email': _emailCtrl.text,
+        'phone': _phoneCtrl.text,
+        'address': _addressCtrl.text,
+        'identityNotes': _identityNotesCtrl.text,
+        'note': _noteCtrl.text,
+      };
+
+  Future<void> _restoreDraft() async {
+    if (!mounted) return;
+    final draft = await _draftStore.take(
+      widget.existing?.item.id,
+      ref.read(sessionManagerProvider).fieldKey,
+    );
+    if (draft == null) return;
+    final icon = draft.unsavedIcon;
+    if (!mounted) {
+      if (icon != null) IconStorage.delete(icon).ignore();
+      return;
+    }
+    setState(() {
+      _applyDraft(draft.form);
+      if (icon != null) _unsavedIcons.add(icon);
+      _isDirty = true;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(AppLocalizations.of(context).vaultEditDraftRestored),
+      ),
+    );
+  }
+
+  void _applyDraft(Map<String, dynamic> f) {
+    String text(String key) => f[key] as String? ?? '';
+
+    _type = VaultItemType.values.asNameMap()[f['type']] ?? _type;
+    _titleCtrl.text = text('title');
+    _categoryId = f['categoryId'] as String?;
+    _iconType = VaultIconType.values.asNameMap()[f['iconType']] ?? _iconType;
+    _iconValue = f['iconValue'] as String?;
+    _favorite = f['favorite'] as bool? ?? _favorite;
+
+    for (final c in _urlCtrls) {
+      c.dispose();
+    }
+    _urlCtrls
+      ..clear()
+      ..addAll([
+        for (final u in (f['urls'] as List? ?? const []).cast<String>())
+          TextEditingController(text: u),
+      ]);
+    if (_urlCtrls.isEmpty) _urlCtrls.add(TextEditingController());
+    _urlCtrls.forEach(_watchEdits);
+
+    _usernameCtrl.text = text('username');
+    _passwordCtrl.text = text('password');
+    _totpCtrl.text = text('totp');
+    _loginNotesCtrl.text = text('loginNotes');
+
+    for (final c in _customFields) {
+      c.dispose();
+    }
+    _customFields.clear();
+    for (final raw in (f['customFields'] as List? ?? const [])) {
+      final m = (raw as Map).cast<String, dynamic>();
+      final draft = _CustomFieldDraft.from(CustomField(
+        name: m['name'] as String? ?? '',
+        value: m['value'] as String? ?? '',
+        hidden: m['hidden'] as bool? ?? false,
+      ));
+      _watchEdits(draft.name);
+      _watchEdits(draft.value);
+      _customFields.add(draft);
+    }
+
+    _cardholderCtrl.text = text('cardholder');
+    _cardNumberCtrl.text = text('cardNumber');
+    _brandCtrl.text = text('brand');
+    _expMonthCtrl.text = text('expMonth');
+    _expYearCtrl.text = text('expYear');
+    _cvvCtrl.text = text('cvv');
+    _cardNotesCtrl.text = text('cardNotes');
+    _firstNameCtrl.text = text('firstName');
+    _lastNameCtrl.text = text('lastName');
+    _emailCtrl.text = text('email');
+    _phoneCtrl.text = text('phone');
+    _addressCtrl.text = text('address');
+    _identityNotesCtrl.text = text('identityNotes');
+    _noteCtrl.text = text('note');
   }
 
   /// 控制器在光标、选区变化时也会通知，只点一下输入框不能算改过
@@ -245,6 +386,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
 
   @override
   void dispose() {
+    _draftStore.unregister(_snapshotDraft);
     for (final c in _urlCtrls) {
       c.dispose();
     }
@@ -254,6 +396,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
     for (final n in _numericFocusNodes) {
       n.dispose();
     }
+    _totpFocus.dispose();
     for (final c in [
       _titleCtrl, _usernameCtrl, _passwordCtrl, _totpCtrl, _loginNotesCtrl,
       _cardholderCtrl, _cardNumberCtrl, _brandCtrl, _expMonthCtrl, _expYearCtrl,
@@ -885,6 +1028,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                   en: 'TOTP',
                   zh: loc.vaultEditLabelTotp,
                   controller: _totpCtrl,
+                  focusNode: _totpFocus,
                   hint: loc.vaultEditTotpHint,
                   mono: true,
                   isLast: true,
@@ -897,7 +1041,10 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                           builder: (_) => const TotpScannerScreen(),
                         ),
                       );
-                      if (result != null) {
+                      if (!context.mounted || result == null) return;
+                      if (result.manualEntry) {
+                        _totpFocus.requestFocus();
+                      } else {
                         _totpCtrl.text = result.secret;
                         if (_titleCtrl.text.trim().isEmpty) {
                           _titleCtrl.text =

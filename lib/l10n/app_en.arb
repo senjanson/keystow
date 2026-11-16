@@ -1,37 +1,16 @@
 {
   "@@locale": "en",
 
-  "appTitle": "Password Vault",
-  "@appTitle": {"description": "App display name"},
 
   "commonSave": "Save",
   "commonCancel": "Cancel",
-  "commonOk": "OK",
   "commonConfirm": "Confirm",
   "commonDelete": "Delete",
   "commonDone": "Done",
-  "commonRetry": "Retry",
   "commonCopy": "Copy",
-  "commonCopied": "Copied",
   "commonEdit": "Edit",
-  "commonClose": "Close",
-  "commonBack": "Back",
-  "commonLoading": "Loading…",
-  "commonRemove": "Remove",
-  "commonClear": "Clear",
-  "commonContinue": "Continue",
   "commonNotNow": "Not now",
-  "commonSearch": "Search",
-  "commonAdd": "Add",
-  "commonNext": "Next",
-  "commonError": "Error",
-  "commonSuccess": "Success",
-  "commonWarning": "Warning",
-  "commonYes": "Yes",
-  "commonNo": "No",
-  "commonEmpty": "—",
 
-  "snackUnlockFirst": "Unlock the vault first",
   "snackCopyFailed": "Copy failed: {error}",
   "@snackCopyFailed": {
     "placeholders": {"error": {"type": "String"}}
@@ -42,7 +21,6 @@
   "navHealth": "Health",
   "navSettings": "Settings",
 
-  "localeSectionTitle": "Language",
   "localeSystem": "System default",
   "localeZh": "简体中文",
   "localeEn": "English",
@@ -74,16 +52,24 @@
   "authSetupBiometricReason": "Verify your identity to enable biometric unlock",
   "authSetupBiometricSkipped": "Biometric verification cancelled; biometric unlock not enabled.",
   "authSetupCreateButton": "Create vault",
-  "authSetupFailed": "Setup failed: {error}",
-  "@authSetupFailed": {
-    "placeholders": {"error": {"type": "String"}}
-  },
 
   "authLockSubtitle": "Enter master password",
   "authLockPasswordHint": "Master password",
   "authLockWrongPassword": "Wrong password, please try again",
   "authLockWrongPasswordCount": "Wrong password ({count} failed attempts)",
   "@authLockWrongPasswordCount": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "authLockThrottled": "Too many wrong attempts. Try again in {wait}",
+  "@authLockThrottled": {
+    "placeholders": {"wait": {"type": "String"}}
+  },
+  "authLockWaitSeconds": "{count, plural, =1{1 second} other{{count} seconds}}",
+  "@authLockWaitSeconds": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "authLockWaitMinutes": "{count, plural, =1{1 minute} other{{count} minutes}}",
+  "@authLockWaitMinutes": {
     "placeholders": {"count": {"type": "int"}}
   },
   "authLockUnlockButton": "Unlock",
@@ -211,7 +197,6 @@
   "vaultEditSectionNoteContent": "Note",
   "vaultEditSectionOrganise": "Organise",
 
-  "vaultEditFieldUrl": "URL",
   "vaultEditFieldUsername": "Username",
   "vaultEditFieldPassword": "Password",
   "vaultEditFieldTotp": "TOTP",
@@ -262,7 +247,6 @@
   "vaultDetailFieldExpiry": "Expiry",
   "vaultDetailFieldName": "Name",
   "vaultDetailFieldContent": "Content",
-  "vaultDetailTotpSubtitle": "One-time password",
   "vaultDetailTotpInvalidKey": "Invalid key",
   "vaultDetailCopiedAutoClear": "Copied {label} (auto-clears in 30 s)",
   "@vaultDetailCopiedAutoClear": {
@@ -273,11 +257,6 @@
   "vaultDetailHistoryCreated": "Created",
   "vaultDetailTimeJustNow": "just now",
   "vaultDetailMoreTooltip": "More",
-  "vaultDetailDeleteTitle": "Delete item",
-  "vaultDetailDeleteContent": "Delete \"{title}\"?",
-  "@vaultDetailDeleteContent": {
-    "placeholders": {"title": {"type": "String"}}
-  },
 
   "vaultTrashTitle": "Trash",
   "vaultTrashNavBack": "Vault",
@@ -334,7 +313,6 @@
       "total": {"type": "int"}
     }
   },
-  "vaultHealthStatBreached": "Breached",
   "vaultHealthStatWeak": "Weak",
   "vaultHealthStatReused": "Reused",
   "vaultHealthKindWeak": "Weak",
@@ -374,7 +352,6 @@
     "placeholders": {"count": {"type": "int"}}
   },
   "catEmptyTitle": "No categories yet",
-  "catEmptySubtitle": "Tap + to add your first category",
   "catEmptyAddFirst": "Add first category",
   "catDialogTitleNew": "New category",
   "catDialogTitleEdit": "Edit category",
@@ -448,7 +425,6 @@
   "settingsChangePwdCurrentLabel": "Current password",
   "settingsChangePwdCurrentRequired": "Please enter current password",
   "settingsChangePwdNewLabel": "New password",
-  "settingsChangePwdNewRequired": "Please enter new password",
   "settingsChangePwdConfirmLabel": "Confirm new password",
   "settingsChangePwdInputHint": "Enter password",
   "settingsChangePwdSuccess": "Master password updated",
@@ -534,10 +510,6 @@
     }
   },
   "settingsImportAnalyzing": "Analyzing file…",
-  "settingsImportFailed": "Import failed: {error}",
-  "@settingsImportFailed": {
-    "placeholders": {"error": {"type": "String"}}
-  },
   "settingsImportBitwardenFailed": "Import failed: {error}",
   "@settingsImportBitwardenFailed": {
     "placeholders": {"error": {"type": "String"}}
@@ -599,12 +571,12 @@
   "vaultErrorSetupFailed": "Failed to initialize vault, please try again",
   "vaultErrorUnlockUnknown": "Vault error, please try again later",
   "vaultErrorBiometricFailed": "Biometric unlock failed, please use master password",
+  "vaultEditDraftRestored": "Restored the edits you hadn't saved before the vault locked",
   "vaultErrorBiometricNeedsPassword": "This update needs one unlock with your master password. Biometric unlock will work again afterwards.",
   "vaultErrorOldPasswordWrong": "Current password is incorrect",
   "vaultErrorSaveNewMasterFailed": "Failed to save new master password",
   "vaultErrorChangeMasterRollbackFailed": "Failed to change master password and rollback incomplete, please check data immediately",
   "vaultErrorChangeMasterRolledBack": "Failed to change master password, data has been rolled back",
-  "vaultErrorEncryptedFormat": "Encrypted data format error",
   "vaultErrorBackupCorrupted": "Wrong password or backup file is corrupted / unsupported",
 
   "authLockBiometricReason": "Verify your identity to unlock the vault",

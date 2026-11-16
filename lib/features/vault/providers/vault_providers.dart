@@ -39,6 +39,12 @@ final vaultRepositoryProvider = Provider<VaultRepository?>((ref) {
     if (categoryRepo == null) return;
     AutoBackupService.scheduleBackup(repo, categoryRepo, fieldKey);
   };
+  // 上次的改动没来得及备份（App 被杀或备份失败），解锁后补做一次
+  var disposed = false;
+  ref.onDispose(() => disposed = true);
+  AutoBackupService.hasUnbackedChanges().then((unbacked) {
+    if (unbacked && !disposed) repo.onChanged?.call();
+  });
   return repo;
 });
 

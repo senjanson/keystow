@@ -76,11 +76,21 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       _showPostUnlockNotice();
-      _runStartupChecks();
+      // 锁定前有没保存的编辑，先回到编辑页。这次不弹启动检查的引导，免得挡在前面
+      if (await _reopenEditDraft()) return;
+      if (mounted) _runStartupChecks();
     });
+  }
+
+  Future<bool> _reopenEditDraft() async {
+    final route =
+        await ref.read(editDraftStoreProvider).takeRouteToRestore();
+    if (route == null || !mounted) return false;
+    context.push(route);
+    return true;
   }
 
   /// 上次锁定前没来得及展示的提示（比如导入被锁定打断），解锁后在这里补上。

@@ -30,7 +30,10 @@ class AppDatabase extends _$AppDatabase {
       // 写入验证块：用来验证主密码是否正确
       // 实际验证值由 SessionManager 在首次设置主密码时写入
     },
-    onUpgrade: (m, from, to) async {
+    // 包在事务里：drift 在迁移全部跑完后才写 user_version。中途失败（比如加了
+    // icon_type 还没加 icon_value 时被杀）的话，下次会从头重跑，在已有的列上报
+    // “duplicate column”，库就再也打不开了。
+    onUpgrade: (m, from, to) => transaction(() async {
       if (from < 1) {
         await m.createAll();
       }
@@ -45,7 +48,7 @@ class AppDatabase extends _$AppDatabase {
           'ALTER TABLE vault_items ADD COLUMN icon_value TEXT',
         );
       }
-    },
+    }),
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON;');
     },

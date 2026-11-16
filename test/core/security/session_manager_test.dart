@@ -828,6 +828,59 @@ void main() {
     }, timeout: _slow);
   });
 
+  group('连续输错主密码', () {
+    test('前 5 次不限制，之后要等；等待期间连正确密码也不派生密钥', () async {
+      final manager = await newVaultWithItem();
+      await manager.lock();
+
+      for (var i = 0; i < 5; i++) {
+        expect(await manager.unlockWithPassword('wrong-$i'), isFalse);
+      }
+      final wait = await manager.unlockWaitRemaining();
+      expect(wait, isNotNull);
+      expect(wait!.inSeconds, inInclusiveRange(25, 30));
+
+      await expectLater(
+        manager.unlockWithPassword(_oldPassword),
+        throwsA(isA<UnlockThrottledException>()),
+      );
+      expect(manager.status, VaultStatus.locked);
+
+      // 等待时间到了（这里直接把时间改到过去）
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt('vault_unlock_blocked_until', 0);
+      expect(await manager.unlockWithPassword(_oldPassword), isTrue);
+
+      // 成功后清零：再输错一次不用等
+      await manager.lock();
+      expect(await manager.unlockWithPassword('wrong'), isFalse);
+      expect(await manager.unlockWaitRemaining(), isNull);
+      await manager.unlockWithPassword(_oldPassword);
+      await manager.lock();
+    }, timeout: _slow);
+
+    test('等待时间逐级加长，系统时间调回去也最多等 15 分钟', () async {
+      final manager = await newVaultWithItem();
+      await manager.lock();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt('vault_unlock_failures', 6);
+
+      expect(await manager.unlockWithPassword('wrong'), isFalse);
+      final wait = await manager.unlockWaitRemaining();
+      expect(wait!.inSeconds, inInclusiveRange(4 * 60 + 55, 5 * 60));
+
+      await prefs.setInt(
+        'vault_unlock_blocked_until',
+        DateTime.now().add(const Duration(days: 365)).millisecondsSinceEpoch,
+      );
+      expect(await manager.unlockWaitRemaining(), const Duration(minutes: 15));
+      // 截止时间也跟着改了：真等完这 15 分钟就能解锁，不用等到一年后
+      final until = prefs.getInt('vault_unlock_blocked_until')!;
+      final fromNow = until - DateTime.now().millisecondsSinceEpoch;
+      expect(fromNow, inInclusiveRange(14 * 60 * 1000, 15 * 60 * 1000));
+    }, timeout: _slow);
+  });
+
   group('旧版明文库和生物识别', () {
     test('数据库还是明文时不用生物识别迁移，刷脸前就要求主密码', () async {
       var prompted = false;

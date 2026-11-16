@@ -9,16 +9,10 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'Password Vault';
-
-  @override
   String get commonSave => 'Save';
 
   @override
   String get commonCancel => 'Cancel';
-
-  @override
-  String get commonOk => 'OK';
 
   @override
   String get commonConfirm => 'Confirm';
@@ -30,67 +24,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonDone => 'Done';
 
   @override
-  String get commonRetry => 'Retry';
-
-  @override
   String get commonCopy => 'Copy';
-
-  @override
-  String get commonCopied => 'Copied';
 
   @override
   String get commonEdit => 'Edit';
 
   @override
-  String get commonClose => 'Close';
-
-  @override
-  String get commonBack => 'Back';
-
-  @override
-  String get commonLoading => 'Loading…';
-
-  @override
-  String get commonRemove => 'Remove';
-
-  @override
-  String get commonClear => 'Clear';
-
-  @override
-  String get commonContinue => 'Continue';
-
-  @override
   String get commonNotNow => 'Not now';
-
-  @override
-  String get commonSearch => 'Search';
-
-  @override
-  String get commonAdd => 'Add';
-
-  @override
-  String get commonNext => 'Next';
-
-  @override
-  String get commonError => 'Error';
-
-  @override
-  String get commonSuccess => 'Success';
-
-  @override
-  String get commonWarning => 'Warning';
-
-  @override
-  String get commonYes => 'Yes';
-
-  @override
-  String get commonNo => 'No';
-
-  @override
-  String get commonEmpty => '—';
-
-  @override
-  String get snackUnlockFirst => 'Unlock the vault first';
 
   @override
   String snackCopyFailed(String error) {
@@ -108,9 +48,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get navSettings => 'Settings';
-
-  @override
-  String get localeSectionTitle => 'Language';
 
   @override
   String get localeSystem => 'System default';
@@ -204,11 +141,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authSetupCreateButton => 'Create vault';
 
   @override
-  String authSetupFailed(String error) {
-    return 'Setup failed: $error';
-  }
-
-  @override
   String get authLockSubtitle => 'Enter master password';
 
   @override
@@ -220,6 +152,33 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String authLockWrongPasswordCount(int count) {
     return 'Wrong password ($count failed attempts)';
+  }
+
+  @override
+  String authLockThrottled(String wait) {
+    return 'Too many wrong attempts. Try again in $wait';
+  }
+
+  @override
+  String authLockWaitSeconds(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count seconds',
+      one: '1 second',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String authLockWaitMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count minutes',
+      one: '1 minute',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -496,9 +455,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultEditSectionOrganise => 'Organise';
 
   @override
-  String get vaultEditFieldUrl => 'URL';
-
-  @override
   String get vaultEditFieldUsername => 'Username';
 
   @override
@@ -627,9 +583,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultDetailFieldContent => 'Content';
 
   @override
-  String get vaultDetailTotpSubtitle => 'One-time password';
-
-  @override
   String get vaultDetailTotpInvalidKey => 'Invalid key';
 
   @override
@@ -651,14 +604,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vaultDetailMoreTooltip => 'More';
-
-  @override
-  String get vaultDetailDeleteTitle => 'Delete item';
-
-  @override
-  String vaultDetailDeleteContent(String title) {
-    return 'Delete \"$title\"?';
-  }
 
   @override
   String get vaultTrashTitle => 'Trash';
@@ -765,9 +710,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get vaultHealthStatBreached => 'Breached';
-
-  @override
   String get vaultHealthStatWeak => 'Weak';
 
   @override
@@ -867,9 +809,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get catEmptyTitle => 'No categories yet';
-
-  @override
-  String get catEmptySubtitle => 'Tap + to add your first category';
 
   @override
   String get catEmptyAddFirst => 'Add first category';
@@ -1034,9 +973,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsChangePwdNewLabel => 'New password';
-
-  @override
-  String get settingsChangePwdNewRequired => 'Please enter new password';
 
   @override
   String get settingsChangePwdConfirmLabel => 'Confirm new password';
@@ -1249,11 +1185,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsImportAnalyzing => 'Analyzing file…';
 
   @override
-  String settingsImportFailed(String error) {
-    return 'Import failed: $error';
-  }
-
-  @override
   String settingsImportBitwardenFailed(String error) {
     return 'Import failed: $error';
   }
@@ -1374,6 +1305,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Biometric unlock failed, please use master password';
 
   @override
+  String get vaultEditDraftRestored =>
+      'Restored the edits you hadn\'t saved before the vault locked';
+
+  @override
   String get vaultErrorBiometricNeedsPassword =>
       'This update needs one unlock with your master password. Biometric unlock will work again afterwards.';
 
@@ -1391,9 +1326,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get vaultErrorChangeMasterRolledBack =>
       'Failed to change master password, data has been rolled back';
-
-  @override
-  String get vaultErrorEncryptedFormat => 'Encrypted data format error';
 
   @override
   String get vaultErrorBackupCorrupted =>

@@ -98,12 +98,6 @@ abstract class AppLocalizations {
     Locale('zh')
   ];
 
-  /// App display name
-  ///
-  /// In en, this message translates to:
-  /// **'Password Vault'**
-  String get appTitle;
-
   /// No description provided for @commonSave.
   ///
   /// In en, this message translates to:
@@ -115,12 +109,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cancel'**
   String get commonCancel;
-
-  /// No description provided for @commonOk.
-  ///
-  /// In en, this message translates to:
-  /// **'OK'**
-  String get commonOk;
 
   /// No description provided for @commonConfirm.
   ///
@@ -140,23 +128,11 @@ abstract class AppLocalizations {
   /// **'Done'**
   String get commonDone;
 
-  /// No description provided for @commonRetry.
-  ///
-  /// In en, this message translates to:
-  /// **'Retry'**
-  String get commonRetry;
-
   /// No description provided for @commonCopy.
   ///
   /// In en, this message translates to:
   /// **'Copy'**
   String get commonCopy;
-
-  /// No description provided for @commonCopied.
-  ///
-  /// In en, this message translates to:
-  /// **'Copied'**
-  String get commonCopied;
 
   /// No description provided for @commonEdit.
   ///
@@ -164,107 +140,11 @@ abstract class AppLocalizations {
   /// **'Edit'**
   String get commonEdit;
 
-  /// No description provided for @commonClose.
-  ///
-  /// In en, this message translates to:
-  /// **'Close'**
-  String get commonClose;
-
-  /// No description provided for @commonBack.
-  ///
-  /// In en, this message translates to:
-  /// **'Back'**
-  String get commonBack;
-
-  /// No description provided for @commonLoading.
-  ///
-  /// In en, this message translates to:
-  /// **'Loading…'**
-  String get commonLoading;
-
-  /// No description provided for @commonRemove.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove'**
-  String get commonRemove;
-
-  /// No description provided for @commonClear.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear'**
-  String get commonClear;
-
-  /// No description provided for @commonContinue.
-  ///
-  /// In en, this message translates to:
-  /// **'Continue'**
-  String get commonContinue;
-
   /// No description provided for @commonNotNow.
   ///
   /// In en, this message translates to:
   /// **'Not now'**
   String get commonNotNow;
-
-  /// No description provided for @commonSearch.
-  ///
-  /// In en, this message translates to:
-  /// **'Search'**
-  String get commonSearch;
-
-  /// No description provided for @commonAdd.
-  ///
-  /// In en, this message translates to:
-  /// **'Add'**
-  String get commonAdd;
-
-  /// No description provided for @commonNext.
-  ///
-  /// In en, this message translates to:
-  /// **'Next'**
-  String get commonNext;
-
-  /// No description provided for @commonError.
-  ///
-  /// In en, this message translates to:
-  /// **'Error'**
-  String get commonError;
-
-  /// No description provided for @commonSuccess.
-  ///
-  /// In en, this message translates to:
-  /// **'Success'**
-  String get commonSuccess;
-
-  /// No description provided for @commonWarning.
-  ///
-  /// In en, this message translates to:
-  /// **'Warning'**
-  String get commonWarning;
-
-  /// No description provided for @commonYes.
-  ///
-  /// In en, this message translates to:
-  /// **'Yes'**
-  String get commonYes;
-
-  /// No description provided for @commonNo.
-  ///
-  /// In en, this message translates to:
-  /// **'No'**
-  String get commonNo;
-
-  /// No description provided for @commonEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'—'**
-  String get commonEmpty;
-
-  /// No description provided for @snackUnlockFirst.
-  ///
-  /// In en, this message translates to:
-  /// **'Unlock the vault first'**
-  String get snackUnlockFirst;
 
   /// No description provided for @snackCopyFailed.
   ///
@@ -295,12 +175,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Settings'**
   String get navSettings;
-
-  /// No description provided for @localeSectionTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Language'**
-  String get localeSectionTitle;
 
   /// No description provided for @localeSystem.
   ///
@@ -476,12 +350,6 @@ abstract class AppLocalizations {
   /// **'Create vault'**
   String get authSetupCreateButton;
 
-  /// No description provided for @authSetupFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Setup failed: {error}'**
-  String authSetupFailed(String error);
-
   /// No description provided for @authLockSubtitle.
   ///
   /// In en, this message translates to:
@@ -505,6 +373,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Wrong password ({count} failed attempts)'**
   String authLockWrongPasswordCount(int count);
+
+  /// No description provided for @authLockThrottled.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many wrong attempts. Try again in {wait}'**
+  String authLockThrottled(String wait);
+
+  /// No description provided for @authLockWaitSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 second} other{{count} seconds}}'**
+  String authLockWaitSeconds(int count);
+
+  /// No description provided for @authLockWaitMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 minute} other{{count} minutes}}'**
+  String authLockWaitMinutes(int count);
 
   /// No description provided for @authLockUnlockButton.
   ///
@@ -992,12 +878,6 @@ abstract class AppLocalizations {
   /// **'Organise'**
   String get vaultEditSectionOrganise;
 
-  /// No description provided for @vaultEditFieldUrl.
-  ///
-  /// In en, this message translates to:
-  /// **'URL'**
-  String get vaultEditFieldUrl;
-
   /// No description provided for @vaultEditFieldUsername.
   ///
   /// In en, this message translates to:
@@ -1250,12 +1130,6 @@ abstract class AppLocalizations {
   /// **'Content'**
   String get vaultDetailFieldContent;
 
-  /// No description provided for @vaultDetailTotpSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'One-time password'**
-  String get vaultDetailTotpSubtitle;
-
   /// No description provided for @vaultDetailTotpInvalidKey.
   ///
   /// In en, this message translates to:
@@ -1297,18 +1171,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'More'**
   String get vaultDetailMoreTooltip;
-
-  /// No description provided for @vaultDetailDeleteTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete item'**
-  String get vaultDetailDeleteTitle;
-
-  /// No description provided for @vaultDetailDeleteContent.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete \"{title}\"?'**
-  String vaultDetailDeleteContent(String title);
 
   /// No description provided for @vaultTrashTitle.
   ///
@@ -1472,12 +1334,6 @@ abstract class AppLocalizations {
   /// **'{issues} of {total} items need attention.'**
   String vaultHealthNeedsAttentionDetail(int issues, int total);
 
-  /// No description provided for @vaultHealthStatBreached.
-  ///
-  /// In en, this message translates to:
-  /// **'Breached'**
-  String get vaultHealthStatBreached;
-
   /// No description provided for @vaultHealthStatWeak.
   ///
   /// In en, this message translates to:
@@ -1639,12 +1495,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No categories yet'**
   String get catEmptyTitle;
-
-  /// No description provided for @catEmptySubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap + to add your first category'**
-  String get catEmptySubtitle;
 
   /// No description provided for @catEmptyAddFirst.
   ///
@@ -1951,12 +1801,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New password'**
   String get settingsChangePwdNewLabel;
-
-  /// No description provided for @settingsChangePwdNewRequired.
-  ///
-  /// In en, this message translates to:
-  /// **'Please enter new password'**
-  String get settingsChangePwdNewRequired;
 
   /// No description provided for @settingsChangePwdConfirmLabel.
   ///
@@ -2336,12 +2180,6 @@ abstract class AppLocalizations {
   /// **'Analyzing file…'**
   String get settingsImportAnalyzing;
 
-  /// No description provided for @settingsImportFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Import failed: {error}'**
-  String settingsImportFailed(String error);
-
   /// No description provided for @settingsImportBitwardenFailed.
   ///
   /// In en, this message translates to:
@@ -2500,6 +2338,12 @@ abstract class AppLocalizations {
   /// **'Biometric unlock failed, please use master password'**
   String get vaultErrorBiometricFailed;
 
+  /// No description provided for @vaultEditDraftRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored the edits you hadn\'t saved before the vault locked'**
+  String get vaultEditDraftRestored;
+
   /// No description provided for @vaultErrorBiometricNeedsPassword.
   ///
   /// In en, this message translates to:
@@ -2529,12 +2373,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Failed to change master password, data has been rolled back'**
   String get vaultErrorChangeMasterRolledBack;
-
-  /// No description provided for @vaultErrorEncryptedFormat.
-  ///
-  /// In en, this message translates to:
-  /// **'Encrypted data format error'**
-  String get vaultErrorEncryptedFormat;
 
   /// No description provided for @vaultErrorBackupCorrupted.
   ///

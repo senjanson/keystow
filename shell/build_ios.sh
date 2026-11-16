@@ -29,6 +29,28 @@ echo "  iOS 打包脚本"
 echo "  导出方式: $EXPORT_METHOD"
 echo "=============================="
 
+# xcodebuild 的完整输出存到日志文件；装了 xcpretty 就美化显示，没装就原样显示。
+# 以前直接接到 xcpretty 且吞掉错误，没装时失败原因全部丢失。
+run_xcodebuild() {
+  local log="$1"
+  shift
+  set +e
+  if command -v xcpretty >/dev/null 2>&1; then
+    xcodebuild "$@" 2>&1 | tee "$log" | xcpretty
+  else
+    xcodebuild "$@" 2>&1 | tee "$log"
+  fi
+  local status=${PIPESTATUS[0]}
+  set -e
+  return $status
+}
+
+show_failure() {
+  local log="$1"
+  echo "---- 日志末尾（完整日志：$log）----"
+  tail -n 40 "$log"
+}
+
 # 1. 清理 & 准备目录
 echo ""
 echo "▶ 准备输出目录..."
@@ -73,7 +95,8 @@ PLIST
 # 4. xcodebuild archive
 echo ""
 echo "▶ xcodebuild archive..."
-xcodebuild archive \
+ARCHIVE_LOG="$BUILD_DIR/archive.log"
+run_xcodebuild "$ARCHIVE_LOG" archive \
   -workspace "$WORKSPACE" \
   -scheme "$SCHEME" \
   -configuration Release \
@@ -81,23 +104,23 @@ xcodebuild archive \
   -destination "generic/platform=iOS" \
   -allowProvisioningUpdates \
   CODE_SIGN_STYLE=Automatic \
-  DEVELOPMENT_TEAM="$TEAM_ID" \
-  | xcpretty 2>/dev/null || true
+  DEVELOPMENT_TEAM="$TEAM_ID" || ARCHIVE_STATUS=$?
 
 # 验证 archive 生成成功
-if [ ! -d "$ARCHIVE_PATH" ]; then
-  echo "❌ Archive 失败，请检查 Xcode 签名配置"
+if [ -n "${ARCHIVE_STATUS:-}" ] || [ ! -d "$ARCHIVE_PATH" ]; then
+  echo "❌ Archive 失败"
+  show_failure "$ARCHIVE_LOG"
   exit 1
 fi
 
 # 5. xcodebuild exportArchive（导出 IPA）
 echo ""
 echo "▶ 导出 IPA ($EXPORT_METHOD)..."
-xcodebuild -exportArchive \
+EXPORT_LOG="$BUILD_DIR/export.log"
+run_xcodebuild "$EXPORT_LOG" -exportArchive \
   -archivePath "$ARCHIVE_PATH" \
   -exportPath "$EXPORT_PATH" \
-  -exportOptionsPlist "$EXPORT_PLIST" \
-  | xcpretty 2>/dev/null || true
+  -exportOptionsPlist "$EXPORT_PLIST" || show_failure "$EXPORT_LOG"
 
 # 6. 结果
 IPA_FILE=$(find "$EXPORT_PATH" -name "*.ipa" | head -1)

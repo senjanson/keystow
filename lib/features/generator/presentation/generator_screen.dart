@@ -6,6 +6,7 @@ import '../../../core/security/clipboard_service.dart';
 import '../../../core/theme/glass.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../providers/generator_providers.dart';
+import 'widgets/length_slider.dart';
 
 // ── 模式 ──────────────────────────────────────────────────────────────────────
 
@@ -145,6 +146,7 @@ class _GeneratorScreenState extends ConsumerState<GeneratorScreen> {
                     else
                       GlassCard(
                         child: _LengthRow(
+                          label: loc.genLength,
                           value: pinLength,
                           min: generatorMinPinLength,
                           max: generatorMaxPinLength,
@@ -514,6 +516,7 @@ class _RandomOptionsCard extends StatelessWidget {
       child: Column(
         children: [
           _LengthRow(
+            label: loc.genLength,
             value: opts.length,
             min: generatorMinLength,
             max: generatorMaxLength,
@@ -563,12 +566,14 @@ class _RandomOptionsCard extends StatelessWidget {
 }
 
 class _LengthRow extends StatelessWidget {
+  final String label;
   final int value;
   final int min;
   final int max;
   final bool isLast;
   final ValueChanged<int> onChanged;
   const _LengthRow({
+    required this.label,
     required this.value,
     required this.min,
     required this.max,
@@ -578,7 +583,6 @@ class _LengthRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final loc = AppLocalizations.of(context);
     return Container(
       decoration: isLast
           ? null
@@ -587,109 +591,13 @@ class _LengthRow extends StatelessWidget {
                 bottom: BorderSide(color: GlassColors.ink06, width: 0.5),
               ),
             ),
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              loc.genLength,
-              style: const TextStyle(
-                fontSize: 14.5,
-                color: GlassColors.ink,
-                letterSpacing: -0.2,
-              ),
-            ),
-          ),
-          _Stepper(
-            value: value,
-            min: min,
-            max: max,
-            onChanged: onChanged,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Stepper extends StatelessWidget {
-  final int value;
-  final int min;
-  final int max;
-  final ValueChanged<int> onChanged;
-
-  const _Stepper({
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _StepperButton(
-          icon: Icons.remove_rounded,
-          enabled: value > min,
-          onTap: () => onChanged(value - 1),
-        ),
-        const SizedBox(width: 10),
-        SizedBox(
-          width: 24,
-          child: Text(
-            '$value',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: GlassColors.ink,
-              fontFamily: kMonoFamily,
-              fontFeatures: [FontFeature.tabularFigures()],
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        _StepperButton(
-          icon: Icons.add_rounded,
-          enabled: value < max,
-          onTap: () => onChanged(value + 1),
-        ),
-      ],
-    );
-  }
-}
-
-class _StepperButton extends StatelessWidget {
-  final IconData icon;
-  final bool enabled;
-  final VoidCallback onTap;
-  const _StepperButton({
-    required this.icon,
-    required this.enabled,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Opacity(
-      opacity: enabled ? 1 : 0.3,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: enabled ? onTap : null,
-          borderRadius: BorderRadius.circular(kPillRadius),
-          child: Container(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              color: GlassColors.ink05,
-              borderRadius: BorderRadius.circular(kPillRadius),
-            ),
-            child: Icon(icon, size: 16, color: GlassColors.ink),
-          ),
-        ),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      child: GeneratorLengthSlider(
+        label: label,
+        value: value,
+        min: min,
+        max: max,
+        onChanged: onChanged,
       ),
     );
   }
@@ -716,33 +624,12 @@ class _PassphraseOptionsCard extends StatelessWidget {
     return GlassCard(
       child: Column(
         children: [
-          Container(
-            decoration: const BoxDecoration(
-              border: Border(
-                bottom: BorderSide(color: GlassColors.ink06, width: 0.5),
-              ),
-            ),
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    loc.genWords,
-                    style: const TextStyle(
-                      fontSize: 14.5,
-                      color: GlassColors.ink,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                ),
-                _Stepper(
-                  value: opts.wordCount,
-                  min: generatorMinWords,
-                  max: generatorMaxWords,
-                  onChanged: (v) => onChange(opts.copyWith(wordCount: v)),
-                ),
-              ],
-            ),
+          _LengthRow(
+            label: loc.genWords,
+            value: opts.wordCount,
+            min: generatorMinWords,
+            max: generatorMaxWords,
+            onChanged: (v) => onChange(opts.copyWith(wordCount: v)),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),

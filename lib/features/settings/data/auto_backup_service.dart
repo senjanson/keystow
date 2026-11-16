@@ -15,6 +15,10 @@ import 'cloud_backup_service.dart';
 
 const _backupDirKey = 'auto_backup_directory';
 const _lastBackupFailedKey = 'auto_backup_last_failed';
+
+/// 有改动还没备份。只记在内存里的话，改完 5 秒内 App 被杀或备份失败，下次启动
+/// 不会补做，要等下一次改数据。
+const _unbackedChangesKey = 'auto_backup_unbacked_changes';
 const _maxBackups = 5;
 const _debounceDuration = Duration(seconds: 5);
 const _androidPublicBackupSubdir = 'PasswordVault Backups';
@@ -47,6 +51,9 @@ class AutoBackupService {
   static _PendingBackup? _scheduled;
   // 自增序号，保证同一毫秒内多次写入文件名也不冲突
   static int _fileNameSeq = 0;
+
+  /// 每次有改动加一。备份成功时若期间没有新改动，才清掉“有改动没备份”的标记。
+  static int _changeSeq = 0;
 
   // ── 配置 ──────────────────────────────────────────────────────────
 
@@ -232,6 +239,26 @@ class AutoBackupService {
     return prefs.getBool(_lastBackupFailedKey) ?? false;
   }
 
+  /// 上次有改动还没备份成功（包括 App 在备份前被杀）。解锁后据此补做一次。
+  static Future<bool> hasUnbackedChanges() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(_unbackedChangesKey) ?? false;
+    } catch (e) {
+      debugPrint('[AutoBackup] 读取待备份标记失败: ${e.runtimeType}');
+      return false;
+    }
+  }
+
+  static Future<void> _setUnbackedChanges(bool value) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_unbackedChangesKey, value);
+    } catch (e) {
+      debugPrint('[AutoBackup] 写入待备份标记失败: ${e.runtimeType}');
+    }
+  }
+
   static Future<bool> _recordResult(bool ok) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -259,6 +286,8 @@ class AutoBackupService {
     CategoryRepository categoryRepo,
     Uint8List fieldKey,
   ) {
+    _changeSeq++;
+    _setUnbackedChanges(true).ignore();
     if (_currentBackup != null) {
       _pending = _PendingBackup(repo, categoryRepo, fieldKey);
       return;
@@ -380,8 +409,13 @@ class AutoBackupService {
     CategoryRepository categoryRepo,
     Uint8List fieldKey,
   ) {
+    final seqAtStart = _changeSeq;
     final future = _performBackup(repo, categoryRepo, fieldKey);
     _currentBackup = future;
+    future.then((ok) {
+      // 备份途中又有改动的话，那次改动还没备份，标记留着
+      if (ok && _changeSeq == seqAtStart) _setUnbackedChanges(false).ignore();
+    }, onError: (_) {});
     future.whenComplete(() {
       _currentBackup = null;
       final pending = _pending;
@@ -503,6 +537,9 @@ class AutoBackupService {
       return _recordResult(localOk && cloudOk);
     } catch (e, st) {
       debugPrint('[AutoBackup] 备份失败: $e\n$st');
+      // 备份途中会话被锁定（密钥已清零）导致的失败不算：设置页会一直提示“上次
+      // 备份失败”，其实只是没来得及。“有改动没备份”的标记还在，解锁后会补做
+      if (fieldKey.every((b) => b == 0)) return false;
       return _recordResult(false);
     }
   }

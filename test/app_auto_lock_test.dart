@@ -1,4 +1,5 @@
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -84,6 +85,41 @@ void main() {
 
     // 这里不能 pump：pump 就是画下一帧
     expect(container.read(vaultStatusProvider), VaultStatus.locked);
+
+    await cleanUp(tester);
+  });
+
+  testWidgets('macOS 窗口只是失去焦点（inactive）也计时，超时后锁定', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    await pumpApp(tester, '1');
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 1100)),
+    );
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
+    expect(container.read(vaultStatusProvider), VaultStatus.locked);
+
+    await cleanUp(tester);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('手机上 inactive（控制中心、Face ID 弹窗）不算离开', (tester) async {
+    await pumpApp(tester, '1');
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 1100)),
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+
+    expect(container.read(vaultStatusProvider), VaultStatus.unlocked);
 
     await cleanUp(tester);
   });

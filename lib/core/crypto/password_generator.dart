@@ -1,11 +1,14 @@
 import 'dart:math';
 
+import 'eff_wordlist.dart';
+import 'legacy_wordlist.dart';
+
 /// Passphrase 生成选项
 class PassphraseOptions {
   final int wordCount;
   final String separator;
 
-  // 词表只有几百个词，4 个词只有约 35 bit，属于弱密码，不能当默认值
+  // 4 个词约 52 bit，只算一般，默认取 6 个词（约 78 bit）
   const PassphraseOptions({this.wordCount = 6, this.separator = '-'});
 
   PassphraseOptions copyWith({int? wordCount, String? separator}) =>
@@ -125,6 +128,7 @@ class PasswordGenerator {
   /// 评估密码强度
   static PasswordStrength evaluate(String password) {
     if (password.length < 8) return PasswordStrength.weak;
+    if (isCommonPassword(password)) return PasswordStrength.weak;
 
     int score = 0;
     if (password.contains(RegExp(r'[a-z]'))) score++;
@@ -144,6 +148,41 @@ class PasswordGenerator {
   /// 按熵评估助记词强度。
   ///
   /// [evaluate] 只看字符类别和长度，5 个小写单词就够“强”，实际只有约 44 bit。
+  /// 常见密码换个大小写、把字母换成形近的数字或符号、前后加几位：`Passw0rd!`、
+  /// `P@ssw0rd123`、`Qwerty2024!`。只看字符类别和长度的话它们都是“强”，实际上
+  /// 都在字典攻击的前几千个里。
+  static bool isCommonPassword(String password) {
+    const leet = {
+      '0': 'o', '1': 'i', '!': 'i', '|': 'i', '3': 'e', '4': 'a', '@': 'a',
+      '5': 's', r'$': 's', '7': 't', '+': 't', '8': 'b', '9': 'g',
+    };
+    final lower = password.toLowerCase();
+    // 两种读法：数字按形近字母读（p4ssw0rd），或者数字就是数字（qwerty123）
+    final asLetters = lower.split('').map((c) => leet[c] ?? c).join();
+    for (final base in _commonPasswordBases) {
+      for (final candidate in [asLetters, lower]) {
+        final at = candidate.indexOf(base);
+        if (at < 0) continue;
+        // 去掉常见词之后只剩一点点（四位年份加一个符号）才算
+        final rest = candidate.length - base.length;
+        if (rest <= 5) return true;
+      }
+    }
+    // 整串只有一两种字符反复，或者是连续的键位/数字
+    if (lower.split('').toSet().length <= 2) return true;
+    return false;
+  }
+
+  static const _commonPasswordBases = [
+    'password', 'passw0rd', 'qwerty', 'qwertyuiop', 'asdfgh', 'zxcvbn',
+    '123456', '1234567890', '654321', '111111', '000000', 'abc123', 'abcdef',
+    'iloveyou', 'letmein', 'welcome', 'admin', 'administrator', 'monkey',
+    'dragon', 'sunshine', 'princess', 'football', 'baseball', 'master',
+    'shadow', 'superman', 'batman', 'trustno1', 'whatever', 'starwars',
+    'login', 'secret', 'changeme', 'default', 'hello', 'freedom',
+    'woaini', 'aini1314', '5201314', '1qaz2wsx', 'qazwsx', '1q2w3e4r',
+  ];
+
   static PasswordStrength evaluatePassphrase(int wordCount) =>
       strengthForBits(wordCount * (log(wordListSize) / ln2));
 
@@ -175,7 +214,7 @@ class PasswordGenerator {
     // 助记词的熵取决于词表大小和词数，和字符数无关
     final wordCount = passphraseWordCount(pwd);
     if (wordCount != null) {
-      return (wordCount * log(wordListSize) / ln2).round();
+      return (wordCount * log(_dictionarySizeFor(pwd)) / ln2).round();
     }
 
     int alphabet = 0;
@@ -224,62 +263,24 @@ class PasswordGenerator {
   /// 助记词词表大小，用于计算熵
   static int get wordListSize => _wordList.length;
 
-  // 内置常用英文单词词表
-  static const _wordList = [
-    'able', 'acid', 'aged', 'also', 'arch', 'army', 'atom', 'aunt',
-    'baby', 'back', 'ball', 'band', 'bank', 'base', 'bath', 'bear',
-    'beat', 'bell', 'belt', 'bird', 'bite', 'blow', 'blue', 'boat',
-    'bold', 'bolt', 'bond', 'book', 'boom', 'born', 'boss', 'bowl',
-    'bulk', 'burn', 'byte', 'calm', 'camp', 'card', 'care', 'cart',
-    'cave', 'cell', 'chip', 'city', 'clam', 'clay', 'clip', 'club',
-    'coal', 'coat', 'code', 'coil', 'cold', 'cook', 'cool', 'copy',
-    'cord', 'core', 'corn', 'cost', 'crew', 'crop', 'curl', 'cute',
-    'dark', 'data', 'date', 'dawn', 'deal', 'dear', 'debt', 'deck',
-    'deep', 'deer', 'deny', 'desk', 'diet', 'dirt', 'disk', 'dock',
-    'door', 'dose', 'down', 'draw', 'drip', 'drop', 'drum', 'dual',
-    'duke', 'dust', 'duty', 'each', 'earn', 'east', 'easy', 'edge',
-    'epic', 'even', 'exam', 'face', 'fact', 'fail', 'fair', 'fall',
-    'fame', 'farm', 'fast', 'fate', 'feel', 'feet', 'file', 'fill',
-    'film', 'find', 'fire', 'fish', 'fist', 'flag', 'flat', 'flip',
-    'flow', 'foam', 'fold', 'folk', 'food', 'foot', 'fork', 'form',
-    'fort', 'free', 'fuel', 'full', 'fund', 'fury', 'fuse', 'gaze',
-    'gear', 'glow', 'glue', 'goal', 'gold', 'golf', 'gone', 'good',
-    'grab', 'gray', 'grid', 'grow', 'gust', 'half', 'hall', 'hand',
-    'hang', 'hard', 'harm', 'hate', 'head', 'heat', 'heel', 'helm',
-    'help', 'hide', 'high', 'hill', 'hint', 'hold', 'hole', 'holy',
-    'home', 'hood', 'hook', 'hope', 'host', 'huge', 'hunt', 'hurt',
-    'icon', 'idea', 'inch', 'iris', 'iron', 'isle', 'item', 'jack',
-    'jest', 'join', 'joke', 'jump', 'just', 'keep', 'kick', 'kill',
-    'kind', 'king', 'know', 'lack', 'lake', 'land', 'lane', 'last',
-    'late', 'lead', 'leaf', 'lean', 'leap', 'left', 'lens', 'less',
-    'life', 'lift', 'limb', 'lime', 'link', 'lion', 'list', 'live',
-    'load', 'lock', 'loft', 'long', 'look', 'loop', 'lose', 'loss',
-    'loud', 'love', 'luck', 'lung', 'lush', 'made', 'mail', 'main',
-    'make', 'male', 'many', 'mark', 'mass', 'mast', 'meal', 'mean',
-    'meet', 'melt', 'menu', 'mesh', 'mine', 'mint', 'miss', 'mist',
-    'mode', 'mood', 'moon', 'more', 'moss', 'most', 'move', 'much',
-    'myth', 'name', 'navy', 'near', 'neck', 'need', 'nest', 'next',
-    'node', 'noon', 'nose', 'note', 'oath', 'once', 'open', 'oven',
-    'over', 'pack', 'page', 'peak', 'peel', 'peer', 'plan', 'play',
-    'plug', 'plus', 'pool', 'port', 'pose', 'post', 'pour', 'pull',
-    'pump', 'pure', 'push', 'rack', 'raid', 'rail', 'rain', 'rake',
-    'ramp', 'rare', 'rate', 'read', 'rear', 'reel', 'reef', 'rely',
-    'rent', 'rest', 'rice', 'rich', 'ride', 'ring', 'risk', 'road',
-    'rock', 'role', 'roll', 'roof', 'room', 'root', 'rope', 'rose',
-    'rule', 'rush', 'rust', 'safe', 'sage', 'sail', 'salt', 'sand',
-    'save', 'seal', 'seed', 'self', 'sell', 'send', 'shed', 'ship',
-    'shot', 'show', 'shut', 'sign', 'silk', 'sing', 'sink', 'site',
-    'size', 'skip', 'slam', 'slow', 'snap', 'snow', 'soap', 'sock',
-    'soft', 'some', 'song', 'soon', 'sort', 'soul', 'soup', 'span',
-    'star', 'stay', 'stem', 'step', 'such', 'suit', 'swim', 'tale',
-    'talk', 'tall', 'tank', 'tape', 'task', 'team', 'tear', 'tell',
-    'tent', 'term', 'test', 'text', 'tick', 'tide', 'till', 'time',
-    'tire', 'toll', 'tone', 'tool', 'torn', 'tour', 'trap', 'tree',
-    'trim', 'true', 'tube', 'tune', 'turf', 'turn', 'twin', 'type',
-    'unit', 'upon', 'used', 'user', 'vain', 'vary', 'vast', 'view',
-    'vine', 'void', 'vote', 'wade', 'wage', 'wake', 'walk', 'wall',
-    'want', 'ward', 'warm', 'warp', 'wash', 'wave', 'weak', 'wear',
-    'weed', 'week', 'well', 'went', 'west', 'wolf', 'wood', 'word',
-    'work', 'worm', 'wrap', 'yard', 'year', 'your', 'zero', 'zone',
-  ];
+  static final _effWords = effLargeWordlist.toSet();
+  static final _legacyWords = legacyPassphraseWordlist.toSet();
+
+  /// 估算一个助记词是从多大的词表里抽的。
+  ///
+  /// 历史记录里可能有旧版本用 440 词表生成的助记词，只存了密码本身。只有每个词
+  /// 都在 EFF 词表里、又不全在旧词表里，才按 EFF 词表算；其余一律按旧词表保守估算，
+  /// 不高估。
+  static int _dictionarySizeFor(String passphrase) {
+    final separator = _passphrasePattern.firstMatch(passphrase)!.group(1)!;
+    final words = passphrase.split(separator);
+    final allEff = words.every(_effWords.contains);
+    final allLegacy = words.every(_legacyWords.contains);
+    return allEff && !allLegacy
+        ? effLargeWordlist.length
+        : legacyPassphraseWordlist.length;
+  }
+
+  // EFF 长词表，见 eff_wordlist.dart
+  static const _wordList = effLargeWordlist;
 }

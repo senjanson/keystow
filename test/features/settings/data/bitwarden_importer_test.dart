@@ -162,15 +162,29 @@ void main() {
     expect(await repo.getAll(), hasLength(2));
   });
 
-  test('同类型同名同用户名的仍然算重复', () async {
+  test('同名同用户名但内容不同的不算重复，都导入', () async {
     final result = await BwImporter.importCsv(
       '$_header\n,0,note,Memo,a,,0,,,,\n,0,note,Memo,b,,0,,,,\n'
       ',0,login,Site,,,0,,me,pw,\n,0,login,Site,,,0,,me,pw2,',
       repo,
     );
 
-    expect(result.imported, 2);
-    expect(result.skipped, 2);
+    expect(result.imported, 4);
+    expect(result.skipped, 0);
+  });
+
+  test('内容完全相同的才算重复；重新导入同一个文件全部跳过', () async {
+    const csv = '$_header\n,0,note,Memo,a,,0,,,,\n,0,note,Memo,a,,0,,,,\n'
+        ',0,login,Site,,,0,https://a.com,me,pw,\n'
+        ',0,login,Site,,,0,https://a.com,me,pw,';
+    final first = await BwImporter.importCsv(csv, repo);
+    expect(first.imported, 2);
+    expect(first.skipped, 2);
+
+    final again = await BwImporter.importCsv(csv, repo);
+    expect(again.imported, 0);
+    expect(again.skipped, 4);
+    expect(await repo.getAll(), hasLength(2));
   });
 
   test('fields 列导入为隐藏的自定义字段，导出再导入不丢失', () async {

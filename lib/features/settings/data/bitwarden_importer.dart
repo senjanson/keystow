@@ -70,11 +70,28 @@ class BwImporter {
       return const ImportResult(imported: 0, skipped: 0);
     }
 
-    // 构建现有条目的去重 key 集合（type|title|subtitle）
-    final existing = await repo.getAll();
-    final existingKeys = existing
-        .map((m) => _dupKey(m.type, m.title, m.subtitle))
-        .toSet();
+    // 现有条目的去重 key：标题、用户名加上全部内容。只丢完全相同的条目，同名同
+    // 用户名但密码或网址不同的是两条数据（比如同一网站的两个环境）。
+    // 重新导入同一个文件时内容完全相同，照样跳过，被打断的导入可以靠重导补齐。
+    final existingKeys = <String>{};
+    for (final d in await _existingDetails(repo)) {
+      final key = switch (d.item.type) {
+        VaultItemType.login when d.loginData != null => _dupKey(
+            VaultItemType.login,
+            d.item.title,
+            d.item.subtitle,
+            jsonEncode(d.loginData!.toJson()),
+          ),
+        VaultItemType.secureNote when d.secureNoteData != null => _dupKey(
+            VaultItemType.secureNote,
+            d.item.title,
+            null,
+            jsonEncode(d.secureNoteData!.toJson()),
+          ),
+        _ => null,
+      };
+      if (key != null) existingKeys.add(key);
+    }
 
     // 分类名（小写）→ id。用到某个 folder 时才建分类：整行被跳过的话不该留下空分类。
     final categoryIds = <String, String>{};
@@ -135,12 +152,6 @@ class BwImporter {
 
         if (type == 'login') {
           final username = _nonEmpty(row['login_username']);
-          final dupKey = _dupKey(VaultItemType.login, name, username);
-          if (existingKeys.contains(dupKey)) {
-            skipped++;
-            continue;
-          }
-          existingKeys.add(dupKey); // 同一批次内也去重
           final loginData = LoginData(
             urls: _splitUris(row['login_uri']),
             username: username,
@@ -152,6 +163,14 @@ class BwImporter {
             notes: _nonEmpty(row['notes']),
             customFields: _parseCustomFields(row['fields']),
           );
+          final plainJson = jsonEncode(loginData.toJson());
+          final dupKey =
+              _dupKey(VaultItemType.login, name, username, plainJson);
+          if (existingKeys.contains(dupKey)) {
+            skipped++;
+            continue;
+          }
+          existingKeys.add(dupKey); // 同一批次内也去重
           final model = VaultItemModel(
             id: _uuid.v4(),
             categoryId: await categoryIdFor(row['folder']),
@@ -163,15 +182,9 @@ class BwImporter {
             updatedAt: now,
             useCount: 0,
           );
-          await repo.create(model, jsonEncode(loginData.toJson()));
+          await repo.create(model, plainJson);
           imported++;
         } else if (type == 'note') {
-          final noteDupKey = _dupKey(VaultItemType.secureNote, name, null);
-          if (existingKeys.contains(noteDupKey)) {
-            skipped++;
-            continue;
-          }
-          existingKeys.add(noteDupKey);
           // 安全备注没有自定义字段，并进正文，不能丢
           final noteData = SecureNoteData(
             notes: [
@@ -179,6 +192,18 @@ class BwImporter {
               if (row['fields']?.isNotEmpty ?? false) row['fields']!,
             ].join('\n\n'),
           );
+          final notePlainJson = jsonEncode(noteData.toJson());
+          final noteDupKey = _dupKey(
+            VaultItemType.secureNote,
+            name,
+            null,
+            notePlainJson,
+          );
+          if (existingKeys.contains(noteDupKey)) {
+            skipped++;
+            continue;
+          }
+          existingKeys.add(noteDupKey);
           final model = VaultItemModel(
             id: _uuid.v4(),
             categoryId: await categoryIdFor(row['folder']),
@@ -189,7 +214,7 @@ class BwImporter {
             updatedAt: now,
             useCount: 0,
           );
-          await repo.create(model, jsonEncode(noteData.toJson()));
+          await repo.create(model, notePlainJson);
           imported++;
         } else {
           skipped++;
@@ -215,9 +240,33 @@ class BwImporter {
     );
   }
 
-  /// 同名不同类型不算重复：没有用户名的登录和同名的安全备注是两条数据
-  static String _dupKey(VaultItemType type, String title, String? subtitle) =>
-      '${type.dbValue}|$title|${subtitle ?? ''}';
+  /// 同名不同类型不算重复：没有用户名的登录和同名的安全备注是两条数据。
+  /// [content] 是条目内容的 JSON，内容不同也不算重复。
+  static String _dupKey(
+    VaultItemType type,
+    String title,
+    String? subtitle,
+    String content,
+  ) =>
+      jsonEncode([type.dbValue, title, subtitle ?? '', content]);
+
+  /// 一条解不开的旧条目不能让整个导入失败：整批读失败时逐条读，跳过读不出的。
+  static Future<List<VaultItemDetail>> _existingDetails(
+    VaultRepository repo,
+  ) async {
+    try {
+      return await repo.getAllDetails();
+    } catch (_) {
+      final details = <VaultItemDetail>[];
+      for (final m in await repo.getAll()) {
+        try {
+          final d = await repo.getDetail(m.id);
+          if (d != null) details.add(d);
+        } catch (_) {}
+      }
+      return details;
+    }
+  }
 
   /// Bitwarden 把一个条目的多个网址用逗号拼在 login_uri 一列里
   static List<String> _splitUris(String? raw) => (raw ?? '')

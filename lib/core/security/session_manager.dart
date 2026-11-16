@@ -18,6 +18,19 @@ const _verifyKey = 'vault_verify';
 const _bioKeyAlias = 'vault_master_key';
 const _knownPlaintext = 'vault_ok';
 
+/// 连续输错主密码的次数和下次允许尝试的时间（毫秒时间戳）。存盘，杀掉 App 不清零。
+const _unlockFailuresKey = 'vault_unlock_failures';
+const _unlockBlockedUntilKey = 'vault_unlock_blocked_until';
+
+/// 前几次输错不限制，之后每次失败要等的时间逐级加长
+const _freeUnlockAttempts = 5;
+const _unlockBackoff = [
+  Duration(seconds: 30),
+  Duration(minutes: 1),
+  Duration(minutes: 5),
+  Duration(minutes: 15),
+];
+
 /// 旧版本修改主密码的恢复日志（存在 SharedPreferences），升级后只读不写
 const _legacyChangeJournalKey = 'vault_change_journal';
 
@@ -38,6 +51,15 @@ enum VaultErrorKind {
   changeMasterRollbackFailed,
   changeMasterRolledBack,
   backupCorrupted,
+}
+
+/// 连续输错主密码太多次，要等 [retryAfter] 之后才能再试。
+class UnlockThrottledException implements Exception {
+  final Duration retryAfter;
+  const UnlockThrottledException(this.retryAfter);
+
+  @override
+  String toString() => 'UnlockThrottledException(${retryAfter.inSeconds}s)';
 }
 
 class VaultOperationException implements Exception {
@@ -208,8 +230,61 @@ class SessionManager {
   /// 使用主密码解锁
   ///
   /// 返回 true 表示密码正确，false 表示密码错误
-  Future<bool> unlockWithPassword(String password) =>
-      _serialUnlock(() => _unlockWithPassword(password));
+  ///
+  /// 连续输错 [_freeUnlockAttempts] 次之后，每次失败都要等一段时间才能再试，期间
+  /// 抛 [UnlockThrottledException]，不做密钥派生。
+  Future<bool> unlockWithPassword(String password) => _serialUnlock(() async {
+        if (_status == VaultStatus.unlocked) return true;
+        final prefs = await SharedPreferences.getInstance();
+        final wait = await _unlockWaitRemainingAsync(prefs);
+        if (wait != null) throw UnlockThrottledException(wait);
+
+        final ok = await _unlockWithPassword(password);
+        await _recordUnlockAttempt(prefs, ok);
+        return ok;
+      });
+
+  /// 锁屏用：现在还要等多久才能再试，不用等时返回 null。
+  Future<Duration?> unlockWaitRemaining() async =>
+      _unlockWaitRemainingAsync(await SharedPreferences.getInstance());
+
+  Future<Duration?> _unlockWaitRemainingAsync(SharedPreferences prefs) async {
+    final until = prefs.getInt(_unlockBlockedUntilKey);
+    if (until == null) return null;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final remaining = until - now;
+    if (remaining <= 0) return null;
+    final max = _unlockBackoff.last;
+    if (remaining <= max.inMilliseconds) {
+      return Duration(milliseconds: remaining);
+    }
+    // 时间被调回去时剩余时间会大得离谱：截止时间改成从现在起最长一档，
+    // 不然提示等 15 分钟，等完了还是解不开
+    await prefs.setInt(_unlockBlockedUntilKey, now + max.inMilliseconds);
+    return max;
+  }
+
+  Future<void> _recordUnlockAttempt(SharedPreferences prefs, bool ok) async {
+    try {
+      if (ok) {
+        await prefs.remove(_unlockFailuresKey);
+        await prefs.remove(_unlockBlockedUntilKey);
+        return;
+      }
+      final failures = (prefs.getInt(_unlockFailuresKey) ?? 0) + 1;
+      await prefs.setInt(_unlockFailuresKey, failures);
+      if (failures < _freeUnlockAttempts) return;
+      final step = (failures - _freeUnlockAttempts)
+          .clamp(0, _unlockBackoff.length - 1);
+      await prefs.setInt(
+        _unlockBlockedUntilKey,
+        DateTime.now().add(_unlockBackoff[step]).millisecondsSinceEpoch,
+      );
+    } catch (e) {
+      // 记不下来不能影响解锁结果
+      debugPrint('Record unlock attempt failed: ${e.runtimeType}');
+    }
+  }
 
   Future<bool> _unlockWithPassword(String password) async {
     if (_status == VaultStatus.unlocked) return true;
@@ -247,7 +322,14 @@ class SessionManager {
   /// 先通过 local_auth 完成人脸/指纹认证，通过后再从 Keychain/Keystore 读取 Master Key。
   /// [reason] 是系统弹出生物识别对话框时显示的提示文案，必须由调用方传入本地化字符串。
   Future<bool> unlockWithBiometrics({required String reason}) =>
-      _serialUnlock(() => _unlockWithBiometrics(reason));
+      _serialUnlock(() async {
+        final ok = await _unlockWithBiometrics(reason);
+        // 本人刷过脸，之前输错的次数清零
+        if (ok) {
+          await _recordUnlockAttempt(await SharedPreferences.getInstance(), true);
+        }
+        return ok;
+      });
 
   Future<bool> _unlockWithBiometrics(String reason) async {
     if (_status == VaultStatus.unlocked) return true;

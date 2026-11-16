@@ -26,6 +26,10 @@ class App extends ConsumerStatefulWidget {
 class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
   DateTime? _pausedAt;
 
+  /// 和 [_pausedAt] 同时开始。系统时间可以被改回去，单调时钟改不了；但单调时钟在
+  /// iOS、Android 设备休眠时不走，所以两个都记，取较长的那个。
+  final _awayWatch = Stopwatch();
+
   /// 进后台时读好的超时设置。回到前台要在同一个回调里决定锁不锁，异步读的话，
   /// 读到之前会先画出已解锁的内容。
   int? _timeoutAtPause;
@@ -53,17 +57,29 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
       // macOS 窗口隐藏或最小化时只会到 hidden，不会到 paused
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
-        if (_pausedAt == null) {
-          _pausedAt = DateTime.now();
-          _cacheLockTimeout();
+        _startAwayTimer();
+      case AppLifecycleState.inactive:
+        // macOS 窗口还在屏幕上、但切到了别的 App 时是 inactive。不计时的话，
+        // 窗口一直开着就永远不会自动锁定。移动端的 inactive 只是切换途中的过渡
+        // （控制中心、Face ID 弹窗），不算离开。
+        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
+          _startAwayTimer();
         }
       case AppLifecycleState.resumed:
         ClipboardService.onAppResumed();
         _checkAutoLock();
-      case AppLifecycleState.inactive:
       case AppLifecycleState.detached:
         break;
     }
+  }
+
+  void _startAwayTimer() {
+    if (_pausedAt != null) return;
+    _pausedAt = DateTime.now();
+    _awayWatch
+      ..reset()
+      ..start();
+    _cacheLockTimeout();
   }
 
   Future<void> _cacheLockTimeout() async {
@@ -90,15 +106,20 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
   Future<void> _checkAutoLock() async {
     final pausedAt = _pausedAt;
     if (pausedAt == null) return;
-    final elapsed = DateTime.now().difference(pausedAt).inSeconds;
+    final wallElapsed = DateTime.now().difference(pausedAt).inSeconds;
+    final monotonicElapsed = _awayWatch.elapsed.inSeconds;
+    _awayWatch.stop();
     _pausedAt = null;
+    // 系统时间被改早时墙上时钟偏小甚至为负，单调时钟仍然准
+    final elapsed =
+        wallElapsed > monotonicElapsed ? wallElapsed : monotonicElapsed;
 
     final timeoutSeconds = _timeoutAtPause ?? await _readLockTimeout();
 
     if (timeoutSeconds == 0) return; // 不锁定
 
-    // 系统时间被改早时 elapsed 为负，同样视为已超时
-    if (elapsed < 0 || elapsed >= timeoutSeconds) {
+    // 系统时间被改早得比离开时间还多时墙上时钟为负，同样视为已超时
+    if (wallElapsed < 0 || elapsed >= timeoutSeconds) {
       final vaultStatus = ref.read(vaultStatusProvider);
       if (vaultStatus == VaultStatus.unlocked) {
         ref.read(vaultStatusProvider.notifier).lock(auto: true);

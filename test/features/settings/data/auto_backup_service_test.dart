@@ -129,6 +129,24 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 20));
   });
 
+  test('有改动没备份时落盘标记，备份成功后才清掉；失败时留着等解锁后补做', () async {
+    expect(await AutoBackupService.hasUnbackedChanges(), isFalse);
+
+    // 目录已不存在：这次备份失败
+    await AutoBackupService.setBackupDirectory('${root.path}/gone');
+    AutoBackupService.scheduleBackup(repo, categoryRepo, fieldKey);
+    expect(await AutoBackupService.hasUnbackedChanges(), isTrue);
+    await AutoBackupService.waitForIdle();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(await AutoBackupService.hasUnbackedChanges(), isTrue);
+
+    await AutoBackupService.setBackupDirectory(backupDir.path);
+    AutoBackupService.scheduleBackup(repo, categoryRepo, fieldKey);
+    await AutoBackupService.waitForIdle();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(await AutoBackupService.hasUnbackedChanges(), isFalse);
+  });
+
   test('备份失败后留下记录，再次成功后清除', () async {
     expect(await AutoBackupService.lastBackupFailed(), isFalse);
 

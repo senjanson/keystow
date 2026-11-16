@@ -124,80 +124,97 @@ class _SetupMasterPasswordScreenState
             child: Form(
               key: _formKey,
               autovalidateMode: _autovalidate,
-              child: ListView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(0, 28, 0, 24),
+              // 创建按钮固定在底部，不放进列表：Scaffold 随键盘缩小，按钮就始终在
+              // 键盘上方。放在列表末尾时，开着生物识别那一行，确认密码框的
+              // scrollPadding 不够，按钮会被键盘挡住
+              child: Column(
                 children: [
-                  // 盾牌图标 + 标题
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(20, 0, 20, 0),
-                    child: _ShieldHeader(),
-                  ),
-                  const SizedBox(height: 22),
+                  // 不用 ListView：它会回收滚出屏幕的输入框，被回收的字段不参与
+                  // Form.validate，矮屏开着键盘时确认密码就不校验了
+                  Expanded(
+                    child: SingleChildScrollView(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: const EdgeInsets.fromLTRB(0, 28, 0, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // 盾牌图标 + 标题
+                          const Padding(
+                            padding: EdgeInsets.fromLTRB(20, 0, 20, 0),
+                            child: _ShieldHeader(),
+                          ),
+                          const SizedBox(height: 22),
 
-                  // 字段卡
-                  _FieldCard(
-                    label: loc.authSetupMasterPasswordLabel,
-                    controller: _passwordCtrl,
-                    obscure: _obscure1,
-                    onToggle: () => setState(() => _obscure1 = !_obscure1),
-                    textInputAction: TextInputAction.next,
-                    onSubmitted: _confirmFocus.requestFocus,
-                    validator: (v) {
-                      if (v == null || v.isEmpty) {
-                        return loc.authSetupPasswordRequired;
-                      }
-                      if (v.length < 8) return loc.authSetupPasswordTooShort;
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  _FieldCard(
-                    label: loc.authSetupConfirmPasswordLabel,
-                    controller: _confirmCtrl,
-                    obscure: _obscure2,
-                    onToggle: () => setState(() => _obscure2 = !_obscure2),
-                    focusNode: _confirmFocus,
-                    textInputAction: TextInputAction.done,
-                    onSubmitted: _submit,
-                    validator: (v) {
-                      if (v != _passwordCtrl.text) {
-                        return loc.authSetupPasswordMismatch;
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
+                          // 字段卡
+                          _FieldCard(
+                            label: loc.authSetupMasterPasswordLabel,
+                            controller: _passwordCtrl,
+                            obscure: _obscure1,
+                            onToggle: () =>
+                                setState(() => _obscure1 = !_obscure1),
+                            textInputAction: TextInputAction.next,
+                            onSubmitted: _confirmFocus.requestFocus,
+                            validator: (v) {
+                              if (v == null || v.isEmpty) {
+                                return loc.authSetupPasswordRequired;
+                              }
+                              if (v.length < 8) {
+                                return loc.authSetupPasswordTooShort;
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 10),
+                          _FieldCard(
+                            label: loc.authSetupConfirmPasswordLabel,
+                            controller: _confirmCtrl,
+                            obscure: _obscure2,
+                            onToggle: () =>
+                                setState(() => _obscure2 = !_obscure2),
+                            focusNode: _confirmFocus,
+                            textInputAction: TextInputAction.done,
+                            onSubmitted: _submit,
+                            validator: (v) {
+                              if (v != _passwordCtrl.text) {
+                                return loc.authSetupPasswordMismatch;
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 16),
 
-                  // 强度条
-                  _StrengthBar(password: _passwordCtrl.text),
+                          // 强度条
+                          _StrengthBar(password: _passwordCtrl.text),
 
-                  if (_biometricAvailable) ...[
-                    const SizedBox(height: 16),
-                    GlassCard(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 6,
-                      ),
-                      child: GlassRow(
-                        icon: Icons.fingerprint,
-                        label: loc.authSetupBiometricUnlock,
-                        isLast: true,
-                        trailing: GlassSwitch(
-                          value: _enableBiometrics,
-                          onChanged: (v) =>
-                              setState(() => _enableBiometrics = v),
-                        ),
+                          if (_biometricAvailable) ...[
+                            const SizedBox(height: 16),
+                            GlassCard(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 6,
+                              ),
+                              child: GlassRow(
+                                icon: Icons.fingerprint,
+                                label: loc.authSetupBiometricUnlock,
+                                isLast: true,
+                                trailing: GlassSwitch(
+                                  value: _enableBiometrics,
+                                  onChanged: (v) =>
+                                      setState(() => _enableBiometrics = v),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
-                  ],
-
-                  const SizedBox(height: 28),
+                  ),
 
                   // 创建按钮
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: kHPadding),
+                    padding:
+                        const EdgeInsets.fromLTRB(kHPadding, 8, kHPadding, 16),
                     child: _PrimaryButton(
                       label: loc.authSetupCreateButton,
                       onTap: _loading ? null : _submit,
@@ -380,9 +397,8 @@ class _StrengthBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    final strength = password.isEmpty
-        ? null
-        : PasswordGenerator.evaluate(password);
+    final strength =
+        password.isEmpty ? null : PasswordGenerator.evaluate(password);
     final filled = switch (strength) {
       null => 0,
       PasswordStrength.weak => 1,
@@ -393,12 +409,15 @@ class _StrengthBar extends StatelessWidget {
     final (label, color) = switch (strength) {
       null => (loc.authSetupStrengthUnknown, GlassColors.ink30),
       PasswordStrength.weak => (loc.authSetupStrengthWeak, GlassColors.warn),
-      PasswordStrength.fair =>
-        (loc.authSetupStrengthFair, const Color(0xFFCB8C40)),
-      PasswordStrength.strong =>
-        (loc.authSetupStrengthStrong, GlassColors.ok),
-      PasswordStrength.veryStrong =>
-        (loc.authSetupStrengthVeryStrong, GlassColors.ok),
+      PasswordStrength.fair => (
+          loc.authSetupStrengthFair,
+          const Color(0xFFCB8C40)
+        ),
+      PasswordStrength.strong => (loc.authSetupStrengthStrong, GlassColors.ok),
+      PasswordStrength.veryStrong => (
+          loc.authSetupStrengthVeryStrong,
+          GlassColors.ok
+        ),
     };
 
     return Padding(

@@ -9,16 +9,10 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
-  String get appTitle => '密码库';
-
-  @override
   String get commonSave => '保存';
 
   @override
   String get commonCancel => '取消';
-
-  @override
-  String get commonOk => '好';
 
   @override
   String get commonConfirm => '确认';
@@ -30,67 +24,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonDone => '完成';
 
   @override
-  String get commonRetry => '重试';
-
-  @override
   String get commonCopy => '复制';
-
-  @override
-  String get commonCopied => '已复制';
 
   @override
   String get commonEdit => '编辑';
 
   @override
-  String get commonClose => '关闭';
-
-  @override
-  String get commonBack => '返回';
-
-  @override
-  String get commonLoading => '加载中…';
-
-  @override
-  String get commonRemove => '移除';
-
-  @override
-  String get commonClear => '清空';
-
-  @override
-  String get commonContinue => '继续';
-
-  @override
   String get commonNotNow => '稍后再说';
-
-  @override
-  String get commonSearch => '搜索';
-
-  @override
-  String get commonAdd => '添加';
-
-  @override
-  String get commonNext => '下一步';
-
-  @override
-  String get commonError => '错误';
-
-  @override
-  String get commonSuccess => '成功';
-
-  @override
-  String get commonWarning => '警告';
-
-  @override
-  String get commonYes => '是';
-
-  @override
-  String get commonNo => '否';
-
-  @override
-  String get commonEmpty => '—';
-
-  @override
-  String get snackUnlockFirst => '请先解锁密码库';
 
   @override
   String snackCopyFailed(String error) {
@@ -108,9 +48,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get navSettings => '设置';
-
-  @override
-  String get localeSectionTitle => '语言';
 
   @override
   String get localeSystem => '跟随系统';
@@ -200,11 +137,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get authSetupCreateButton => '创建密码库';
 
   @override
-  String authSetupFailed(String error) {
-    return '设置失败：$error';
-  }
-
-  @override
   String get authLockSubtitle => '请输入主密码';
 
   @override
@@ -216,6 +148,21 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String authLockWrongPasswordCount(int count) {
     return '密码错误（已失败 $count 次）';
+  }
+
+  @override
+  String authLockThrottled(String wait) {
+    return '输错次数太多，请 $wait后再试';
+  }
+
+  @override
+  String authLockWaitSeconds(int count) {
+    return '$count 秒';
+  }
+
+  @override
+  String authLockWaitMinutes(int count) {
+    return '$count 分钟';
   }
 
   @override
@@ -488,9 +435,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultEditSectionOrganise => '归类';
 
   @override
-  String get vaultEditFieldUrl => 'URL';
-
-  @override
   String get vaultEditFieldUsername => '用户名';
 
   @override
@@ -619,9 +563,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultDetailFieldContent => '内容';
 
   @override
-  String get vaultDetailTotpSubtitle => '动态验证码';
-
-  @override
   String get vaultDetailTotpInvalidKey => '无效密钥';
 
   @override
@@ -643,14 +584,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get vaultDetailMoreTooltip => '更多';
-
-  @override
-  String get vaultDetailDeleteTitle => '删除密码';
-
-  @override
-  String vaultDetailDeleteContent(String title) {
-    return '确定删除「$title」？';
-  }
 
   @override
   String get vaultTrashTitle => '废纸篓';
@@ -748,9 +681,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String vaultHealthNeedsAttentionDetail(int issues, int total) {
     return '$total 项中有 $issues 项需要关注。';
   }
-
-  @override
-  String get vaultHealthStatBreached => '泄露';
 
   @override
   String get vaultHealthStatWeak => '弱';
@@ -852,9 +782,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get catEmptyTitle => '暂无分类';
-
-  @override
-  String get catEmptySubtitle => '点击 + 添加第一个分类';
 
   @override
   String get catEmptyAddFirst => '添加第一个分类';
@@ -1018,9 +945,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsChangePwdNewLabel => '新密码';
-
-  @override
-  String get settingsChangePwdNewRequired => '请输入新密码';
 
   @override
   String get settingsChangePwdConfirmLabel => '确认新密码';
@@ -1227,11 +1151,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsImportAnalyzing => '正在分析文件…';
 
   @override
-  String settingsImportFailed(String error) {
-    return '导入失败：$error';
-  }
-
-  @override
   String settingsImportBitwardenFailed(String error) {
     return '导入失败：$error';
   }
@@ -1332,6 +1251,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultErrorBiometricFailed => '生物识别解锁失败，请使用主密码解锁';
 
   @override
+  String get vaultEditDraftRestored => '已恢复锁定前没有保存的编辑';
+
+  @override
   String get vaultErrorBiometricNeedsPassword => '这次升级需要先用主密码解锁一次，之后可以继续使用生物识别';
 
   @override
@@ -1345,9 +1267,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get vaultErrorChangeMasterRolledBack => '修改主密码失败，数据已回滚';
-
-  @override
-  String get vaultErrorEncryptedFormat => '加密数据格式错误';
 
   @override
   String get vaultErrorBackupCorrupted => '密码错误或备份文件已损坏/不支持';

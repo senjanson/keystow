@@ -13,11 +13,20 @@ class TotpScanResult {
   final String? issuer;
   final String? account;
 
+  /// 用户点了“手动输入密钥”，没有扫到内容
+  final bool manualEntry;
+
   const TotpScanResult({
     required this.secret,
     this.issuer,
     this.account,
-  });
+  }) : manualEntry = false;
+
+  const TotpScanResult.manualEntry()
+      : secret = '',
+        issuer = null,
+        account = null,
+        manualEntry = true;
 }
 
 class TotpScannerScreen extends StatefulWidget {
@@ -284,8 +293,11 @@ class _TotpScannerScreenState extends State<TotpScannerScreen>
                   ),
                   const SizedBox(height: 18),
                   _DarkPill(
-                    // 表单里有 TOTP 输入框，返回即可手动输入
-                    onTap: () => Navigator.pop(context),
+                    // 表单里有 TOTP 输入框：带上标记返回，表单把焦点放过去
+                    onTap: () => Navigator.pop(
+                      context,
+                      const TotpScanResult.manualEntry(),
+                    ),
                     padding: const EdgeInsets.symmetric(
                         horizontal: 18, vertical: 10),
                     child: Row(

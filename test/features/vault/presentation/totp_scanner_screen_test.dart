@@ -40,4 +40,43 @@ void main() {
     expect(manual.width, lessThan(300));
     expect(manual.height, lessThan(48));
   });
+
+  testWidgets('点“手动输入密钥”带着标记返回，表单据此聚焦 TOTP 输入框', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    TotpScanResult? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('zh'),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              result = await Navigator.of(context).push<TotpScanResult>(
+                MaterialPageRoute(builder: (_) => const TotpScannerScreen()),
+              );
+            },
+            child: const Text('scan'),
+          ),
+        ),
+      ),
+    );
+    // 扫描线动画一直在跑，不能 pumpAndSettle
+    await tester.tap(find.text('scan'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final loc = AppLocalizations.of(
+      tester.element(find.byType(TotpScannerScreen)),
+    );
+
+    await tester.tap(find.text(loc.vaultTotpEnterManually));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.byType(TotpScannerScreen), findsNothing);
+    expect(result?.manualEntry, isTrue);
+  });
 }

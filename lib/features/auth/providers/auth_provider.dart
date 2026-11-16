@@ -1,10 +1,19 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/security/edit_draft_store.dart';
 import '../../../core/security/session_manager.dart';
+import '../../vault/data/icon_storage.dart';
 
 /// 全局 SessionManager 单例
 final sessionManagerProvider = Provider<SessionManager>((ref) {
   return SessionManager();
+});
+
+/// 锁定时暂存的编辑草稿（见 [EditDraftStore]）
+final editDraftStoreProvider = Provider<EditDraftStore>((ref) {
+  return EditDraftStore(
+    deleteIcon: (filename) => IconStorage.delete(filename).ignore(),
+  );
 });
 
 /// 会话密钥版本号
@@ -88,6 +97,10 @@ class VaultStatusNotifier extends StateNotifier<VaultStatus> {
   /// [auto] 表示超时自动锁定，其余都算用户手动锁定。
   Future<void> lock({bool auto = false}) async {
     _manuallyLocked = !auto;
+    // 会话密钥在 _manager.lock() 里同步清掉，草稿要在这之前拿到快照和密钥副本
+    if (_manager.status == VaultStatus.unlocked) {
+      _ref.read(editDraftStoreProvider).captureBeforeLock(_manager.fieldKey);
+    }
     final done = _manager.lock();
     state = VaultStatus.locked;
     await done;

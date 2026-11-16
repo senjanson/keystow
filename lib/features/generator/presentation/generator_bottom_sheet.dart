@@ -9,6 +9,7 @@ import '../../../core/security/clipboard_service.dart';
 import '../../../core/theme/glass.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../providers/generator_providers.dart';
+import 'widgets/length_slider.dart';
 
 /// 密码生成器底部弹窗
 ///
@@ -96,7 +97,12 @@ class _GeneratorBottomSheetState
     });
   }
 
+  /// 写历史要等数据库，连点的话第二次会再 pop 一次，把下面的编辑页也关掉
+  bool _using = false;
+
   Future<void> _use() async {
+    if (_using) return;
+    _using = true;
     // 历史只是附带功能，写不进去不能让密码回不到表单
     try {
       await ref.read(generatorHistoryProvider.notifier).add(_password);
@@ -211,7 +217,6 @@ class _GeneratorBottomSheetState
                             value: _opts.length,
                             min: generatorMinLength,
                             max: generatorMaxLength,
-                            divisions: generatorMaxLength - generatorMinLength,
                             onChanged: (v) {
                               setState(() =>
                                   _opts = _opts.copyWith(length: v));
@@ -232,7 +237,6 @@ class _GeneratorBottomSheetState
                             value: _ppOpts.wordCount,
                             min: generatorMinWords,
                             max: generatorMaxWords,
-                            divisions: generatorMaxWords - generatorMinWords,
                             onChanged: (v) {
                               setState(() => _ppOpts =
                                   _ppOpts.copyWith(wordCount: v));
@@ -254,8 +258,6 @@ class _GeneratorBottomSheetState
                             value: _pinLen,
                             min: generatorMinPinLength,
                             max: generatorMaxPinLength,
-                            divisions:
-                                generatorMaxPinLength - generatorMinPinLength,
                             onChanged: (v) {
                               setState(() => _pinLen = v);
                               _refresh();
@@ -479,7 +481,6 @@ class _LengthCard extends StatelessWidget {
   final int value;
   final int min;
   final int max;
-  final int divisions;
   final ValueChanged<int> onChanged;
 
   const _LengthCard({
@@ -487,7 +488,6 @@ class _LengthCard extends StatelessWidget {
     required this.value,
     required this.min,
     required this.max,
-    required this.divisions,
     required this.onChanged,
   });
 
@@ -495,74 +495,12 @@ class _LengthCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return GlassCard(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(
-                label.toUpperCase(),
-                style: const TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
-                  color: GlassColors.ink40,
-                  letterSpacing: 0.6,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                '$value',
-                style: const TextStyle(
-                  fontSize: 15,
-                  color: GlassColors.ink,
-                  fontFamily: kMonoFamily,
-                  fontFeatures: [FontFeature.tabularFigures()],
-                ),
-              ),
-            ],
-          ),
-          SliderTheme(
-            data: SliderThemeData(
-              activeTrackColor: GlassColors.ink,
-              inactiveTrackColor: GlassColors.ink08,
-              thumbColor: Colors.white,
-              overlayShape: SliderComponentShape.noOverlay,
-              trackHeight: 4,
-              thumbShape: const RoundSliderThumbShape(
-                enabledThumbRadius: 9,
-                elevation: 1.5,
-              ),
-            ),
-            child: Slider(
-              value: value.toDouble(),
-              min: min.toDouble(),
-              max: max.toDouble(),
-              divisions: divisions,
-              onChanged: (v) => onChanged(v.round()),
-            ),
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                '$min',
-                style: const TextStyle(
-                  fontSize: 10,
-                  color: GlassColors.ink35,
-                  fontFamily: kMonoFamily,
-                ),
-              ),
-              Text(
-                '$max',
-                style: const TextStyle(
-                  fontSize: 10,
-                  color: GlassColors.ink35,
-                  fontFamily: kMonoFamily,
-                ),
-              ),
-            ],
-          ),
-        ],
+      child: GeneratorLengthSlider(
+        label: label,
+        value: value,
+        min: min,
+        max: max,
+        onChanged: onChanged,
       ),
     );
   }

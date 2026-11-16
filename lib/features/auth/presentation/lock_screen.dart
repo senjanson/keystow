@@ -7,6 +7,7 @@ import 'package:local_auth/local_auth.dart';
 import '../providers/auth_provider.dart';
 import '../../../core/locale/vault_error_translator.dart';
 import '../../../core/security/biometric_service.dart';
+import '../../../core/security/session_manager.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
 class LockScreen extends ConsumerStatefulWidget {
@@ -139,6 +140,13 @@ class _LockScreenState extends ConsumerState<LockScreen>
       ok = await ref
           .read(vaultStatusProvider.notifier)
           .unlockWithPassword(password);
+    } on UnlockThrottledException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _errorText = loc.authLockThrottled(_waitText(loc, e.retryAfter));
+      });
+      return;
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -163,6 +171,13 @@ class _LockScreenState extends ConsumerState<LockScreen>
         _passwordCtrl.clear();
       });
     }
+  }
+
+  /// 向上取整到秒或分钟，不显示 0 秒
+  static String _waitText(AppLocalizations loc, Duration wait) {
+    final seconds = (wait.inMilliseconds / 1000).ceil();
+    if (seconds < 60) return loc.authLockWaitSeconds(seconds < 1 ? 1 : seconds);
+    return loc.authLockWaitMinutes((seconds / 60).ceil());
   }
 
   @override
