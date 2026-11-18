@@ -53,8 +53,10 @@ class VaultAutofillService : AutofillService() {
     }
 
     private fun buildResponse(request: FillRequest): FillResponse? {
-        val structure = request.fillContexts.lastOrNull()?.structure ?: return null
-        val parsed = StructureParser(structure).parse()
+        val context = request.fillContexts.lastOrNull() ?: return null
+        // Android 10 起系统直接告诉我们用户点的是哪个框，比自己从结构里找聚焦节点可靠
+        val focusedId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) context.focusedId else null
+        val parsed = StructureParser(context.structure, focusedId).parse()
         if (parsed.usernameId == null && parsed.passwordId == null) return null
         // 自己的界面不填
         if (parsed.packageName == packageName) return null
