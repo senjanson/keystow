@@ -622,7 +622,9 @@ class _PassphraseOptionsCard extends StatelessWidget {
     ];
 
     return GlassCard(
+      // 撑满卡片宽度：默认居中的话，分隔符这块比卡片窄，会整块缩到中间
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _LengthRow(
             label: loc.genWords,
@@ -636,15 +638,17 @@ class _PassphraseOptionsCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // 和上面“单词数量”的标签同一个样式
                 Text(
-                  loc.genSeparatorLabel,
+                  loc.genSeparatorLabel.toUpperCase(),
                   style: const TextStyle(
-                    fontSize: 14.5,
-                    color: GlassColors.ink,
-                    letterSpacing: -0.2,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: GlassColors.ink40,
+                    letterSpacing: 0.6,
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,

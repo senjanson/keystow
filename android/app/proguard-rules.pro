@@ -7,3 +7,6 @@
 # security-crypto 依赖的 Tink 引用了编译期注解，运行时不需要
 -dontwarn com.google.errorprone.annotations.**
 -dontwarn javax.annotation.**
+
+# uCrop 2.2.11 只在裁剪网络图片时用 OkHttp（compileOnly，不打进包里）。我们只裁本地文件
+-dontwarn okhttp3.**
