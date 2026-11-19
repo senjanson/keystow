@@ -43,11 +43,95 @@ class ImportResult {
 ///   备份中存在的条目都回到备份时刻的状态；当前库独有的条目保留不动）
 enum BackupImportMode { merge, overwrite }
 
-/// Bitwarden CSV 导入器
+/// 认不出 CSV 的表头：不是 Bitwarden、Chrome / Edge、Safari 导出的格式。
 ///
-/// 支持 Bitwarden 导出的 CSV 格式：
-/// folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp
+/// 不校验的话，选错文件只会显示“已导入 0 条”，用户不知道哪里不对。
+class CsvFormatNotRecognizedException implements Exception {
+  const CsvFormatNotRecognizedException();
+
+  @override
+  String toString() => 'CsvFormatNotRecognizedException';
+}
+
+/// 支持的 CSV 来源。
+enum CsvImportFormat {
+  /// folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp
+  bitwarden,
+
+  /// Chrome / Edge：name,url,username,password,note（较早的版本没有 note）
+  chrome,
+
+  /// Safari / iCloud 钥匙串：Title,URL,Username,Password,Notes,OTPAuth
+  safari,
+}
+
+/// CSV 导入器（Bitwarden、Chrome / Edge、Safari）
+///
+/// Chrome 和 Safari 的列先映射成 Bitwarden 的列名，后面复用同一套解析和去重。
 class BwImporter {
+  /// 按表头判断是哪种导出格式，认不出返回 null。
+  static CsvImportFormat? detectFormat(List<String> headers) {
+    final h = headers.map((e) => e.trim().toLowerCase()).toSet();
+    if (h.containsAll(const ['type', 'name']) &&
+        (h.contains('login_username') ||
+            h.contains('login_password') ||
+            h.contains('login_uri'))) {
+      return CsvImportFormat.bitwarden;
+    }
+    if (h.containsAll(const ['title', 'url', 'username', 'password'])) {
+      return CsvImportFormat.safari;
+    }
+    if (h.containsAll(const ['name', 'url', 'username', 'password'])) {
+      return CsvImportFormat.chrome;
+    }
+    return null;
+  }
+
+  /// 把一行按表头读成 Bitwarden 列名的 map。Chrome / Safari 的网址只有一个，
+  /// 放在 [_singleUriKey] 里，不能按逗号拆（网址里可以有逗号）。
+  static Map<String, String> _canonicalRow(
+    CsvImportFormat format,
+    List<String> headers,
+    List<String> fields,
+  ) {
+    final raw = <String, String>{};
+    for (int j = 0; j < headers.length && j < fields.length; j++) {
+      final key = headers[j].trim();
+      raw[format == CsvImportFormat.bitwarden ? key : key.toLowerCase()] =
+          fields[j];
+    }
+    switch (format) {
+      case CsvImportFormat.bitwarden:
+        return raw;
+      case CsvImportFormat.chrome:
+        final url = raw['url'] ?? '';
+        final name = raw['name'] ?? '';
+        return {
+          'type': 'login',
+          // Chrome 有时导出空名字，用网址代替，否则整行被当成空行跳过
+          'name': name.trim().isEmpty ? url.trim() : name,
+          _singleUriKey: url,
+          'login_username': raw['username'] ?? '',
+          'login_password': raw['password'] ?? '',
+          'notes': raw['note'] ?? raw['notes'] ?? '',
+        };
+      case CsvImportFormat.safari:
+        final url = raw['url'] ?? '';
+        final title = raw['title'] ?? '';
+        return {
+          'type': 'login',
+          'name': title.trim().isEmpty ? url.trim() : title,
+          _singleUriKey: url,
+          'login_username': raw['username'] ?? '',
+          'login_password': raw['password'] ?? '',
+          'notes': raw['notes'] ?? '',
+          'login_totp': raw['otpauth'] ?? '',
+        };
+    }
+  }
+
+  static const _singleUriKey = '\u0000url';
+
   /// 解析 Bitwarden CSV 并批量导入到 VaultRepository
   ///
   /// [onProgress] 每处理一行调用一次：(已处理行数, 总数据行数)
@@ -73,6 +157,11 @@ class BwImporter {
     if (lines.isEmpty) {
       return const ImportResult(imported: 0, skipped: 0);
     }
+
+    // 先认表头，认不出就什么都不写
+    final headers = _parseCsvLine(lines[0]);
+    final format = detectFormat(headers);
+    if (format == null) throw const CsvFormatNotRecognizedException();
 
     // 现有条目的去重 key：标题、用户名加上全部内容。只丢完全相同的条目，同名同
     // 用户名但密码或网址不同的是两条数据（比如同一网站的两个环境）。
@@ -124,7 +213,6 @@ class BwImporter {
       return categoryIds[key] = created.id;
     }
 
-    final headers = _parseCsvLine(lines[0]);
     int imported = 0;
     int skipped = 0;
     final errors = <String>[];
@@ -136,11 +224,7 @@ class BwImporter {
         break;
       }
       try {
-        final fields = _parseCsvLine(lines[i]);
-        final row = <String, String>{};
-        for (int j = 0; j < headers.length && j < fields.length; j++) {
-          row[headers[j].trim()] = fields[j];
-        }
+        final row = _canonicalRow(format, headers, _parseCsvLine(lines[i]));
 
         // 这两列是关键字不是用户数据，放在最后一列时可能带着行尾空白
         final type = (row['type'] ?? '').trim();
@@ -156,8 +240,11 @@ class BwImporter {
 
         if (type == 'login') {
           final username = _nonEmpty(row['login_username']);
+          final singleUri = row[_singleUriKey]?.trim() ?? '';
           final loginData = LoginData(
-            urls: _splitUris(row['login_uri']),
+            urls: row.containsKey(_singleUriKey)
+                ? [if (singleUri.isNotEmpty) singleUri]
+                : _splitUris(row['login_uri']),
             username: username,
             // 密码首尾的空格也是密码的一部分，不能 trim
             password: (row['login_password']?.isEmpty ?? true)

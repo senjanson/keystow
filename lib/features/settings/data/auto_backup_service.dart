@@ -238,6 +238,33 @@ class AutoBackupService {
     }
   }
 
+  /// 选完自定义目录后当场试写（B12）：写一个临时文件、读回来、删掉。
+  ///
+  /// Android 上选到的目录不一定能写（SD 卡、只读挂载、没有“所有文件”权限的
+  /// 外部目录等），不试的话会提示“已设置”，之后每次自动备份都失败。
+  static Future<bool> probeWritable(String dirPath) async {
+    final probe = File(p.join(
+      dirPath,
+      '.pv_write_test_${DateTime.now().microsecondsSinceEpoch}',
+    ));
+    const content = [0x70, 0x76];
+    try {
+      await Directory(dirPath).create(recursive: true);
+      await probe.writeAsBytes(content, flush: true);
+      final back = await probe.readAsBytes();
+      return back.length == content.length &&
+          back[0] == content[0] &&
+          back[1] == content[1];
+    } catch (e) {
+      debugPrint('[AutoBackup] 目录不可写: ${e.runtimeType}');
+      return false;
+    } finally {
+      try {
+        if (await probe.exists()) await probe.delete();
+      } catch (_) {}
+    }
+  }
+
   /// 最近一次备份是否失败（本地或云端）。自动备份在后台跑，失败了用户看不到，
   /// 设置页据此提示。
   static Future<bool> lastBackupFailed() async {

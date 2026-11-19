@@ -318,4 +318,81 @@ void main() {
     expect(result.imported, 1);
     expect(result.skipped, 0);
   });
+  group('其他来源的 CSV（B10）', () {
+    test('Chrome / Edge 导出：name,url,username,password,note', () async {
+      final result = await BwImporter.importCsv(
+        'name,url,username,password,note\n'
+        'github.com,https://github.com/login,me,"p,w",first\n'
+        ',https://example.com/a?x=1,u2,pw2,\n',
+        repo,
+      );
+
+      expect(result.imported, 2);
+      final details = await repo.getAllDetails();
+      final gh = details.firstWhere((d) => d.item.title == 'github.com');
+      expect(gh.loginData!.urls, ['https://github.com/login']);
+      expect(gh.loginData!.username, 'me');
+      expect(gh.loginData!.password, 'p,w');
+      expect(gh.loginData!.notes, 'first');
+      // 名字为空时用网址，不能当空行跳过
+      final noName =
+          details.firstWhere((d) => d.loginData!.username == 'u2');
+      expect(noName.item.title, 'https://example.com/a?x=1');
+    });
+
+    test('旧版 Chrome 没有 note 列也能导入', () async {
+      final result = await BwImporter.importCsv(
+        'name,url,username,password\nsite,https://a.com,me,pw',
+        repo,
+      );
+      expect(result.imported, 1);
+    });
+
+    test('Safari 导出：Title,URL,Username,Password,Notes,OTPAuth', () async {
+      final result = await BwImporter.importCsv(
+        'Title,URL,Username,Password,Notes,OTPAuth\n'
+        'Apple,https://apple.com,me@x.com,pw,note,otpauth://totp/x?secret=ABC\n',
+        repo,
+      );
+
+      expect(result.imported, 1);
+      final d = (await repo.getAllDetails()).single;
+      expect(d.item.title, 'Apple');
+      expect(d.loginData!.urls, ['https://apple.com']);
+      expect(d.loginData!.username, 'me@x.com');
+      expect(d.loginData!.password, 'pw');
+      expect(d.loginData!.notes, 'note');
+      expect(d.loginData!.totp, 'otpauth://totp/x?secret=ABC');
+    });
+
+    test('认不出表头时抛 CsvFormatNotRecognizedException，什么也不写', () async {
+      final categoryRepo = CategoryRepository(db: db);
+      await expectLater(
+        BwImporter.importCsv(
+          'site,login,secret\nWork,me,pw',
+          repo,
+          categoryRepo: categoryRepo,
+        ),
+        throwsA(isA<CsvFormatNotRecognizedException>()),
+      );
+      expect(await repo.getAll(), isEmpty);
+      expect(await categoryRepo.getAll(), isEmpty);
+    });
+
+    test('按表头识别格式', () {
+      expect(BwImporter.detectFormat(_header.split(',')),
+          CsvImportFormat.bitwarden);
+      expect(
+        BwImporter.detectFormat(
+            ['name', 'url', 'username', 'password', 'note']),
+        CsvImportFormat.chrome,
+      );
+      expect(
+        BwImporter.detectFormat(
+            ['Title', 'URL', 'Username', 'Password', 'Notes', 'OTPAuth']),
+        CsvImportFormat.safari,
+      );
+      expect(BwImporter.detectFormat(['a', 'b']), isNull);
+    });
+  });
 }

@@ -322,4 +322,22 @@ void main() {
 
     await expectLater(AutoBackupService.cleanupStaleTempFiles(), completes);
   });
+  group('probeWritable（B12）', () {
+    test('能写的目录返回 true，不留下试写文件', () async {
+      final dir = Directory.systemTemp.createTempSync('probe_ok');
+      addTearDown(() => dir.deleteSync(recursive: true));
+
+      expect(await AutoBackupService.probeWritable(dir.path), isTrue);
+      expect(dir.listSync(), isEmpty);
+    });
+
+    test('写不进去的位置返回 false', () async {
+      final dir = Directory.systemTemp.createTempSync('probe_bad');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      // 同名的是文件，不是目录：建不了目录也写不进去
+      final file = File('${dir.path}/not_a_dir')..writeAsStringSync('x');
+
+      expect(await AutoBackupService.probeWritable(file.path), isFalse);
+    });
+  });
 }

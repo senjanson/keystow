@@ -1629,4 +1629,107 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsRestoreFromBackup => 'Restore from backup';
+
+  @override
+  String get settingsTimeoutImmediate => 'Immediately';
+
+  @override
+  String get settingsBiometricUnlock => 'Biometric unlock';
+
+  @override
+  String get settingsBiometricEnabled => 'Biometric unlock turned on';
+
+  @override
+  String get settingsBiometricDisabled => 'Biometric unlock turned off';
+
+  @override
+  String get settingsAllowScreenshots => 'Allow screenshots';
+
+  @override
+  String get settingsAllowScreenshotsDetail =>
+      'When off, the app can\'t be captured in screenshots or screen recordings';
+
+  @override
+  String get settingsAutofill => 'Autofill';
+
+  @override
+  String get settingsAutofillOn => 'On';
+
+  @override
+  String get settingsAutofillOff => 'Off';
+
+  @override
+  String get settingsAutofillDialogTitle => 'Autofill passwords';
+
+  @override
+  String get settingsAutofillStatusOn => 'This app is your autofill service.';
+
+  @override
+  String get settingsAutofillStatusOff =>
+      'This app isn\'t your autofill service yet. Choose it in system settings.';
+
+  @override
+  String get settingsAutofillRequirements =>
+      'Before it works:\n1. Turn on biometric unlock here in Settings — you\'ll confirm with it before anything is filled.\n2. For an app (not a website), add its address to the item as androidapp://package name, for example androidapp://com.example.app.\n3. In Chrome, open Settings › Autofill services and choose “Autofill using another service”.';
+
+  @override
+  String get settingsAutofillOpenSettings => 'Open system settings';
+
+  @override
+  String get settingsExportBackupNote =>
+      'This backup is protected with your current master password. You\'ll need that password to restore it — even if you change your master password later.';
+
+  @override
+  String get settingsExportBackupContinue => 'Export';
+
+  @override
+  String get settingsChangePwdSuccessOldBackups =>
+      'Master password updated. Backups made before now still need the old password to restore.';
+
+  @override
+  String get settingsImportCsv => 'Import from CSV';
+
+  @override
+  String get settingsImportCsvSources =>
+      'Bitwarden, Chrome, Edge or Safari export';
+
+  @override
+  String get settingsImportCsvUnrecognized =>
+      'This CSV file isn\'t recognized. Use a password export from Bitwarden, Chrome, Edge or Safari.';
+
+  @override
+  String get settingsBackupDirNotWritable =>
+      'Can\'t write to this folder. Choose a different one.';
+
+  @override
+  String get settingsIosStopLocalBackup => 'Stop backing up to this folder';
+
+  @override
+  String get settingsIosStopLocalBackupTitle => 'Stop local backup?';
+
+  @override
+  String get settingsIosStopLocalBackupContent =>
+      'Automatic backups will no longer be written to this folder. Backup files already there are kept.';
+
+  @override
+  String get settingsIosStopLocalBackupNoCloud =>
+      'iCloud backup is off, so automatic backups will stop until you set them up again.';
+
+  @override
+  String get settingsIosStopLocalBackupConfirm => 'Stop';
+
+  @override
+  String get settingsLicenses => 'Open-source licenses';
+
+  @override
+  String get settingsFeedback => 'Feedback';
+
+  @override
+  String get settingsPrivacyPolicy => 'Privacy policy';
+
+  @override
+  String get settingsComingSoon => 'Coming soon';
+
+  @override
+  String get settingsOpenLinkFailed => 'Couldn\'t open the link';
 }

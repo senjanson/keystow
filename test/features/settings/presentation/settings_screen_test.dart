@@ -12,7 +12,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:password_vault/core/crypto/key_derivation.dart';
 import 'package:password_vault/core/database/app_database.dart';
+import 'package:password_vault/core/platform/autofill_status_service.dart';
+import 'package:password_vault/core/platform/screen_security_service.dart';
 import 'package:password_vault/core/security/session_manager.dart';
+import 'package:password_vault/core/theme/glass.dart';
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
 import 'package:password_vault/features/categories/data/category_repository.dart';
 import 'package:password_vault/features/settings/data/auto_backup_service.dart';
@@ -30,8 +33,19 @@ class _UnlockedManager extends SessionManager {
   final AppDatabase db;
   final Uint8List key = Uint8List.fromList(List<int>.filled(32, 5));
   Completer<void>? changePassword;
+  bool biometricKey = false;
+  int disableBiometricsCalls = 0;
 
   _UnlockedManager(this.db);
+
+  @override
+  Future<bool> hasBiometricKey() async => biometricKey;
+
+  @override
+  Future<void> disableBiometrics() async {
+    disableBiometricsCalls++;
+    biometricKey = false;
+  }
 
   @override
   VaultStatus get status => VaultStatus.unlocked;
@@ -169,7 +183,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(loc.settingsChangePwdSubtitle), findsNothing);
-    expect(find.text(loc.settingsChangePwdSuccess), findsOneWidget);
+    // 提醒旧备份仍要用旧密码（B9）
+    expect(find.text(loc.settingsChangePwdSuccessOldBackups), findsOneWidget);
     // 改完密码会排一次自动备份，这里不需要它
     AutoBackupService.cancelPendingBackup();
   });
@@ -198,7 +213,7 @@ void main() {
     FilePicker.platform = picker;
     await pumpSettings(tester);
 
-    await tester.tap(find.text(loc.settingsImportBitwarden));
+    await tester.tap(find.text(loc.settingsImportCsv));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
     );
@@ -357,5 +372,150 @@ void main() {
     expect(await tester.runAsync(db.getAllVaultItems), hasLength(1));
     AutoBackupService.cancelPendingBackup();
     await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+  testWidgets('改密弹窗的字段标签走本地化，不再混着英文', (tester) async {
+    await pumpSettings(tester);
+
+    await tester.tap(find.text(loc.settingsChangeMasterPassword));
+    await tester.pumpAndSettle();
+
+    expect(find.text('CURRENT'), findsNothing);
+    expect(find.text('NEW'), findsNothing);
+    expect(find.text('CONFIRM'), findsNothing);
+    expect(find.text(loc.settingsChangePwdCurrentLabel), findsOneWidget);
+    expect(find.text(loc.settingsChangePwdNewLabel), findsOneWidget);
+    expect(find.text(loc.settingsChangePwdConfirmLabel), findsOneWidget);
+  });
+
+  testWidgets('自动锁定可以选“立即”，存成 -1', (tester) async {
+    await pumpSettings(tester);
+
+    await tester.tap(find.text(loc.settingsAutoLock));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(loc.settingsTimeoutImmediate));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(await tester.runAsync(() => db.getSetting('lockTimeout')), '-1');
+    expect(find.text(loc.settingsTimeoutImmediate), findsOneWidget);
+  });
+
+  testWidgets('生物识别是开关：显示已开启，关闭时删掉密钥', (tester) async {
+    manager.biometricKey = true;
+    await pumpSettings(tester);
+
+    final row = find.ancestor(
+      of: find.text(loc.settingsBiometricUnlock),
+      matching: find.byType(GlassRow),
+    );
+    final toggle = find.descendant(of: row, matching: find.byType(GlassSwitch));
+    expect(tester.widget<GlassSwitch>(toggle).value, isTrue);
+
+    await tester.tap(toggle);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+
+    expect(manager.disableBiometricsCalls, 1);
+    expect(tester.widget<GlassSwitch>(toggle).value, isFalse);
+    expect(find.text(loc.settingsBiometricDisabled), findsOneWidget);
+  });
+
+  group('只有 Android 有的入口', () {
+    tearDown(() {
+      SettingsScreen.screenSecuritySupported =
+          () => ScreenSecurityService.isSupported;
+      SettingsScreen.autofillSupported = () => AutofillStatusService.isSupported;
+    });
+
+    testWidgets('平台不支持时不显示截屏和自动填充', (tester) async {
+      SettingsScreen.screenSecuritySupported = () => false;
+      SettingsScreen.autofillSupported = () => false;
+      await pumpSettings(tester);
+
+      expect(find.text(loc.settingsAllowScreenshots), findsNothing);
+      expect(find.text(loc.settingsAutofill), findsNothing);
+    });
+
+    testWidgets('“允许截屏”开关读写设置', (tester) async {
+      SettingsScreen.screenSecuritySupported = () => true;
+      await tester.runAsync(() => db.setSetting('allowScreenshots', 'false'));
+      await pumpSettings(tester);
+
+      final row = find.ancestor(
+        of: find.text(loc.settingsAllowScreenshots),
+        matching: find.byType(GlassRow),
+      );
+      final toggle =
+          find.descendant(of: row, matching: find.byType(GlassSwitch));
+      expect(tester.widget<GlassSwitch>(toggle).value, isFalse);
+
+      await tester.tap(toggle);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+
+      expect(tester.widget<GlassSwitch>(toggle).value, isTrue);
+      expect(
+        await tester.runAsync(() => db.getSetting('allowScreenshots')),
+        'true',
+      );
+    });
+
+    testWidgets('自动填充入口显示状态并列出前提', (tester) async {
+      SettingsScreen.autofillSupported = () => true;
+      await pumpSettings(tester);
+
+      expect(find.text(loc.settingsAutofill), findsOneWidget);
+      expect(find.text(loc.settingsAutofillOff), findsOneWidget);
+
+      await tester.tap(find.text(loc.settingsAutofill));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('androidapp://'), findsOneWidget);
+      expect(find.text(loc.settingsAutofillOpenSettings), findsOneWidget);
+      await tester.tap(find.text(loc.commonCancel));
+      await tester.pumpAndSettle();
+    });
+  });
+
+  testWidgets('导出加密备份前说明用当前主密码保护，取消就不导出', (tester) async {
+    await pumpSettings(tester);
+
+    await tester.tap(find.text(loc.settingsExportEncryptedBackup));
+    await tester.pumpAndSettle();
+
+    expect(find.text(loc.settingsExportBackupNote), findsOneWidget);
+    await tester.tap(find.text(loc.commonCancel));
+    await tester.pumpAndSettle();
+    expect(find.text(loc.settingsExportBackupNote), findsNothing);
+  });
+
+  testWidgets('认不出的 CSV 给出明确提示，什么也不导入', (tester) async {
+    FilePicker.platform = _FakeFilePicker(
+      Uint8List.fromList(utf8.encode('a,b,c\n1,2,3')),
+    );
+    await pumpSettings(tester);
+
+    await tester.tap(find.text(loc.settingsImportCsv));
+    await waitFor(tester, find.text(loc.settingsImportCsvUnrecognized));
+
+    expect(await tester.runAsync(db.getAllVaultItems), isEmpty);
+    await tester.pumpAndSettle(const Duration(seconds: 7));
+  });
+
+  testWidgets('关于：反馈和隐私政策未提供时显示“即将提供”，可以打开开源许可', (tester) async {
+    await pumpSettings(tester);
+
+    expect(find.text(loc.settingsFeedback), findsOneWidget);
+    expect(find.text(loc.settingsPrivacyPolicy), findsOneWidget);
+    expect(find.text(loc.settingsComingSoon), findsNWidgets(2));
+
+    await tester.tap(find.text(loc.settingsLicenses));
+    await tester.pumpAndSettle();
+    expect(find.byType(LicensePage), findsOneWidget);
   });
 }

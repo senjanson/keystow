@@ -8,11 +8,16 @@ import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../auth/providers/auth_provider.dart';
 import '../../../core/crypto/password_generator.dart';
 import '../../../core/locale/locale_provider.dart';
+import '../../../core/locale/user_error.dart';
 import '../../../core/locale/vault_error_translator.dart';
+import '../../../core/platform/autofill_status_service.dart';
+import '../../../core/platform/screen_security_service.dart';
+import '../../../core/security/lock_timeout.dart';
 import '../../../core/security/post_unlock_notice.dart';
 import '../../../core/security/biometric_service.dart';
 import '../../../core/theme/glass.dart';
@@ -20,12 +25,14 @@ import '../../../core/theme/glass_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../categories/providers/category_provider.dart';
 import '../../vault/providers/vault_providers.dart';
+import '../data/app_links.dart';
 import '../data/auto_backup_service.dart';
 import '../data/backup_service.dart';
 import '../data/backup_status.dart';
 import '../data/bitwarden_importer.dart';
 import '../data/cloud_backup_service.dart';
 import '../data/csv_exporter.dart';
+import '../data/third_party_licenses.dart';
 import '../providers/backup_health_provider.dart';
 import 'backup_format.dart';
 import 'backup_restore_flow.dart';
@@ -34,14 +41,37 @@ import 'import_progress_dialog.dart';
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
+  /// 测试里替换平台判断（这两项只在 Android 上有）。
+  @visibleForTesting
+  static bool Function() screenSecuritySupported =
+      () => ScreenSecurityService.isSupported;
+  @visibleForTesting
+  static bool Function() autofillSupported =
+      () => AutofillStatusService.isSupported;
+
   @override
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen>
-    with BackupRestoreFlow {
+    with BackupRestoreFlow, WidgetsBindingObserver {
   bool _biometricAvailable = false;
-  String _selectedTimeout = '30';
+
+  /// 生物识别解锁是否开启（保存了密钥）。null 表示还在读。
+  bool? _biometricEnabled;
+  bool _biometricBusy = false;
+
+  /// 进页面时已开启：即使设备现在报告识别不可用（例如删了指纹）也显示开关，
+  /// 否则关不掉；关掉后也不让这一行当场消失。
+  bool _biometricShowAnyway = false;
+
+  bool _allowScreenshots = false;
+  bool? _autofillEnabled;
+
+  /// iCloud 现在能不能用；不能用时不显示 iCloud 入口（A6）。
+  bool _iCloudUsable = false;
+
+  String _selectedTimeout = '$kDefaultLockTimeoutSeconds';
   String? _autoBackupDir;
   bool _iCloudEnabled = false;
   bool _gDriveEnabled = false;
@@ -49,19 +79,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   String _appVersion = '…';
 
   List<(String, String)> _timeoutOptions(AppLocalizations loc) => [
+        ('$kLockTimeoutImmediate', loc.settingsTimeoutImmediate),
         ('30', loc.settingsTimeout30s),
         ('60', loc.settingsTimeout1m),
         ('300', loc.settingsTimeout5m),
         ('900', loc.settingsTimeout15m),
-        ('0', loc.settingsTimeoutNever),
+        ('$kLockTimeoutNever', loc.settingsTimeoutNever),
       ];
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     BiometricService.isAvailable().then(
       (v) => mounted ? setState(() => _biometricAvailable = v) : null,
     );
+    _loadBiometricEnabled();
+    _loadScreenshotSetting();
+    _loadAutofillStatus();
     PackageInfo.fromPlatform().then(
       (info) => mounted
           ? setState(() => _appVersion = '${info.version}+${info.buildNumber}')
@@ -72,7 +107,89 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     _loadCloudSettings();
   }
 
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // 从系统设置回来时刷新自动填充状态
+    if (state == AppLifecycleState.resumed) _loadAutofillStatus();
+  }
+
   // ── 业务逻辑（保持不变） ──────────────────────────────────────────
+
+  Future<void> _loadBiometricEnabled() async {
+    try {
+      final enabled =
+          await ref.read(vaultStatusProvider.notifier).hasBiometricKey();
+      if (mounted) {
+        setState(() {
+          _biometricEnabled = enabled;
+          if (enabled) _biometricShowAnyway = true;
+        });
+      }
+    } catch (e) {
+      debugPrint('Read biometric state failed: ${e.runtimeType}');
+      if (mounted) setState(() => _biometricEnabled = false);
+    }
+  }
+
+  Future<void> _loadScreenshotSetting() async {
+    if (!SettingsScreen.screenSecuritySupported()) return;
+    final db = ref.read(sessionManagerProvider).database;
+    if (db == null) return;
+    final allow = await ScreenSecurityService.readAllowScreenshots(db);
+    if (mounted) setState(() => _allowScreenshots = allow);
+  }
+
+  Future<void> _setAllowScreenshots(bool value) async {
+    final db = ref.read(sessionManagerProvider).database;
+    if (db == null) return;
+    setState(() => _allowScreenshots = value);
+    try {
+      await ScreenSecurityService.setAllowScreenshots(db, value);
+    } catch (e, st) {
+      if (!mounted) return;
+      setState(() => _allowScreenshots = !value);
+      _showSnack(userErrorMessage(
+          AppLocalizations.of(context), e, st, 'allow screenshots'));
+    }
+  }
+
+  Future<void> _loadAutofillStatus() async {
+    if (!SettingsScreen.autofillSupported()) return;
+    try {
+      final enabled = await AutofillStatusService.isEnabled();
+      if (mounted) setState(() => _autofillEnabled = enabled);
+    } catch (e) {
+      debugPrint('Read autofill state failed: ${e.runtimeType}');
+    }
+  }
+
+  Future<void> _showAutofillDialog() async {
+    final loc = AppLocalizations.of(context);
+    final status = _autofillEnabled == true
+        ? loc.settingsAutofillStatusOn
+        : loc.settingsAutofillStatusOff;
+    final open = await showGlassConfirm(
+      context: context,
+      title: loc.settingsAutofillDialogTitle,
+      content: '$status\n\n${loc.settingsAutofillRequirements}',
+      cancelLabel: loc.commonCancel,
+      confirmLabel: loc.settingsAutofillOpenSettings,
+    );
+    if (!open) return;
+    try {
+      await AutofillStatusService.openSystemSettings();
+    } catch (e, st) {
+      if (mounted) {
+        _showSnack(userErrorMessage(loc, e, st, 'open autofill settings'));
+      }
+    }
+  }
 
   Future<void> _loadCloudSettings() async {
     final iCloud = CloudBackupService.isICloudAvailable
@@ -86,6 +203,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         _gDriveEnabled = gDrive;
         _autoBackupConfigured = configured;
       });
+    }
+    if (CloudBackupService.isICloudAvailable) {
+      final usable = await CloudBackupService.isICloudUsable();
+      if (mounted) setState(() => _iCloudUsable = usable);
     }
     if (gDrive && CloudBackupService.isGDriveAvailable) {
       // 用户可能在系统设置或网页上退出了登录、token 也可能过期：静默查一次，
@@ -233,6 +354,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       if (!confirmed) return;
     }
 
+    // 当场试写：写不进去的目录不能提示“已设置”，否则之后每次备份都静默失败
+    if (!await AutoBackupService.probeWritable(picked)) {
+      _showSnack(
+        loc.settingsBackupDirNotWritable,
+        duration: const Duration(seconds: 5),
+      );
+      return;
+    }
+
     await AutoBackupService.setBackupDirectory(picked);
     final configured = await AutoBackupService.isAutoBackupConfigured();
     if (mounted) {
@@ -247,6 +377,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
 
   Future<void> _clearAutoBackupDir() async {
     final loc = AppLocalizations.of(context);
+    if (Platform.isIOS) {
+      // iOS 上没有“默认目录”：清掉就是停用本地备份，要先说清楚
+      final confirmed = await showGlassConfirm(
+        context: context,
+        title: loc.settingsIosStopLocalBackupTitle,
+        content: _iCloudEnabled
+            ? loc.settingsIosStopLocalBackupContent
+            : '${loc.settingsIosStopLocalBackupContent}\n\n'
+                '${loc.settingsIosStopLocalBackupNoCloud}',
+        cancelLabel: loc.commonCancel,
+        confirmLabel: loc.settingsIosStopLocalBackupConfirm,
+        destructive: true,
+      );
+      if (!confirmed || !mounted) return;
+    }
     await AutoBackupService.setBackupDirectory(null);
     final configured = await AutoBackupService.isAutoBackupConfigured();
     if (mounted) {
@@ -266,6 +411,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   Future<void> _showIosAutoBackupSetupDialog() async {
     if (!Platform.isIOS) return;
     final loc = AppLocalizations.of(context);
+    // 刚进设置页时探测可能还没返回，这里再确认一次
+    final iCloudUsable =
+        _iCloudUsable || await CloudBackupService.isICloudUsable();
+    if (!mounted) return;
     final action = await showDialog<String>(
       context: context,
       barrierColor: const Color(0x52141416),
@@ -293,13 +442,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           ),
         ),
         actions: [
-          GlassDialogAction(
-            label: loc.settingsIosAutoBackupSetupEnableIcloud,
-            emphasized: true,
-            onPressed: () => Navigator.pop(ctx, 'icloud'),
-          ),
+          // iCloud 不能用时只留“选择文件夹”（A6）
+          if (iCloudUsable)
+            GlassDialogAction(
+              label: loc.settingsIosAutoBackupSetupEnableIcloud,
+              emphasized: true,
+              onPressed: () => Navigator.pop(ctx, 'icloud'),
+            ),
           GlassDialogAction(
             label: loc.settingsIosAutoBackupSetupChooseFolder,
+            emphasized: !iCloudUsable,
             onPressed: () => Navigator.pop(ctx, 'dir'),
           ),
           GlassDialogAction(
@@ -514,7 +666,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         onSuccess: () {
           final loc = AppLocalizations.of(context);
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(loc.settingsChangePwdSuccess)),
+            // 旧备份文件用旧密码加密，改密不会动它们，要提醒一下（B9）
+            SnackBar(
+              content: Text(loc.settingsChangePwdSuccessOldBackups),
+              duration: const Duration(seconds: 6),
+            ),
           );
         },
       ),
@@ -543,7 +699,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
 
     File? file;
     try {
-      final csv = await CsvExporter.generate(repo);
+      final csv = await CsvExporter.generate(
+        repo,
+        categoryRepo: ref.read(categoryRepositoryProvider),
+      );
       final dir = await getTemporaryDirectory();
       final ts = DateTime.now().microsecondsSinceEpoch;
       file = File('${dir.path}/passwords_export_$ts.csv');
@@ -553,8 +712,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         subject: loc.settingsExportSubject,
         sharePositionOrigin: _shareOrigin(),
       );
-    } catch (e) {
-      if (mounted) _showSnack(loc.settingsExportFailed(e.toString()));
+    } catch (e, st) {
+      if (mounted) {
+        _showSnack(loc.settingsExportFailed(
+            userErrorMessage(loc, e, st, 'export csv')));
+      }
     } finally {
       if (file != null) {
         if (Platform.isAndroid) CsvExporter.scheduleShareCopyCleanup(file.path);
@@ -589,6 +751,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       _showSnack(loc.settingsImportUnlockFirst);
       return;
     }
+
+    // 先说清楚用什么保护：用户常以为改了主密码，旧备份也跟着换密码（B9）
+    final confirmed = await showGlassConfirm(
+      context: context,
+      title: loc.settingsExportEncryptedBackup,
+      content: loc.settingsExportBackupNote,
+      cancelLabel: loc.commonCancel,
+      confirmLabel: loc.settingsExportBackupContinue,
+      icon: GlassDialogIcon.lock,
+    );
+    if (!confirmed || !mounted) return;
 
     try {
       await BackupService.export(
@@ -686,10 +859,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     ImportResult importResult;
     try {
       importResult = await importFuture;
-    } catch (e) {
+    } on CsvFormatNotRecognizedException {
       closeDialog?.call();
       progress.dispose();
-      if (mounted) _showSnack(loc.settingsImportBitwardenFailed(e.toString()));
+      _showSnack(
+        loc.settingsImportCsvUnrecognized,
+        duration: const Duration(seconds: 6),
+      );
+      return;
+    } catch (e, st) {
+      closeDialog?.call();
+      progress.dispose();
+      if (mounted) {
+        _showSnack(loc.settingsImportBitwardenFailed(
+            userErrorMessage(loc, e, st, 'import csv')));
+      }
       return;
     }
 
@@ -723,23 +907,70 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     );
   }
 
-  Future<void> _rebindBiometric() async {
+  /// 生物识别开关（B2）：打开走原来的绑定流程，关闭时删掉保存的密钥。
+  Future<void> _toggleBiometric(bool value) async {
+    if (_biometricBusy) return;
+    final loc = AppLocalizations.of(context);
+    setState(() => _biometricBusy = true);
+    try {
+      if (value) {
+        final bound = await _bindBiometric();
+        if (!mounted) return;
+        setState(() => _biometricEnabled = bound);
+        // 识别失败或取消时也要说一声，否则用户分不清是绑上了还是没绑上
+        _showSnack(
+          bound ? loc.settingsBiometricEnabled : loc.authSetupBiometricSkipped,
+        );
+      } else {
+        try {
+          await ref.read(sessionManagerProvider).disableBiometrics();
+        } catch (e, st) {
+          if (mounted) {
+            _showSnack(userErrorMessage(loc, e, st, 'disable biometrics'));
+          }
+          await _loadBiometricEnabled();
+          return;
+        }
+        if (!mounted) return;
+        setState(() => _biometricEnabled = false);
+        _showSnack(loc.settingsBiometricDisabled);
+      }
+    } finally {
+      if (mounted) setState(() => _biometricBusy = false);
+    }
+  }
+
+  Future<bool> _bindBiometric() async {
     final loc = AppLocalizations.of(context);
     final ok = await BiometricService.authenticate(
       reason: loc.authSetupBiometricReason,
     );
-    var bound = ok;
-    if (ok) {
-      try {
-        await ref.read(vaultStatusProvider.notifier).saveBiometricKey();
-      } catch (e) {
-        debugPrint('Save biometric key failed: ${e.runtimeType}');
-        bound = false;
-      }
+    if (!ok) return false;
+    try {
+      await ref.read(vaultStatusProvider.notifier).saveBiometricKey();
+      return true;
+    } catch (e) {
+      debugPrint('Save biometric key failed: ${e.runtimeType}');
+      return false;
     }
-    // 识别失败或取消时也要说一声，否则用户分不清是绑上了还是没绑上
-    _showSnack(
-      bound ? loc.settingsRebindBiometricsDone : loc.authSetupBiometricSkipped,
+  }
+
+  Future<void> _openLink(Uri uri) async {
+    final loc = AppLocalizations.of(context);
+    var ok = false;
+    try {
+      ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (e) {
+      debugPrint('Open link failed: ${e.runtimeType}');
+    }
+    if (!ok && mounted) _showSnack(loc.settingsOpenLinkFailed);
+  }
+
+  void _showLicenses() {
+    ThirdPartyLicenses.ensureRegistered();
+    showLicensePage(
+      context: context,
+      applicationVersion: _appVersion,
     );
   }
 
@@ -815,6 +1046,50 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         ],
       );
 
+  /// 云备份卡片的行。iCloud 不能用（没登录、安装包没开通）时不显示开关，
+  /// 除非之前已经开着（要能关掉）（A6）。一行都没有时整个分组不显示。
+  List<GlassRow Function(bool isLast)> _cloudRows(
+    AppLocalizations loc,
+    BackupStatus? backupStatus,
+  ) =>
+      [
+        if (CloudBackupService.isICloudAvailable &&
+            (_iCloudUsable || _iCloudEnabled))
+          (last) => GlassRow(
+                icon: Icons.cloud_outlined,
+                label: loc.settingsICloudBackup,
+                isLast: last,
+                trailing: GlassSwitch(
+                  value: _iCloudEnabled,
+                  onChanged: _toggleICloud,
+                ),
+              ),
+        if (CloudBackupService.isGDriveAvailable)
+          (last) => GlassRow(
+                icon: Icons.add_to_drive_outlined,
+                label: loc.settingsGDriveBackup,
+                detail: _gDriveDetail(loc),
+                isLast: last,
+                onTap: _gDriveEnabled && _gDriveSessionValid == false
+                    ? _reSignInGoogle
+                    : null,
+                trailing: GlassSwitch(
+                  value: _gDriveEnabled,
+                  onChanged: _toggleGDrive,
+                ),
+              ),
+        if (_iCloudEnabled || _gDriveEnabled)
+          (last) => GlassRow(
+                icon: Icons.history_rounded,
+                label: loc.settingsLastBackupCloud,
+                detail: _lastSuccessDetail(
+                  loc,
+                  backupStatus?.cloud.lastSuccessAt,
+                ),
+                isLast: last,
+              ),
+      ];
+
   bool get _autoBackupBannerIsWarning =>
       (Platform.isIOS && !_autoBackupConfigured) ||
       _lastBackupFailed ||
@@ -839,6 +1114,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     final currentLocale = ref.watch(localeProvider);
     final banner = _autoBackupBanner(loc);
     final backupStatus = ref.watch(backupStatusProvider).valueOrNull;
+    final cloudRows = _cloudRows(loc, backupStatus);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -875,40 +1151,67 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                     // 安全
                     GlassSectionTitle(label: loc.settingsSectionSecurity),
                     GlassCard(
-                      child: Column(
-                        children: [
-                          GlassRow(
-                            icon: Icons.lock_clock_outlined,
-                            label: loc.settingsAutoLock,
-                            detail: _timeoutLabel(loc),
-                            showChevron: true,
-                            onTap: _showTimeoutPicker,
-                          ),
-                          GlassRow(
-                            icon: Icons.health_and_safety_outlined,
-                            label: loc.settingsHealthReport,
-                            showChevron: true,
-                            onTap: () => context.push('/health'),
-                          ),
-                          GlassRow(
-                            icon: Icons.password_rounded,
-                            label: loc.settingsChangeMasterPassword,
-                            showChevron: true,
-                            onTap: _showChangeMasterPasswordDialog,
-                          ),
-                          if (_biometricAvailable)
-                            GlassRow(
-                              icon: Icons.fingerprint_rounded,
-                              label: loc.settingsRebindBiometrics,
+                      child: _glassRows([
+                        (last) => GlassRow(
+                              icon: Icons.lock_clock_outlined,
+                              label: loc.settingsAutoLock,
+                              detail: _timeoutLabel(loc),
                               showChevron: true,
-                              isLast: true,
-                              onTap: _rebindBiometric,
-                            )
-                          else
-                            // 占位用，保证最后一行没分割线
-                            const SizedBox.shrink(),
-                        ],
-                      ),
+                              isLast: last,
+                              onTap: _showTimeoutPicker,
+                            ),
+                        (last) => GlassRow(
+                              icon: Icons.health_and_safety_outlined,
+                              label: loc.settingsHealthReport,
+                              showChevron: true,
+                              isLast: last,
+                              onTap: () => context.push('/health'),
+                            ),
+                        (last) => GlassRow(
+                              icon: Icons.password_rounded,
+                              label: loc.settingsChangeMasterPassword,
+                              showChevron: true,
+                              isLast: last,
+                              onTap: _showChangeMasterPasswordDialog,
+                            ),
+                        if (_biometricAvailable || _biometricShowAnyway)
+                          (last) => GlassRow(
+                                icon: Icons.fingerprint_rounded,
+                                label: loc.settingsBiometricUnlock,
+                                isLast: last,
+                                trailing: GlassSwitch(
+                                  value: _biometricEnabled ?? false,
+                                  onChanged: _biometricEnabled == null ||
+                                          _biometricBusy
+                                      ? null
+                                      : _toggleBiometric,
+                                ),
+                              ),
+                        if (SettingsScreen.screenSecuritySupported())
+                          (last) => GlassRow(
+                                icon: Icons.screenshot_outlined,
+                                label: loc.settingsAllowScreenshots,
+                                subtitle: loc.settingsAllowScreenshotsDetail,
+                                isLast: last,
+                                trailing: GlassSwitch(
+                                  value: _allowScreenshots,
+                                  onChanged: _setAllowScreenshots,
+                                ),
+                              ),
+                        if (SettingsScreen.autofillSupported())
+                          (last) => GlassRow(
+                                icon: Icons.password_outlined,
+                                label: loc.settingsAutofill,
+                                detail: switch (_autofillEnabled) {
+                                  null => null,
+                                  true => loc.settingsAutofillOn,
+                                  false => loc.settingsAutofillOff,
+                                },
+                                showChevron: true,
+                                isLast: last,
+                                onTap: _showAutofillDialog,
+                              ),
+                      ]),
                     ),
 
                     // 自动备份
@@ -978,8 +1281,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                               ),
                         if (_autoBackupDir != null)
                           (last) => GlassRow(
-                                icon: Icons.restart_alt_rounded,
-                                label: loc.settingsResetToDefaultFolder,
+                                icon: Platform.isIOS
+                                    ? Icons.folder_off_outlined
+                                    : Icons.restart_alt_rounded,
+                                label: Platform.isIOS
+                                    ? loc.settingsIosStopLocalBackup
+                                    : loc.settingsResetToDefaultFolder,
                                 isLast: last,
                                 onTap: _clearAutoBackupDir,
                               ),
@@ -987,46 +1294,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                     ),
 
                     // 云备份
-                    GlassSectionTitle(label: loc.settingsSectionCloud),
-                    GlassCard(
-                      child: _glassRows([
-                        if (CloudBackupService.isICloudAvailable)
-                          (last) => GlassRow(
-                                icon: Icons.cloud_outlined,
-                                label: loc.settingsICloudBackup,
-                                isLast: last,
-                                trailing: GlassSwitch(
-                                  value: _iCloudEnabled,
-                                  onChanged: _toggleICloud,
-                                ),
-                              ),
-                        if (CloudBackupService.isGDriveAvailable)
-                          (last) => GlassRow(
-                                icon: Icons.add_to_drive_outlined,
-                                label: loc.settingsGDriveBackup,
-                                detail: _gDriveDetail(loc),
-                                isLast: last,
-                                onTap: _gDriveEnabled &&
-                                        _gDriveSessionValid == false
-                                    ? _reSignInGoogle
-                                    : null,
-                                trailing: GlassSwitch(
-                                  value: _gDriveEnabled,
-                                  onChanged: _toggleGDrive,
-                                ),
-                              ),
-                        if (_iCloudEnabled || _gDriveEnabled)
-                          (last) => GlassRow(
-                                icon: Icons.history_rounded,
-                                label: loc.settingsLastBackupCloud,
-                                detail: _lastSuccessDetail(
-                                  loc,
-                                  backupStatus?.cloud.lastSuccessAt,
-                                ),
-                                isLast: last,
-                              ),
-                      ]),
-                    ),
+                    if (cloudRows.isNotEmpty) ...[
+                      GlassSectionTitle(label: loc.settingsSectionCloud),
+                      GlassCard(child: _glassRows(cloudRows)),
+                    ],
 
                     // 数据
                     GlassSectionTitle(label: loc.settingsSectionData),
@@ -1053,7 +1324,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                           ),
                           GlassRow(
                             icon: Icons.upload_file_outlined,
-                            label: loc.settingsImportBitwarden,
+                            label: loc.settingsImportCsv,
+                            subtitle: loc.settingsImportCsvSources,
                             showChevron: true,
                             onTap: _importBitwardenCsv,
                           ),
@@ -1071,12 +1343,45 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                     // 关于
                     GlassSectionTitle(label: loc.settingsSectionAbout),
                     GlassCard(
-                      child: GlassRow(
-                        icon: Icons.info_outline_rounded,
-                        label: loc.settingsVersionTitle,
-                        detail: _appVersion,
-                        isLast: true,
-                      ),
+                      child: _glassRows([
+                        (last) => GlassRow(
+                              icon: Icons.info_outline_rounded,
+                              label: loc.settingsVersionTitle,
+                              detail: _appVersion,
+                              isLast: last,
+                            ),
+                        (last) => GlassRow(
+                              icon: Icons.mail_outline_rounded,
+                              label: loc.settingsFeedback,
+                              detail: AppLinks.feedbackUri == null
+                                  ? loc.settingsComingSoon
+                                  : null,
+                              showChevron: AppLinks.feedbackUri != null,
+                              isLast: last,
+                              onTap: AppLinks.feedbackUri == null
+                                  ? null
+                                  : () => _openLink(AppLinks.feedbackUri!),
+                            ),
+                        (last) => GlassRow(
+                              icon: Icons.privacy_tip_outlined,
+                              label: loc.settingsPrivacyPolicy,
+                              detail: AppLinks.privacyPolicyUri == null
+                                  ? loc.settingsComingSoon
+                                  : null,
+                              showChevron: AppLinks.privacyPolicyUri != null,
+                              isLast: last,
+                              onTap: AppLinks.privacyPolicyUri == null
+                                  ? null
+                                  : () => _openLink(AppLinks.privacyPolicyUri!),
+                            ),
+                        (last) => GlassRow(
+                              icon: Icons.description_outlined,
+                              label: loc.settingsLicenses,
+                              showChevron: true,
+                              isLast: last,
+                              onTap: _showLicenses,
+                            ),
+                      ]),
                     ),
                   ],
                 ),
@@ -1198,23 +1503,20 @@ class _ChangeMasterPasswordDialogState
             mainAxisSize: MainAxisSize.min,
             children: [
               _PwdFieldCard(
-                en: 'CURRENT',
-                zh: loc.settingsChangePwdCurrentLabel,
+                label: loc.settingsChangePwdCurrentLabel,
                 hint: loc.settingsChangePwdInputHint,
                 controller: _oldCtrl,
                 autofocus: true,
               ),
               const SizedBox(height: 6),
               _PwdFieldCard(
-                en: 'NEW',
-                zh: loc.settingsChangePwdNewLabel,
+                label: loc.settingsChangePwdNewLabel,
                 hint: loc.settingsChangePwdInputHint,
                 controller: _newCtrl,
               ),
               const SizedBox(height: 6),
               _PwdFieldCard(
-                en: 'CONFIRM',
-                zh: loc.settingsChangePwdConfirmLabel,
+                label: loc.settingsChangePwdConfirmLabel,
                 hint: loc.settingsChangePwdInputHint,
                 controller: _confirmCtrl,
               ),
@@ -1266,15 +1568,13 @@ class _ChangeMasterPasswordDialogState
 }
 
 class _PwdFieldCard extends StatelessWidget {
-  final String en;
-  final String zh;
+  final String label;
   final String hint;
   final TextEditingController controller;
   final bool autofocus;
 
   const _PwdFieldCard({
-    required this.en,
-    required this.zh,
+    required this.label,
     required this.hint,
     required this.controller,
     this.autofocus = false,
@@ -1291,28 +1591,16 @@ class _PwdFieldCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                en,
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  color: GlassColors.ink45,
-                  letterSpacing: 0.5,
-                ),
-              ),
-              const SizedBox(width: 5),
-              Text(
-                zh,
-                style: const TextStyle(
-                  fontSize: 10,
-                  color: GlassColors.ink30,
-                ),
-              ),
-            ],
+          // 以前是写死的英文 CURRENT / NEW / CONFIRM 加一行本地化小字，
+          // 中文界面里混着英文（B27）
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: GlassColors.ink45,
+              letterSpacing: 0.5,
+            ),
           ),
           const SizedBox(height: 1),
           TextField(

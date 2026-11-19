@@ -2895,6 +2895,192 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Restore from backup'**
   String get settingsRestoreFromBackup;
+
+  /// No description provided for @settingsTimeoutImmediate.
+  ///
+  /// In en, this message translates to:
+  /// **'Immediately'**
+  String get settingsTimeoutImmediate;
+
+  /// No description provided for @settingsBiometricUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Biometric unlock'**
+  String get settingsBiometricUnlock;
+
+  /// No description provided for @settingsBiometricEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Biometric unlock turned on'**
+  String get settingsBiometricEnabled;
+
+  /// No description provided for @settingsBiometricDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Biometric unlock turned off'**
+  String get settingsBiometricDisabled;
+
+  /// No description provided for @settingsAllowScreenshots.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow screenshots'**
+  String get settingsAllowScreenshots;
+
+  /// No description provided for @settingsAllowScreenshotsDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'When off, the app can\'t be captured in screenshots or screen recordings'**
+  String get settingsAllowScreenshotsDetail;
+
+  /// No description provided for @settingsAutofill.
+  ///
+  /// In en, this message translates to:
+  /// **'Autofill'**
+  String get settingsAutofill;
+
+  /// No description provided for @settingsAutofillOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get settingsAutofillOn;
+
+  /// No description provided for @settingsAutofillOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get settingsAutofillOff;
+
+  /// No description provided for @settingsAutofillDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Autofill passwords'**
+  String get settingsAutofillDialogTitle;
+
+  /// No description provided for @settingsAutofillStatusOn.
+  ///
+  /// In en, this message translates to:
+  /// **'This app is your autofill service.'**
+  String get settingsAutofillStatusOn;
+
+  /// No description provided for @settingsAutofillStatusOff.
+  ///
+  /// In en, this message translates to:
+  /// **'This app isn\'t your autofill service yet. Choose it in system settings.'**
+  String get settingsAutofillStatusOff;
+
+  /// No description provided for @settingsAutofillRequirements.
+  ///
+  /// In en, this message translates to:
+  /// **'Before it works:\n1. Turn on biometric unlock here in Settings — you\'ll confirm with it before anything is filled.\n2. For an app (not a website), add its address to the item as androidapp://package name, for example androidapp://com.example.app.\n3. In Chrome, open Settings › Autofill services and choose “Autofill using another service”.'**
+  String get settingsAutofillRequirements;
+
+  /// No description provided for @settingsAutofillOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open system settings'**
+  String get settingsAutofillOpenSettings;
+
+  /// No description provided for @settingsExportBackupNote.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup is protected with your current master password. You\'ll need that password to restore it — even if you change your master password later.'**
+  String get settingsExportBackupNote;
+
+  /// No description provided for @settingsExportBackupContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get settingsExportBackupContinue;
+
+  /// No description provided for @settingsChangePwdSuccessOldBackups.
+  ///
+  /// In en, this message translates to:
+  /// **'Master password updated. Backups made before now still need the old password to restore.'**
+  String get settingsChangePwdSuccessOldBackups;
+
+  /// No description provided for @settingsImportCsv.
+  ///
+  /// In en, this message translates to:
+  /// **'Import from CSV'**
+  String get settingsImportCsv;
+
+  /// No description provided for @settingsImportCsvSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Bitwarden, Chrome, Edge or Safari export'**
+  String get settingsImportCsvSources;
+
+  /// No description provided for @settingsImportCsvUnrecognized.
+  ///
+  /// In en, this message translates to:
+  /// **'This CSV file isn\'t recognized. Use a password export from Bitwarden, Chrome, Edge or Safari.'**
+  String get settingsImportCsvUnrecognized;
+
+  /// No description provided for @settingsBackupDirNotWritable.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t write to this folder. Choose a different one.'**
+  String get settingsBackupDirNotWritable;
+
+  /// No description provided for @settingsIosStopLocalBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop backing up to this folder'**
+  String get settingsIosStopLocalBackup;
+
+  /// No description provided for @settingsIosStopLocalBackupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop local backup?'**
+  String get settingsIosStopLocalBackupTitle;
+
+  /// No description provided for @settingsIosStopLocalBackupContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic backups will no longer be written to this folder. Backup files already there are kept.'**
+  String get settingsIosStopLocalBackupContent;
+
+  /// No description provided for @settingsIosStopLocalBackupNoCloud.
+  ///
+  /// In en, this message translates to:
+  /// **'iCloud backup is off, so automatic backups will stop until you set them up again.'**
+  String get settingsIosStopLocalBackupNoCloud;
+
+  /// No description provided for @settingsIosStopLocalBackupConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get settingsIosStopLocalBackupConfirm;
+
+  /// No description provided for @settingsLicenses.
+  ///
+  /// In en, this message translates to:
+  /// **'Open-source licenses'**
+  String get settingsLicenses;
+
+  /// No description provided for @settingsFeedback.
+  ///
+  /// In en, this message translates to:
+  /// **'Feedback'**
+  String get settingsFeedback;
+
+  /// No description provided for @settingsPrivacyPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy policy'**
+  String get settingsPrivacyPolicy;
+
+  /// No description provided for @settingsComingSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Coming soon'**
+  String get settingsComingSoon;
+
+  /// No description provided for @settingsOpenLinkFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the link'**
+  String get settingsOpenLinkFailed;
 }
 
 class _AppLocalizationsDelegate

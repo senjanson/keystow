@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data' show BytesBuilder;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:extension_google_sign_in_as_googleapis_auth/extension_google_sign_in_as_googleapis_auth.dart';
@@ -212,6 +213,40 @@ class CloudBackupService {
       debugPrint('iCloud upload failed: $e\n$st');
       return false;
     }
+  }
+
+  static const MethodChannel _backupChannel = MethodChannel(
+    'com.sen.password_vault/backup_storage',
+  );
+
+  /// 测试里替换 iCloud 探测结果。
+  @visibleForTesting
+  static Future<bool> Function()? debugICloudUsableOverride;
+
+  /// iCloud 现在能不能用（A6）：系统登录了 iCloud、iCloud Drive 打开、安装包也
+  /// 开通了 iCloud 容器。不能用时设置页和配置弹窗不显示 iCloud 的入口。
+  ///
+  /// iOS 走原生探测（ubiquityIdentityToken + 容器 URL，后者在后台线程取，可能
+  /// 要一会儿）；原生侧没有这个方法（旧安装包）或 macOS 上退回 [verifyICloudAvailable]。
+  static Future<bool> isICloudUsable() async {
+    final override = debugICloudUsableOverride;
+    if (override != null) return override();
+    if (!isICloudAvailable) return false;
+    if (Platform.isIOS) {
+      try {
+        final ok = await _backupChannel.invokeMethod<bool>(
+          'iosICloudAvailable',
+          {'containerId': _iCloudContainerId},
+        );
+        return ok ?? false;
+      } on MissingPluginException {
+        // 落到下面的 gather 探测
+      } catch (e) {
+        debugPrint('iCloud probe failed: ${e.runtimeType}');
+        return false;
+      }
+    }
+    return verifyICloudAvailable();
   }
 
   /// 验证 iCloud 容器是否可用（账号已登录、capability 已配置）

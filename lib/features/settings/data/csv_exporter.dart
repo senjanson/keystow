@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../../categories/data/category_repository.dart';
 import '../../vault/data/vault_repository.dart';
 import '../../vault/domain/vault_item_model.dart';
 
@@ -22,8 +23,17 @@ class CsvExporter {
   }
 
   /// 生成 CSV 字符串（仅含 login 和 note 类型）
-  static Future<String> generate(VaultRepository repo) async {
+  ///
+  /// 传了 [categoryRepo] 时 folder 列写分类名，导入时会变回分类（B13）。
+  static Future<String> generate(
+    VaultRepository repo, {
+    CategoryRepository? categoryRepo,
+  }) async {
     final details = await repo.getAllDetails();
+    final folders = <String, String>{
+      if (categoryRepo != null)
+        for (final c in await categoryRepo.getAll()) c.id: c.name,
+    };
     final buf = StringBuffer();
     buf.writeln(
       'folder,favorite,type,name,notes,fields,reprompt,'
@@ -34,12 +44,13 @@ class CsvExporter {
       final model = detail.item;
 
       final fav = model.isFavorite ? '1' : '0';
+      final folder = folders[model.categoryId] ?? '';
 
       switch (model.type) {
         case VaultItemType.login:
           final d = detail.loginData ?? const LoginData();
           buf.writeln(_row([
-            '',
+            folder,
             fav,
             'login',
             model.title,
@@ -56,7 +67,7 @@ class CsvExporter {
         case VaultItemType.secureNote:
           final d = detail.secureNoteData;
           buf.writeln(_row([
-            '',
+            folder,
             fav,
             'note',
             model.title,

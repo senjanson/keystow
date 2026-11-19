@@ -6,6 +6,9 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:password_vault/core/database/app_database.dart';
+import 'package:password_vault/features/categories/data/category_repository.dart';
+import 'package:password_vault/features/categories/domain/category_model.dart';
+import 'package:password_vault/features/settings/data/bitwarden_importer.dart';
 import 'package:password_vault/features/settings/data/csv_exporter.dart';
 import 'package:password_vault/features/vault/data/vault_repository.dart';
 import 'package:password_vault/features/vault/domain/vault_item_model.dart';
@@ -64,6 +67,58 @@ void main() {
       expect(csv, isNot(contains('trashed-pass')));
 
       await db.close();
+    });
+  });
+
+  group('CsvExporter.generate 的 folder 列（B13）', () {
+    test('写分类名，导入时变回分类', () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final key = Uint8List.fromList(List<int>.filled(32, 3));
+      final repo = VaultRepository(db: db, fieldKey: key);
+      final categoryRepo = CategoryRepository(db: db);
+      final work = await categoryRepo.create(const CategoryModel(
+        id: '',
+        name: 'Work, team',
+        sortOrder: 0,
+      ));
+      Future<void> add(String title, String? categoryId) => repo.create(
+            VaultItemModel(
+              id: '',
+              categoryId: categoryId,
+              type: VaultItemType.login,
+              title: title,
+              isFavorite: false,
+              createdAt: 1,
+              updatedAt: 1,
+              useCount: 0,
+            ),
+            jsonEncode({'username': 'u', 'password': 'p'}),
+          );
+      await add('InWork', work.id);
+      await add('NoCategory', null);
+
+      final csv =
+          await CsvExporter.generate(repo, categoryRepo: categoryRepo);
+      final lines = csv.trim().split('\n');
+      expect(lines.firstWhere((l) => l.contains('InWork')),
+          startsWith('"Work, team",'));
+      expect(lines.firstWhere((l) => l.contains('NoCategory')),
+          startsWith(','));
+
+      final otherDb = AppDatabase(NativeDatabase.memory());
+      addTearDown(otherDb.close);
+      final otherRepo = VaultRepository(db: otherDb, fieldKey: key);
+      final otherCategories = CategoryRepository(db: otherDb);
+      await BwImporter.importCsv(csv, otherRepo,
+          categoryRepo: otherCategories);
+      final imported = await otherRepo.getAll();
+      final category = (await otherCategories.getAll()).single;
+      expect(category.name, 'Work, team');
+      expect(imported.firstWhere((m) => m.title == 'InWork').categoryId,
+          category.id);
+      expect(imported.firstWhere((m) => m.title == 'NoCategory').categoryId,
+          isNull);
     });
   });
 

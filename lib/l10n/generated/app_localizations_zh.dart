@@ -376,7 +376,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultEditDiscardTitle => '放弃更改？';
 
   @override
-  String get vaultEditDiscardSubtitle => 'DISCARD UNSAVED CHANGES?';
+  String get vaultEditDiscardSubtitle => '放弃未保存的更改？';
 
   @override
   String get vaultEditDiscardContent => '您有未保存的内容，\n放弃后无法恢复。';
@@ -935,7 +935,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsChangePwdTitle => '修改主密码';
 
   @override
-  String get settingsChangePwdSubtitle => 'CHANGE MASTER PASSWORD';
+  String get settingsChangePwdSubtitle => '更换主密码';
 
   @override
   String get settingsChangePwdCurrentLabel => '当前密码';
@@ -1551,4 +1551,102 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsRestoreFromBackup => '从备份恢复';
+
+  @override
+  String get settingsTimeoutImmediate => '立即';
+
+  @override
+  String get settingsBiometricUnlock => '生物识别解锁';
+
+  @override
+  String get settingsBiometricEnabled => '已开启生物识别解锁';
+
+  @override
+  String get settingsBiometricDisabled => '已关闭生物识别解锁';
+
+  @override
+  String get settingsAllowScreenshots => '允许截屏';
+
+  @override
+  String get settingsAllowScreenshotsDetail => '关闭时，App 界面不能截屏或录屏';
+
+  @override
+  String get settingsAutofill => '自动填充';
+
+  @override
+  String get settingsAutofillOn => '已启用';
+
+  @override
+  String get settingsAutofillOff => '未启用';
+
+  @override
+  String get settingsAutofillDialogTitle => '自动填充密码';
+
+  @override
+  String get settingsAutofillStatusOn => '本 App 已是系统的自动填充服务。';
+
+  @override
+  String get settingsAutofillStatusOff => '本 App 还不是系统的自动填充服务，请在系统设置里选择它。';
+
+  @override
+  String get settingsAutofillRequirements =>
+      '使用前请确认：\n1. 先在本页开启生物识别解锁，填充前要用它验证。\n2. 原生 App（不是网站）的网址要填 androidapp://包名，例如 androidapp://com.example.app。\n3. Chrome 里要在 设置 › 自动填充服务 中打开「使用其他服务自动填充」。';
+
+  @override
+  String get settingsAutofillOpenSettings => '打开系统设置';
+
+  @override
+  String get settingsExportBackupNote =>
+      '这份备份用当前的主密码保护。恢复时需要输入这个密码，以后改了主密码也一样。';
+
+  @override
+  String get settingsExportBackupContinue => '导出';
+
+  @override
+  String get settingsChangePwdSuccessOldBackups => '主密码已修改。之前的备份恢复时仍需要旧密码。';
+
+  @override
+  String get settingsImportCsv => '从 CSV 导入';
+
+  @override
+  String get settingsImportCsvSources => 'Bitwarden、Chrome、Edge、Safari 导出的文件';
+
+  @override
+  String get settingsImportCsvUnrecognized =>
+      '认不出这个 CSV 文件。请使用 Bitwarden、Chrome、Edge 或 Safari 导出的密码文件。';
+
+  @override
+  String get settingsBackupDirNotWritable => '这个文件夹无法写入，请换一个。';
+
+  @override
+  String get settingsIosStopLocalBackup => '停止备份到这个文件夹';
+
+  @override
+  String get settingsIosStopLocalBackupTitle => '停止本地备份？';
+
+  @override
+  String get settingsIosStopLocalBackupContent =>
+      '以后不再往这个文件夹写自动备份，里面已有的备份文件会保留。';
+
+  @override
+  String get settingsIosStopLocalBackupNoCloud =>
+      'iCloud 备份没有开启，重新设置之前自动备份会停止。';
+
+  @override
+  String get settingsIosStopLocalBackupConfirm => '停止';
+
+  @override
+  String get settingsLicenses => '开源许可';
+
+  @override
+  String get settingsFeedback => '反馈';
+
+  @override
+  String get settingsPrivacyPolicy => '隐私政策';
+
+  @override
+  String get settingsComingSoon => '即将提供';
+
+  @override
+  String get settingsOpenLinkFailed => '无法打开链接';
 }

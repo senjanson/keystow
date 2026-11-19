@@ -146,4 +146,16 @@ void main() {
         isTrue);
     expect(tempFiles(), isEmpty);
   });
+  group('isICloudUsable（A6）', () {
+    tearDown(() => CloudBackupService.debugICloudUsableOverride = null);
+
+    test('不是 iOS / macOS 时不可用', () async {
+      expect(await CloudBackupService.isICloudUsable(), isFalse);
+    });
+
+    test('可以在测试里替换探测结果', () async {
+      CloudBackupService.debugICloudUsableOverride = () async => true;
+      expect(await CloudBackupService.isICloudUsable(), isTrue);
+    });
+  });
 }
