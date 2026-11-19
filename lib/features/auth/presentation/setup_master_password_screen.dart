@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -243,7 +241,7 @@ class _SetupMasterPasswordScreenState
                               onPressed:
                                   _loading ? null : () => context.push('/restore'),
                               style: TextButton.styleFrom(
-                                foregroundColor: GlassColors.ink55,
+                                foregroundColor: context.skin.textSecondary,
                                 textStyle: const TextStyle(fontSize: 13),
                               ),
                               child: Text(loc.setupHaveBackup),
@@ -282,27 +280,28 @@ class _ShieldHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final skin = context.skin;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 玻璃盾牌图标
+        // 盾牌图标：材质跟卡片一致（玻璃皮肤模糊背后，实色皮肤不模糊）
         ClipRRect(
           borderRadius: BorderRadius.circular(16),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-            child: Container(
+          child: glassSurfaceBlur(
+            skin,
+            Container(
               width: 56,
               height: 56,
               decoration: BoxDecoration(
-                color: const Color(0x99FFFFFF),
+                color: skin.surface,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: GlassColors.ink08, width: 0.5),
+                border: Border.all(color: skin.surfaceBorder, width: 0.5),
               ),
               alignment: Alignment.center,
-              child: const Icon(
+              child: Icon(
                 Icons.shield_outlined,
                 size: 28,
-                color: GlassColors.ink,
+                color: skin.textPrimary,
               ),
             ),
           ),
@@ -310,19 +309,19 @@ class _ShieldHeader extends StatelessWidget {
         const SizedBox(height: 18),
         Text(
           loc.authSetupTitle,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 26,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.5,
-            color: GlassColors.ink,
+            color: skin.textPrimary,
           ),
         ),
         const SizedBox(height: 12),
         Text(
           loc.authSetupHelp,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12.5,
-            color: GlassColors.ink55,
+            color: skin.textSecondary,
             height: 1.55,
           ),
         ),
@@ -356,6 +355,7 @@ class _FieldCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final skin = context.skin;
     return GlassCard(
       padding: const EdgeInsets.fromLTRB(14, 8, 6, 4),
       child: Column(
@@ -366,11 +366,11 @@ class _FieldCard extends StatelessWidget {
             padding: const EdgeInsets.only(top: 4, bottom: 2),
             child: Text(
               label.toUpperCase(),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
                 letterSpacing: 0.6,
-                color: GlassColors.ink40,
+                color: skin.textTertiary,
               ),
             ),
           ),
@@ -391,20 +391,20 @@ class _FieldCard extends StatelessWidget {
                   // 键盘弹起后把下面的强度条和“创建”按钮也滚进可见区域
                   scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 240),
                   textAlignVertical: TextAlignVertical.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: kMonoFamily,
                     fontSize: 14,
                     letterSpacing: -0.1,
-                    color: GlassColors.ink,
+                    color: skin.textPrimary,
                     height: 1.2,
                   ),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     border: InputBorder.none,
                     isDense: true,
                     contentPadding:
-                        EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                        const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
                     hintStyle: TextStyle(
-                      color: GlassColors.ink30,
+                      color: skin.textDisabled,
                       height: 1.2,
                     ),
                   ),
@@ -422,7 +422,7 @@ class _FieldCard extends StatelessWidget {
                       ? Icons.visibility_outlined
                       : Icons.visibility_off_outlined,
                   size: 18,
-                  color: GlassColors.ink45,
+                  color: skin.textTertiary,
                 ),
                 onPressed: onToggle,
               ),
@@ -442,23 +442,27 @@ class _NoRecoveryWarning extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final skin = context.skin;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: kHPadding),
       child: Container(
         key: const ValueKey('setup-no-recovery'),
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
         decoration: BoxDecoration(
-          color: const Color(0x14CB6940),
+          color: skin.danger.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0x40CB6940), width: 0.5),
+          border: Border.all(
+            color: skin.danger.withValues(alpha: 0.25),
+            width: 0.5,
+          ),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(
+            Icon(
               Icons.warning_amber_rounded,
               size: 18,
-              color: GlassColors.warn,
+              color: skin.danger,
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -467,19 +471,19 @@ class _NoRecoveryWarning extends StatelessWidget {
                 children: [
                   Text(
                     loc.setupNoRecoveryTitle,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: GlassColors.warn,
+                      color: skin.danger,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     loc.setupNoRecoveryBody,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       height: 1.5,
-                      color: GlassColors.ink60,
+                      color: skin.textSecondary,
                     ),
                   ),
                 ],
@@ -501,6 +505,7 @@ class _StrengthBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final skin = context.skin;
     final strength =
         password.isEmpty ? null : PasswordGenerator.evaluate(password);
     final filled = switch (strength) {
@@ -511,16 +516,14 @@ class _StrengthBar extends StatelessWidget {
       PasswordStrength.veryStrong => 5,
     };
     final (label, color) = switch (strength) {
-      null => (loc.authSetupStrengthUnknown, GlassColors.ink30),
-      PasswordStrength.weak => (loc.authSetupStrengthWeak, GlassColors.warn),
-      PasswordStrength.fair => (
-          loc.authSetupStrengthFair,
-          const Color(0xFFCB8C40)
-        ),
-      PasswordStrength.strong => (loc.authSetupStrengthStrong, GlassColors.ok),
+      // 和详情页、改主密码弹窗一致：弱 danger、一般 warning、强 / 很强 success
+      null => (loc.authSetupStrengthUnknown, skin.textTertiary),
+      PasswordStrength.weak => (loc.authSetupStrengthWeak, skin.danger),
+      PasswordStrength.fair => (loc.authSetupStrengthFair, skin.warning),
+      PasswordStrength.strong => (loc.authSetupStrengthStrong, skin.success),
       PasswordStrength.veryStrong => (
           loc.authSetupStrengthVeryStrong,
-          GlassColors.ok
+          skin.success
         ),
     };
 
@@ -534,9 +537,9 @@ class _StrengthBar extends StatelessWidget {
             children: [
               Text(
                 loc.authSetupStrengthLabel,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
-                  color: GlassColors.ink50,
+                  color: skin.textSecondary,
                 ),
               ),
               Text(
@@ -558,7 +561,7 @@ class _StrengthBar extends StatelessWidget {
                   child: Container(
                     height: 4,
                     decoration: BoxDecoration(
-                      color: i < filled ? GlassColors.ink : GlassColors.ink10,
+                      color: i < filled ? skin.textPrimary : skin.fillStrong,
                       borderRadius: BorderRadius.circular(kPillRadius),
                     ),
                   ),
@@ -572,7 +575,7 @@ class _StrengthBar extends StatelessWidget {
   }
 }
 
-// ── 黑色主按钮（单语 label） ──────────────────────────────────────────
+// ── 主按钮（强调色实心，和锁屏一致） ────────────────────────────────
 
 class _PrimaryButton extends StatelessWidget {
   final String label;
@@ -587,30 +590,33 @@ class _PrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final skin = context.skin;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         height: 48,
         decoration: BoxDecoration(
-          color: onTap == null ? GlassColors.ink50 : GlassColors.ink,
+          color: onTap == null
+              ? skin.accent.withValues(alpha: 0.5)
+              : skin.accent,
           borderRadius: BorderRadius.circular(14),
         ),
         alignment: Alignment.center,
         child: loading
-            ? const SizedBox(
+            ? SizedBox(
                 width: 20,
                 height: 20,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: Colors.white,
+                  color: skin.onAccent,
                 ),
               )
             : Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w500,
-                  color: Colors.white,
+                  color: skin.onAccent,
                   letterSpacing: -0.2,
                 ),
               ),

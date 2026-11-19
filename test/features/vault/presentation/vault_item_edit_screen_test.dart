@@ -784,6 +784,50 @@ void main() {
     });
   });
 
+  group('中文环境下不出现英文副标题和双语标签', () {
+    Future<void> expectChineseOnly(
+      WidgetTester tester, {
+      VaultItemDetail? existing,
+    }) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      await pumpEdit(tester, db, newRepo(db), existing: existing);
+
+      expect(
+        find.text(existing == null
+            ? loc.vaultEditNavTitleNew
+            : loc.vaultEditNavTitleEdit),
+        findsOneWidget,
+      );
+      expect(find.text('NEW ITEM'), findsNothing);
+      expect(find.text('EDIT'), findsNothing);
+      // 原来的英文字段名、段标题后缀都不再出现
+      for (final en in ['TITLE', 'USERNAME', 'PASSWORD', 'CREDENTIALS']) {
+        expect(find.text(en), findsNothing, reason: en);
+      }
+      expect(find.textContaining('· '), findsNothing);
+      // 中文标签照常显示
+      expect(find.text(loc.vaultEditFieldUsername), findsOneWidget);
+      expect(find.text(loc.vaultEditSectionCredentials), findsOneWidget);
+
+      await disposeAll(tester);
+      await tester.runAsync(db.close);
+    }
+
+    testWidgets('新建', (tester) async {
+      await expectChineseOnly(tester);
+    });
+
+    testWidgets('编辑', (tester) async {
+      await expectChineseOnly(
+        tester,
+        existing: VaultItemDetail(
+          item: model(VaultItemType.login),
+          loginData: const LoginData(username: 'me'),
+        ),
+      );
+    });
+  });
+
   testWidgets('多个网址时可以删掉中间一个', (tester) async {
     final db = AppDatabase(NativeDatabase.memory());
     await pumpEdit(

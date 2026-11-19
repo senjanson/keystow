@@ -164,12 +164,6 @@ abstract class AppLocalizations {
   /// **'Gen'**
   String get navGenerator;
 
-  /// No description provided for @navHealth.
-  ///
-  /// In en, this message translates to:
-  /// **'Health'**
-  String get navHealth;
-
   /// No description provided for @navSettings.
   ///
   /// In en, this message translates to:
@@ -217,18 +211,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Security'**
   String get settingsSectionSecurity;
-
-  /// No description provided for @settingsSectionBackup.
-  ///
-  /// In en, this message translates to:
-  /// **'Backup'**
-  String get settingsSectionBackup;
-
-  /// No description provided for @settingsSectionCloud.
-  ///
-  /// In en, this message translates to:
-  /// **'Cloud'**
-  String get settingsSectionCloud;
 
   /// No description provided for @settingsSectionData.
   ///
@@ -3249,6 +3231,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Backup has failed {count} times in a row. Tap to check.'**
   String vaultListBackupFailingBanner(int count);
+
+  /// No description provided for @vaultListSearchCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Search} =1{Search 1 item} other{Search {count} items}}'**
+  String vaultListSearchCount(int count);
+
+  /// No description provided for @vaultListFilterFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get vaultListFilterFavorites;
+
+  /// No description provided for @vaultListHealthWeak.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 weak password} other{{count} weak passwords}}'**
+  String vaultListHealthWeak(int count);
+
+  /// No description provided for @vaultListHealthReused.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 group of reused passwords} other{{count} groups of reused passwords}}'**
+  String vaultListHealthReused(int count);
+
+  /// No description provided for @vaultListRecentlyUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently used'**
+  String get vaultListRecentlyUsed;
+
+  /// No description provided for @vaultA11ySort.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort'**
+  String get vaultA11ySort;
+
+  /// No description provided for @vaultA11yRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get vaultA11yRefresh;
+
+  /// No description provided for @vaultDetailTotpCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification code'**
+  String get vaultDetailTotpCode;
+
+  /// No description provided for @settingsSectionVault.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault'**
+  String get settingsSectionVault;
+
+  /// No description provided for @settingsSectionBackupSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup & sync'**
+  String get settingsSectionBackupSync;
+
+  /// No description provided for @settingsBackupLocalGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'On this device'**
+  String get settingsBackupLocalGroup;
+
+  /// No description provided for @settingsBackupCloudGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud'**
+  String get settingsBackupCloudGroup;
+
+  /// No description provided for @settingsDataTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Import & export'**
+  String get settingsDataTransfer;
+
+  /// No description provided for @genA11yHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Generation history'**
+  String get genA11yHistory;
+
+  /// No description provided for @settingsAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get settingsAppearance;
+
+  /// No description provided for @appearanceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get appearanceTitle;
+
+  /// No description provided for @appearanceSkinSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Skin'**
+  String get appearanceSkinSection;
+
+  /// No description provided for @appearanceModeSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Light & dark'**
+  String get appearanceModeSection;
+
+  /// No description provided for @skinAurora.
+  ///
+  /// In en, this message translates to:
+  /// **'Aurora glass'**
+  String get skinAurora;
+
+  /// No description provided for @skinPaper.
+  ///
+  /// In en, this message translates to:
+  /// **'Warm paper'**
+  String get skinPaper;
+
+  /// No description provided for @skinVaultNight.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault night'**
+  String get skinVaultNight;
+
+  /// No description provided for @themeModeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get themeModeSystem;
+
+  /// No description provided for @themeModeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get themeModeLight;
+
+  /// No description provided for @themeModeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get themeModeDark;
+
+  /// No description provided for @appearanceDarkOnlyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault night only comes in dark.'**
+  String get appearanceDarkOnlyHint;
+
+  /// No description provided for @appearanceSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected'**
+  String get appearanceSelected;
 }
 
 class _AppLocalizationsDelegate

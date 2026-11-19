@@ -16,6 +16,19 @@ const _strongJson = '{"username":"u","password":"correct-Horse-battery-9-staple!
 const _fairJson = '{"username":"u","password":"kmzrvqtxB7"}';
 const _otherStrongJson = '{"username":"u","password":"unique-Pass-word-42!x"}';
 
+/// 记下 getDetail 调了几次：每次扫描会逐条解密，次数变多就是重扫了。
+class _CountingRepo extends VaultRepository {
+  _CountingRepo({required super.db, required super.fieldKey});
+
+  int detailCalls = 0;
+
+  @override
+  Future<VaultItemDetail?> getDetail(String id) {
+    detailCalls++;
+    return super.getDetail(id);
+  }
+}
+
 Future<void> settle(WidgetTester tester) async {
   for (var i = 0; i < 6; i++) {
     await tester.runAsync(
@@ -29,14 +42,14 @@ void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
   /// [readableJson] 里每一项是一条能解密的登录条目，再加 [unreadable] 条解不开的。
-  Future<VaultRepository> pumpReport(
+  Future<_CountingRepo> pumpReport(
     WidgetTester tester, {
     List<String> readableJson = const [],
     int unreadable = 0,
     double bottomInset = 0,
   }) async {
     final db = AppDatabase(NativeDatabase.memory());
-    final repo = VaultRepository(
+    final repo = _CountingRepo(
       db: db,
       fieldKey: Uint8List.fromList(List<int>.filled(32, 4)),
     );
@@ -72,7 +85,7 @@ void main() {
           locale: const Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          // MainShell 用 padding.bottom 告诉子页面浮动导航栏占了多高
+          // 模拟底部安全区（Home 指示条）
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
               padding: EdgeInsets.only(bottom: bottomInset),
@@ -112,11 +125,11 @@ void main() {
     await disposeReport(tester);
   });
 
-  testWidgets('列表底部留出浮动导航栏的高度，最后一行不会被挡住', (tester) async {
-    await pumpReport(tester, readableJson: [_weakJson], bottomInset: 68);
+  testWidgets('列表底部留出安全区 + 24，最后一行不会被挡住', (tester) async {
+    await pumpReport(tester, readableJson: [_weakJson], bottomInset: 34);
 
     final list = tester.widget<ListView>(find.byType(ListView));
-    expect((list.padding! as EdgeInsets).bottom, greaterThanOrEqualTo(68));
+    expect((list.padding! as EdgeInsets).bottom, 34 + 24);
 
     await disposeReport(tester);
   });
@@ -124,9 +137,11 @@ void main() {
   testWidgets('条目变动后重新扫描期间继续显示旧报告，滚动位置不丢', (tester) async {
     final repo = await pumpReport(tester, readableJson: [_weakJson]);
     expect(find.byType(ListView), findsOneWidget);
+    final callsBefore = repo.detailCalls;
 
-    // 从报告点开条目时详情页会记录使用，列表 stream 因此更新，报告随之重新扫描
-    await tester.runAsync(() => repo.recordUsage('x0'));
+    // 从报告点开条目去改密码，updatedAt 变了，回来时报告重新扫描
+    final item = (await tester.runAsync(() => repo.getAll()))!.single;
+    await tester.runAsync(() => repo.update(item, _strongJson));
     for (var i = 0; i < 6; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)),
@@ -134,6 +149,32 @@ void main() {
       await tester.pump();
       expect(find.byType(ListView), findsOneWidget);
     }
+    await settle(tester);
+
+    expect(repo.detailCalls, greaterThan(callsBefore));
+    expect(find.text('100'), findsOneWidget);
+
+    await disposeReport(tester);
+  });
+
+  testWidgets('只记录使用（updatedAt 不变）时不重新解密扫描', (tester) async {
+    final repo = await pumpReport(tester, readableJson: [_weakJson]);
+    final callsBefore = repo.detailCalls;
+    expect(callsBefore, greaterThan(0));
+
+    await tester.runAsync(() => repo.recordUsage('x0'));
+    await settle(tester);
+
+    // 列表确实收到了新的 lastUsedAt，只是报告没有因此重扫
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(HealthReportScreen)),
+    );
+    expect(
+      container.read(vaultListProvider).requireValue.single.lastUsedAt,
+      isNotNull,
+    );
+    expect(repo.detailCalls, callsBefore);
+    expect(find.byType(ListView), findsOneWidget);
 
     await disposeReport(tester);
   });

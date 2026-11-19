@@ -8,6 +8,7 @@ import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/router/app_router.dart';
 import 'package:password_vault/core/router/main_shell.dart';
 import 'package:password_vault/core/security/session_manager.dart';
+import 'package:password_vault/core/theme/glass.dart';
 import 'package:password_vault/features/auth/presentation/lock_screen.dart';
 import 'package:password_vault/features/auth/presentation/setup_master_password_screen.dart';
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
@@ -149,6 +150,7 @@ void main() {
       for (final path in const [
         '/vault',
         '/settings',
+        '/health',
         '/trash',
         '/vault/abc'
       ]) {
@@ -238,20 +240,20 @@ void main() {
   group('MainShell 高亮', () {
     late GoRouter router;
 
-    /// 底部导航只给选中的 tab 显示文字。
+    /// 底部导航所有页签都显示文字，高亮看 [GlassTapTarget.selected]。
     Future<void> pumpShell(WidgetTester tester) async {
       Widget page(String name) => Scaffold(body: Text('page:$name'));
       router = GoRouter(
         initialLocation: '/vault',
         routes: [
           GoRoute(path: '/vault/edit', builder: (_, __) => page('edit')),
+          GoRoute(path: '/health', builder: (_, __) => page('health')),
           ShellRoute(
             builder: (_, __, child) => MainShell(child: child),
             routes: [
               GoRoute(path: '/vault', builder: (_, __) => page('vault')),
               GoRoute(
                   path: '/generator', builder: (_, __) => page('generator')),
-              GoRoute(path: '/health', builder: (_, __) => page('health')),
               GoRoute(path: '/settings', builder: (_, __) => page('settings')),
             ],
           ),
@@ -269,14 +271,24 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    /// 当前选中的页签文字；没有可见的底部导航时为 null。
+    String? selectedTab(WidgetTester tester) {
+      final selected = tester
+          .widgetList<GlassTapTarget>(find.byType(GlassTapTarget))
+          .where((w) => w.selected == true)
+          .map((w) => w.label)
+          .toList();
+      expect(selected.length, lessThanOrEqualTo(1));
+      return selected.isEmpty ? null : selected.single;
+    }
+
     testWidgets('切 tab 后高亮跟随', (tester) async {
       await pumpShell(tester);
-      expect(find.text('Vault'), findsOneWidget);
+      expect(selectedTab(tester), 'Vault');
 
       router.go('/generator');
       await tester.pumpAndSettle();
-      expect(find.text('Gen'), findsOneWidget);
-      expect(find.text('Vault'), findsNothing);
+      expect(selectedTab(tester), 'Gen');
     });
 
     testWidgets('在 Shell 内 push 兄弟路由时高亮跟随，pop 后恢复', (tester) async {
@@ -284,25 +296,43 @@ void main() {
 
       router.go('/settings');
       await tester.pumpAndSettle();
-      expect(find.text('Settings'), findsOneWidget);
+      expect(selectedTab(tester), 'Settings');
 
-      router.push('/health');
+      router.push('/generator');
       await tester.pumpAndSettle();
-      expect(find.text('page:health'), findsOneWidget);
-      expect(find.text('Health'), findsOneWidget);
-      expect(find.text('Settings'), findsNothing);
+      expect(find.text('page:generator'), findsOneWidget);
+      expect(selectedTab(tester), 'Gen');
 
       router.pop();
       await tester.pumpAndSettle();
       expect(find.text('page:settings'), findsOneWidget);
-      expect(find.text('Settings'), findsOneWidget);
-      expect(find.text('Health'), findsNothing);
+      expect(selectedTab(tester), 'Settings');
+    });
+
+    testWidgets('健康页是顶级二级页：不显示底部导航，pop 回原来的页签', (tester) async {
+      await pumpShell(tester);
+
+      router.go('/settings');
+      await tester.pumpAndSettle();
+
+      router.push('/health');
+      await tester.pumpAndSettle();
+      expect(find.text('page:health'), findsOneWidget);
+      expect(find.byType(MainShell), findsNothing);
+      expect(find.text('Settings'), findsNothing);
+      expect(find.bySemanticsLabel('New item'), findsNothing);
+
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(find.text('page:settings'), findsOneWidget);
+      expect(find.byType(MainShell), findsOneWidget);
+      expect(selectedTab(tester), 'Settings');
     });
 
     testWidgets('push 到 Shell 外的页面不改变高亮', (tester) async {
       await pumpShell(tester);
 
-      router.go('/health');
+      router.go('/generator');
       await tester.pumpAndSettle();
 
       router.push('/vault/edit');
@@ -311,7 +341,7 @@ void main() {
 
       router.pop();
       await tester.pumpAndSettle();
-      expect(find.text('Health'), findsOneWidget);
+      expect(selectedTab(tester), 'Gen');
     });
   });
 }

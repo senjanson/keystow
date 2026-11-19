@@ -87,30 +87,34 @@ class _GeneratorScreenState extends ConsumerState<GeneratorScreen> {
     ref.listen(generatorPassphraseOptionsProvider, (_, __) => _generate());
     ref.listen(generatorPinLengthProvider, (_, __) => _generate());
 
+    // paddingOf：MainShell 已经把底部导航的高度算进 padding.bottom
+    final bottomPad = MediaQuery.paddingOf(context).bottom + 16;
+
     return Scaffold(
       backgroundColor: Colors.transparent,
       extendBodyBehindAppBar: true,
       body: GlassBackground(
         child: SafeArea(
           bottom: false,
-          child: Column(
-            children: [
-              _Header(
-                hasHistory: history.isNotEmpty,
-                showHistory: _showHistory,
-                onToggleHistory: () =>
-                    setState(() => _showHistory = !_showHistory),
-                onRefresh: _generate,
+          child: CustomScrollView(
+            slivers: [
+              GlassSliverLargeTitle(
+                title: loc.genTitle,
+                actions: [
+                  if (history.isNotEmpty)
+                    GlassIconButton(
+                      icon: _showHistory
+                          ? Icons.history_toggle_off
+                          : Icons.history,
+                      iconSize: 16,
+                      label: loc.genA11yHistory,
+                      onTap: () => setState(() => _showHistory = !_showHistory),
+                    ),
+                ],
               ),
-              const SizedBox(height: 6),
-              Expanded(
-                child: ListView(
-                  padding: EdgeInsets.fromLTRB(
-                    0,
-                    8,
-                    0,
-                    MediaQuery.of(context).padding.bottom + 24,
-                  ),
+              SliverPadding(
+                padding: const EdgeInsets.only(top: 4),
+                sliver: SliverList.list(
                   children: [
                     _PasswordHeroCard(
                       password: password,
@@ -152,8 +156,9 @@ class _GeneratorScreenState extends ConsumerState<GeneratorScreen> {
                           max: generatorMaxPinLength,
                           isLast: true,
                           onChanged: (v) {
-                            ref.read(generatorPinLengthProvider.notifier).state =
-                                v;
+                            ref
+                                .read(generatorPinLengthProvider.notifier)
+                                .state = v;
                           },
                         ),
                       ),
@@ -165,7 +170,8 @@ class _GeneratorScreenState extends ConsumerState<GeneratorScreen> {
                         history: history,
                         onCopy: _copy,
                         onUse: (p) {
-                          ref.read(_generatedPasswordProvider.notifier).state = p;
+                          ref.read(_generatedPasswordProvider.notifier).state =
+                              p;
                           setState(() => _showHistory = false);
                         },
                         onClear: () async {
@@ -179,60 +185,10 @@ class _GeneratorScreenState extends ConsumerState<GeneratorScreen> {
                   ],
                 ),
               ),
+              SliverPadding(padding: EdgeInsets.only(bottom: bottomPad)),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-// ── 顶部 Header ──────────────────────────────────────────────────────
-
-class _Header extends StatelessWidget {
-  final bool hasHistory;
-  final bool showHistory;
-  final VoidCallback onToggleHistory;
-  final VoidCallback onRefresh;
-
-  const _Header({
-    required this.hasHistory,
-    required this.showHistory,
-    required this.onToggleHistory,
-    required this.onRefresh,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final loc = AppLocalizations.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(kHPadding + 4, 8, kHPadding + 4, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              if (hasHistory) ...[
-                GlassIconPill(
-                  icon: showHistory
-                      ? Icons.history_toggle_off
-                      : Icons.history,
-                  iconSize: 16,
-                  onTap: onToggleHistory,
-                ),
-                const SizedBox(width: 6),
-              ],
-              GlassIconPill(
-                icon: Icons.refresh_rounded,
-                iconSize: 17,
-                onTap: onRefresh,
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          GlassLargeTitle(label: loc.genTitle),
-        ],
       ),
     );
   }
@@ -253,12 +209,10 @@ class _PasswordHeroCard extends StatelessWidget {
     required this.onRefresh,
   });
 
-  static const _digitColor = Color(0xFFD97757);
-  static const _symbolColor = Color(0xFF4A8A7B);
-
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final skin = context.skin;
     final wordCount = PasswordGenerator.passphraseWordCount(password);
     return GlassCard(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
@@ -271,10 +225,10 @@ class _PasswordHeroCard extends StatelessWidget {
             children: [
               Text(
                 loc.genGeneratedLabel.toUpperCase(),
-                style: const TextStyle(
-                  fontSize: 10.5,
+                style: TextStyle(
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: GlassColors.ink40,
+                  color: skin.textTertiary,
                   letterSpacing: 0.6,
                 ),
               ),
@@ -283,11 +237,11 @@ class _PasswordHeroCard extends StatelessWidget {
                 wordCount != null
                     ? loc.genWordCount(wordCount)
                     : loc.genCharCount(password.length),
-                style: const TextStyle(
-                  fontSize: 10,
-                  color: GlassColors.ink35,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: skin.textTertiary,
                   fontFamily: kMonoFamily,
-                  fontFeatures: [FontFeature.tabularFigures()],
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ],
@@ -295,20 +249,20 @@ class _PasswordHeroCard extends StatelessWidget {
           const SizedBox(height: 10),
           SelectableText.rich(
             TextSpan(
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w600,
                 letterSpacing: 0.3,
                 fontFamily: kMonoFamily,
-                color: GlassColors.ink,
+                color: skin.textPrimary,
                 height: 1.35,
               ),
-              children: _colorize(password.isEmpty ? '—' : password),
+              children: _colorize(skin, password.isEmpty ? '—' : password),
             ),
           ),
           const SizedBox(height: 14),
           _StrengthBlock(password: password, strength: strength),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           Row(
             children: [
               Expanded(
@@ -326,17 +280,18 @@ class _PasswordHeroCard extends StatelessWidget {
     );
   }
 
-  static List<TextSpan> _colorize(String s) {
+  /// 数字用 warning（橙）、符号用 success（绿）区分，字母用主文字色
+  static List<TextSpan> _colorize(AppSkin skin, String s) {
     return s.split('').map((ch) {
       final code = ch.codeUnitAt(0);
       final isDigit = code >= 0x30 && code <= 0x39;
-      final isLetter = (code >= 0x41 && code <= 0x5A) ||
-          (code >= 0x61 && code <= 0x7A);
-      Color c = GlassColors.ink;
+      final isLetter =
+          (code >= 0x41 && code <= 0x5A) || (code >= 0x61 && code <= 0x7A);
+      Color c = skin.textPrimary;
       if (isDigit) {
-        c = _digitColor;
+        c = skin.warning;
       } else if (!isLetter && ch.trim().isNotEmpty) {
-        c = _symbolColor;
+        c = skin.success;
       }
       return TextSpan(text: ch, style: TextStyle(color: c));
     }).toList();
@@ -354,6 +309,7 @@ class _StrengthBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final skin = context.skin;
     final (strengthLabel, filledBars) = switch (strength) {
       PasswordStrength.weak => (loc.authSetupStrengthWeak, 1),
       PasswordStrength.fair => (loc.authSetupStrengthFair, 2),
@@ -361,10 +317,10 @@ class _StrengthBlock extends StatelessWidget {
       PasswordStrength.veryStrong => (loc.authSetupStrengthVeryStrong, 5),
     };
     final color = strength == PasswordStrength.weak
-        ? GlassColors.warn
+        ? skin.warning
         : (strength == PasswordStrength.fair
-            ? GlassColors.ink60
-            : GlassColors.ok);
+            ? skin.textSecondary
+            : skin.success);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -373,13 +329,13 @@ class _StrengthBlock extends StatelessWidget {
           children: [
             Text(
               loc.genStrengthLabel,
-              style: const TextStyle(fontSize: 11, color: GlassColors.ink50),
+              style: TextStyle(fontSize: 12, color: skin.textSecondary),
             ),
             const Spacer(),
             Text(
               strengthLabel,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: color,
               ),
@@ -394,7 +350,7 @@ class _StrengthBlock extends StatelessWidget {
                 margin: EdgeInsets.only(right: i == 4 ? 0 : 3),
                 height: 4,
                 decoration: BoxDecoration(
-                  color: i < filledBars ? GlassColors.ink : GlassColors.ink10,
+                  color: i < filledBars ? skin.textPrimary : skin.fillStrong,
                   borderRadius: BorderRadius.circular(kPillRadius),
                 ),
               ),
@@ -409,11 +365,11 @@ class _StrengthBlock extends StatelessWidget {
                   password.length,
                   PasswordGenerator.estimateGeneratedBits(password),
                 ),
-          style: const TextStyle(
-            fontSize: 10,
-            color: GlassColors.ink35,
+          style: TextStyle(
+            fontSize: 12,
+            color: skin.textTertiary,
             fontFamily: kMonoFamily,
-            fontFeatures: [FontFeature.tabularFigures()],
+            fontFeatures: const [FontFeature.tabularFigures()],
             letterSpacing: 0.02,
           ),
         ),
@@ -432,6 +388,9 @@ class _ModeSegment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final skin = context.skin;
+    // 选中的那格：药丸底色叠在页面底色上，接近不透明的浅色
+    final selectedFill = Color.alphaBlend(skin.surfacePill, skin.bgTop);
     final items = [
       (_GenMode.random, loc.genModeRandom),
       (_GenMode.passphrase, loc.genModePassphrase),
@@ -443,7 +402,7 @@ class _ModeSegment extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
-          color: GlassColors.ink06,
+          color: skin.fillSubtle,
           borderRadius: BorderRadius.circular(10),
         ),
         child: Row(
@@ -456,12 +415,12 @@ class _ModeSegment extends StatelessWidget {
                   duration: const Duration(milliseconds: 160),
                   padding: const EdgeInsets.symmetric(vertical: 7),
                   decoration: BoxDecoration(
-                    color: selected ? Colors.white : Colors.transparent,
+                    color: selected ? selectedFill : Colors.transparent,
                     borderRadius: BorderRadius.circular(8),
                     boxShadow: selected
-                        ? const [
+                        ? [
                             BoxShadow(
-                              color: Color(0x0F000000),
+                              color: skin.surfaceShadow,
                               blurRadius: 2,
                               offset: Offset(0, 1),
                             ),
@@ -474,9 +433,7 @@ class _ModeSegment extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w500,
-                        color: selected
-                            ? GlassColors.ink
-                            : GlassColors.ink55,
+                        color: selected ? skin.textPrimary : skin.textSecondary,
                       ),
                     ),
                   ),
@@ -586,12 +543,13 @@ class _LengthRow extends StatelessWidget {
     return Container(
       decoration: isLast
           ? null
-          : const BoxDecoration(
+          : BoxDecoration(
               border: Border(
-                bottom: BorderSide(color: GlassColors.ink06, width: 0.5),
+                bottom: BorderSide(color: context.skin.divider, width: 0.5),
               ),
             ),
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      // 左右 16，和同卡片里的 GlassRow 对齐
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: GeneratorLengthSlider(
         label: label,
         value: value,
@@ -614,6 +572,7 @@ class _PassphraseOptionsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final skin = context.skin;
     final separators = [
       ('-', loc.genSepHyphen),
       ('_', loc.genSepUnderscore),
@@ -634,17 +593,17 @@ class _PassphraseOptionsCard extends StatelessWidget {
             onChanged: (v) => onChange(opts.copyWith(wordCount: v)),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // 和上面“单词数量”的标签同一个样式
                 Text(
                   loc.genSeparatorLabel.toUpperCase(),
-                  style: const TextStyle(
-                    fontSize: 10.5,
+                  style: TextStyle(
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: GlassColors.ink40,
+                    color: skin.textTertiary,
                     letterSpacing: 0.6,
                   ),
                 ),
@@ -662,12 +621,12 @@ class _PassphraseOptionsCard extends StatelessWidget {
                           vertical: 7,
                         ),
                         decoration: BoxDecoration(
-                          color: selected ? GlassColors.ink : GlassColors.ink05,
+                          color: selected ? skin.accent : skin.fillSubtle,
                           borderRadius: BorderRadius.circular(kPillRadius),
                           border: selected
                               ? null
                               : Border.all(
-                                  color: GlassColors.ink06,
+                                  color: skin.divider,
                                   width: 0.5,
                                 ),
                         ),
@@ -676,9 +635,7 @@ class _PassphraseOptionsCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
-                            color: selected
-                                ? Colors.white
-                                : GlassColors.ink,
+                            color: selected ? skin.onAccent : skin.textPrimary,
                           ),
                         ),
                       ),
@@ -723,9 +680,9 @@ class _HistoryCard extends StatelessWidget {
               onUse: () => onUse(history[i]),
             ),
           Container(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               border: Border(
-                top: BorderSide(color: GlassColors.ink06, width: 0.5),
+                top: BorderSide(color: context.skin.divider, width: 0.5),
               ),
             ),
             child: GlassRow(
@@ -757,15 +714,17 @@ class _HistoryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final skin = context.skin;
     return Container(
       decoration: BoxDecoration(
         border: isLast
             ? null
-            : const Border(
-                bottom: BorderSide(color: GlassColors.ink06, width: 0.5),
+            : Border(
+                bottom: BorderSide(color: skin.divider, width: 0.5),
               ),
       ),
-      padding: const EdgeInsets.fromLTRB(14, 9, 8, 9),
+      // 左 16 和下面「清空历史」的 GlassRow 对齐；右边是图标按钮自带的留白
+      padding: const EdgeInsets.fromLTRB(16, 9, 8, 9),
       child: Row(
         children: [
           Expanded(
@@ -773,23 +732,23 @@ class _HistoryRow extends StatelessWidget {
               password,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
-                color: GlassColors.ink,
+                color: skin.textPrimary,
                 fontFamily: kMonoFamily,
               ),
             ),
           ),
           IconButton(
             icon: const Icon(Icons.content_copy_rounded, size: 16),
-            color: GlassColors.ink60,
+            color: skin.textSecondary,
             visualDensity: VisualDensity.compact,
             tooltip: loc.commonCopy,
             onPressed: onCopy,
           ),
           IconButton(
             icon: const Icon(Icons.arrow_upward_rounded, size: 16),
-            color: GlassColors.ink60,
+            color: skin.textSecondary,
             visualDensity: VisualDensity.compact,
             tooltip: loc.genUseTooltip,
             onPressed: onUse,
@@ -802,6 +761,10 @@ class _HistoryRow extends StatelessWidget {
 
 // ── 主操作按钮 ────────────────────────────────────────────────────────
 
+/// 主按钮和刷新按钮的高度（刷新是同高的正方形）
+const double _kActionHeight = 44;
+
+/// 「复制」：占满刷新按钮左边的整行，强调色底
 class _ActionPrimary extends StatelessWidget {
   final bool enabled;
   final VoidCallback? onTap;
@@ -810,35 +773,49 @@ class _ActionPrimary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    return Opacity(
-      opacity: enabled ? 1 : 0.4,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: enabled ? onTap : null,
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            height: 40,
-            decoration: BoxDecoration(
-              color: GlassColors.ink,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            alignment: Alignment.center,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.content_copy_rounded, size: 14, color: Colors.white),
-                const SizedBox(width: 6),
-                Text(
-                  loc.commonCopy,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: -0.2,
-                  ),
+    final skin = context.skin;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      child: Opacity(
+        opacity: enabled ? 1 : 0.4,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: enabled ? onTap : null,
+            borderRadius: BorderRadius.circular(12),
+            child: Ink(
+              height: _kActionHeight,
+              decoration: BoxDecoration(
+                color: skin.accent,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Center(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.content_copy_rounded,
+                      size: 16,
+                      color: skin.onAccent,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        loc.commonCopy,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: skin.onAccent,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -847,28 +824,37 @@ class _ActionPrimary extends StatelessWidget {
   }
 }
 
+/// 「刷新」：主按钮右侧的方形次要按钮
 class _ActionSecondary extends StatelessWidget {
   final VoidCallback onTap;
   const _ActionSecondary({required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: GlassColors.ink05,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: const Icon(
-            Icons.refresh_rounded,
-            size: 18,
-            color: GlassColors.ink,
+    final loc = AppLocalizations.of(context);
+    final skin = context.skin;
+    return Semantics(
+      button: true,
+      label: loc.vaultA11yRefresh,
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Ink(
+            width: _kActionHeight,
+            height: _kActionHeight,
+            decoration: BoxDecoration(
+              color: skin.fillSubtle,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: skin.surfaceBorder, width: 0.5),
+            ),
+            child: Icon(
+              Icons.refresh_rounded,
+              size: 20,
+              color: skin.textPrimary,
+            ),
           ),
         ),
       ),

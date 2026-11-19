@@ -16,6 +16,7 @@ class TrashScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final loc = AppLocalizations.of(context);
     final trashAsync = ref.watch(trashListProvider);
+    final skin = context.skin;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -37,17 +38,17 @@ class TrashScreen extends ConsumerWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.arrow_back_rounded,
                             size: 16,
-                            color: GlassColors.ink60,
+                            color: skin.textSecondary,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             loc.vaultTrashNavBack,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12.5,
-                              color: GlassColors.ink60,
+                              color: skin.textSecondary,
                             ),
                           ),
                         ],
@@ -56,10 +57,10 @@ class TrashScreen extends ConsumerWidget {
                     const Spacer(),
                     Text(
                       loc.vaultTrashTitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: GlassColors.ink,
+                        color: skin.textPrimary,
                       ),
                     ),
                     const Spacer(),
@@ -73,10 +74,10 @@ class TrashScreen extends ConsumerWidget {
                                   const EdgeInsets.symmetric(horizontal: 12),
                               child: Text(
                                 loc.vaultTrashEmpty,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w500,
-                                  color: GlassColors.warn,
+                                  color: skin.danger,
                                 ),
                               ),
                             ),
@@ -96,18 +97,18 @@ class TrashScreen extends ConsumerWidget {
                   ),
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.info_outline_rounded,
                         size: 18,
-                        color: GlassColors.ink40,
+                        color: skin.textTertiary,
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           loc.vaultTrashBannerText,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: GlassColors.ink60,
+                            color: skin.textSecondary,
                             height: 1.5,
                           ),
                         ),
@@ -122,16 +123,16 @@ class TrashScreen extends ConsumerWidget {
               // 列表
               Expanded(
                 child: trashAsync.when(
-                  loading: () => const Center(
+                  loading: () => Center(
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: GlassColors.ink,
+                      color: skin.textPrimary,
                     ),
                   ),
                   error: (e, _) => Center(
                     child: Text(
                       loc.vaultTrashLoadError(e.toString()),
-                      style: const TextStyle(color: GlassColors.ink55),
+                      style: TextStyle(color: skin.textSecondary),
                     ),
                   ),
                   data: (items) {
@@ -202,22 +203,23 @@ class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final skin = context.skin;
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
+          Icon(
             Icons.delete_outline_rounded,
             size: 56,
-            color: GlassColors.ink22,
+            color: skin.textDisabled,
           ),
           const SizedBox(height: 12),
           Text(
             loc.vaultTrashEmptyTitle,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w500,
-              color: GlassColors.ink55,
+              color: skin.textSecondary,
             ),
           ),
         ],
@@ -243,12 +245,13 @@ class _TrashItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final loc = AppLocalizations.of(context);
+    final skin = context.skin;
     return Container(
       decoration: BoxDecoration(
         border: isLast
             ? null
-            : const Border(
-                bottom: BorderSide(color: GlassColors.ink06, width: 0.5),
+            : Border(
+                bottom: BorderSide(color: skin.divider, width: 0.5),
               ),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
@@ -278,9 +281,9 @@ class _TrashItem extends ConsumerWidget {
                   item.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14.5,
-                    color: GlassColors.ink,
+                    color: skin.textPrimary,
                   ),
                 ),
                 if (item.subtitle != null && item.subtitle!.isNotEmpty)
@@ -288,9 +291,9 @@ class _TrashItem extends ConsumerWidget {
                     item.subtitle!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
-                      color: GlassColors.ink45,
+                      color: skin.textTertiary,
                       fontFamily: kMonoFamily,
                     ),
                   ),
@@ -300,19 +303,19 @@ class _TrashItem extends ConsumerWidget {
           // 剩余天数
           Text(
             loc.vaultTrashDaysLeft(_daysLeft),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
-              color: GlassColors.ink50,
+              color: skin.textTertiary,
               fontFamily: kMonoFamily,
-              fontFeatures: [FontFeature.tabularFigures()],
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
           // 操作菜单（恢复 / 彻底删除）
           PopupMenuButton<String>(
-            icon: const Icon(
+            icon: Icon(
               Icons.more_vert_rounded,
               size: 18,
-              color: GlassColors.ink40,
+              color: skin.textTertiary,
             ),
             tooltip: loc.vaultTrashMenuTooltip,
             onSelected: (v) {
@@ -331,7 +334,7 @@ class _TrashItem extends ConsumerWidget {
                 value: 'delete',
                 child: Text(
                   loc.vaultTrashMenuDelete,
-                  style: const TextStyle(color: GlassColors.warn),
+                  style: TextStyle(color: skin.danger),
                 ),
               ),
             ],

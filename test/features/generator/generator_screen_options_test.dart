@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:password_vault/core/database/app_database.dart';
+import 'package:password_vault/core/security/session_manager.dart';
+import 'package:password_vault/core/theme/glass.dart';
 import 'package:password_vault/features/generator/presentation/generator_screen.dart';
 import 'package:password_vault/features/generator/providers/generator_providers.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
@@ -43,4 +47,174 @@ void main() {
 
     expect(shownPassword(tester), hasLength(32));
   });
+
+  Future<void> pumpScreen(WidgetTester tester,
+      {List<Override> overrides = const []}) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: overrides,
+        child: MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const GeneratorScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+  }
+
+  testWidgets('页头没有刷新按钮；卡片里复制是整宽主按钮，刷新是右侧方形按钮', (tester) async {
+    await pumpScreen(tester);
+
+    // 刷新只剩卡片里那一个，页头里没有
+    expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(GlassSliverLargeTitle),
+        matching: find.byIcon(Icons.refresh_rounded),
+      ),
+      findsNothing,
+    );
+    expect(find.bySemanticsLabel('刷新'), findsOneWidget);
+
+    final card = tester.getRect(find.ancestor(
+      of: find.byType(SelectableText),
+      matching: find.byType(GlassCard),
+    ));
+    final copy = tester.getRect(find.ancestor(
+      of: find.byIcon(Icons.content_copy_rounded),
+      matching: find.byType(InkWell),
+    ));
+    final refresh = tester.getRect(find.ancestor(
+      of: find.byIcon(Icons.refresh_rounded),
+      matching: find.byType(InkWell),
+    ));
+
+    // GlassCard 外面带左右 kHPadding 的外边距，卡片内左右留白 20；
+    // 复制占满刷新左边的整行
+    final innerLeft = card.left + kHPadding + 20;
+    final innerRight = card.right - kHPadding - 20;
+    expect(copy.left, closeTo(innerLeft, 0.5));
+    expect(copy.width, closeTo(innerRight - innerLeft - 44 - 8, 0.5));
+    expect(copy.height, 44);
+    expect(refresh.size, const Size(44, 44));
+    expect(refresh.right, closeTo(innerRight, 0.5));
+    expect(refresh.left, greaterThan(copy.right));
+  });
+
+  testWidgets('窄屏 + 大字号不溢出', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await pumpScreen(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(find.byIcon(Icons.content_copy_rounded), findsOneWidget);
+  });
+
+  testWidgets('点卡片里的刷新换一个新密码', (tester) async {
+    await pumpScreen(tester);
+    final before = shownPassword(tester);
+
+    await tester.tap(find.byIcon(Icons.refresh_rounded));
+    await tester.pump();
+
+    expect(shownPassword(tester), hasLength(16));
+    expect(shownPassword(tester), isNot(before));
+  });
+
+  testWidgets('复制写进生成历史，页头出现历史按钮，点开能看到历史', (tester) async {
+    final copied = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          final text = (call.arguments as Map)['text'] as String?;
+          if (text != null && text.isNotEmpty) copied.add(text);
+        }
+        return null;
+      },
+    );
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null));
+
+    final history = _RecordingHistory();
+    await pumpScreen(
+      tester,
+      overrides: [generatorHistoryProvider.overrideWith((_) => history)],
+    );
+    // 没有历史时页头不放历史按钮
+    expect(find.byIcon(Icons.history), findsNothing);
+
+    final password = shownPassword(tester);
+    await tester.tap(find.byIcon(Icons.content_copy_rounded));
+    await tester.pump();
+    await tester.pump();
+
+    expect(copied, [password]);
+    expect(history.state, [password]);
+
+    final historyButton = find.bySemanticsLabel('生成历史');
+    expect(historyButton, findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(GlassSliverLargeTitle),
+        matching: find.byIcon(Icons.history),
+      ),
+      findsOneWidget,
+    );
+
+    // 先换一个新密码，再从历史里「使用」刚才那个
+    await tester.tap(find.byIcon(Icons.refresh_rounded));
+    await tester.pump();
+    expect(shownPassword(tester), isNot(password));
+
+    await tester.tap(find.byIcon(Icons.history));
+    await tester.pump();
+    // 历史卡在选项卡下面，先滚过去
+    await tester.scrollUntilVisible(
+      find.byIcon(Icons.arrow_upward_rounded),
+      200,
+      scrollable: find
+          .ancestor(
+            of: find.byType(GlassSliverLargeTitle),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(find.text('最近生成 · 1'), findsOneWidget);
+
+    // 「使用」把历史里的密码放回卡片，历史收起
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    await tester.pump();
+    expect(shownPassword(tester), password);
+    expect(find.byIcon(Icons.arrow_upward_rounded), findsNothing);
+
+    // 等自动清空剪贴板的计时器走完
+    await tester.pump(const Duration(seconds: 31));
+  });
+}
+
+class _NoSession implements SessionManager {
+  @override
+  AppDatabase? get database => null;
+
+  @override
+  Uint8List? get fieldKey => null;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _RecordingHistory extends GeneratorHistoryNotifier {
+  _RecordingHistory() : super(_NoSession());
+
+  @override
+  Future<void> add(String password) async => state = [password, ...state];
 }

@@ -44,9 +44,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navGenerator => 'Gen';
 
   @override
-  String get navHealth => 'Health';
-
-  @override
   String get navSettings => 'Settings';
 
   @override
@@ -69,12 +66,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSectionSecurity => 'Security';
-
-  @override
-  String get settingsSectionBackup => 'Backup';
-
-  @override
-  String get settingsSectionCloud => 'Cloud';
 
   @override
   String get settingsSectionData => 'Data';
@@ -1833,4 +1824,107 @@ class AppLocalizationsEn extends AppLocalizations {
   String vaultListBackupFailingBanner(int count) {
     return 'Backup has failed $count times in a row. Tap to check.';
   }
+
+  @override
+  String vaultListSearchCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Search $count items',
+      one: 'Search 1 item',
+      zero: 'Search',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get vaultListFilterFavorites => 'Favorites';
+
+  @override
+  String vaultListHealthWeak(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count weak passwords',
+      one: '1 weak password',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultListHealthReused(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count groups of reused passwords',
+      one: '1 group of reused passwords',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get vaultListRecentlyUsed => 'Recently used';
+
+  @override
+  String get vaultA11ySort => 'Sort';
+
+  @override
+  String get vaultA11yRefresh => 'Refresh';
+
+  @override
+  String get vaultDetailTotpCode => 'Verification code';
+
+  @override
+  String get settingsSectionVault => 'Vault';
+
+  @override
+  String get settingsSectionBackupSync => 'Backup & sync';
+
+  @override
+  String get settingsBackupLocalGroup => 'On this device';
+
+  @override
+  String get settingsBackupCloudGroup => 'Cloud';
+
+  @override
+  String get settingsDataTransfer => 'Import & export';
+
+  @override
+  String get genA11yHistory => 'Generation history';
+
+  @override
+  String get settingsAppearance => 'Appearance';
+
+  @override
+  String get appearanceTitle => 'Appearance';
+
+  @override
+  String get appearanceSkinSection => 'Skin';
+
+  @override
+  String get appearanceModeSection => 'Light & dark';
+
+  @override
+  String get skinAurora => 'Aurora glass';
+
+  @override
+  String get skinPaper => 'Warm paper';
+
+  @override
+  String get skinVaultNight => 'Vault night';
+
+  @override
+  String get themeModeSystem => 'System';
+
+  @override
+  String get themeModeLight => 'Light';
+
+  @override
+  String get themeModeDark => 'Dark';
+
+  @override
+  String get appearanceDarkOnlyHint => 'Vault night only comes in dark.';
+
+  @override
+  String get appearanceSelected => 'Selected';
 }

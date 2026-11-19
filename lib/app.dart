@@ -14,7 +14,9 @@ import 'core/security/clipboard_service.dart';
 import 'core/security/lock_timeout.dart';
 import 'core/security/privacy_shield.dart';
 import 'core/security/session_manager.dart';
+import 'core/theme/app_skin.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/skin_provider.dart';
 import 'core/theme/screen_adapter.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/settings/data/auto_backup_service.dart';
@@ -312,15 +314,16 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
     final appLocale = ref.watch(localeProvider);
+    // 皮肤和明暗：切换后 MaterialApp 换主题，整棵树按新的 AppSkin 重建，布局不变
+    final skinId = ref.watch(skinProvider);
+    final themeMode = ref.watch(themeModeProvider);
 
     Widget app = MaterialApp.router(
       title: 'Password Vault',
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
-      // Liquid Glass 设计为 light-only：白色玻璃 + 黑色文字，深色模式下
-      // Scaffold/InputDecoration 默认深色会把毛玻璃 BackdropFilter 透出黑底，
-      // 输入框和文字会全部不可见。强制 light，等设计系统补齐 dark 变体再放开。
-      themeMode: ThemeMode.light,
+      theme: AppTheme.fromSkin(skinId.light),
+      // 只有深色的皮肤（深夜保险库）两个都是深色，明暗选项对它无效
+      darkTheme: AppTheme.fromSkin(skinId.dark),
+      themeMode: skinId.darkOnly ? ThemeMode.dark : themeMode,
       routerConfig: router,
       debugShowCheckedModeBanner: false,
       // 本地化：locale = null 时跟随系统，否则使用用户选定的 zh / en
@@ -345,7 +348,11 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
           onPointerSignal: (_) => _onUserActivity(),
           onPointerPanZoomStart: (_) => _onUserActivity(),
           child: ScreenAdapterMediaQuery(
-            child: PrivacyShield(child: child ?? const SizedBox.shrink()),
+            // 状态栏 / 导航栏图标颜色跟当前皮肤的明暗走
+            child: AnnotatedRegion<SystemUiOverlayStyle>(
+              value: AppTheme.overlayStyleFor(context.skin),
+              child: PrivacyShield(child: child ?? const SizedBox.shrink()),
+            ),
           ),
         );
       },

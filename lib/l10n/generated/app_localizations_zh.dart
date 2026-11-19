@@ -44,9 +44,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get navGenerator => '生成器';
 
   @override
-  String get navHealth => '健康';
-
-  @override
   String get navSettings => '设置';
 
   @override
@@ -69,12 +66,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsSectionSecurity => '安全';
-
-  @override
-  String get settingsSectionBackup => '自动备份';
-
-  @override
-  String get settingsSectionCloud => '云备份';
 
   @override
   String get settingsSectionData => '数据';
@@ -1747,4 +1738,104 @@ class AppLocalizationsZh extends AppLocalizations {
   String vaultListBackupFailingBanner(int count) {
     return '备份已连续失败 $count 次，点这里查看';
   }
+
+  @override
+  String vaultListSearchCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '搜索 $count 个条目',
+      zero: '搜索',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get vaultListFilterFavorites => '收藏';
+
+  @override
+  String vaultListHealthWeak(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个弱密码',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultListHealthReused(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 组重复密码',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get vaultListRecentlyUsed => '最近使用';
+
+  @override
+  String get vaultA11ySort => '排序';
+
+  @override
+  String get vaultA11yRefresh => '刷新';
+
+  @override
+  String get vaultDetailTotpCode => '验证码';
+
+  @override
+  String get settingsSectionVault => '密码库';
+
+  @override
+  String get settingsSectionBackupSync => '备份与同步';
+
+  @override
+  String get settingsBackupLocalGroup => '本机';
+
+  @override
+  String get settingsBackupCloudGroup => '云端';
+
+  @override
+  String get settingsDataTransfer => '导入与导出';
+
+  @override
+  String get genA11yHistory => '生成历史';
+
+  @override
+  String get settingsAppearance => '外观';
+
+  @override
+  String get appearanceTitle => '外观';
+
+  @override
+  String get appearanceSkinSection => '皮肤';
+
+  @override
+  String get appearanceModeSection => '明暗';
+
+  @override
+  String get skinAurora => '极光玻璃';
+
+  @override
+  String get skinPaper => '暖调纸感';
+
+  @override
+  String get skinVaultNight => '深夜保险库';
+
+  @override
+  String get themeModeSystem => '跟随系统';
+
+  @override
+  String get themeModeLight => '浅色';
+
+  @override
+  String get themeModeDark => '深色';
+
+  @override
+  String get appearanceDarkOnlyHint => '深夜保险库只有深色，明暗设置对它不生效。';
+
+  @override
+  String get appearanceSelected => '已选中';
 }

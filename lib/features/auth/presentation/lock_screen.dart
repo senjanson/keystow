@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +10,7 @@ import '../../../core/locale/user_error.dart';
 import '../../../core/locale/vault_error_translator.dart';
 import '../../../core/security/biometric_service.dart';
 import '../../../core/security/session_manager.dart';
+import '../../../core/theme/glass.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
 class LockScreen extends ConsumerStatefulWidget {
@@ -250,286 +250,301 @@ class _LockScreenState extends ConsumerState<LockScreen>
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final skin = context.skin;
     final throttleLeft = _throttleSecondsLeft;
     final throttled = throttleLeft != null;
     final messageText = throttled
         ? loc.authLockThrottled(_waitText(loc, Duration(seconds: throttleLeft)))
         : _errorText;
     final unlockEnabled = !_loading && !throttled;
+
+    // 输入框换位置时（生物识别可用后会插到它上面）靠 key 保住输入框的状态和焦点
+    final passwordField = KeyedSubtree(
+      key: const ValueKey('lock-password-field'),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: glassSurfaceBlur(
+          skin,
+          Container(
+            decoration: BoxDecoration(
+              color: skin.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: messageText != null ? skin.warning : skin.surfaceBorder,
+                width: messageText != null ? 1 : 0.5,
+              ),
+            ),
+            child: TextField(
+              controller: _passwordCtrl,
+              obscureText: _obscure,
+              autocorrect: false,
+              enableSuggestions: false,
+              autofocus: !_biometricAvailable,
+              onSubmitted: (_) => _unlockWithPassword(),
+              textAlignVertical: TextAlignVertical.center,
+              cursorColor: skin.textPrimary,
+              style: TextStyle(
+                fontSize: 15,
+                color: skin.textPrimary,
+                letterSpacing: 0.5,
+                height: 1.2,
+              ),
+              decoration: InputDecoration(
+                hintText: loc.authLockPasswordHint,
+                hintStyle: TextStyle(
+                  fontSize: 14,
+                  color: skin.textTertiary,
+                  height: 1.2,
+                ),
+                border: InputBorder.none,
+                isCollapsed: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                // 和建库页、条目编辑页一致：图标表示点了之后会怎样
+                suffixIcon: IconButton(
+                  tooltip:
+                      _obscure ? loc.lockShowPassword : loc.lockHidePassword,
+                  icon: Icon(
+                    _obscure
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    size: 18,
+                    color: skin.textTertiary,
+                  ),
+                  onPressed: () => setState(() => _obscure = !_obscure),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    // 开了生物识别时它是主按钮，「解锁」退成描边的次要按钮
+    final unlockButton = _LockButton(
+      key: const ValueKey('lock-unlock-button'),
+      filled: !_biometricAvailable,
+      label: loc.authLockUnlockButton,
+      loading: _loading,
+      onTap: unlockEnabled ? _unlockWithPassword : null,
+    );
+
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: FadeTransition(
         opacity: _fadeAnim,
-        child: Stack(
-          children: [
-            // 径向渐变背景
-            const Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: Alignment(0, -0.4),
-                    radius: 1.0,
-                    colors: [Color(0xFFFAFAFB), Color(0xFFE8E8EB)],
-                  ),
-                ),
-              ),
-            ),
+        child: GlassBackground(
+          child: SafeArea(
+            child: Column(
+              children: [
+                const Spacer(flex: 2),
 
-            // 内容
-            SafeArea(
-              child: Column(
-                children: [
-                  const Spacer(flex: 2),
-
-                  // 毛玻璃锁图标
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(24),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                      child: Container(
-                        width: 84,
-                        height: 84,
-                        decoration: BoxDecoration(
-                          color: const Color(0x80FFFFFF),
-                          borderRadius: BorderRadius.circular(24),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x14000000),
-                              blurRadius: 40,
-                              offset: Offset(0, 20),
-                              spreadRadius: -20,
-                            ),
-                          ],
-                          border: Border.all(
-                            color: const Color(0x14000000),
-                            width: 0.5,
+                // 锁图标
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(24),
+                  child: glassSurfaceBlur(
+                    skin,
+                    Container(
+                      width: 84,
+                      height: 84,
+                      decoration: BoxDecoration(
+                        color: skin.surface,
+                        borderRadius: BorderRadius.circular(24),
+                        boxShadow: [
+                          BoxShadow(
+                            color: skin.surfaceShadow,
+                            blurRadius: 40,
+                            offset: const Offset(0, 20),
+                            spreadRadius: -20,
                           ),
+                        ],
+                        border: Border.all(
+                          color: skin.surfaceBorder,
+                          width: 0.5,
                         ),
-                        child: CustomPaint(
-                          painter: _LockIconPainter(),
-                        ),
+                      ),
+                      child: CustomPaint(
+                        painter: _LockIconPainter(skin.textPrimary),
                       ),
                     ),
                   ),
+                ),
 
-                  const SizedBox(height: 20),
+                const SizedBox(height: 20),
 
-                  // 标题（品牌名，不翻译）
-                  const Text(
-                    'Password Vault',
-                    style: TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.5,
-                      color: Color(0xFF111111),
-                    ),
+                // 标题（品牌名，不翻译）
+                Text(
+                  'Password Vault',
+                  style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.5,
+                    color: skin.textPrimary,
+                    fontFamily: skin.titleFontFamily,
                   ),
+                ),
 
-                  const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-                  // 副标题（单语）
-                  Text(
-                    loc.authLockSubtitle,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: Color(0x8C000000),
-                    ),
+                // 副标题（单语）
+                Text(
+                  loc.authLockSubtitle,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: skin.textSecondary,
                   ),
+                ),
 
-                  const Spacer(flex: 1),
+                const Spacer(flex: 1),
 
-                  // 密码输入区
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 32),
-                    child: Column(
-                      children: [
-                        // 输入框（毛玻璃样式）
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(14),
-                          child: BackdropFilter(
-                            filter:
-                                ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: const Color(0x8CFFFFFF),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: messageText != null
-                                      ? const Color(0xFFCB6940)
-                                      : const Color(0x14000000),
-                                  width: 0.5,
-                                ),
-                              ),
-                              child: TextField(
-                                controller: _passwordCtrl,
-                                obscureText: _obscure,
-                                autocorrect: false,
-                                enableSuggestions: false,
-                                autofocus: !_biometricAvailable,
-                                onSubmitted: (_) => _unlockWithPassword(),
-                                textAlignVertical: TextAlignVertical.center,
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  color: Color(0xFF111111),
-                                  letterSpacing: 0.5,
-                                  height: 1.2,
-                                ),
-                                decoration: InputDecoration(
-                                  hintText: loc.authLockPasswordHint,
-                                  hintStyle: const TextStyle(
-                                    fontSize: 13.5,
-                                    color: Color(0x59000000),
-                                    height: 1.2,
-                                  ),
-                                  border: InputBorder.none,
-                                  isCollapsed: true,
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 14,
-                                  ),
-                                  // 和建库页、条目编辑页一致：图标表示点了之后会怎样
-                                  suffixIcon: IconButton(
-                                    tooltip: _obscure
-                                        ? loc.lockShowPassword
-                                        : loc.lockHidePassword,
-                                    icon: Icon(
-                                      _obscure
-                                          ? Icons.visibility_outlined
-                                          : Icons.visibility_off_outlined,
-                                      size: 18,
-                                      color: const Color(0x73000000),
-                                    ),
-                                    onPressed: () =>
-                                        setState(() => _obscure = !_obscure),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
+                // 解锁区
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 32),
+                  child: Column(
+                    children: [
+                      // 生物识别（主按钮），放最上面
+                      if (_biometricAvailable) ...[
+                        _LockButton(
+                          key: const ValueKey('lock-biometric-button'),
+                          filled: true,
+                          icon: _hasFaceId
+                              ? Icons.face_outlined
+                              : Icons.fingerprint,
+                          label: _hasFaceId
+                              ? loc.authLockFaceId
+                              : _hasTouchId
+                                  ? loc.authLockTouchId
+                                  : loc.authSetupBiometricUnlock,
+                          onTap: _loading ? null : _tryBiometrics,
                         ),
+                        const SizedBox(height: 16),
+                      ],
 
-                        // 错误提示，限流时是倒计时
-                        if (messageText != null) ...[
-                          const SizedBox(height: 8),
-                          Text(
-                            messageText,
-                            key: const ValueKey('lock-message'),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFFCB6940),
-                            ),
-                          ),
-                        ],
+                      passwordField,
 
-                        const SizedBox(height: 12),
-
-                        // 解锁按钮（黑色胶囊）
-                        GestureDetector(
-                          onTap: unlockEnabled ? _unlockWithPassword : null,
-                          child: Container(
-                            width: double.infinity,
-                            height: 50,
-                            decoration: BoxDecoration(
-                              color: !unlockEnabled
-                                  ? const Color(0x80111111)
-                                  : const Color(0xFF111111),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            alignment: Alignment.center,
-                            child: _loading
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : Text(
-                                    loc.authLockUnlockButton,
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                      color: Colors.white,
-                                      letterSpacing: -0.2,
-                                    ),
-                                  ),
-                          ),
-                        ),
-
-                        // 生物识别按钮
-                        if (_biometricAvailable) ...[
-                          const SizedBox(height: 12),
-                          GestureDetector(
-                            onTap: _loading ? null : _tryBiometrics,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(14),
-                              child: BackdropFilter(
-                                filter:
-                                    ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                                child: Container(
-                                  width: double.infinity,
-                                  height: 50,
-                                  decoration: BoxDecoration(
-                                    color: const Color(0x8CFFFFFF),
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(
-                                      color: const Color(0x14000000),
-                                      width: 0.5,
-                                    ),
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        _hasFaceId
-                                            ? Icons.face_outlined
-                                            : Icons.fingerprint,
-                                        size: 20,
-                                        color: const Color(0xFF111111),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        _hasFaceId
-                                            ? loc.authLockFaceId
-                                            : _hasTouchId
-                                                ? loc.authLockTouchId
-                                                : loc.authSetupBiometricUnlock,
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w500,
-                                          color: Color(0xFF111111),
-                                          letterSpacing: -0.2,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-
+                      // 错误提示，限流时是倒计时
+                      if (messageText != null) ...[
                         const SizedBox(height: 8),
-                        TextButton(
-                          onPressed: _openForgotPassword,
-                          style: TextButton.styleFrom(
-                            foregroundColor: const Color(0x8C000000),
-                            textStyle: const TextStyle(fontSize: 13),
+                        Text(
+                          messageText,
+                          key: const ValueKey('lock-message'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: skin.warning,
                           ),
-                          child: Text(loc.lockForgotPasswordLink),
                         ),
                       ],
-                    ),
-                  ),
 
-                  const Spacer(flex: 2),
-                ],
-              ),
+                      const SizedBox(height: 12),
+                      unlockButton,
+
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: _openForgotPassword,
+                        style: TextButton.styleFrom(
+                          foregroundColor: skin.textSecondary,
+                          textStyle: const TextStyle(fontSize: 13),
+                        ),
+                        child: Text(loc.lockForgotPasswordLink),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const Spacer(flex: 2),
+              ],
             ),
-          ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+/// 锁屏的整宽按钮，高 50。
+///
+/// [filled] 为 true 是主按钮（强调色底），false 是次要按钮（透明底 + 细描边）。
+/// [onTap] 为 null 时不可点，主按钮底色减半，次要按钮文字和描边变淡。
+class _LockButton extends StatelessWidget {
+  final bool filled;
+  final String label;
+  final IconData? icon;
+  final bool loading;
+  final VoidCallback? onTap;
+
+  const _LockButton({
+    super.key,
+    required this.filled,
+    required this.label,
+    required this.onTap,
+    this.icon,
+    this.loading = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = context.skin;
+    final enabled = onTap != null;
+    final foreground = filled
+        ? skin.onAccent
+        : enabled
+            ? skin.textPrimary
+            : skin.textDisabled;
+
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        child: GestureDetector(
+          onTap: onTap,
+          behavior: HitTestBehavior.opaque,
+          child: Container(
+            width: double.infinity,
+            height: 50,
+            decoration: BoxDecoration(
+              color: filled
+                  ? (enabled ? skin.accent : skin.accent.withValues(alpha: 0.5))
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(14),
+              border: filled ? null : Border.all(color: foreground, width: 1),
+            ),
+            alignment: Alignment.center,
+            child: loading
+                ? SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: filled ? skin.onAccent : skin.textSecondary,
+                    ),
+                  )
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (icon != null) ...[
+                        Icon(icon, size: 20, color: foreground),
+                        const SizedBox(width: 8),
+                      ],
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: foreground,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
         ),
       ),
     );
@@ -537,13 +552,16 @@ class _LockScreenState extends ConsumerState<LockScreen>
 }
 
 class _LockIconPainter extends CustomPainter {
+  final Color color;
+  _LockIconPainter(this.color);
+
   @override
   void paint(Canvas canvas, Size size) {
     final cx = size.width / 2;
     final cy = size.height / 2;
 
     final paint = Paint()
-      ..color = const Color(0xFF111111)
+      ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5
       ..strokeCap = StrokeCap.round;
@@ -566,11 +584,12 @@ class _LockIconPainter extends CustomPainter {
 
     // 中心小圆点
     final dotPaint = Paint()
-      ..color = const Color(0xFF111111)
+      ..color = color
       ..style = PaintingStyle.fill;
     canvas.drawCircle(Offset(cx, cy + 5.5), 2.25, dotPaint);
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _LockIconPainter oldDelegate) =>
+      oldDelegate.color != color;
 }

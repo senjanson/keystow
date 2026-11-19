@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,8 +28,7 @@ class VaultItemDetailScreen extends ConsumerStatefulWidget {
       _VaultItemDetailScreenState();
 }
 
-class _VaultItemDetailScreenState
-    extends ConsumerState<VaultItemDetailScreen> {
+class _VaultItemDetailScreenState extends ConsumerState<VaultItemDetailScreen> {
   bool _usageRecorded = false;
   bool _openingEdit = false;
 
@@ -71,10 +69,10 @@ class _VaultItemDetailScreenState
       backgroundColor: Colors.transparent,
       body: GlassBackground(
         child: detailAsync.when(
-          loading: () => const Center(
+          loading: () => Center(
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              color: GlassColors.ink,
+              color: context.skin.accent,
             ),
           ),
           error: (e, _) =>
@@ -98,32 +96,32 @@ class _VaultItemDetailScreenState
   }
 }
 
-class _BackPill extends StatelessWidget {
-  const _BackPill();
+/// 返回按钮：只有图标。能退就退，退不了（直接打开的详情页）回密码库首页。
+class _BackButton extends StatelessWidget {
+  const _BackButton();
 
   @override
   Widget build(BuildContext context) {
-    final loc = AppLocalizations.of(context);
-    return GlassPill(
+    return GlassIconButton(
+      icon: Icons.arrow_back_rounded,
+      label: AppLocalizations.of(context).vaultA11yBack,
       onTap: () => context.canPop() ? context.pop() : context.go('/vault'),
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.arrow_back_rounded,
-            size: 16,
-            color: GlassColors.ink60,
-          ),
-          const SizedBox(width: 4),
-          Text(
-            loc.navVault,
-            style: const TextStyle(
-              fontSize: 12.5,
-              color: GlassColors.ink60,
-            ),
-          ),
-        ],
+    );
+  }
+}
+
+/// 顶栏外层：和 [GlassPageHeader] 一样，左右少 3 留给按钮自带的透明点按区，高 44。
+class _TopBar extends StatelessWidget {
+  final List<Widget> children;
+  const _TopBar({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(kHPadding - 3, 4, kHPadding - 3, 2),
+      child: SizedBox(
+        height: 44,
+        child: Row(children: children),
       ),
     );
   }
@@ -140,18 +138,19 @@ class _MessageView extends StatelessWidget {
       bottom: false,
       child: Column(
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(kHPadding, 8, kHPadding, 6),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: _BackPill(),
-            ),
-          ),
+          const _TopBar(children: [_BackButton()]),
           Expanded(
             child: Center(
-              child: Text(
-                message,
-                style: const TextStyle(color: GlassColors.ink55),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: kHPadding),
+                child: Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: context.skin.textSecondary,
+                  ),
+                ),
               ),
             ),
           ),
@@ -169,31 +168,27 @@ class _DetailView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final loc = AppLocalizations.of(context);
+    final skin = context.skin;
     final item = detail.item;
 
     return SafeArea(
       bottom: false,
       child: Column(
         children: [
-          // 顶栏
-          Padding(
-            padding: const EdgeInsets.fromLTRB(kHPadding, 8, kHPadding, 6),
-            child: Row(
-              children: [
-                const _BackPill(),
-                const Spacer(),
-                _HitArea(
-                  label: item.isFavorite
-                      ? loc.vaultA11yUnfavorite
-                      : loc.vaultA11yFavorite,
-                  onTap: () async {
-                    final repo = ref.read(vaultRepositoryProvider);
-                    await repo?.toggleFavorite(item);
-                    if (context.mounted) {
-                      ref.invalidate(vaultItemDetailProvider(item.id));
-                    }
-                  },
+          // 顶栏：返回、收藏、编辑、更多
+          _TopBar(
+            children: [
+              const _BackButton(),
+              const Spacer(),
+              GlassTapTarget(
+                label: item.isFavorite
+                    ? loc.vaultA11yUnfavorite
+                    : loc.vaultA11yFavorite,
+                onTap: () => _toggleFavorite(context, ref),
+                child: Padding(
+                  padding: GlassIconButton.hitPadding,
                   child: GlassPill(
+                    onTap: () => _toggleFavorite(context, ref),
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     child: Icon(
                       item.isFavorite
@@ -201,45 +196,63 @@ class _DetailView extends ConsumerWidget {
                           : Icons.star_outline_rounded,
                       size: 17,
                       color: item.isFavorite
-                          ? GlassColors.ink
-                          : GlassColors.ink60,
+                          ? skin.textPrimary
+                          : skin.textSecondary,
                     ),
                   ),
                 ),
-                const SizedBox(width: 6),
-                GlassPill(
-                  onTap: onEdit,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Text(
-                    loc.commonEdit,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: GlassColors.ink60,
+              ),
+              GlassTapTarget(
+                label: loc.commonEdit,
+                onTap: onEdit,
+                child: Padding(
+                  padding: GlassIconButton.hitPadding,
+                  child: GlassPill(
+                    onTap: onEdit,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Text(
+                      loc.commonEdit,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: skin.textSecondary,
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 6),
-                _MoreMenu(detail: detail),
-              ],
-            ),
+              ),
+              _MoreMenu(detail: detail),
+            ],
           ),
 
-          // Hero
-          Padding(
-            padding: const EdgeInsets.fromLTRB(kHPadding, 14, kHPadding, 12),
-            child: _Hero(detail: detail),
-          ),
-
-          // 字段区
+          // 头部跟字段一起滚动
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.only(bottom: 24),
-              children: _buildFields(context, detail),
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.paddingOf(context).bottom + 24,
+              ),
+              children: [
+                Padding(
+                  padding:
+                      const EdgeInsets.fromLTRB(kHPadding, 8, kHPadding, 4),
+                  child: _Hero(detail: detail),
+                ),
+                ..._buildFields(context, detail),
+                _HistoryFooter(item: item),
+              ],
             ),
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _toggleFavorite(BuildContext context, WidgetRef ref) async {
+    final item = detail.item;
+    final repo = ref.read(vaultRepositoryProvider);
+    await repo?.toggleFavorite(item);
+    if (context.mounted) {
+      ref.invalidate(vaultItemDetailProvider(item.id));
+    }
   }
 
   List<Widget> _buildFields(BuildContext context, VaultItemDetail detail) {
@@ -286,10 +299,8 @@ class _DetailView extends ConsumerWidget {
         key: const ValueKey('login-password'),
         value: d.password!,
         label: loc.vaultEditFieldPassword,
+        showStrength: true,
       ));
-    }
-    if (d.totp != null && d.totp!.isNotEmpty) {
-      credentials.add(_TotpRow(secret: d.totp!));
     }
 
     if (credentials.isNotEmpty) {
@@ -298,6 +309,12 @@ class _DetailView extends ConsumerWidget {
         padding: EdgeInsets.zero,
         child: _DividedColumn(children: credentials),
       ));
+    }
+
+    // 验证码单独一张卡，紧跟在凭据后面
+    if (d.totp != null && d.totp!.isNotEmpty) {
+      widgets.add(SizedBox(height: credentials.isEmpty ? 8 : 12));
+      widgets.add(_TotpCard(secret: d.totp!));
     }
 
     if (d.notes != null && d.notes!.isNotEmpty) {
@@ -322,9 +339,6 @@ class _DetailView extends ConsumerWidget {
       );
       widgets.add(_PasswordHistoryCard(history: d.passwordHistory));
     }
-
-    widgets.add(_SectionHeader(label: loc.vaultDetailSectionHistory));
-    widgets.add(_HistoryCard(item: detail.item));
     return widgets;
   }
 
@@ -433,13 +447,10 @@ class _DetailView extends ConsumerWidget {
         ),
       ],
       ..._customFieldSections(loc, d.customFields),
-      _SectionHeader(label: loc.vaultDetailSectionHistory),
-      _HistoryCard(item: detail.item),
     ];
   }
 
-  List<Widget> _identitySections(
-      BuildContext context, VaultItemDetail detail) {
+  List<Widget> _identitySections(BuildContext context, VaultItemDetail detail) {
     final loc = AppLocalizations.of(context);
     final d = detail.identityData ?? const IdentityData();
     final rows = <Widget>[];
@@ -500,8 +511,6 @@ class _DetailView extends ConsumerWidget {
         ),
       ],
       ..._customFieldSections(loc, d.customFields),
-      _SectionHeader(label: loc.vaultDetailSectionHistory),
-      _HistoryCard(item: detail.item),
     ];
   }
 
@@ -521,13 +530,11 @@ class _DetailView extends ConsumerWidget {
         ),
       ),
       ..._customFieldSections(loc, d.customFields),
-      _SectionHeader(label: loc.vaultDetailSectionHistory),
-      _HistoryCard(item: detail.item),
     ];
   }
 }
 
-// ── Hero ──────────────────────────────────────────────────────────────
+// ── Hero：左图标、右标题和网址 ────────────────────────────────────────
 
 class _Hero extends StatelessWidget {
   final VaultItemDetail detail;
@@ -535,10 +542,8 @@ class _Hero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final skin = context.skin;
     final item = detail.item;
-    final pwd = detail.loginData?.password;
-    final strength =
-        (pwd != null && pwd.isNotEmpty) ? PasswordGenerator.evaluate(pwd) : null;
 
     final firstUrl = detail.loginData?.urls
         .firstWhere((u) => u.trim().isNotEmpty, orElse: () => '');
@@ -548,93 +553,107 @@ class _Hero extends StatelessWidget {
         : (item.subtitle ?? '');
     final showSubtitle = subtitle.isNotEmpty;
 
-    return Column(
+    return Row(
       children: [
         VaultItemIcon(
           iconType: item.iconType,
           iconValue: item.iconValue,
           itemType: item.type,
-          size: 68,
+          size: 48,
         ),
-        const SizedBox(height: 10),
-        Text(
-          item.title,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.4,
-            color: GlassColors.ink,
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                item.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.4,
+                  height: 1.2,
+                  color: skin.textPrimary,
+                ),
+              ),
+              if (showSubtitle) ...[
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: skin.textTertiary,
+                    fontFamily: kMonoFamily,
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
-        if (showSubtitle) ...[
-          const SizedBox(height: 2),
-          Text(
-            subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 12.5,
-              color: GlassColors.ink45,
-              fontFamily: kMonoFamily,
-            ),
-          ),
-        ],
-        if (strength != null) ...[
-          const SizedBox(height: 8),
-          _StrengthChip(strength: strength),
-        ],
       ],
     );
   }
 }
 
-class _StrengthChip extends StatelessWidget {
+// ── 密码强度条：细条 + 文字 ──────────────────────────────────────────
+
+class _StrengthBar extends StatelessWidget {
   final PasswordStrength strength;
-  const _StrengthChip({required this.strength});
+  const _StrengthBar({required this.strength});
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    final (label, color) = switch (strength) {
-      PasswordStrength.weak => (loc.authSetupStrengthWeak, GlassColors.warn),
-      PasswordStrength.fair =>
-        (loc.authSetupStrengthFair, const Color(0xFFCB8C40)),
-      PasswordStrength.strong => (loc.authSetupStrengthStrong, GlassColors.ok),
-      PasswordStrength.veryStrong =>
-        (loc.authSetupStrengthVeryStrong, GlassColors.ok),
+    final skin = context.skin;
+    final (label, color, fraction) = switch (strength) {
+      PasswordStrength.weak => (loc.authSetupStrengthWeak, skin.danger, 0.25),
+      PasswordStrength.fair => (loc.authSetupStrengthFair, skin.warning, 0.5),
+      PasswordStrength.strong => (
+          loc.authSetupStrengthStrong,
+          skin.success,
+          0.75
+        ),
+      PasswordStrength.veryStrong => (
+          loc.authSetupStrengthVeryStrong,
+          skin.success,
+          1.0
+        ),
     };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: GlassColors.ink05,
-        borderRadius: BorderRadius.circular(kPillRadius),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(10),
+    return Row(
+      children: [
+        Expanded(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(kPillRadius),
+            child: SizedBox(
+              height: 3,
+              child: Stack(
+                children: [
+                  Positioned.fill(child: ColoredBox(color: skin.fillSubtle)),
+                  FractionallySizedBox(
+                    widthFactor: fraction,
+                    heightFactor: 1,
+                    child: ColoredBox(color: color),
+                  ),
+                ],
+              ),
             ),
           ),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 10,
-              color: GlassColors.ink60,
-              letterSpacing: -0.1,
-            ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          '${loc.authSetupStrengthLabel} · $label',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: color,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -648,13 +667,13 @@ class _SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(kHPadding + 4, 12, kHPadding + 4, 6),
+      padding: const EdgeInsets.fromLTRB(kHPadding + 4, 16, kHPadding + 4, 6),
       child: Text(
         label.toUpperCase(),
-        style: const TextStyle(
-          fontSize: 10.5,
+        style: TextStyle(
+          fontSize: 12,
           fontWeight: FontWeight.w600,
-          color: GlassColors.ink40,
+          color: context.skin.textTertiary,
           letterSpacing: 0.6,
         ),
       ),
@@ -670,6 +689,7 @@ class _DividedColumn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final divider = context.skin.divider;
     return Column(
       children: [
         for (int i = 0; i < children.length; i++)
@@ -677,9 +697,8 @@ class _DividedColumn extends StatelessWidget {
             decoration: BoxDecoration(
               border: i == children.length - 1
                   ? null
-                  : const Border(
-                      bottom:
-                          BorderSide(color: GlassColors.ink06, width: 0.5),
+                  : Border(
+                      bottom: BorderSide(color: divider, width: 0.5),
                     ),
             ),
             child: children[i],
@@ -690,6 +709,75 @@ class _DividedColumn extends StatelessWidget {
 }
 
 // ── 字段行：左 icon + 上 label / 下 value + 右操作 ───────────────────
+
+/// 行的公共外壳：最小高 44；[onTap] 不为空时整行可点（点了复制）。
+///
+/// 外包 `Semantics(container: true)`，行里的文字合成一个读屏节点，
+/// 右侧独立按钮自己再包一层 container，不会并进这一行。
+class _RowShell extends StatelessWidget {
+  final VoidCallback? onTap;
+  final Widget child;
+
+  /// 读屏提示（例如「复制」），只在可点时给
+  final String? hint;
+
+  const _RowShell({required this.onTap, required this.child, this.hint});
+
+  /// 左右 16，和其他页面卡片里的 GlassRow 一致
+  static const padding = EdgeInsets.symmetric(horizontal: 16, vertical: 10);
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      hint: onTap != null ? hint : null,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Padding(padding: padding, child: child),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 字段行左侧图标
+class _LeadingIcon extends StatelessWidget {
+  final IconData icon;
+  const _LeadingIcon(this.icon);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 12),
+      child: Icon(icon, size: 18, color: context.skin.textTertiary),
+    );
+  }
+}
+
+/// 字段标签（值上面那行小字）
+class _FieldLabel extends StatelessWidget {
+  final String label;
+  const _FieldLabel(this.label);
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      label.toUpperCase(),
+      style: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: context.skin.textTertiary,
+        letterSpacing: 0.4,
+      ),
+    );
+  }
+}
 
 class _FieldRow extends StatelessWidget {
   final IconData icon;
@@ -715,34 +803,28 @@ class _FieldRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    final loc = AppLocalizations.of(context);
+    final skin = context.skin;
+    return _RowShell(
+      onTap: copyable ? () => _copy(context, value, label) : null,
+      hint: loc.commonCopy,
       child: Row(
         children: [
-          Icon(icon, size: 18, color: GlassColors.ink45),
-          const SizedBox(width: 12),
+          _LeadingIcon(icon),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  label.toUpperCase(),
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    color: GlassColors.ink40,
-                    letterSpacing: 0.6,
-                  ),
-                ),
+                _FieldLabel(label),
                 const SizedBox(height: 2),
                 Text(
                   value,
                   maxLines: maxLines,
                   overflow: maxLines == null ? null : TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 14,
-                    color: GlassColors.ink,
+                    fontSize: 15,
+                    color: skin.textPrimary,
                     fontFamily: mono ? kMonoFamily : null,
                     letterSpacing: mono ? -0.1 : -0.2,
                   ),
@@ -751,17 +833,12 @@ class _FieldRow extends StatelessWidget {
             ),
           ),
           if (launchable)
-            _ActionIcon(
+            _RowButton(
               icon: Icons.open_in_new_rounded,
-              semanticLabel: AppLocalizations.of(context).vaultA11yOpenUrl,
+              semanticLabel: loc.vaultA11yOpenUrl,
               onTap: () => _openUrl(context, value),
             ),
-          if (copyable)
-            _ActionIcon(
-              icon: Icons.content_copy_rounded,
-              semanticLabel: '${AppLocalizations.of(context).commonCopy} $label',
-              onTap: () => _copy(context, value, label),
-            ),
+          if (copyable) const _CopyHint(),
         ],
       ),
     );
@@ -821,11 +898,15 @@ Future<void> _copy(BuildContext context, String value, String label) async {
   }
 }
 
-class _ActionIcon extends StatelessWidget {
+/// 行内独立按钮（打开网址、显示/隐藏）：看得见的方块 28，点按区 40×40。
+///
+/// 外包 `Semantics(container: true)`，否则读屏标签会并进整行节点；
+/// 手势比外层整行的 `InkWell` 更深，点它不会同时触发整行复制。
+class _RowButton extends StatelessWidget {
   final IconData icon;
   final String semanticLabel;
   final VoidCallback onTap;
-  const _ActionIcon({
+  const _RowButton({
     required this.icon,
     required this.semanticLabel,
     required this.onTap,
@@ -833,60 +914,24 @@ class _ActionIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 看得见的方块还是 28，点击区扩到 40（两个按钮之间的 4 像素间距算在点击区里）
-    return _HitArea(
-      label: semanticLabel,
-      onTap: onTap,
-      margin: const EdgeInsets.only(left: 4),
-      child: Container(
-        width: 28,
-        height: 28,
-        decoration: BoxDecoration(
-          color: GlassColors.ink05,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Icon(icon, size: 14, color: GlassColors.ink60),
-      ),
-    );
-  }
-}
-
-/// 给小图标按钮扩大点击区并加读屏标签，看得见的部分 [child] 大小不变。
-///
-/// 点击区至少 40×40，[child] 居中。[margin] 是原来按钮之间的间距，
-/// 算进点击区，不会让一排按钮变宽。
-class _HitArea extends StatelessWidget {
-  final String label;
-  final VoidCallback onTap;
-  final Widget child;
-  final EdgeInsets margin;
-
-  const _HitArea({
-    required this.label,
-    required this.onTap,
-    required this.child,
-    this.margin = EdgeInsets.zero,
-  });
-
-  static const double minSize = 40;
-
-  @override
-  Widget build(BuildContext context) {
+    final skin = context.skin;
     return Semantics(
-      button: true,
-      label: label,
-      excludeSemantics: true,
-      child: GestureDetector(
+      container: true,
+      child: GlassTapTarget(
+        label: semanticLabel,
         onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Padding(
-          padding: margin,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minWidth: minSize - margin.horizontal,
-              minHeight: minSize,
+        child: SizedBox.square(
+          dimension: kMinTapTarget,
+          child: Center(
+            child: Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: skin.fillSubtle,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(icon, size: 14, color: skin.textSecondary),
             ),
-            child: Center(widthFactor: 1, heightFactor: 1, child: child),
           ),
         ),
       ),
@@ -894,7 +939,26 @@ class _HitArea extends StatelessWidget {
   }
 }
 
-// ── 密码字段：带显隐 ─────────────────────────────────────────────────
+/// 整行可复制时右侧的复制图标：只是提示，不单独响应点按，读屏也不读。
+class _CopyHint extends StatelessWidget {
+  const _CopyHint();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 6),
+      child: ExcludeSemantics(
+        child: Icon(
+          Icons.content_copy_rounded,
+          size: 15,
+          color: context.skin.textDisabled,
+        ),
+      ),
+    );
+  }
+}
+
+// ── 密码字段：整行复制，显隐单独点 ───────────────────────────────────
 
 class _PasswordFieldRow extends StatefulWidget {
   final String value;
@@ -905,6 +969,9 @@ class _PasswordFieldRow extends StatefulWidget {
   final String? shownText;
   final String? hiddenText;
 
+  /// 在值下面画强度条（只给登录条目的当前密码）
+  final bool showStrength;
+
   const _PasswordFieldRow({
     super.key,
     required this.value,
@@ -912,6 +979,7 @@ class _PasswordFieldRow extends StatefulWidget {
     this.icon = Icons.lock_outline_rounded,
     this.shownText,
     this.hiddenText,
+    this.showStrength = false,
   });
 
   @override
@@ -924,41 +992,41 @@ class _PasswordFieldRowState extends State<_PasswordFieldRow> {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    final skin = context.skin;
+    final strength =
+        widget.showStrength ? PasswordGenerator.evaluate(widget.value) : null;
+    return _RowShell(
+      onTap: () => _copy(context, widget.value, widget.label),
+      hint: loc.commonCopy,
       child: Row(
         children: [
-          Icon(widget.icon, size: 18, color: GlassColors.ink45),
-          const SizedBox(width: 12),
+          _LeadingIcon(widget.icon),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  widget.label.toUpperCase(),
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    color: GlassColors.ink40,
-                    letterSpacing: 0.6,
-                  ),
-                ),
+                _FieldLabel(widget.label),
                 const SizedBox(height: 2),
                 Text(
                   _show
                       ? (widget.shownText ?? widget.value)
                       : (widget.hiddenText ?? '•' * 12),
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: GlassColors.ink,
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: skin.textPrimary,
                     fontFamily: kMonoFamily,
                     letterSpacing: -0.1,
                   ),
                 ),
+                if (strength != null) ...[
+                  const SizedBox(height: 8),
+                  _StrengthBar(strength: strength),
+                ],
               ],
             ),
           ),
-          _ActionIcon(
+          _RowButton(
             icon: _show
                 ? Icons.visibility_off_outlined
                 : Icons.visibility_outlined,
@@ -966,28 +1034,24 @@ class _PasswordFieldRowState extends State<_PasswordFieldRow> {
                 '${_show ? loc.vaultA11yHide : loc.vaultA11yShow} ${widget.label}',
             onTap: () => setState(() => _show = !_show),
           ),
-          _ActionIcon(
-            icon: Icons.content_copy_rounded,
-            semanticLabel: '${loc.commonCopy} ${widget.label}',
-            onTap: () => _copy(context, widget.value, widget.label),
-          ),
+          const _CopyHint(),
         ],
       ),
     );
   }
 }
 
-// ── TOTP 行（实时刷新 + 倒计时环） ────────────────────────────────────
+// ── 验证码卡片（实时刷新 + 倒计时环，整卡点了复制当前验证码） ─────────
 
-class _TotpRow extends StatefulWidget {
+class _TotpCard extends StatefulWidget {
   final String secret;
-  const _TotpRow({required this.secret});
+  const _TotpCard({required this.secret});
 
   @override
-  State<_TotpRow> createState() => _TotpRowState();
+  State<_TotpCard> createState() => _TotpCardState();
 }
 
-class _TotpRowState extends State<_TotpRow> {
+class _TotpCardState extends State<_TotpCard> {
   late Timer _timer;
   TotpConfig? _config;
   String _code = '';
@@ -1004,7 +1068,7 @@ class _TotpRowState extends State<_TotpRow> {
   }
 
   @override
-  void didUpdateWidget(covariant _TotpRow oldWidget) {
+  void didUpdateWidget(covariant _TotpCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.secret != widget.secret) {
       _config = TotpConfig.tryParse(widget.secret);
@@ -1040,76 +1104,99 @@ class _TotpRowState extends State<_TotpRow> {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final skin = context.skin;
     final config = _config;
+    final label = loc.vaultDetailTotpCode;
     final display =
         config == null ? loc.vaultDetailTotpInvalidKey : _formatCode(_code);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Row(
-        children: [
-          const Icon(Icons.timer_outlined,
-              size: 18, color: GlassColors.ink45),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  loc.vaultEditFieldTotp,
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    color: GlassColors.ink40,
-                    letterSpacing: 0.6,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                // 位数多时缩小显示，避免换行
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    display,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w600,
-                      color: GlassColors.ink,
-                      fontFamily: kMonoFamily,
-                      letterSpacing: 4,
-                      fontFeatures: [FontFeature.tabularFigures()],
+    return GlassCard(
+      padding: EdgeInsets.zero,
+      child: Semantics(
+        container: true,
+        button: config != null,
+        hint: config != null ? loc.commonCopy : null,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            // 复制的是点下那一刻的验证码，不是密钥
+            onTap: config == null ? null : () => _copy(context, _code, label),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.timer_outlined,
+                              size: 15,
+                              color: skin.textTertiary,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(child: _FieldLabel(label)),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        // 位数多时缩小显示，避免换行
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            display,
+                            style: TextStyle(
+                              fontSize: config == null ? 15 : 28,
+                              fontWeight: FontWeight.w600,
+                              color: skin.textPrimary,
+                              fontFamily: kMonoFamily,
+                              letterSpacing: config == null ? 0 : 4,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
-          if (config != null) ...[
-            SizedBox(
-              width: 32,
-              height: 32,
-              child: CustomPaint(
-                painter: _TotpRingPainter(_secondsLeft / config.period),
-                child: Center(
-                  child: Text(
-                    '$_secondsLeft',
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      color: GlassColors.ink,
-                      fontFamily: kMonoFamily,
+                  if (config != null) ...[
+                    const SizedBox(width: 12),
+                    SizedBox(
+                      width: 40,
+                      height: 40,
+                      child: CustomPaint(
+                        painter: _TotpRingPainter(
+                          pct: _secondsLeft / config.period,
+                          track: skin.fillSubtle,
+                          progress: skin.textPrimary,
+                        ),
+                        child: Center(
+                          child: Text(
+                            '$_secondsLeft',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: skin.textPrimary,
+                              fontFamily: kMonoFamily,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
+                    const _CopyHint(),
+                  ],
+                ],
               ),
             ),
-            _ActionIcon(
-              icon: Icons.content_copy_rounded,
-              semanticLabel: '${loc.commonCopy} ${loc.vaultEditFieldTotp}',
-              onTap: () => _copy(context, _code, loc.vaultEditFieldTotp),
-            ),
-          ],
-        ],
+          ),
+        ),
       ),
     );
   }
@@ -1117,34 +1204,41 @@ class _TotpRowState extends State<_TotpRow> {
 
 class _TotpRingPainter extends CustomPainter {
   final double pct;
-  _TotpRingPainter(this.pct);
+  final Color track;
+  final Color progress;
+  _TotpRingPainter({
+    required this.pct,
+    required this.track,
+    required this.progress,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2;
-    final cy = size.height / 2;
-    final r = 13.0;
-    final track = Paint()
-      ..color = GlassColors.ink08
-      ..strokeWidth = 2.5
+    final center = Offset(size.width / 2, size.height / 2);
+    const stroke = 2.5;
+    final r = math.min(size.width, size.height) / 2 - stroke;
+    final trackPaint = Paint()
+      ..color = track
+      ..strokeWidth = stroke
       ..style = PaintingStyle.stroke;
-    final progress = Paint()
-      ..color = GlassColors.ink
-      ..strokeWidth = 2.5
+    final progressPaint = Paint()
+      ..color = progress
+      ..strokeWidth = stroke
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
-    canvas.drawCircle(Offset(cx, cy), r, track);
+    canvas.drawCircle(center, r, trackPaint);
     canvas.drawArc(
-      Rect.fromCircle(center: Offset(cx, cy), radius: r),
+      Rect.fromCircle(center: center, radius: r),
       -math.pi / 2,
       pct * 2 * math.pi,
       false,
-      progress,
+      progressPaint,
     );
   }
 
   @override
-  bool shouldRepaint(covariant _TotpRingPainter old) => old.pct != pct;
+  bool shouldRepaint(covariant _TotpRingPainter old) =>
+      old.pct != pct || old.track != track || old.progress != progress;
 }
 
 // ── 密码历史：默认收起，展开后每条可显示 / 复制 ──────────────────────
@@ -1170,6 +1264,7 @@ class _PasswordHistoryCardState extends State<_PasswordHistoryCard> {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final skin = context.skin;
     final history = widget.history;
     return GlassCard(
       padding: EdgeInsets.zero,
@@ -1186,44 +1281,31 @@ class _PasswordHistoryCardState extends State<_PasswordHistoryCard> {
                   _formatDateTime(e.changedAt),
                 ),
               ),
-          InkWell(
+          _RowShell(
             onTap: () => setState(() => _expanded = !_expanded),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 44),
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.history_rounded,
-                      size: 18,
-                      color: GlassColors.ink45,
+            child: Row(
+              children: [
+                const _LeadingIcon(Icons.history_rounded),
+                Expanded(
+                  child: Text(
+                    _expanded
+                        ? loc.vaultDetailPasswordHistoryHide
+                        : loc.vaultDetailPasswordHistoryShow(history.length),
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: skin.textPrimary,
+                      letterSpacing: -0.2,
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        _expanded
-                            ? loc.vaultDetailPasswordHistoryHide
-                            : loc.vaultDetailPasswordHistoryShow(
-                                history.length),
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: GlassColors.ink,
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-                    ),
-                    Icon(
-                      _expanded
-                          ? Icons.expand_less_rounded
-                          : Icons.expand_more_rounded,
-                      size: 18,
-                      color: GlassColors.ink40,
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+                Icon(
+                  _expanded
+                      ? Icons.expand_less_rounded
+                      : Icons.expand_more_rounded,
+                  size: 18,
+                  color: skin.textTertiary,
+                ),
+              ],
             ),
           ),
         ],
@@ -1232,11 +1314,11 @@ class _PasswordHistoryCardState extends State<_PasswordHistoryCard> {
   }
 }
 
-// ── 历史卡：最近使用 / 修改 / 创建 ───────────────────────────────────
+// ── 页面底部：创建 · 修改 · 最近使用 ────────────────────────────────
 
-class _HistoryCard extends StatelessWidget {
+class _HistoryFooter extends StatelessWidget {
   final VaultItemModel item;
-  const _HistoryCard({required this.item});
+  const _HistoryFooter({required this.item});
 
   String _format(BuildContext context, int? ms) {
     final loc = AppLocalizations.of(context);
@@ -1259,51 +1341,21 @@ class _HistoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    final rows = [
-      (loc.vaultDetailHistoryLastUsed, _format(context, item.lastUsedAt)),
-      (loc.vaultDetailHistoryModified, _format(context, item.updatedAt)),
-      (loc.vaultDetailHistoryCreated, _format(context, item.createdAt)),
+    final parts = [
+      '${loc.vaultDetailHistoryCreated} ${_format(context, item.createdAt)}',
+      '${loc.vaultDetailHistoryModified} ${_format(context, item.updatedAt)}',
+      '${loc.vaultDetailHistoryLastUsed} ${_format(context, item.lastUsedAt)}',
     ];
-
-    return GlassCard(
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      child: Column(
-        children: [
-          for (int i = 0; i < rows.length; i++)
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 9),
-              decoration: BoxDecoration(
-                border: i == rows.length - 1
-                    ? null
-                    : const Border(
-                        bottom: BorderSide(
-                            color: GlassColors.ink06, width: 0.5),
-                      ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      rows[i].$1,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: GlassColors.ink55,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    rows[i].$2,
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      color: GlassColors.ink,
-                      fontFamily: kMonoFamily,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(kHPadding, 24, kHPadding, 0),
+      child: Text(
+        parts.join('  ·  '),
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: 12,
+          color: context.skin.textTertiary,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
       ),
     );
   }
@@ -1346,27 +1398,10 @@ class _MoreMenu extends ConsumerWidget {
           }
         }
       },
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(kPillRadius),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-          child: Container(
-            constraints:
-                const BoxConstraints(minWidth: 32, minHeight: 32),
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              color: GlassColors.glassPillFill,
-              borderRadius: BorderRadius.circular(kPillRadius),
-              border: Border.all(color: GlassColors.ink08, width: 0.5),
-            ),
-            alignment: Alignment.center,
-            child: const Icon(
-              Icons.more_horiz_rounded,
-              size: 17,
-              color: GlassColors.ink60,
-            ),
-          ),
-        ),
+      // 药丸外留一圈透明边，整块点按区不小于 40
+      child: const Padding(
+        padding: GlassIconButton.hitPadding,
+        child: GlassIconPill(icon: Icons.more_horiz_rounded),
       ),
     );
   }

@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:password_vault/features/settings/providers/backup_health_provider.dart';
-import 'package:password_vault/features/vault/presentation/vault_list_screen.dart';
+import 'package:password_vault/features/vault/presentation/widgets/vault_home_extras.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
 
 /// B6：备份连续失败达到阈值时首页提示，点一下去设置页。

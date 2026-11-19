@@ -15,24 +15,25 @@ VoidCallback showImportProgressDialog(
   ValueNotifier<(int, int)>? progress,
 }) {
   final navigator = Navigator.of(context, rootNavigator: true);
+  final skin = context.skin;
   final route = DialogRoute<void>(
     context: context,
     themes: InheritedTheme.capture(from: context, to: navigator.context),
     barrierDismissible: false,
-    barrierColor: const Color(0x52141416),
+    barrierColor: skin.scrim,
     builder: (ctx) => PopScope(
       canPop: false,
       child: GlassDialog(
         maxWidth: 280,
         radius: 20,
-        headerIconBg: GlassDialogIcon.info.bg,
+        headerIconBg: GlassDialogIcon.info.bgOf(skin),
         headerIconRadius: GlassDialogIcon.info.radius,
-        headerIcon: const SizedBox(
+        headerIcon: SizedBox(
           width: 18,
           height: 18,
           child: CircularProgressIndicator(
             strokeWidth: 2,
-            color: GlassColors.ink,
+            color: skin.textPrimary,
           ),
         ),
         title: loc.settingsImportProgress,
@@ -50,9 +51,9 @@ VoidCallback showImportProgressDialog(
                     child: LinearProgressIndicator(
                       value: tot > 0 ? cur / tot : null,
                       minHeight: 3,
-                      backgroundColor: GlassColors.ink08,
-                      valueColor: const AlwaysStoppedAnimation<Color>(
-                        GlassColors.ink,
+                      backgroundColor: skin.fillStrong,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        skin.textPrimary,
                       ),
                     ),
                   ),
@@ -61,9 +62,9 @@ VoidCallback showImportProgressDialog(
                     tot > 0
                         ? loc.settingsImportProgressCount(cur, tot)
                         : loc.settingsImportAnalyzing,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: GlassColors.ink50,
+                      color: skin.textSecondary,
                     ),
                   ),
                 ],

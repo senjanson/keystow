@@ -29,6 +29,7 @@ class RestoreScreen extends ConsumerWidget {
     final loc = AppLocalizations.of(context);
     final status = ref.watch(vaultStatusProvider);
     final unlocked = status == VaultStatus.unlocked;
+    final skin = context.skin;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -47,17 +48,17 @@ class RestoreScreen extends ConsumerWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.arrow_back_rounded,
                             size: 16,
-                            color: GlassColors.ink60,
+                            color: skin.textSecondary,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             loc.restoreBack,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12.5,
-                              color: GlassColors.ink60,
+                              color: skin.textSecondary,
                             ),
                           ),
                         ],
@@ -66,10 +67,10 @@ class RestoreScreen extends ConsumerWidget {
                     const Spacer(),
                     Text(
                       loc.restoreTitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: GlassColors.ink,
+                        color: skin.textPrimary,
                       ),
                     ),
                     const Spacer(),
@@ -107,6 +108,7 @@ class _NoVaultView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final skin = context.skin;
     return ListView(
       padding: const EdgeInsets.fromLTRB(0, 14, 0, 24),
       children: [
@@ -117,19 +119,19 @@ class _NoVaultView extends StatelessWidget {
             children: [
               Text(
                 loc.restoreNoVaultTitle,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
-                  color: GlassColors.ink,
+                  color: skin.textPrimary,
                 ),
               ),
               const SizedBox(height: 8),
               Text(
                 loc.restoreNoVaultBody,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   height: 1.55,
-                  color: GlassColors.ink60,
+                  color: skin.textSecondary,
                 ),
               ),
               const SizedBox(height: 14),
@@ -140,10 +142,10 @@ class _NoVaultView extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   child: Text(
                     loc.restoreNoVaultAction,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: GlassColors.ink,
+                      color: skin.textPrimary,
                     ),
                   ),
                 ),
@@ -291,15 +293,15 @@ class _RestoreListState extends ConsumerState<_RestoreList>
     final state = _sources[source]!;
     final Widget body;
     if (state.loading) {
-      body = const Padding(
-        padding: EdgeInsets.all(18),
+      body = Padding(
+        padding: const EdgeInsets.all(18),
         child: Center(
           child: SizedBox(
             width: 18,
             height: 18,
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              color: GlassColors.ink45,
+              color: context.skin.textTertiary,
             ),
           ),
         ),
@@ -352,10 +354,10 @@ class _RestoreListState extends ConsumerState<_RestoreList>
               const EdgeInsets.fromLTRB(kHPadding + 4, 4, kHPadding + 4, 4),
           child: Text(
             loc.restoreIntro,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11.5,
               height: 1.5,
-              color: GlassColors.ink50,
+              color: context.skin.textSecondary,
             ),
           ),
         ),

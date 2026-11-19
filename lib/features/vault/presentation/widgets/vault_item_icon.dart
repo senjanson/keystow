@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import '../../../../core/theme/colors.dart';
+import '../../../../core/theme/app_skin.dart';
 import '../../../../core/theme/screen_adapter.dart';
 import '../../domain/vault_item_model.dart';
 
@@ -21,6 +21,27 @@ int iconCacheExtent(BuildContext context, double size) {
       : systemDpr * ScreenAdapter.scaleFor(view.physicalSize.width / systemDpr);
   return (size * dpr).ceil().clamp(1, 1024);
 }
+
+/// 品牌图片（内置品牌图标、用户上传的图标）在深色皮肤下垫的浅色圆角底板颜色，浅色皮肤返回 null。
+///
+/// 透明底的深色标志（Apple、Meta 之类）放在深色背景上会看不见；不透明的图片会把底板整个盖住，
+/// 看不出差别。颜色从皮肤的主文字色（深色皮肤下是近白）推出来，略压暗一点不刺眼。
+Color? brandIconPlateColor(AppSkin skin) => skin.isDark
+    ? Color.alphaBlend(
+        skin.textPrimary.withValues(alpha: 0.9),
+        skin.surfaceOpaque,
+      )
+    : null;
+
+/// 给 [Image] 的 frameBuilder 用：图片底下垫 [plate]。加载失败时 Image 走 errorBuilder，
+/// 不经过 frameBuilder，回退图标不会被垫底。
+ImageFrameBuilder? brandIconPlateBuilder(Color? plate) => plate == null
+    ? null
+    : (context, child, frame, wasSynchronouslyLoaded) => ColoredBox(
+          key: VaultItemIcon.plateKey,
+          color: plate,
+          child: child,
+        );
 
 /// 缓存 custom_icons 目录路径，避免每次重复异步
 final _customIconBasePath = StateProvider<String?>((ref) => null);
@@ -43,10 +64,13 @@ class VaultItemIcon extends ConsumerWidget {
     this.size = 40,
   });
 
+  /// 深色皮肤下品牌图片底板的 key，测试用
+  static const plateKey = ValueKey('vaultItemIconPlate');
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final colors = isDark ? AppColors.dark : AppColors.light;
+    final skin = context.skin;
+    final plate = brandIconPlateColor(skin);
     final radius = size * 0.25;
 
     Widget content;
@@ -64,12 +88,13 @@ class VaultItemIcon extends ConsumerWidget {
               // 按显示尺寸解码：原图解码出来比显示的大好几倍，列表里几十个很占内存
               cacheWidth: iconCacheExtent(context, size),
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => _fallback(colors, radius),
+              frameBuilder: brandIconPlateBuilder(plate),
+              errorBuilder: (_, __, ___) => _fallback(skin, radius),
             ),
           );
           break;
         }
-        content = _fallback(colors, radius);
+        content = _fallback(skin, radius);
 
       case VaultIconType.custom:
         final filename = iconValue;
@@ -78,29 +103,30 @@ class VaultItemIcon extends ConsumerWidget {
             filename: filename,
             size: size,
             radius: radius,
-            fallback: _fallback(colors, radius),
+            plate: plate,
+            fallback: _fallback(skin, radius),
             ref: ref,
           );
           break;
         }
-        content = _fallback(colors, radius);
+        content = _fallback(skin, radius);
 
       case VaultIconType.auto:
-        content = _fallback(colors, radius);
+        content = _fallback(skin, radius);
     }
 
     return SizedBox(width: size, height: size, child: content);
   }
 
-  Widget _fallback(dynamic colors, double radius) {
+  Widget _fallback(AppSkin skin, double radius) {
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: colors.primary.withValues(alpha: 0.12),
+        color: skin.accent.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(radius),
       ),
-      child: Icon(_typeIcon(), color: colors.primary, size: size * 0.5),
+      child: Icon(_typeIcon(), color: skin.accent, size: size * 0.5),
     );
   }
 
@@ -122,6 +148,7 @@ class _CustomIconWidget extends StatefulWidget {
   final String filename;
   final double size;
   final double radius;
+  final Color? plate;
   final Widget fallback;
   final WidgetRef ref;
 
@@ -129,6 +156,7 @@ class _CustomIconWidget extends StatefulWidget {
     required this.filename,
     required this.size,
     required this.radius,
+    required this.plate,
     required this.fallback,
     required this.ref,
   });
@@ -176,6 +204,7 @@ class _CustomIconWidgetState extends State<_CustomIconWidget> {
         height: widget.size,
         cacheWidth: iconCacheExtent(context, widget.size),
         fit: BoxFit.cover,
+        frameBuilder: brandIconPlateBuilder(widget.plate),
         errorBuilder: (_, __, ___) => widget.fallback,
       ),
     );

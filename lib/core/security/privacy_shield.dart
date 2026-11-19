@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/providers/auth_provider.dart';
+import '../theme/app_skin.dart';
 import 'session_manager.dart';
 
 /// iOS 离开前台时盖住已解锁的内容，避免密码出现在系统任务切换器的缩略图里。
@@ -54,14 +55,15 @@ class _PrivacyShieldState extends ConsumerState<PrivacyShield>
       children: [
         widget.child,
         if (_inBackground && unlocked)
-          const ColoredBox(
-            key: ValueKey('privacy-shield'),
-            color: Color(0xFFF2F2F5),
+          // 在 MaterialApp.builder 里，能拿到当前皮肤
+          ColoredBox(
+            key: const ValueKey('privacy-shield'),
+            color: context.skin.bgTop,
             child: Center(
               child: Icon(
                 Icons.lock_rounded,
                 size: 48,
-                color: Color(0x59000000),
+                color: context.skin.textDisabled,
               ),
             ),
           ),

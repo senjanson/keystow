@@ -23,6 +23,7 @@ class GeneratorLengthSlider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final skin = context.skin;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -30,30 +31,31 @@ class GeneratorLengthSlider extends StatelessWidget {
           children: [
             Text(
               label.toUpperCase(),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w600,
-                color: GlassColors.ink40,
+                color: skin.textTertiary,
                 letterSpacing: 0.6,
               ),
             ),
             const Spacer(),
             Text(
               '$value',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
-                color: GlassColors.ink,
+                color: skin.textPrimary,
                 fontFamily: kMonoFamily,
-                fontFeatures: [FontFeature.tabularFigures()],
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ],
         ),
         SliderTheme(
           data: SliderThemeData(
-            activeTrackColor: GlassColors.ink,
-            inactiveTrackColor: GlassColors.ink08,
-            thumbColor: Colors.white,
+            activeTrackColor: skin.accent,
+            inactiveTrackColor: skin.fillStrong,
+            // 白色滑块：浅色皮肤 onAccent 是白，深色皮肤用近白的 textPrimary
+            thumbColor: skin.isDark ? skin.textPrimary : skin.onAccent,
             overlayShape: SliderComponentShape.noOverlay,
             trackHeight: 4,
             thumbShape: const RoundSliderThumbShape(
@@ -77,17 +79,17 @@ class GeneratorLengthSlider extends StatelessWidget {
           children: [
             Text(
               '$min',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10,
-                color: GlassColors.ink35,
+                color: skin.textTertiary,
                 fontFamily: kMonoFamily,
               ),
             ),
             Text(
               '$max',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10,
-                color: GlassColors.ink35,
+                color: skin.textTertiary,
                 fontFamily: kMonoFamily,
               ),
             ),

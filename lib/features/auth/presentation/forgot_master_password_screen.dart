@@ -11,6 +11,7 @@ class ForgotMasterPasswordScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final skin = context.skin;
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: GlassBackground(
@@ -42,11 +43,11 @@ class ForgotMasterPasswordScreen extends StatelessWidget {
                       ),
                       child: Text(
                         loc.lockForgotTitle,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.w700,
                           letterSpacing: -0.5,
-                          color: GlassColors.ink,
+                          color: skin.textPrimary,
                         ),
                       ),
                     ),
@@ -77,8 +78,8 @@ class ForgotMasterPasswordScreen extends StatelessWidget {
                   height: 48,
                   child: FilledButton(
                     style: FilledButton.styleFrom(
-                      backgroundColor: GlassColors.ink,
-                      foregroundColor: Colors.white,
+                      backgroundColor: skin.accent,
+                      foregroundColor: skin.onAccent,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
@@ -105,12 +106,13 @@ class _Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final skin = context.skin;
     return GlassCard(
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: GlassColors.ink),
+          Icon(icon, size: 20, color: skin.textPrimary),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -118,19 +120,19 @@ class _Section extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: GlassColors.ink,
+                    color: skin.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   body,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     height: 1.55,
-                    color: GlassColors.ink55,
+                    color: skin.textSecondary,
                   ),
                 ),
               ],

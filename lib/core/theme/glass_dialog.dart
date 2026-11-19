@@ -10,6 +10,9 @@ import 'glass.dart';
 /// frosted card (background, blur, shadow), a centered header (icon + title +
 /// optional subtitle), an optional [body], and an iOS-style action row
 /// divided by 0.5px hairlines.
+///
+/// 颜色都从 `context.skin` 取：底色用不透明的卡片色（玻璃皮肤留一点透明度并模糊
+/// 背后内容），深色皮肤下正文也有足够对比度。
 class GlassDialog extends StatelessWidget {
   final Widget headerIcon;
   final Color headerIconBg;
@@ -44,6 +47,9 @@ class GlassDialog extends StatelessWidget {
     // 键盘弹起后留给对话框的高度只剩一半左右，收起头部图标、缩小上下留白，
     // 把地方让给输入框。
     final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final skin = context.skin;
+    final glass = skin.surfaceMaterial == SkinSurfaceMaterial.glass;
+    final divider = Container(height: 0.5, color: skin.divider);
     return Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
@@ -56,27 +62,30 @@ class GlassDialog extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(radius),
           child: BackdropFilter(
+            // 实色皮肤不模糊：底色不透明，模糊看不出来还白费性能
+            enabled: glass,
             filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
             child: Container(
               decoration: BoxDecoration(
-                color: const Color(0xEBFCFCFD),
+                // 原来是 92% 的近白；surfaceOpaque 是卡片叠在背景上的实际颜色，
+                // 深色皮肤下是深底，正文对比度和卡片一致
+                color: glass
+                    ? skin.surfaceOpaque.withValues(alpha: 0.92)
+                    : skin.surfaceOpaque,
                 borderRadius: BorderRadius.circular(radius),
-                boxShadow: const [
+                boxShadow: [
                   BoxShadow(
-                    color: Color(0x38000000),
+                    color: skin.surfaceShadow.withValues(alpha: 0.22),
                     blurRadius: 50,
-                    offset: Offset(0, 24),
+                    offset: const Offset(0, 24),
                   ),
                   BoxShadow(
-                    color: Color(0x14000000),
+                    color: skin.surfaceShadow.withValues(alpha: 0.08),
                     blurRadius: 12,
-                    offset: Offset(0, 4),
+                    offset: const Offset(0, 4),
                   ),
                 ],
-                border: Border.all(
-                  color: const Color(0xE6FFFFFF),
-                  width: 0.5,
-                ),
+                border: Border.all(color: skin.surfaceBorder, width: 0.5),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -104,11 +113,11 @@ class GlassDialog extends StatelessWidget {
                         Text(
                           title,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
                             letterSpacing: -0.2,
-                            color: GlassColors.ink,
+                            color: skin.textPrimary,
                           ),
                         ),
                         if (subtitle != null) ...[
@@ -116,9 +125,9 @@ class GlassDialog extends StatelessWidget {
                           Text(
                             subtitle!.toUpperCase(),
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
-                              color: GlassColors.ink45,
+                              color: skin.textTertiary,
                               letterSpacing: 0.6,
                               fontWeight: FontWeight.w500,
                             ),
@@ -140,10 +149,7 @@ class GlassDialog extends StatelessWidget {
                       child: footer!,
                     ),
                   if (actions.isNotEmpty) ...[
-                    Container(
-                      height: 0.5,
-                      color: GlassColors.ink08,
-                    ),
+                    divider,
                     if (actions.length <= 2)
                       SizedBox(
                         height: 48,
@@ -152,10 +158,7 @@ class GlassDialog extends StatelessWidget {
                             for (var i = 0; i < actions.length; i++) ...[
                               Expanded(child: actions[i]),
                               if (i != actions.length - 1)
-                                Container(
-                                  width: 0.5,
-                                  color: GlassColors.ink08,
-                                ),
+                                Container(width: 0.5, color: skin.divider),
                             ],
                           ],
                         ),
@@ -166,11 +169,7 @@ class GlassDialog extends StatelessWidget {
                         children: [
                           for (var i = 0; i < actions.length; i++) ...[
                             SizedBox(height: 48, child: actions[i]),
-                            if (i != actions.length - 1)
-                              Container(
-                                height: 0.5,
-                                color: GlassColors.ink08,
-                              ),
+                            if (i != actions.length - 1) divider,
                           ],
                         ],
                       ),
@@ -186,52 +185,56 @@ class GlassDialog extends StatelessWidget {
 }
 
 /// Header-icon recipe used by [showGlassConfirm].
+///
+/// 只记图标形状和语气（[danger]），颜色按皮肤取：[bgOf] / [colorOf]。
 class GlassDialogIcon {
   final IconData icon;
-  final Color bg;
-  final Color color;
+
+  /// 警示（删除、出错）用 `skin.danger`，其余用主文字色
+  final bool danger;
   final double radius;
   final double size;
   const GlassDialogIcon({
     required this.icon,
-    required this.bg,
-    required this.color,
+    this.danger = false,
     required this.radius,
     required this.size,
   });
 
+  /// 图标底板颜色
+  Color bgOf(AppSkin skin) =>
+      danger ? skin.danger.withValues(alpha: 0.1) : skin.fillSubtle;
+
+  /// 图标颜色
+  Color colorOf(AppSkin skin) => danger ? skin.danger : skin.textPrimary;
+
+  /// 按当前皮肤画好的图标
+  Widget iconOf(AppSkin skin) => Icon(icon, size: size, color: colorOf(skin));
+
   static const warn = GlassDialogIcon(
     icon: Icons.error_outline_rounded,
-    bg: Color(0x1ADC5A3C),
-    color: GlassColors.warn,
+    danger: true,
     radius: 100,
     size: 22,
   );
   static const info = GlassDialogIcon(
     icon: Icons.info_outline_rounded,
-    bg: GlassColors.ink05,
-    color: GlassColors.ink,
     radius: 12,
     size: 20,
   );
   static const trash = GlassDialogIcon(
     icon: Icons.delete_outline_rounded,
-    bg: Color(0x1ADC5A3C),
-    color: GlassColors.warn,
+    danger: true,
     radius: 100,
     size: 22,
   );
   static const lock = GlassDialogIcon(
     icon: Icons.lock_outline_rounded,
-    bg: GlassColors.ink05,
-    color: GlassColors.ink,
     radius: 12,
     size: 20,
   );
   static const cloud = GlassDialogIcon(
     icon: Icons.cloud_outlined,
-    bg: GlassColors.ink05,
-    color: GlassColors.ink,
     radius: 12,
     size: 20,
   );
@@ -249,15 +252,16 @@ Future<bool> showGlassConfirm({
   GlassDialogIcon? icon,
 }) async {
   final spec = icon ?? (destructive ? GlassDialogIcon.warn : GlassDialogIcon.info);
+  final skin = context.skin;
   final result = await showDialog<bool>(
     context: context,
-    barrierColor: const Color(0x52141416),
+    barrierColor: skin.scrim,
     builder: (ctx) => GlassDialog(
       maxWidth: 290,
       radius: 20,
-      headerIconBg: spec.bg,
+      headerIconBg: spec.bgOf(skin),
       headerIconRadius: spec.radius,
-      headerIcon: Icon(spec.icon, size: spec.size, color: spec.color),
+      headerIcon: spec.iconOf(skin),
       title: title,
       subtitle: subtitle,
       body: Padding(
@@ -265,10 +269,10 @@ Future<bool> showGlassConfirm({
         child: Text(
           content,
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             height: 1.5,
-            color: GlassColors.ink55,
+            color: skin.textSecondary,
           ),
         ),
       ),
@@ -280,7 +284,7 @@ Future<bool> showGlassConfirm({
         GlassDialogAction(
           label: confirmLabel,
           emphasized: true,
-          color: destructive ? GlassColors.warn : null,
+          color: destructive ? skin.danger : null,
           onPressed: () => Navigator.of(ctx).pop(true),
         ),
       ],
@@ -309,9 +313,8 @@ class GlassDialogAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final disabled = onPressed == null;
-    final fg = disabled
-        ? GlassColors.ink30
-        : (color ?? GlassColors.ink);
+    final skin = context.skin;
+    final fg = disabled ? skin.textDisabled : (color ?? skin.textPrimary);
     return Material(
       color: Colors.transparent,
       child: InkWell(

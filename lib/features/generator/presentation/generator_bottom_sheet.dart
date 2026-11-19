@@ -127,6 +127,7 @@ class _GeneratorBottomSheetState
     final loc = AppLocalizations.of(context);
     final mq = MediaQuery.of(context);
     final h = (mq.size.height * 0.78).clamp(520.0, 760.0);
+    final skin = context.skin;
 
     return Padding(
       padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
@@ -136,13 +137,14 @@ class _GeneratorBottomSheetState
           filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
           child: Container(
             height: h,
-            decoration: const BoxDecoration(
-              color: Color(0xEBF8F8FA),
+            // 不透明底：深色皮肤下弹层后面的页面内容不能透出来干扰读字
+            decoration: BoxDecoration(
+              color: skin.surfaceOpaque,
               boxShadow: [
                 BoxShadow(
-                  color: Color(0x1F000000),
+                  color: skin.surfaceShadow,
                   blurRadius: 32,
-                  offset: Offset(0, -8),
+                  offset: const Offset(0, -8),
                 ),
               ],
             ),
@@ -156,7 +158,7 @@ class _GeneratorBottomSheetState
                     width: 38,
                     height: 5,
                     decoration: BoxDecoration(
-                      color: GlassColors.ink22,
+                      color: skin.fillStrong,
                       borderRadius: BorderRadius.circular(100),
                     ),
                   ),
@@ -173,23 +175,23 @@ class _GeneratorBottomSheetState
                               const EdgeInsets.symmetric(horizontal: 12),
                           child: Text(
                             loc.commonCancel,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12.5,
-                              color: GlassColors.ink60,
+                              color: skin.textSecondary,
                             ),
                           ),
                         ),
                         const Spacer(),
                         Text(
                           loc.genSheetTitle,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: GlassColors.ink,
+                            color: skin.textPrimary,
                           ),
                         ),
                         const Spacer(),
-                        _BlackPill(
+                        _UsePill(
                           label: loc.genUsePassword,
                           onTap: _password.isEmpty ? null : _use,
                         ),
@@ -312,11 +314,16 @@ class _OutputCard extends StatelessWidget {
       PasswordStrength.strong => 4,
       PasswordStrength.veryStrong => 5,
     };
+    final skin = context.skin;
+    // 强度配色和详情页、改主密码弹窗统一：弱 danger、一般 warning、强/很强 success
     final (strengthLabel, color) = switch (strength) {
-      PasswordStrength.weak => (loc.authSetupStrengthWeak, GlassColors.warn),
-      PasswordStrength.fair => (loc.authSetupStrengthFair, const Color(0xFFCB8C40)),
-      PasswordStrength.strong => (loc.authSetupStrengthStrong, GlassColors.ok),
-      PasswordStrength.veryStrong => (loc.authSetupStrengthVeryStrong, GlassColors.ok),
+      PasswordStrength.weak => (loc.authSetupStrengthWeak, skin.danger),
+      PasswordStrength.fair => (loc.authSetupStrengthFair, skin.warning),
+      PasswordStrength.strong => (loc.authSetupStrengthStrong, skin.success),
+      PasswordStrength.veryStrong => (
+          loc.authSetupStrengthVeryStrong,
+          skin.success
+        ),
     };
 
     return GlassCard(
@@ -324,7 +331,7 @@ class _OutputCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 字符着色：letters=ink, digits=ink55, symbols=ink40
+          // 字符着色：字母 textPrimary、数字 textSecondary、符号 textTertiary
           SelectableText.rich(
             TextSpan(
               children: [
@@ -333,10 +340,10 @@ class _OutputCard extends StatelessWidget {
                     text: ch,
                     style: TextStyle(
                       color: _digit(ch)
-                          ? GlassColors.ink55
+                          ? skin.textSecondary
                           : (_letter(ch)
-                              ? GlassColors.ink
-                              : GlassColors.ink40),
+                              ? skin.textPrimary
+                              : skin.textTertiary),
                     ),
                   ),
               ],
@@ -360,8 +367,8 @@ class _OutputCard extends StatelessWidget {
                       height: 3,
                       decoration: BoxDecoration(
                         color: i < filled
-                            ? GlassColors.ink
-                            : GlassColors.ink10,
+                            ? skin.textPrimary
+                            : skin.fillStrong,
                         borderRadius: BorderRadius.circular(100),
                       ),
                     ),
@@ -380,10 +387,10 @@ class _OutputCard extends StatelessWidget {
               const Spacer(),
               GestureDetector(
                 onTap: onRefresh,
-                child: const Padding(
-                  padding: EdgeInsets.all(4),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
                   child: Icon(Icons.refresh_rounded,
-                      size: 18, color: GlassColors.ink55),
+                      size: 18, color: skin.textSecondary),
                 ),
               ),
               GestureDetector(
@@ -393,7 +400,7 @@ class _OutputCard extends StatelessWidget {
                   child: Icon(
                     copied ? Icons.check_rounded : Icons.content_copy_rounded,
                     size: 16,
-                    color: copied ? GlassColors.ok : GlassColors.ink55,
+                    color: copied ? skin.success : skin.textSecondary,
                   ),
                 ),
               ),
@@ -404,7 +411,7 @@ class _OutputCard extends StatelessWidget {
               padding: const EdgeInsets.only(top: 6),
               child: Text(
                 loc.genCopiedSnack,
-                style: const TextStyle(fontSize: 11, color: GlassColors.ok),
+                style: TextStyle(fontSize: 11, color: skin.success),
               ),
             ),
         ],
@@ -432,10 +439,13 @@ class _ModeSegment extends StatelessWidget {
       (_Mode.passphrase, loc.genModePassphrase),
       (_Mode.pin, loc.genModePin),
     ];
+    final skin = context.skin;
+    // 选中格和生成器页一致：药丸底色叠在背景顶色上
+    final selectedFill = Color.alphaBlend(skin.surfacePill, skin.bgTop);
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: GlassColors.ink06,
+        color: skin.fillSubtle,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
@@ -449,14 +459,14 @@ class _ModeSegment extends StatelessWidget {
                   duration: const Duration(milliseconds: 160),
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   decoration: BoxDecoration(
-                    color: value == m ? Colors.white : Colors.transparent,
+                    color: value == m ? selectedFill : Colors.transparent,
                     borderRadius: BorderRadius.circular(8),
                     boxShadow: value == m
-                        ? const [
+                        ? [
                             BoxShadow(
-                              color: Color(0x0F000000),
+                              color: skin.surfaceShadow,
                               blurRadius: 2,
-                              offset: Offset(0, 1),
+                              offset: const Offset(0, 1),
                             ),
                           ]
                         : null,
@@ -470,8 +480,8 @@ class _ModeSegment extends StatelessWidget {
                         fontSize: 11.5,
                         fontWeight: FontWeight.w500,
                         color: value == m
-                            ? GlassColors.ink
-                            : GlassColors.ink55,
+                            ? skin.textPrimary
+                            : skin.textSecondary,
                       ),
                     ),
                   ),
@@ -625,6 +635,7 @@ class _OptionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final skin = context.skin;
     return GlassCard(
       margin: EdgeInsets.zero,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -637,18 +648,18 @@ class _OptionTile extends StatelessWidget {
               children: [
                 Text(
                   symbol,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontFamily: kMonoFamily,
-                    color: GlassColors.ink,
+                    color: skin.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 1),
                 Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10,
-                    color: GlassColors.ink40,
+                    color: skin.textTertiary,
                   ),
                 ),
               ],
@@ -677,6 +688,7 @@ class _SeparatorRow extends StatelessWidget {
       ('.', loc.genSepDot),
       (' ', loc.genSepSpace),
     ];
+    final skin = context.skin;
 
     return GlassCard(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -685,10 +697,10 @@ class _SeparatorRow extends StatelessWidget {
         children: [
           Text(
             loc.genSeparatorLabel.toUpperCase(),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w600,
-              color: GlassColors.ink40,
+              color: skin.textTertiary,
               letterSpacing: 0.6,
             ),
           ),
@@ -705,7 +717,7 @@ class _SeparatorRow extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(
                       horizontal: 12, vertical: 7),
                   decoration: BoxDecoration(
-                    color: selected ? GlassColors.ink : GlassColors.ink05,
+                    color: selected ? skin.accent : skin.fillSubtle,
                     borderRadius: BorderRadius.circular(kPillRadius),
                   ),
                   child: Row(
@@ -717,8 +729,8 @@ class _SeparatorRow extends StatelessWidget {
                           fontSize: 13,
                           fontFamily: kMonoFamily,
                           color: selected
-                              ? Colors.white
-                              : GlassColors.ink,
+                              ? skin.onAccent
+                              : skin.textPrimary,
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -727,8 +739,8 @@ class _SeparatorRow extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11,
                           color: selected
-                              ? const Color(0xC7FFFFFF)
-                              : GlassColors.ink55,
+                              ? skin.onAccent.withValues(alpha: 0.78)
+                              : skin.textSecondary,
                         ),
                       ),
                     ],
@@ -743,13 +755,14 @@ class _SeparatorRow extends StatelessWidget {
   }
 }
 
-class _BlackPill extends StatelessWidget {
+class _UsePill extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
-  const _BlackPill({required this.label, required this.onTap});
+  const _UsePill({required this.label, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
+    final skin = context.skin;
     return GestureDetector(
       onTap: onTap,
       child: ClipRRect(
@@ -760,16 +773,18 @@ class _BlackPill extends StatelessWidget {
             constraints: const BoxConstraints(minWidth: 56, minHeight: 32),
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
-              color: onTap == null ? GlassColors.ink50 : GlassColors.ink,
+              color: onTap == null
+                  ? skin.accent.withValues(alpha: 0.5)
+                  : skin.accent,
               borderRadius: BorderRadius.circular(kPillRadius),
             ),
             alignment: Alignment.center,
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w500,
-                color: Colors.white,
+                color: skin.onAccent,
               ),
             ),
           ),

@@ -20,6 +20,7 @@ class CategoryManageScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final loc = AppLocalizations.of(context);
     final catsAsync = ref.watch(categoryListProvider);
+    final skin = context.skin;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -41,14 +42,14 @@ class CategoryManageScreen extends ConsumerWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.arrow_back_rounded,
-                              size: 16, color: GlassColors.ink60),
+                          Icon(Icons.arrow_back_rounded,
+                              size: 16, color: skin.textSecondary),
                           const SizedBox(width: 4),
                           Text(
                             loc.navVault,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12.5,
-                              color: GlassColors.ink60,
+                              color: skin.textSecondary,
                             ),
                           ),
                         ],
@@ -57,10 +58,10 @@ class CategoryManageScreen extends ConsumerWidget {
                     const Spacer(),
                     Text(
                       loc.catTitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: GlassColors.ink,
+                        color: skin.textPrimary,
                       ),
                     ),
                     const Spacer(),
@@ -74,15 +75,15 @@ class CategoryManageScreen extends ConsumerWidget {
 
               Expanded(
                 child: catsAsync.when(
-                  loading: () => const Center(
+                  loading: () => Center(
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: GlassColors.ink,
+                      color: skin.textPrimary,
                     ),
                   ),
                   error: (e, st) => Center(
                     child: Text(userErrorMessage(loc, e, st, 'categories'),
-                        style: const TextStyle(color: GlassColors.ink55)),
+                        style: TextStyle(color: skin.textSecondary)),
                   ),
                   data: (cats) {
                     if (cats.isEmpty) {
@@ -143,6 +144,7 @@ class _CategoryListState extends ConsumerState<_CategoryList> {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final cats = _cats;
+    final skin = context.skin;
     return ListView(
       padding: const EdgeInsets.fromLTRB(0, 6, 0, 24),
       children: [
@@ -152,10 +154,10 @@ class _CategoryListState extends ConsumerState<_CategoryList> {
               const EdgeInsets.fromLTRB(kHPadding + 4, 12, kHPadding + 4, 6),
           child: Text(
             loc.catCountLabel(cats.length).toUpperCase(),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w600,
-              color: GlassColors.ink40,
+              color: skin.textTertiary,
               letterSpacing: 0.6,
             ),
           ),
@@ -231,13 +233,14 @@ class _CategoryRow extends ConsumerWidget {
       data: (items) => items.where((i) => i.categoryId == cat.id).length,
       orElse: () => 0,
     );
+    final skin = context.skin;
 
     return Container(
       decoration: BoxDecoration(
         border: isLast
             ? null
-            : const Border(
-                bottom: BorderSide(color: GlassColors.ink06, width: 0.5),
+            : Border(
+                bottom: BorderSide(color: skin.divider, width: 0.5),
               ),
       ),
       // 右侧按钮的点按区 40 高，上下内边距少 1，行高和原来一样
@@ -249,14 +252,14 @@ class _CategoryRow extends ConsumerWidget {
             width: 28,
             height: 28,
             decoration: BoxDecoration(
-              color: (cat.color ?? GlassColors.ink).withValues(alpha: 0.10),
+              color: (cat.color ?? skin.textPrimary).withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(7),
             ),
             alignment: Alignment.center,
             child: Icon(
               cat.iconData,
               size: 16,
-              color: cat.color ?? GlassColors.ink,
+              color: cat.color ?? skin.textPrimary,
             ),
           ),
           const SizedBox(width: 12),
@@ -267,17 +270,17 @@ class _CategoryRow extends ConsumerWidget {
               children: [
                 Text(
                   cat.name,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14.5,
-                    color: GlassColors.ink,
+                    color: skin.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 1),
                 Text(
                   loc.catItemCount(count),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
-                    color: GlassColors.ink40,
+                    color: skin.textTertiary,
                   ),
                 ),
               ],
@@ -285,11 +288,11 @@ class _CategoryRow extends ConsumerWidget {
           ),
           Text(
             count.toString().padLeft(2, '0'),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11.5,
-              color: GlassColors.ink45,
+              color: skin.textTertiary,
               fontFamily: kMonoFamily,
-              fontFeatures: [FontFeature.tabularFigures()],
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
           // 编辑（图标大小不变，点按区 40×40）
@@ -299,12 +302,12 @@ class _CategoryRow extends ConsumerWidget {
               context: context,
               builder: (_) => _CategoryEditDialog(existing: cat),
             ),
-            child: const SizedBox.square(
+            child: SizedBox.square(
               dimension: kMinTapTarget,
               child: Icon(
                 Icons.edit_outlined,
                 size: 16,
-                color: GlassColors.ink40,
+                color: skin.textTertiary,
               ),
             ),
           ),
@@ -312,12 +315,12 @@ class _CategoryRow extends ConsumerWidget {
           GlassTapTarget(
             label: loc.catDeleteTitle,
             onTap: () => _confirmDelete(context, ref),
-            child: const SizedBox.square(
+            child: SizedBox.square(
               dimension: kMinTapTarget,
               child: Icon(
                 Icons.delete_outline_rounded,
                 size: 16,
-                color: GlassColors.warn,
+                color: skin.danger,
               ),
             ),
           ),
@@ -341,7 +344,7 @@ class _CategoryRow extends ConsumerWidget {
                       width: 14,
                       height: 1.5,
                       decoration: BoxDecoration(
-                        color: GlassColors.ink30,
+                        color: skin.textDisabled,
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
@@ -394,22 +397,23 @@ class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final skin = context.skin;
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
+          Icon(
             Icons.folder_outlined,
             size: 56,
-            color: GlassColors.ink22,
+            color: skin.textDisabled,
           ),
           const SizedBox(height: 12),
           Text(
             loc.catEmptyTitle,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w500,
-              color: GlassColors.ink55,
+              color: skin.textSecondary,
             ),
           ),
           const SizedBox(height: 14),
@@ -418,13 +422,13 @@ class _EmptyState extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
               decoration: BoxDecoration(
-                color: GlassColors.ink,
+                color: skin.accent,
                 borderRadius: BorderRadius.circular(kPillRadius),
               ),
               child: Text(
                 loc.catEmptyAddFirst,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: skin.onAccent,
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
                 ),
@@ -475,6 +479,9 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final isNew = widget.existing == null;
+    final skin = context.skin;
+    // 分类色都是中等亮度的饱和色，选中勾用皮肤里的浅色：浅色皮肤 onAccent 是白，深色皮肤 textPrimary 是近白
+    final checkOnColor = skin.isDark ? skin.textPrimary : skin.onAccent;
     return GlassDialog(
       maxWidth: 320,
       headerIconBg: _color.withValues(alpha: 0.18),
@@ -494,7 +501,7 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
             Container(
               padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
               decoration: BoxDecoration(
-                color: GlassColors.ink05,
+                color: skin.fillSubtle,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Column(
@@ -502,10 +509,10 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
                 children: [
                   Text(
                     loc.catFieldNameLabel,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w600,
-                      color: GlassColors.ink45,
+                      color: skin.textTertiary,
                       letterSpacing: 0.5,
                     ),
                   ),
@@ -513,15 +520,15 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
                   TextField(
                     controller: _nameCtrl,
                     autofocus: true,
-                    cursorColor: GlassColors.ink,
+                    cursorColor: skin.accent,
                     onChanged: (_) {
                       if (_nameError != null) {
                         setState(() => _nameError = null);
                       }
                     },
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
-                      color: GlassColors.ink,
+                      color: skin.textPrimary,
                     ),
                     decoration: InputDecoration(
                       errorText: _nameError,
@@ -536,9 +543,9 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
                       focusedErrorBorder: InputBorder.none,
                       contentPadding: EdgeInsets.zero,
                       hintText: loc.catFieldNameHint,
-                      hintStyle: const TextStyle(
+                      hintStyle: TextStyle(
                         fontSize: 14,
-                        color: GlassColors.ink30,
+                        color: skin.textDisabled,
                       ),
                     ),
                   ),
@@ -550,10 +557,10 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
               padding: const EdgeInsets.only(left: 2, bottom: 6),
               child: Text(
                 loc.catSectionIcon.toUpperCase(),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
-                  color: GlassColors.ink45,
+                  color: skin.textTertiary,
                   letterSpacing: 0.6,
                 ),
               ),
@@ -575,7 +582,7 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
                     decoration: BoxDecoration(
                       color: selected
                           ? _color.withValues(alpha: 0.18)
-                          : GlassColors.ink05,
+                          : skin.fillSubtle,
                       border: selected
                           ? Border.all(color: _color, width: 1.5)
                           : null,
@@ -583,7 +590,7 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
                     ),
                     child: Icon(
                       e.value,
-                      color: selected ? _color : GlassColors.ink50,
+                      color: selected ? _color : skin.textTertiary,
                       size: 18,
                     ),
                   ),
@@ -595,10 +602,10 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
               padding: const EdgeInsets.only(left: 2, bottom: 6),
               child: Text(
                 loc.catSectionColor.toUpperCase(),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
-                  color: GlassColors.ink45,
+                  color: skin.textTertiary,
                   letterSpacing: 0.6,
                 ),
               ),
@@ -620,12 +627,12 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
                       color: c,
                       shape: BoxShape.circle,
                       border: selected
-                          ? Border.all(color: GlassColors.ink, width: 2)
+                          ? Border.all(color: skin.textPrimary, width: 2)
                           : null,
                     ),
                     child: selected
-                        ? const Icon(Icons.check_rounded,
-                            color: Colors.white, size: 14)
+                        ? Icon(Icons.check_rounded,
+                            color: checkOnColor, size: 14)
                         : null,
                   ),
                 );
@@ -644,12 +651,12 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
           emphasized: true,
           onPressed: _saving ? null : _save,
           leading: _saving
-              ? const SizedBox(
+              ? SizedBox(
                   width: 14,
                   height: 14,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: GlassColors.ink,
+                    color: skin.textPrimary,
                   ),
                 )
               : null,

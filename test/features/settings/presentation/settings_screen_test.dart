@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:password_vault/core/crypto/key_derivation.dart';
@@ -15,13 +16,18 @@ import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/platform/autofill_status_service.dart';
 import 'package:password_vault/core/platform/screen_security_service.dart';
 import 'package:password_vault/core/security/session_manager.dart';
+import 'package:password_vault/core/theme/app_theme.dart';
 import 'package:password_vault/core/theme/glass.dart';
+import 'package:password_vault/core/theme/skins/aurora_skin.dart';
+import 'package:password_vault/core/theme/skins/paper_skin.dart';
+import 'package:password_vault/core/theme/skins/vault_night_skin.dart';
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
 import 'package:password_vault/features/categories/data/category_repository.dart';
 import 'package:password_vault/features/settings/data/auto_backup_service.dart';
 import 'package:password_vault/features/settings/data/backup_service.dart';
 import 'package:password_vault/features/vault/data/vault_repository.dart';
 import 'package:password_vault/features/vault/domain/vault_item_model.dart';
+import 'package:password_vault/features/settings/presentation/appearance_screen.dart';
 import 'package:password_vault/features/settings/presentation/settings_screen.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
 
@@ -135,19 +141,24 @@ void main() {
     tmp.deleteSync(recursive: true);
   });
 
-  Future<void> pumpSettings(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(800, 2400);
+  Future<void> pumpSettings(
+    WidgetTester tester, {
+    AppSkin? skin,
+    Size size = const Size(800, 2400),
+  }) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
       ProviderScope(
         overrides: [sessionManagerProvider.overrideWithValue(manager)],
-        child: const MaterialApp(
-          locale: Locale('zh'),
+        child: MaterialApp(
+          theme: skin == null ? null : AppTheme.fromSkin(skin),
+          locale: const Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: SettingsScreen(),
+          home: const SettingsScreen(),
         ),
       ),
     );
@@ -155,6 +166,13 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
     await tester.pump();
+  }
+
+  /// 导入导出四项在「导入与导出」二级页里，先点进去。
+  Future<void> openDataTransfer(WidgetTester tester) async {
+    await tester.tap(find.text(loc.settingsDataTransfer));
+    await tester.pumpAndSettle();
+    expect(find.text(loc.settingsDataTransfer), findsOneWidget);
   }
 
   testWidgets('修改主密码提交后，系统返回键不能关掉对话框', (tester) async {
@@ -212,6 +230,7 @@ void main() {
     );
     FilePicker.platform = picker;
     await pumpSettings(tester);
+    await openDataTransfer(tester);
 
     await tester.tap(find.text(loc.settingsImportCsv));
     await tester.runAsync(
@@ -346,6 +365,7 @@ void main() {
     }))!;
     FilePicker.platform = _FakeFilePicker(backup);
     await pumpSettings(tester);
+    await openDataTransfer(tester);
 
     await tester.tap(find.text(loc.settingsImportBackup));
     await waitFor(tester, find.text(loc.settingsImportPasswordTitle));
@@ -428,7 +448,8 @@ void main() {
     tearDown(() {
       SettingsScreen.screenSecuritySupported =
           () => ScreenSecurityService.isSupported;
-      SettingsScreen.autofillSupported = () => AutofillStatusService.isSupported;
+      SettingsScreen.autofillSupported =
+          () => AutofillStatusService.isSupported;
     });
 
     testWidgets('平台不支持时不显示截屏和自动填充', (tester) async {
@@ -484,6 +505,7 @@ void main() {
 
   testWidgets('导出加密备份前说明用当前主密码保护，取消就不导出', (tester) async {
     await pumpSettings(tester);
+    await openDataTransfer(tester);
 
     await tester.tap(find.text(loc.settingsExportEncryptedBackup));
     await tester.pumpAndSettle();
@@ -499,12 +521,115 @@ void main() {
       Uint8List.fromList(utf8.encode('a,b,c\n1,2,3')),
     );
     await pumpSettings(tester);
+    await openDataTransfer(tester);
 
     await tester.tap(find.text(loc.settingsImportCsv));
     await waitFor(tester, find.text(loc.settingsImportCsvUnrecognized));
 
     expect(await tester.runAsync(db.getAllVaultItems), isEmpty);
     await tester.pumpAndSettle(const Duration(seconds: 7));
+  });
+
+  testWidgets('分组顺序：健康报告在密码库组，备份标题合并成“备份与同步”', (tester) async {
+    await pumpSettings(tester);
+
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    final titles = [
+      loc.settingsSectionGeneral,
+      loc.settingsSectionSecurity,
+      loc.settingsSectionVault,
+      loc.settingsSectionBackupSync,
+      loc.settingsSectionData,
+      loc.settingsSectionAbout,
+    ];
+    for (var i = 1; i < titles.length; i++) {
+      expect(top(titles[i]), greaterThan(top(titles[i - 1])),
+          reason: titles[i]);
+    }
+    // 健康报告从安全组移到密码库组
+    expect(top(loc.settingsHealthReport),
+        greaterThan(top(loc.settingsSectionVault)));
+    expect(top(loc.settingsHealthReport),
+        lessThan(top(loc.settingsSectionBackupSync)));
+    // 本机卡在前；从备份恢复从数据组移到备份与同步的最后
+    expect(find.text(loc.settingsBackupLocalGroup), findsOneWidget);
+    expect(top(loc.settingsBackupFolder),
+        greaterThan(top(loc.settingsBackupLocalGroup)));
+    expect(top(loc.settingsRestoreFromBackup),
+        greaterThan(top(loc.settingsBackupNow)));
+    expect(top(loc.settingsRestoreFromBackup),
+        lessThan(top(loc.settingsSectionData)));
+    // 导入导出四项不在设置首页，收进二级页
+    expect(find.text(loc.settingsDataTransfer), findsOneWidget);
+    expect(find.text(loc.settingsImportCsv), findsNothing);
+    expect(find.text(loc.settingsExportEncryptedBackup), findsNothing);
+  });
+
+  testWidgets('密码库组：健康报告、分类管理、废纸篓跳到对应路由', (tester) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final router = GoRouter(
+      initialLocation: '/settings',
+      routes: [
+        GoRoute(
+          path: '/settings',
+          builder: (_, __) => const SettingsScreen(),
+        ),
+        for (final path in ['/health', '/categories', '/trash'])
+          GoRoute(
+            path: path,
+            builder: (_, __) => Scaffold(body: Text('route:$path')),
+          ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [sessionManagerProvider.overrideWithValue(manager)],
+        child: MaterialApp.router(
+          routerConfig: router,
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      ),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+
+    for (final (label, path) in [
+      (loc.settingsHealthReport, '/health'),
+      (loc.catTitle, '/categories'),
+      (loc.vaultTrashTitle, '/trash'),
+    ]) {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(find.text('route:$path'), findsOneWidget, reason: label);
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(find.text(label), findsOneWidget);
+    }
+  });
+
+  testWidgets('导入与导出二级页列出四项，返回回到设置页', (tester) async {
+    await pumpSettings(tester);
+    await openDataTransfer(tester);
+
+    expect(find.text(loc.settingsExportEncryptedBackup), findsOneWidget);
+    expect(find.text(loc.settingsImportBackup), findsOneWidget);
+    expect(find.text(loc.settingsImportCsv), findsOneWidget);
+    expect(find.text(loc.settingsExportCsv), findsOneWidget);
+    // 盖住了设置页
+    expect(find.text(loc.settingsSectionAbout), findsNothing);
+
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text(loc.settingsImportCsv), findsNothing);
+    expect(find.text(loc.settingsSectionAbout), findsOneWidget);
   });
 
   testWidgets('关于：反馈和隐私政策未提供时显示“即将提供”，可以打开开源许可', (tester) async {
@@ -518,4 +643,57 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(LicensePage), findsOneWidget);
   });
+
+  testWidgets('通用组有外观入口，显示当前皮肤，点了打开外观页', (tester) async {
+    await pumpSettings(tester);
+
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    // 语言下面、安全组上面；detail 是当前皮肤名（没 override 初始值，是默认的极光玻璃）
+    expect(top(loc.settingsAppearance),
+        greaterThan(top(loc.settingsLanguageTitle)));
+    expect(top(loc.settingsAppearance),
+        lessThan(top(loc.settingsSectionSecurity)));
+    expect(find.text(loc.skinAurora), findsOneWidget);
+
+    await tester.tap(find.text(loc.settingsAppearance));
+    await tester.pumpAndSettle();
+    expect(find.byType(AppearanceScreen), findsOneWidget);
+    expect(find.text(loc.appearanceTitle), findsOneWidget);
+    // 盖住了设置页
+    expect(find.text(loc.settingsSectionAbout), findsNothing);
+
+    // 外观页里换皮肤，回到设置页 detail 跟着变
+    await tester.tap(find.text(loc.skinPaper));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.pumpAndSettle();
+    expect(find.byType(AppearanceScreen), findsNothing);
+    expect(find.text(loc.settingsSectionAbout), findsOneWidget);
+    expect(find.text(loc.skinPaper), findsOneWidget);
+  });
+
+  for (final (name, skin) in [
+    ('auroraDark', auroraDark),
+    ('vaultNightDark', vaultNightDark),
+    ('paperLight', paperLight),
+  ]) {
+    testWidgets('$name 下设置页、导入与导出页、外观页 375 宽不溢出', (tester) async {
+      await pumpSettings(tester, skin: skin, size: const Size(375, 2400));
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.element(find.byType(SettingsScreen)).skin.bgTop,
+        skin.bgTop,
+      );
+
+      await openDataTransfer(tester);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(loc.settingsAppearance));
+      await tester.pumpAndSettle();
+      expect(find.byType(AppearanceScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

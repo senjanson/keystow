@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:password_vault/core/security/session_manager.dart';
+import 'package:password_vault/core/theme/skins/aurora_skin.dart';
 import 'package:password_vault/features/auth/presentation/lock_screen.dart';
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
@@ -149,5 +150,78 @@ void main() {
 
     expect(manager.biometricAttempts, 1);
     expect(biometricButton, findsOneWidget);
+  });
+
+  /// 按钮最外层的底和描边
+  BoxDecoration buttonDecoration(WidgetTester tester, String key) {
+    final box = tester.widget<Container>(
+      find
+          .descendant(
+            of: find.byKey(ValueKey(key)),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    return box.decoration! as BoxDecoration;
+  }
+
+  // 测试用裸 MaterialApp，context.skin 回退到默认皮肤的浅色
+  const skin = auroraLight;
+
+  testWidgets('开了生物识别：生物识别是主按钮，在密码输入框上方；解锁按钮是描边样式',
+      (tester) async {
+    await pumpLockScreen(tester);
+
+    final bio = find.byKey(const ValueKey('lock-biometric-button'));
+    expect(bio, findsOneWidget);
+    expect(find.descendant(of: bio, matching: biometricButton), findsOneWidget);
+
+    final bioRect = tester.getRect(bio);
+    final fieldRect = tester.getRect(find.byType(TextField));
+    final unlockRect =
+        tester.getRect(find.byKey(const ValueKey('lock-unlock-button')));
+    expect(bioRect.bottom, lessThanOrEqualTo(fieldRect.top));
+    expect(fieldRect.bottom, lessThanOrEqualTo(unlockRect.top));
+    // 整宽，和输入框外框一样宽
+    expect(
+      bioRect.width,
+      tester.getRect(find.byKey(const ValueKey('lock-password-field'))).width,
+    );
+    expect(bioRect.height, 50);
+
+    final bioBox = buttonDecoration(tester, 'lock-biometric-button');
+    expect(bioBox.color, skin.accent);
+
+    final unlockBox = buttonDecoration(tester, 'lock-unlock-button');
+    expect(unlockBox.color, Colors.transparent);
+    expect(unlockBox.border, isNotNull);
+  });
+
+  testWidgets('生物识别按钮出现后，输入框保持原来的焦点', (tester) async {
+    await pumpLockScreen(tester);
+
+    expect(find.byKey(const ValueKey('lock-biometric-button')), findsOneWidget);
+    final editable = tester.state<EditableTextState>(find.byType(EditableText));
+    expect(editable.widget.focusNode.hasFocus, isTrue);
+  });
+
+  testWidgets('没开生物识别：没有生物识别按钮，解锁是实心主按钮', (tester) async {
+    manager.hasKey = false;
+
+    await pumpLockScreen(tester);
+
+    expect(find.byKey(const ValueKey('lock-biometric-button')), findsNothing);
+    expect(biometricButton, findsNothing);
+    expect(find.byIcon(Icons.fingerprint), findsNothing);
+
+    final unlockBox = buttonDecoration(tester, 'lock-unlock-button');
+    expect(unlockBox.color, skin.accent);
+    expect(unlockBox.border, isNull);
+    expect(
+      tester.getRect(find.byType(TextField)).bottom,
+      lessThanOrEqualTo(
+        tester.getRect(find.byKey(const ValueKey('lock-unlock-button'))).top,
+      ),
+    );
   });
 }

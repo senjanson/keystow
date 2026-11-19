@@ -22,6 +22,7 @@ import '../../../core/security/post_unlock_notice.dart';
 import '../../../core/security/biometric_service.dart';
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/glass_dialog.dart';
+import '../../../core/theme/skin_provider.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../categories/providers/category_provider.dart';
 import '../../vault/providers/vault_providers.dart';
@@ -34,6 +35,7 @@ import '../data/cloud_backup_service.dart';
 import '../data/csv_exporter.dart';
 import '../data/third_party_licenses.dart';
 import '../providers/backup_health_provider.dart';
+import 'appearance_screen.dart';
 import 'backup_format.dart';
 import 'backup_restore_flow.dart';
 import 'import_progress_dialog.dart';
@@ -417,27 +419,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     if (!mounted) return;
     final action = await showDialog<String>(
       context: context,
-      barrierColor: const Color(0x52141416),
+      barrierColor: context.skin.scrim,
       builder: (ctx) => GlassDialog(
         maxWidth: 290,
         radius: 20,
-        headerIconBg: GlassDialogIcon.cloud.bg,
+        headerIconBg: GlassDialogIcon.cloud.bgOf(ctx.skin),
         headerIconRadius: GlassDialogIcon.cloud.radius,
-        headerIcon: Icon(
-          GlassDialogIcon.cloud.icon,
-          size: GlassDialogIcon.cloud.size,
-          color: GlassDialogIcon.cloud.color,
-        ),
+        headerIcon: GlassDialogIcon.cloud.iconOf(ctx.skin),
         title: loc.settingsIosAutoBackupSetupTitle,
         body: Padding(
           padding: const EdgeInsets.fromLTRB(0, 4, 0, 14),
           child: Text(
             loc.settingsIosAutoBackupSetupContent,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               height: 1.5,
-              color: GlassColors.ink55,
+              color: ctx.skin.textSecondary,
             ),
           ),
         ),
@@ -559,11 +557,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                     alignment: Alignment.centerLeft,
                     child: Text(
                       loc.localeChooseDialogTitle,
-                      style: const TextStyle(
-                        fontSize: 10.5,
+                      style: TextStyle(
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                         letterSpacing: 0.8,
-                        color: GlassColors.ink40,
+                        color: ctx.skin.textTertiary,
                       ),
                     ),
                   ),
@@ -577,8 +575,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                     },
                     isLast: option == AppLocale.values.last,
                     trailing: current == option
-                        ? const Icon(Icons.check_rounded,
-                            size: 18, color: GlassColors.ink)
+                        ? Icon(Icons.check_rounded,
+                            size: 18, color: ctx.skin.accent)
                         : null,
                     onTap: () {
                       ref.read(localeProvider.notifier).set(option);
@@ -620,11 +618,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                     alignment: Alignment.centerLeft,
                     child: Text(
                       loc.settingsAutoLockPickerTitle.toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 10.5,
+                      style: TextStyle(
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                         letterSpacing: 0.8,
-                        color: GlassColors.ink40,
+                        color: ctx.skin.textTertiary,
                       ),
                     ),
                   ),
@@ -634,8 +632,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                     label: options[i].$2,
                     isLast: i == options.length - 1,
                     trailing: _selectedTimeout == options[i].$1
-                        ? const Icon(Icons.check_rounded,
-                            size: 18, color: GlassColors.ink)
+                        ? Icon(Icons.check_rounded,
+                            size: 18, color: ctx.skin.accent)
                         : null,
                     onTap: () {
                       _saveTimeout(options[i].$1);
@@ -654,7 +652,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
-      barrierColor: const Color(0x52141416),
+      barrierColor: context.skin.scrim,
       builder: (ctx) => _ChangeMasterPasswordDialog(
         onSubmit: (oldPwd, newPwd) async {
           await ref
@@ -1107,11 +1105,37 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         : loc.settingsBackupDirDetailLoading;
   }
 
+  /// 「导入与导出」二级页：只是一个列表，点了调用本页原有的方法。用根导航器
+  /// push，盖住底部导航。弹窗、进度框都弹在根导航器上，会盖在二级页上面；
+  /// 提示条走同一个 ScaffoldMessenger，二级页有自己的 Scaffold，能看到。
+  void _openDataTransfer() {
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _DataTransferPage(
+          onExportBackup: _exportBackup,
+          onImportBackup: _importBackup,
+          onImportCsv: _importBitwardenCsv,
+          onExportCsv: _exportCsv,
+        ),
+      ),
+    );
+  }
+
+  /// 「外观」二级页：和「导入与导出」一样用根导航器 push，盖住底部导航。
+  void _openAppearance() {
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(builder: (_) => const AppearanceScreen()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final bottomPad = MediaQuery.of(context).padding.bottom + 24;
+    // paddingOf：键盘动画不触发重建。MainShell 已经把底部导航的高度算进去了
+    final bottomPad = MediaQuery.paddingOf(context).bottom + 16;
     final loc = AppLocalizations.of(context);
+    final skin = context.skin;
     final currentLocale = ref.watch(localeProvider);
+    final currentSkin = ref.watch(skinProvider);
     final banner = _autoBackupBanner(loc);
     final backupStatus = ref.watch(backupStatusProvider).valueOrNull;
     final cloudRows = _cloudRows(loc, backupStatus);
@@ -1122,185 +1146,342 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       body: GlassBackground(
         child: SafeArea(
           bottom: false,
-          child: Column(
-            children: [
-              Expanded(
-                child: ListView(
-                  padding: EdgeInsets.fromLTRB(0, 0, 0, bottomPad),
-                  children: [
-                    // 标题跟着列表滚走。固定在上面时它没有背景，列表滚上去
-                    // 像是从标题底下被生硬地切掉
+          child: CustomScrollView(
+            slivers: [
+              GlassSliverLargeTitle(title: loc.settingsTitle),
+              SliverList.list(
+                children: [
+                  // 通用
+                  GlassSectionTitle(label: loc.settingsSectionGeneral),
+                  GlassCard(
+                    child: _glassRows([
+                      (last) => GlassRow(
+                            icon: Icons.language_rounded,
+                            label: loc.settingsLanguageTitle,
+                            detail: _languageDetail(loc, currentLocale),
+                            showChevron: true,
+                            isLast: last,
+                            onTap: _showLanguagePicker,
+                          ),
+                      (last) => GlassRow(
+                            icon: Icons.palette_outlined,
+                            label: loc.settingsAppearance,
+                            detail: appSkinName(loc, currentSkin),
+                            showChevron: true,
+                            isLast: last,
+                            onTap: _openAppearance,
+                          ),
+                    ]),
+                  ),
+
+                  // 安全
+                  GlassSectionTitle(label: loc.settingsSectionSecurity),
+                  GlassCard(
+                    child: _glassRows([
+                      (last) => GlassRow(
+                            icon: Icons.lock_clock_outlined,
+                            label: loc.settingsAutoLock,
+                            detail: _timeoutLabel(loc),
+                            showChevron: true,
+                            isLast: last,
+                            onTap: _showTimeoutPicker,
+                          ),
+                      if (_biometricAvailable || _biometricShowAnyway)
+                        (last) => GlassRow(
+                              icon: Icons.fingerprint_rounded,
+                              label: loc.settingsBiometricUnlock,
+                              isLast: last,
+                              trailing: GlassSwitch(
+                                value: _biometricEnabled ?? false,
+                                onChanged:
+                                    _biometricEnabled == null || _biometricBusy
+                                        ? null
+                                        : _toggleBiometric,
+                              ),
+                            ),
+                      (last) => GlassRow(
+                            icon: Icons.password_rounded,
+                            label: loc.settingsChangeMasterPassword,
+                            showChevron: true,
+                            isLast: last,
+                            onTap: _showChangeMasterPasswordDialog,
+                          ),
+                      if (SettingsScreen.screenSecuritySupported())
+                        (last) => GlassRow(
+                              icon: Icons.screenshot_outlined,
+                              label: loc.settingsAllowScreenshots,
+                              subtitle: loc.settingsAllowScreenshotsDetail,
+                              isLast: last,
+                              trailing: GlassSwitch(
+                                value: _allowScreenshots,
+                                onChanged: _setAllowScreenshots,
+                              ),
+                            ),
+                      if (SettingsScreen.autofillSupported())
+                        (last) => GlassRow(
+                              icon: Icons.password_outlined,
+                              label: loc.settingsAutofill,
+                              detail: switch (_autofillEnabled) {
+                                null => null,
+                                true => loc.settingsAutofillOn,
+                                false => loc.settingsAutofillOff,
+                              },
+                              showChevron: true,
+                              isLast: last,
+                              onTap: _showAutofillDialog,
+                            ),
+                    ]),
+                  ),
+
+                  // 密码库
+                  GlassSectionTitle(label: loc.settingsSectionVault),
+                  GlassCard(
+                    child: _glassRows([
+                      (last) => GlassRow(
+                            icon: Icons.health_and_safety_outlined,
+                            label: loc.settingsHealthReport,
+                            showChevron: true,
+                            isLast: last,
+                            onTap: () => context.push('/health'),
+                          ),
+                      (last) => GlassRow(
+                            icon: Icons.category_outlined,
+                            label: loc.catTitle,
+                            showChevron: true,
+                            isLast: last,
+                            onTap: () => context.push('/categories'),
+                          ),
+                      (last) => GlassRow(
+                            icon: Icons.delete_outline_rounded,
+                            label: loc.vaultTrashTitle,
+                            showChevron: true,
+                            isLast: last,
+                            onTap: () => context.push('/trash'),
+                          ),
+                    ]),
+                  ),
+
+                  // 备份与同步：本机、云端两张卡，下面是从备份恢复
+                  GlassSectionTitle(label: loc.settingsSectionBackupSync),
+                  if (banner != null)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(
-                          kHPadding + 4, 14, kHPadding + 4, 20),
-                      child: GlassLargeTitle(label: loc.settingsTitle),
-                    ),
-                    // 通用
-                    GlassSectionTitle(label: loc.settingsSectionGeneral),
-                    GlassCard(
-                      child: GlassRow(
-                        icon: Icons.language_rounded,
-                        label: loc.settingsLanguageTitle,
-                        detail: _languageDetail(loc, currentLocale),
-                        showChevron: true,
-                        isLast: true,
-                        onTap: _showLanguagePicker,
-                      ),
-                    ),
-
-                    // 安全
-                    GlassSectionTitle(label: loc.settingsSectionSecurity),
-                    GlassCard(
-                      child: _glassRows([
-                        (last) => GlassRow(
-                              icon: Icons.lock_clock_outlined,
-                              label: loc.settingsAutoLock,
-                              detail: _timeoutLabel(loc),
-                              showChevron: true,
-                              isLast: last,
-                              onTap: _showTimeoutPicker,
-                            ),
-                        (last) => GlassRow(
-                              icon: Icons.health_and_safety_outlined,
-                              label: loc.settingsHealthReport,
-                              showChevron: true,
-                              isLast: last,
-                              onTap: () => context.push('/health'),
-                            ),
-                        (last) => GlassRow(
-                              icon: Icons.password_rounded,
-                              label: loc.settingsChangeMasterPassword,
-                              showChevron: true,
-                              isLast: last,
-                              onTap: _showChangeMasterPasswordDialog,
-                            ),
-                        if (_biometricAvailable || _biometricShowAnyway)
-                          (last) => GlassRow(
-                                icon: Icons.fingerprint_rounded,
-                                label: loc.settingsBiometricUnlock,
-                                isLast: last,
-                                trailing: GlassSwitch(
-                                  value: _biometricEnabled ?? false,
-                                  onChanged: _biometricEnabled == null ||
-                                          _biometricBusy
-                                      ? null
-                                      : _toggleBiometric,
-                                ),
-                              ),
-                        if (SettingsScreen.screenSecuritySupported())
-                          (last) => GlassRow(
-                                icon: Icons.screenshot_outlined,
-                                label: loc.settingsAllowScreenshots,
-                                subtitle: loc.settingsAllowScreenshotsDetail,
-                                isLast: last,
-                                trailing: GlassSwitch(
-                                  value: _allowScreenshots,
-                                  onChanged: _setAllowScreenshots,
-                                ),
-                              ),
-                        if (SettingsScreen.autofillSupported())
-                          (last) => GlassRow(
-                                icon: Icons.password_outlined,
-                                label: loc.settingsAutofill,
-                                detail: switch (_autofillEnabled) {
-                                  null => null,
-                                  true => loc.settingsAutofillOn,
-                                  false => loc.settingsAutofillOff,
-                                },
-                                showChevron: true,
-                                isLast: last,
-                                onTap: _showAutofillDialog,
-                              ),
-                      ]),
-                    ),
-
-                    // 自动备份
-                    GlassSectionTitle(label: loc.settingsSectionBackup),
-                    if (banner != null)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                            kHPadding + 4, 0, kHPadding + 4, 8),
-                        child: Text(
-                          banner,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            height: 1.5,
-                            color: _autoBackupBannerIsWarning
-                                ? GlassColors.warn
-                                : GlassColors.ink50,
-                          ),
+                          kHPadding + 4, 0, kHPadding + 4, 8),
+                      child: Text(
+                        banner,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.5,
+                          color: _autoBackupBannerIsWarning
+                              ? skin.warning
+                              : skin.textTertiary,
                         ),
                       ),
-                    GlassCard(
-                      child: _glassRows([
-                        if (Platform.isIOS && !_autoBackupConfigured)
-                          (last) => GlassRow(
-                                icon: Icons.shield_outlined,
-                                label: loc.settingsCompleteIosSetup,
-                                showChevron: true,
-                                isLast: last,
-                                onTap: _showIosAutoBackupSetupDialog,
-                              ),
+                    ),
+                  _SubgroupLabel(label: loc.settingsBackupLocalGroup),
+                  GlassCard(
+                    child: _glassRows([
+                      if (Platform.isIOS && !_autoBackupConfigured)
                         (last) => GlassRow(
-                              icon: Icons.folder_outlined,
-                              label: loc.settingsBackupFolder,
-                              detail: _backupDirDetail(loc),
+                              icon: Icons.shield_outlined,
+                              label: loc.settingsCompleteIosSetup,
                               showChevron: true,
                               isLast: last,
-                              onTap: _pickAutoBackupDir,
+                              onTap: _showIosAutoBackupSetupDialog,
                             ),
+                      (last) => GlassRow(
+                            icon: Icons.folder_outlined,
+                            label: loc.settingsBackupFolder,
+                            detail: _backupDirDetail(loc),
+                            showChevron: true,
+                            isLast: last,
+                            onTap: _pickAutoBackupDir,
+                          ),
+                      (last) => GlassRow(
+                            icon: Icons.backup_outlined,
+                            label: _backupBusy
+                                ? loc.settingsBackupInProgress
+                                : loc.settingsBackupNow,
+                            showChevron: !_backupBusy,
+                            isLast: last,
+                            trailing: _backupBusy
+                                ? SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: skin.textTertiary,
+                                    ),
+                                  )
+                                : null,
+                            // 执行中禁用：连点会排一串备份
+                            onTap: _backupBusy ? null : _triggerAutoBackupNow,
+                          ),
+                      if (!Platform.isIOS || _autoBackupDir != null)
                         (last) => GlassRow(
-                              icon: Icons.backup_outlined,
-                              label: _backupBusy
-                                  ? loc.settingsBackupInProgress
-                                  : loc.settingsBackupNow,
-                              showChevron: !_backupBusy,
+                              icon: Icons.history_rounded,
+                              label: loc.settingsLastBackupLocal,
+                              detail: _lastSuccessDetail(
+                                loc,
+                                backupStatus?.local.lastSuccessAt,
+                              ),
                               isLast: last,
-                              trailing: _backupBusy
-                                  ? const SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: GlassColors.ink45,
-                                      ),
-                                    )
-                                  : null,
-                              // 执行中禁用：连点会排一串备份
-                              onTap: _backupBusy ? null : _triggerAutoBackupNow,
                             ),
-                        if (!Platform.isIOS || _autoBackupDir != null)
-                          (last) => GlassRow(
-                                icon: Icons.history_rounded,
-                                label: loc.settingsLastBackupLocal,
-                                detail: _lastSuccessDetail(
-                                  loc,
-                                  backupStatus?.local.lastSuccessAt,
-                                ),
-                                isLast: last,
-                              ),
-                        if (_autoBackupDir != null)
-                          (last) => GlassRow(
-                                icon: Platform.isIOS
-                                    ? Icons.folder_off_outlined
-                                    : Icons.restart_alt_rounded,
-                                label: Platform.isIOS
-                                    ? loc.settingsIosStopLocalBackup
-                                    : loc.settingsResetToDefaultFolder,
-                                isLast: last,
-                                onTap: _clearAutoBackupDir,
-                              ),
-                      ]),
+                      if (_autoBackupDir != null)
+                        (last) => GlassRow(
+                              icon: Platform.isIOS
+                                  ? Icons.folder_off_outlined
+                                  : Icons.restart_alt_rounded,
+                              label: Platform.isIOS
+                                  ? loc.settingsIosStopLocalBackup
+                                  : loc.settingsResetToDefaultFolder,
+                              isLast: last,
+                              onTap: _clearAutoBackupDir,
+                            ),
+                    ]),
+                  ),
+                  // 云端：一行都没有时整张卡连同小标题都不显示
+                  if (cloudRows.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    _SubgroupLabel(label: loc.settingsBackupCloudGroup),
+                    GlassCard(child: _glassRows(cloudRows)),
+                  ],
+                  const SizedBox(height: 14),
+                  GlassCard(
+                    child: GlassRow(
+                      icon: Icons.settings_backup_restore_rounded,
+                      label: loc.settingsRestoreFromBackup,
+                      showChevron: true,
+                      isLast: true,
+                      onTap: () => context.push('/restore'),
                     ),
+                  ),
 
-                    // 云备份
-                    if (cloudRows.isNotEmpty) ...[
-                      GlassSectionTitle(label: loc.settingsSectionCloud),
-                      GlassCard(child: _glassRows(cloudRows)),
-                    ],
+                  // 数据
+                  GlassSectionTitle(label: loc.settingsSectionData),
+                  GlassCard(
+                    child: GlassRow(
+                      icon: Icons.import_export_rounded,
+                      label: loc.settingsDataTransfer,
+                      showChevron: true,
+                      isLast: true,
+                      onTap: _openDataTransfer,
+                    ),
+                  ),
 
-                    // 数据
-                    GlassSectionTitle(label: loc.settingsSectionData),
+                  // 关于
+                  GlassSectionTitle(label: loc.settingsSectionAbout),
+                  GlassCard(
+                    child: _glassRows([
+                      (last) => GlassRow(
+                            icon: Icons.info_outline_rounded,
+                            label: loc.settingsVersionTitle,
+                            detail: _appVersion,
+                            isLast: last,
+                          ),
+                      (last) => GlassRow(
+                            icon: Icons.mail_outline_rounded,
+                            label: loc.settingsFeedback,
+                            detail: AppLinks.feedbackUri == null
+                                ? loc.settingsComingSoon
+                                : null,
+                            showChevron: AppLinks.feedbackUri != null,
+                            isLast: last,
+                            onTap: AppLinks.feedbackUri == null
+                                ? null
+                                : () => _openLink(AppLinks.feedbackUri!),
+                          ),
+                      (last) => GlassRow(
+                            icon: Icons.privacy_tip_outlined,
+                            label: loc.settingsPrivacyPolicy,
+                            detail: AppLinks.privacyPolicyUri == null
+                                ? loc.settingsComingSoon
+                                : null,
+                            showChevron: AppLinks.privacyPolicyUri != null,
+                            isLast: last,
+                            onTap: AppLinks.privacyPolicyUri == null
+                                ? null
+                                : () => _openLink(AppLinks.privacyPolicyUri!),
+                          ),
+                      (last) => GlassRow(
+                            icon: Icons.description_outlined,
+                            label: loc.settingsLicenses,
+                            showChevron: true,
+                            isLast: last,
+                            onTap: _showLicenses,
+                          ),
+                    ]),
+                  ),
+                ],
+              ),
+              SliverPadding(padding: EdgeInsets.only(bottom: bottomPad)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 同一分组里区分几张卡的小号次级标题（「备份与同步」下的本机 / 云端）。
+/// 故意不用 [GlassSectionTitle]：那样看起来像两个独立分组。
+class _SubgroupLabel extends StatelessWidget {
+  final String label;
+
+  const _SubgroupLabel({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(kHPadding + 4, 0, kHPadding + 4, 6),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          color: context.skin.textTertiary,
+        ),
+      ),
+    );
+  }
+}
+
+/// 「导入与导出」二级页。业务逻辑仍在 `_SettingsScreenState`，这里只摆四行，
+/// 点了调用传进来的回调（ADR-10）。
+class _DataTransferPage extends StatelessWidget {
+  final Future<void> Function() onExportBackup;
+  final Future<void> Function() onImportBackup;
+  final Future<void> Function() onImportCsv;
+  final Future<void> Function() onExportCsv;
+
+  const _DataTransferPage({
+    required this.onExportBackup,
+    required this.onImportBackup,
+    required this.onImportCsv,
+    required this.onExportCsv,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    // 根导航器上的页面不在 MainShell 里，拿到的是真实安全区
+    final bottomPad = MediaQuery.paddingOf(context).bottom + 16;
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: GlassBackground(
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              GlassPageHeader(
+                title: loc.settingsDataTransfer,
+                // 这一页不是 go_router 的路由，直接退本导航器
+                onBack: () => Navigator.of(context).maybePop(),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.fromLTRB(0, 8, 0, bottomPad),
+                  children: [
                     GlassCard(
                       child: Column(
                         children: [
@@ -1308,80 +1489,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                             icon: Icons.backup_outlined,
                             label: loc.settingsExportEncryptedBackup,
                             showChevron: true,
-                            onTap: _exportBackup,
-                          ),
-                          GlassRow(
-                            icon: Icons.settings_backup_restore_rounded,
-                            label: loc.settingsRestoreFromBackup,
-                            showChevron: true,
-                            onTap: () => context.push('/restore'),
+                            onTap: onExportBackup,
                           ),
                           GlassRow(
                             icon: Icons.restore_outlined,
                             label: loc.settingsImportBackup,
                             showChevron: true,
-                            onTap: _importBackup,
+                            onTap: onImportBackup,
                           ),
                           GlassRow(
                             icon: Icons.upload_file_outlined,
                             label: loc.settingsImportCsv,
                             subtitle: loc.settingsImportCsvSources,
                             showChevron: true,
-                            onTap: _importBitwardenCsv,
+                            onTap: onImportCsv,
                           ),
                           GlassRow(
                             icon: Icons.table_rows_outlined,
                             label: loc.settingsExportCsv,
                             showChevron: true,
                             isLast: true,
-                            onTap: _exportCsv,
+                            onTap: onExportCsv,
                           ),
                         ],
                       ),
-                    ),
-
-                    // 关于
-                    GlassSectionTitle(label: loc.settingsSectionAbout),
-                    GlassCard(
-                      child: _glassRows([
-                        (last) => GlassRow(
-                              icon: Icons.info_outline_rounded,
-                              label: loc.settingsVersionTitle,
-                              detail: _appVersion,
-                              isLast: last,
-                            ),
-                        (last) => GlassRow(
-                              icon: Icons.mail_outline_rounded,
-                              label: loc.settingsFeedback,
-                              detail: AppLinks.feedbackUri == null
-                                  ? loc.settingsComingSoon
-                                  : null,
-                              showChevron: AppLinks.feedbackUri != null,
-                              isLast: last,
-                              onTap: AppLinks.feedbackUri == null
-                                  ? null
-                                  : () => _openLink(AppLinks.feedbackUri!),
-                            ),
-                        (last) => GlassRow(
-                              icon: Icons.privacy_tip_outlined,
-                              label: loc.settingsPrivacyPolicy,
-                              detail: AppLinks.privacyPolicyUri == null
-                                  ? loc.settingsComingSoon
-                                  : null,
-                              showChevron: AppLinks.privacyPolicyUri != null,
-                              isLast: last,
-                              onTap: AppLinks.privacyPolicyUri == null
-                                  ? null
-                                  : () => _openLink(AppLinks.privacyPolicyUri!),
-                            ),
-                        (last) => GlassRow(
-                              icon: Icons.description_outlined,
-                              label: loc.settingsLicenses,
-                              showChevron: true,
-                              isLast: last,
-                              onTap: _showLicenses,
-                            ),
-                      ]),
                     ),
                   ],
                 ),
@@ -1482,18 +1613,19 @@ class _ChangeMasterPasswordDialogState
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final skin = context.skin;
     // 取消按钮提交时已禁用，系统返回键也要拦住：修改还在后台进行，用户却以为取消了，
     // 结果成败都看不到提示。
     return PopScope(
       canPop: !_submitting,
       child: GlassDialog(
         maxWidth: 320,
-        headerIconBg: GlassColors.ink05,
+        headerIconBg: skin.fillSubtle,
         headerIconRadius: 12,
-        headerIcon: const Icon(
+        headerIcon: Icon(
           Icons.lock_outline_rounded,
           size: 20,
-          color: GlassColors.ink,
+          color: skin.textPrimary,
         ),
         title: loc.settingsChangePwdTitle,
         subtitle: loc.settingsChangePwdSubtitle,
@@ -1535,9 +1667,9 @@ class _ChangeMasterPasswordDialogState
                 child: Text(
                   _error!,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    color: GlassColors.warn,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: skin.warning,
                   ),
                 ),
               ),
@@ -1551,12 +1683,12 @@ class _ChangeMasterPasswordDialogState
             emphasized: true,
             onPressed: _canSubmit ? _handleSubmit : null,
             leading: _submitting
-                ? const SizedBox(
+                ? SizedBox(
                     width: 14,
                     height: 14,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: GlassColors.ink,
+                      color: skin.textPrimary,
                     ),
                   )
                 : null,
@@ -1582,10 +1714,11 @@ class _PwdFieldCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final skin = context.skin;
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
       decoration: BoxDecoration(
-        color: GlassColors.ink05,
+        color: skin.fillSubtle,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -1595,10 +1728,10 @@ class _PwdFieldCard extends StatelessWidget {
           // 中文界面里混着英文（B27）
           Text(
             label,
-            style: const TextStyle(
-              fontSize: 10,
+            style: TextStyle(
+              fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: GlassColors.ink45,
+              color: skin.textTertiary,
               letterSpacing: 0.5,
             ),
           ),
@@ -1609,13 +1742,13 @@ class _PwdFieldCard extends StatelessWidget {
             autofocus: autofocus,
             autocorrect: false,
             enableSuggestions: false,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
-              color: GlassColors.ink,
+              color: skin.textPrimary,
               letterSpacing: 0.5,
               fontFamily: kMonoFamily,
             ),
-            cursorColor: GlassColors.ink,
+            cursorColor: skin.textPrimary,
             decoration: InputDecoration(
               isDense: true,
               filled: false,
@@ -1628,9 +1761,9 @@ class _PwdFieldCard extends StatelessWidget {
               focusedErrorBorder: InputBorder.none,
               contentPadding: EdgeInsets.zero,
               hintText: hint,
-              hintStyle: const TextStyle(
+              hintStyle: TextStyle(
                 fontSize: 14,
-                color: GlassColors.ink30,
+                color: skin.textDisabled,
                 letterSpacing: 0.5,
                 fontFamily: kMonoFamily,
               ),
@@ -1659,17 +1792,16 @@ class _PwdStrengthMeter extends StatelessWidget {
       PasswordStrength.strong => 4,
       PasswordStrength.veryStrong => 5,
     };
+    final skin = context.skin;
+    // 配色和详情页的强度条一致：弱 danger、一般 warning、强 success
     final (label, color) = switch (strength) {
-      null => (loc.authSetupStrengthUnknown, GlassColors.ink35),
-      PasswordStrength.weak => (loc.authSetupStrengthWeak, GlassColors.warn),
-      PasswordStrength.fair => (
-          loc.authSetupStrengthFair,
-          const Color(0xFFCB8C40)
-        ),
-      PasswordStrength.strong => (loc.authSetupStrengthStrong, GlassColors.ok),
+      null => (loc.authSetupStrengthUnknown, skin.textDisabled),
+      PasswordStrength.weak => (loc.authSetupStrengthWeak, skin.danger),
+      PasswordStrength.fair => (loc.authSetupStrengthFair, skin.warning),
+      PasswordStrength.strong => (loc.authSetupStrengthStrong, skin.success),
       PasswordStrength.veryStrong => (
           loc.authSetupStrengthVeryStrong,
-          GlassColors.ok
+          skin.success
         ),
     };
 
@@ -1685,7 +1817,7 @@ class _PwdStrengthMeter extends StatelessWidget {
                   child: Container(
                     height: 3,
                     decoration: BoxDecoration(
-                      color: on ? color : GlassColors.ink08,
+                      color: on ? color : skin.fillSubtle,
                       borderRadius: BorderRadius.circular(100),
                     ),
                   ),
@@ -1698,8 +1830,8 @@ class _PwdStrengthMeter extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
-            fontSize: 10.5,
-            color: strength == null ? GlassColors.ink35 : color,
+            fontSize: 12,
+            color: color,
             fontWeight: strength == null ? FontWeight.w400 : FontWeight.w500,
           ),
         ),

@@ -7,6 +7,7 @@ import 'core/database/app_database.dart';
 import 'core/platform/app_error_handling.dart';
 import 'core/security/session_manager.dart';
 import 'core/theme/screen_adapter.dart';
+import 'core/theme/skin_provider.dart';
 import 'features/auth/providers/auth_provider.dart';
 
 Future<void> main() async {
@@ -18,18 +19,7 @@ Future<void> main() async {
   // 死的尺寸/字号都自动按真机宽度等比缩放，业务零侵入。
   ScreenAdapter.ensureInitialized();
 
-  // App 强制 light 主题（玻璃材质设计），但 Android values-night/styles.xml
-  // 在系统暗黑模式下会让状态栏图标变成白色，浅灰背景上几乎不可见。
-  // 这里强制透明状态栏 + 深色图标，覆盖系统暗黑模式默认值。
-  SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.dark, // Android：深色图标
-      statusBarBrightness: Brightness.light, // iOS：浅色背景 → 深色图标
-      systemNavigationBarColor: Colors.transparent,
-      systemNavigationBarIconBrightness: Brightness.dark,
-    ),
-  );
+  // 状态栏图标颜色不在这里写死：app.dart 的 builder 里按当前皮肤的明暗设置。
 
   // 整个 UI 按 375 宽的竖屏设计稿写死尺寸，横屏时高度只剩不到 300，
   // 锁屏和表单都会溢出，输入框还会被键盘挡住。
@@ -46,9 +36,15 @@ Future<void> main() async {
     debugPrint('SessionManager initialize failed: $e\n$st');
   }
 
+  // 皮肤设置在首帧前读好，避免先闪一下默认皮肤（锁屏在解锁前就要按皮肤显示）
+  final skinSettings = await SkinSettings.load();
+
   runApp(
     ProviderScope(
-      overrides: [sessionManagerProvider.overrideWithValue(sessionManager)],
+      overrides: [
+        sessionManagerProvider.overrideWithValue(sessionManager),
+        initialSkinSettingsProvider.overrideWithValue(skinSettings),
+      ],
       child: const App(),
     ),
   );

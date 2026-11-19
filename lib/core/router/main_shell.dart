@@ -7,6 +7,15 @@ import 'package:go_router/go_router.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../theme/glass.dart';
 
+/// 页签药丸和“+”圆按钮的高度，两者对齐。
+const double _kNavHeight = 48;
+
+/// 页签选中底板的高度，药丸上下各留 4。
+const double _kNavItemHeight = 40;
+
+/// 药丸和“+”之间的间距。
+const double _kPlusGap = 10;
+
 class MainShell extends StatelessWidget {
   final Widget child;
   const MainShell({super.key, required this.child});
@@ -17,11 +26,6 @@ class MainShell extends StatelessWidget {
           label: loc.navGenerator,
           icon: Icons.auto_awesome_outlined,
           path: '/generator',
-        ),
-        _TabItem(
-          label: loc.navHealth,
-          icon: Icons.shield_outlined,
-          path: '/health',
         ),
         _TabItem(
           label: loc.navSettings,
@@ -51,7 +55,7 @@ class MainShell extends StatelessWidget {
     // 输入时也容易误触切走页面。
     final keyboardUp = mq.viewInsets.bottom > 0;
     // 给内容留出的下边距：tab bar 高度 + 距底间距 + 一点呼吸
-    const navPillHeight = 44.0;
+    const navPillHeight = _kNavHeight;
     final navContentPadding = baseNavBottom + navPillHeight + 8;
 
     // resizeToAvoidBottomInset: false —— 让嵌套的子 Scaffold（如 vault_list）
@@ -80,13 +84,16 @@ class MainShell extends StatelessWidget {
               child: AnimatedOpacity(
                 opacity: keyboardUp ? 0 : 1,
                 duration: const Duration(milliseconds: 120),
-                child: Center(
-                  child: _FloatingNavBar(
-                    currentIndex: index,
-                    tabs: tabs,
-                    onTap: (i) => context.go(tabs[i].path),
-                    onPlus: () => context.push('/vault/edit'),
-                    plusLabel: AppLocalizations.of(context).vaultA11yNewItem,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: kHPadding),
+                  child: Center(
+                    child: _FloatingNavBar(
+                      currentIndex: index,
+                      tabs: tabs,
+                      onTap: (i) => context.go(tabs[i].path),
+                      onPlus: () => context.push('/vault/edit'),
+                      plusLabel: AppLocalizations.of(context).vaultA11yNewItem,
+                    ),
                   ),
                 ),
               ),
@@ -109,6 +116,22 @@ class _TabItem {
   });
 }
 
+/// 药丸和“+”共用的阴影，颜色从皮肤派生。
+List<BoxShadow> _navShadows(AppSkin skin) => [
+      BoxShadow(
+        color: skin.surfaceShadow.withValues(alpha: 0.18),
+        blurRadius: 30,
+        offset: const Offset(0, 10),
+        spreadRadius: -8,
+      ),
+      BoxShadow(
+        color: skin.surfaceShadow,
+        blurRadius: 6,
+        offset: const Offset(0, 2),
+      ),
+    ];
+
+/// 底部导航：左边页签药丸，右边单独的“+”圆按钮。
 class _FloatingNavBar extends StatelessWidget {
   final int currentIndex;
   final List<_TabItem> tabs;
@@ -126,45 +149,77 @@ class _FloatingNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(kPillRadius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-        child: Container(
-          // 上下不留内边距：按钮的点按区占满整条高度（44），视觉和原来的 4 边距一样
-          padding: const EdgeInsets.fromLTRB(4, 0, 2, 0),
-          decoration: BoxDecoration(
-            color: const Color(0xC7FFFFFF), // ≈ rgba(255,255,255,0.78)
-            borderRadius: BorderRadius.circular(kPillRadius),
-            border: Border.all(color: GlassColors.ink06, width: 0.5),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x2E000000),
-                blurRadius: 30,
-                offset: Offset(0, 10),
-                spreadRadius: -8,
-              ),
-              BoxShadow(
-                color: Color(0x0A000000),
-                blurRadius: 6,
-                offset: Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (int i = 0; i < tabs.length; i++)
-                _NavItem(
-                  tab: tabs[i],
-                  selected: i == currentIndex,
-                  onTap: () => onTap(i),
-                ),
-              _PlusButton(onTap: onPlus, label: plusLabel),
-            ],
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // 屏幕窄时药丸让出空间，页签文字缩小而不是溢出
+        Flexible(
+          child: _TabPill(
+            currentIndex: currentIndex,
+            tabs: tabs,
+            onTap: onTap,
           ),
         ),
+        const SizedBox(width: _kPlusGap),
+        _PlusButton(onTap: onPlus, label: plusLabel),
+      ],
+    );
+  }
+}
+
+class _TabPill extends StatelessWidget {
+  final int currentIndex;
+  final List<_TabItem> tabs;
+  final ValueChanged<int> onTap;
+
+  const _TabPill({
+    required this.currentIndex,
+    required this.tabs,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = context.skin;
+    final radius = BorderRadius.circular(kPillRadius);
+    // 上下不留内边距：页签点按区占满整条高度（48），选中底板 40 居中
+    Widget pill = Container(
+      height: _kNavHeight,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      color: skin.navBarFill,
+      // 描边画在前景，不占布局空间，页签点按区才能是完整的 48
+      foregroundDecoration: BoxDecoration(
+        borderRadius: radius,
+        border: Border.all(color: skin.surfaceBorder, width: 0.5),
       ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (int i = 0; i < tabs.length; i++)
+            Flexible(
+              child: _NavItem(
+                tab: tabs[i],
+                selected: i == currentIndex,
+                onTap: () => onTap(i),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (skin.surfaceMaterial == SkinSurfaceMaterial.glass) {
+      pill = BackdropFilter(
+        filter:
+            ImageFilter.blur(sigmaX: skin.blurSigma, sigmaY: skin.blurSigma),
+        child: pill,
+      );
+    }
+    // 阴影画在裁剪外面，否则会被 ClipRRect 裁掉
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: _navShadows(skin),
+      ),
+      child: ClipRRect(borderRadius: radius, child: pill),
     );
   }
 }
@@ -182,45 +237,49 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final skin = context.skin;
+    final fg = selected ? skin.onAccent : skin.textSecondary;
     return GlassTapTarget(
       label: tab.label,
       selected: selected,
       onTap: onTap,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 44),
+        constraints: const BoxConstraints(
+          minWidth: kMinTapTarget,
+          minHeight: _kNavHeight,
+        ),
         child: Center(
           widthFactor: 1,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             curve: Curves.easeOut,
-            padding: EdgeInsets.symmetric(
-              horizontal: selected ? 14 : 12,
-              vertical: 8,
-            ),
+            height: _kNavItemHeight,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
-              color: selected ? GlassColors.ink : Colors.transparent,
+              color: selected ? skin.accent : skin.accent.withValues(alpha: 0),
               borderRadius: BorderRadius.circular(kPillRadius),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  tab.icon,
-                  size: 18,
-                  color: selected ? Colors.white : GlassColors.ink50,
-                ),
-                if (selected) ...[
-                  const SizedBox(width: 5),
-                  Text(
-                    tab.label,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.white,
-                      letterSpacing: -0.1,
+                Icon(tab.icon, size: 18, color: fg),
+                const SizedBox(width: 4),
+                // 文字常显；放不下（大字号、窄屏）时整体缩小，不截断不溢出
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      tab.label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: fg,
+                        letterSpacing: -0.1,
+                      ),
                     ),
                   ),
-                ],
+                ),
               ],
             ),
           ),
@@ -237,25 +296,21 @@ class _PlusButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 圆 36，点按区 40×44：左右各 2 的留白顶替原来按钮前的间隔和导航栏右内边距
+    final skin = context.skin;
+    // 圆 48，和药丸等高，点按区就是整个圆
     return GlassTapTarget(
       label: label,
       onTap: onTap,
-      child: SizedBox(
-        width: 40,
-        height: 44,
-        child: Center(
-          child: Container(
-            width: 36,
-            height: 36,
-            decoration: const BoxDecoration(
-              color: GlassColors.ink,
-              shape: BoxShape.circle,
-            ),
-            alignment: Alignment.center,
-            child: const Icon(Icons.add_rounded, size: 20, color: Colors.white),
-          ),
+      child: Container(
+        width: _kNavHeight,
+        height: _kNavHeight,
+        decoration: BoxDecoration(
+          color: skin.accent,
+          shape: BoxShape.circle,
+          boxShadow: _navShadows(skin),
         ),
+        alignment: Alignment.center,
+        child: Icon(Icons.add_rounded, size: 24, color: skin.onAccent),
       ),
     );
   }

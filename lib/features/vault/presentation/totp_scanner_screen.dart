@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../../core/crypto/totp.dart';
@@ -29,6 +30,33 @@ class TotpScanResult {
         account = null,
         manualEntry = true;
 }
+
+/// 相机取景页的固定颜色：不随皮肤变，任何皮肤下都是深色遮罩 + 浅色文字和框线，
+/// 盖在相机画面上都看得清。这页只用这里的颜色，跟皮肤走的只有主题里的 SnackBar。
+abstract final class _ScanColors {
+  /// 页面底色（相机画面出来之前、相机出错时）
+  static const background = Color(0xFF0A0A0A);
+
+  /// 遮罩上的文字、图标、取景框线、扫描线
+  static const foreground = Colors.white;
+
+  /// 遮罩上的次要文字
+  static const foregroundMuted = Colors.white70;
+
+  /// 遮罩上的玻璃药丸底和描边
+  static const pillFill = Color(0x1FFFFFFF);
+  static const pillBorder = Color(0x2EFFFFFF);
+
+  /// 出错页「去设置」按钮
+  static const buttonFill = Colors.white;
+  static const buttonText = Colors.black;
+}
+
+const _scanOverlayStyle = SystemUiOverlayStyle(
+  statusBarColor: Colors.transparent,
+  statusBarIconBrightness: Brightness.light,
+  statusBarBrightness: Brightness.dark,
+);
 
 class TotpScannerScreen extends StatefulWidget {
   /// 打开系统设置，测试里替换掉。返回 false 表示没打开。
@@ -169,203 +197,209 @@ class _TotpScannerScreenState extends State<TotpScannerScreen>
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0A),
-      extendBodyBehindAppBar: true,
-      body: Stack(
-        children: [
-          // 摄像头画面
-          Positioned.fill(
-            child: MobileScanner(
-              controller: _scannerCtrl,
-              onDetect: _onDetect,
-              errorBuilder: (context, error, child) => TotpScannerErrorView(
-                error: error,
-                onOpenSettings: _openSettings,
+    // 页面固定深色，状态栏图标跟着用浅色，不随皮肤明暗
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: _scanOverlayStyle,
+      child: Scaffold(
+        backgroundColor: _ScanColors.background,
+        extendBodyBehindAppBar: true,
+        body: Stack(
+          children: [
+            // 摄像头画面
+            Positioned.fill(
+              child: MobileScanner(
+                controller: _scannerCtrl,
+                onDetect: _onDetect,
+                errorBuilder: (context, error, child) => TotpScannerErrorView(
+                  error: error,
+                  onOpenSettings: _openSettings,
+                ),
               ),
             ),
-          ),
 
-          // 顶栏
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-              child: Row(
-                children: [
-                  _DarkPill(
-                    onTap: () => Navigator.pop(context),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.arrow_back_rounded,
-                            size: 16, color: Colors.white),
-                        const SizedBox(width: 4),
-                        Text(
-                          loc.vaultTotpNavCancel,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    loc.vaultTotpTitle,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const Spacer(),
-                  ValueListenableBuilder<MobileScannerState>(
-                    valueListenable: _scannerCtrl,
-                    builder: (context, state, child) => _DarkPill(
-                      onTap: _toggleTorch,
-                      child: Icon(
-                        state.torchState == TorchState.on
-                            ? Icons.flash_on
-                            : Icons.flash_off,
-                        size: 16,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // 取景框（相机出错时不显示，免得像是还在扫）
-          ValueListenableBuilder<MobileScannerState>(
-            valueListenable: _scannerCtrl,
-            builder: (context, state, child) =>
-                state.error == null ? child! : const SizedBox.shrink(),
-            child: Center(
-              child: SizedBox(
-                width: 240,
-                height: 240,
-                child: Stack(
+            // 顶栏
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+                child: Row(
                   children: [
-                    // 4 角 bracket
-                    const Positioned(
-                        top: 0,
-                        left: 0,
-                        child: _Corner(corner: _CornerKind.tl)),
-                    const Positioned(
-                        top: 0,
-                        right: 0,
-                        child: _Corner(corner: _CornerKind.tr)),
-                    const Positioned(
-                        bottom: 0,
-                        left: 0,
-                        child: _Corner(corner: _CornerKind.bl)),
-                    const Positioned(
-                        bottom: 0,
-                        right: 0,
-                        child: _Corner(corner: _CornerKind.br)),
-                    // 扫描线
-                    AnimatedBuilder(
-                      animation: _scanLineCtrl,
-                      builder: (_, __) {
-                        return Positioned(
-                          left: 8,
-                          right: 8,
-                          top: 8 + (240 - 16) * _scanLineCtrl.value,
-                          child: Container(
-                            height: 2,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(100),
-                              gradient: const LinearGradient(
-                                colors: [
-                                  Colors.transparent,
-                                  Colors.white,
-                                  Colors.transparent,
-                                ],
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.white.withValues(alpha: 0.4),
-                                  blurRadius: 16,
-                                  spreadRadius: 2,
-                                ),
-                              ],
+                    _DarkPill(
+                      onTap: () => Navigator.pop(context),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.arrow_back_rounded,
+                              size: 16, color: _ScanColors.foreground),
+                          const SizedBox(width: 4),
+                          Text(
+                            loc.vaultTotpNavCancel,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: _ScanColors.foreground,
                             ),
                           ),
-                        );
-                      },
+                        ],
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      loc.vaultTotpTitle,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: _ScanColors.foreground,
+                      ),
+                    ),
+                    const Spacer(),
+                    ValueListenableBuilder<MobileScannerState>(
+                      valueListenable: _scannerCtrl,
+                      builder: (context, state, child) => _DarkPill(
+                        onTap: _toggleTorch,
+                        child: Icon(
+                          state.torchState == TorchState.on
+                              ? Icons.flash_on
+                              : Icons.flash_off,
+                          size: 16,
+                          color: _ScanColors.foreground,
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
-          ),
 
-          // 底部提示 + 手动输入 pill
-          Positioned(
-            bottom: 30,
-            left: 0,
-            right: 0,
-            child: SafeArea(
-              top: false,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ValueListenableBuilder<MobileScannerState>(
-                    valueListenable: _scannerCtrl,
-                    builder: (context, state, child) =>
-                        state.error == null ? child! : const SizedBox.shrink(),
-                    child: Padding(
-                      padding: const EdgeInsets.only(
-                        left: 24,
-                        right: 24,
-                        bottom: 18,
+            // 取景框（相机出错时不显示，免得像是还在扫）
+            ValueListenableBuilder<MobileScannerState>(
+              valueListenable: _scannerCtrl,
+              builder: (context, state, child) =>
+                  state.error == null ? child! : const SizedBox.shrink(),
+              child: Center(
+                child: SizedBox(
+                  width: 240,
+                  height: 240,
+                  child: Stack(
+                    children: [
+                      // 4 角 bracket
+                      const Positioned(
+                          top: 0,
+                          left: 0,
+                          child: _Corner(corner: _CornerKind.tl)),
+                      const Positioned(
+                          top: 0,
+                          right: 0,
+                          child: _Corner(corner: _CornerKind.tr)),
+                      const Positioned(
+                          bottom: 0,
+                          left: 0,
+                          child: _Corner(corner: _CornerKind.bl)),
+                      const Positioned(
+                          bottom: 0,
+                          right: 0,
+                          child: _Corner(corner: _CornerKind.br)),
+                      // 扫描线
+                      AnimatedBuilder(
+                        animation: _scanLineCtrl,
+                        builder: (_, __) {
+                          return Positioned(
+                            left: 8,
+                            right: 8,
+                            top: 8 + (240 - 16) * _scanLineCtrl.value,
+                            child: Container(
+                              height: 2,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(100),
+                                gradient: const LinearGradient(
+                                  colors: [
+                                    Colors.transparent,
+                                    _ScanColors.foreground,
+                                    Colors.transparent,
+                                  ],
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: _ScanColors.foreground
+                                        .withValues(alpha: 0.4),
+                                    blurRadius: 16,
+                                    spreadRadius: 2,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                      child: Text(
-                        _rejectedRaw == null
-                            ? loc.vaultTotpFrameHint
-                            : loc.vaultTotpUnsupportedCode,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-                    ),
+                    ],
                   ),
-                  _DarkPill(
-                    // 表单里有 TOTP 输入框：带上标记返回，表单把焦点放过去
-                    onTap: () => Navigator.pop(
-                      context,
-                      const TotpScanResult.manualEntry(),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 18, vertical: 10),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.keyboard_alt_outlined,
-                            size: 14, color: Colors.white),
-                        const SizedBox(width: 8),
-                        Text(
-                          loc.vaultTotpEnterManually,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
-        ],
+
+            // 底部提示 + 手动输入 pill
+            Positioned(
+              bottom: 30,
+              left: 0,
+              right: 0,
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ValueListenableBuilder<MobileScannerState>(
+                      valueListenable: _scannerCtrl,
+                      builder: (context, state, child) => state.error == null
+                          ? child!
+                          : const SizedBox.shrink(),
+                      child: Padding(
+                        padding: const EdgeInsets.only(
+                          left: 24,
+                          right: 24,
+                          bottom: 18,
+                        ),
+                        child: Text(
+                          _rejectedRaw == null
+                              ? loc.vaultTotpFrameHint
+                              : loc.vaultTotpUnsupportedCode,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: _ScanColors.foreground,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w500,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                      ),
+                    ),
+                    _DarkPill(
+                      // 表单里有 TOTP 输入框：带上标记返回，表单把焦点放过去
+                      onTap: () => Navigator.pop(
+                        context,
+                        const TotpScanResult.manualEntry(),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 18, vertical: 10),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.keyboard_alt_outlined,
+                              size: 14, color: _ScanColors.foreground),
+                          const SizedBox(width: 8),
+                          Text(
+                            loc.vaultTotpEnterManually,
+                            style: const TextStyle(
+                              color: _ScanColors.foreground,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -390,7 +424,7 @@ class TotpScannerErrorView extends StatelessWidget {
     final loc = AppLocalizations.of(context);
     final denied = error.errorCode == MobileScannerErrorCode.permissionDenied;
     return ColoredBox(
-      color: const Color(0xFF0A0A0A),
+      color: _ScanColors.background,
       child: Center(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(32, 80, 32, 140),
@@ -402,7 +436,7 @@ class TotpScannerErrorView extends StatelessWidget {
                     ? Icons.no_photography_outlined
                     : Icons.videocam_off_outlined,
                 size: 40,
-                color: Colors.white70,
+                color: _ScanColors.foregroundMuted,
               ),
               const SizedBox(height: 16),
               Text(
@@ -411,7 +445,7 @@ class TotpScannerErrorView extends StatelessWidget {
                     : loc.vaultTotpCameraErrorTitle,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  color: Colors.white,
+                  color: _ScanColors.foreground,
                   fontSize: 17,
                   fontWeight: FontWeight.w600,
                 ),
@@ -423,7 +457,7 @@ class TotpScannerErrorView extends StatelessWidget {
                     : loc.vaultTotpCameraErrorBody,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  color: Colors.white70,
+                  color: _ScanColors.foregroundMuted,
                   fontSize: 13.5,
                   height: 1.45,
                 ),
@@ -433,8 +467,8 @@ class TotpScannerErrorView extends StatelessWidget {
                 FilledButton(
                   onPressed: onOpenSettings,
                   style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: Colors.black,
+                    backgroundColor: _ScanColors.buttonFill,
+                    foregroundColor: _ScanColors.buttonText,
                     minimumSize: const Size(120, 44),
                     shape: const StadiumBorder(),
                   ),
@@ -474,9 +508,9 @@ class _DarkPill extends StatelessWidget {
             constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
             padding: padding ?? const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
-              color: const Color(0x1FFFFFFF),
+              color: _ScanColors.pillFill,
               borderRadius: BorderRadius.circular(100),
-              border: Border.all(color: const Color(0x2EFFFFFF), width: 0.5),
+              border: Border.all(color: _ScanColors.pillBorder, width: 0.5),
             ),
             // 不能用 Container 的 alignment：它会把药丸撑满父级给的整个空间，
             // 顶栏里就成了从上到下的竖条。
@@ -508,20 +542,20 @@ class _Corner extends StatelessWidget {
     };
     final border = switch (corner) {
       _CornerKind.tl => const Border(
-          top: BorderSide(color: Colors.white, width: 3),
-          left: BorderSide(color: Colors.white, width: 3),
+          top: BorderSide(color: _ScanColors.foreground, width: 3),
+          left: BorderSide(color: _ScanColors.foreground, width: 3),
         ),
       _CornerKind.tr => const Border(
-          top: BorderSide(color: Colors.white, width: 3),
-          right: BorderSide(color: Colors.white, width: 3),
+          top: BorderSide(color: _ScanColors.foreground, width: 3),
+          right: BorderSide(color: _ScanColors.foreground, width: 3),
         ),
       _CornerKind.bl => const Border(
-          bottom: BorderSide(color: Colors.white, width: 3),
-          left: BorderSide(color: Colors.white, width: 3),
+          bottom: BorderSide(color: _ScanColors.foreground, width: 3),
+          left: BorderSide(color: _ScanColors.foreground, width: 3),
         ),
       _CornerKind.br => const Border(
-          bottom: BorderSide(color: Colors.white, width: 3),
-          right: BorderSide(color: Colors.white, width: 3),
+          bottom: BorderSide(color: _ScanColors.foreground, width: 3),
+          right: BorderSide(color: _ScanColors.foreground, width: 3),
         ),
     };
     return Container(

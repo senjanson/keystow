@@ -13,7 +13,8 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../data/brand_icons.dart';
 import '../data/icon_storage.dart';
 import '../domain/vault_item_model.dart';
-import 'widgets/vault_item_icon.dart' show iconCacheExtent;
+import 'widgets/vault_item_icon.dart'
+    show brandIconPlateBuilder, brandIconPlateColor, iconCacheExtent;
 
 class IconPickResult {
   final VaultIconType iconType;
@@ -121,6 +122,7 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
     if (_picking) return;
     _picking = true;
     final loc = AppLocalizations.of(context);
+    final skin = context.skin;
     String? pickedPath;
     String? croppedPath;
     try {
@@ -140,6 +142,7 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
           maxHeight: 1024,
           aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
           uiSettings: [
+            // TOCropViewController 没有颜色参数，iOS 裁剪页固定是系统深色界面
             IOSUiSettings(
               title: loc.vaultIconCropTitle,
               aspectRatioLockEnabled: true,
@@ -151,6 +154,13 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
               toolbarTitle: loc.vaultIconCropTitle,
               lockAspectRatio: true,
               hideBottomControls: false,
+              // 工具栏、背景、控件跟皮肤；状态栏和导航栏图标随明暗切换
+              toolbarColor: skin.bgTop,
+              toolbarWidgetColor: skin.textPrimary,
+              backgroundColor: skin.bgTop,
+              activeControlsWidgetColor: skin.accent,
+              statusBarLight: !skin.isDark,
+              navBarLight: !skin.isDark,
             ),
           ],
         );
@@ -214,16 +224,17 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
     final loc = AppLocalizations.of(context);
     final mq = MediaQuery.of(context);
     final h = mq.size.height * 0.86;
+    final skin = context.skin;
 
     return Container(
       height: h,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [GlassColors.bgTop, GlassColors.bgBottom],
+          colors: [skin.bgTop, skin.bgBottom],
         ),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
       ),
       child: Column(
         children: [
@@ -233,7 +244,7 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
             width: 38,
             height: 5,
             decoration: BoxDecoration(
-              color: GlassColors.ink22,
+              color: skin.fillStrong,
               borderRadius: BorderRadius.circular(100),
             ),
           ),
@@ -248,23 +259,23 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Text(
                     loc.commonCancel,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
-                      color: GlassColors.ink60,
+                      color: skin.textSecondary,
                     ),
                   ),
                 ),
                 const Spacer(),
                 Text(
                   loc.vaultIconTitle,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: GlassColors.ink,
+                    color: skin.textPrimary,
                   ),
                 ),
                 const Spacer(),
-                _BlackPill(label: loc.commonDone, onTap: _done),
+                _DonePill(label: loc.commonDone, onTap: _done),
               ],
             ),
           ),
@@ -277,21 +288,21 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
                 height: 36,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: BoxDecoration(
-                  color: GlassColors.ink05,
+                  color: skin.fillSubtle,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.search_rounded,
-                        size: 16, color: GlassColors.ink40),
+                    Icon(Icons.search_rounded,
+                        size: 16, color: skin.textTertiary),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Center(
                         child: TextField(
                           controller: _searchCtrl,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
-                            color: GlassColors.ink,
+                            color: skin.textPrimary,
                             height: 1.0,
                           ),
                           decoration: InputDecoration(
@@ -304,8 +315,8 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
                             contentPadding:
                                 const EdgeInsets.symmetric(horizontal: 4),
                             hintText: loc.vaultIconSearchHint,
-                            hintStyle: const TextStyle(
-                              color: GlassColors.ink40,
+                            hintStyle: TextStyle(
+                              color: skin.textTertiary,
                               fontSize: 13,
                               height: 1.0,
                             ),
@@ -350,9 +361,9 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
                   child: Text(
                     loc.vaultIconResetToAuto,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: GlassColors.ink55,
+                      color: skin.textSecondary,
                     ),
                   ),
                 ),
@@ -365,6 +376,7 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
 
   Widget _buildBrandsTab(AppLocalizations loc) {
     final filtered = _filteredFor(loc);
+    final skin = context.skin;
     final Map<BrandCategory, List<BrandIconInfo>> grouped = {};
     for (final b in filtered) {
       grouped.putIfAbsent(b.category, () => []).add(b);
@@ -374,7 +386,7 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
       return Center(
         child: Text(
           loc.vaultIconNoMatch,
-          style: const TextStyle(color: GlassColors.ink45),
+          style: TextStyle(color: skin.textTertiary),
         ),
       );
     }
@@ -394,10 +406,10 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
             padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
             child: Text(
               _brandCategoryLabel(loc, cat).toUpperCase(),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w600,
-                color: GlassColors.ink40,
+                color: skin.textTertiary,
                 letterSpacing: 0.6,
               ),
             ),
@@ -437,6 +449,7 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
   }
 
   Widget _buildUploadTab(AppLocalizations loc) {
+    final skin = context.skin;
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -445,10 +458,10 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
               _pendingValue != null) ...[
             Text(
               loc.vaultIconCurrentLabel,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w600,
-                color: GlassColors.ink40,
+                color: skin.textTertiary,
                 letterSpacing: 0.6,
               ),
             ),
@@ -472,32 +485,32 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
             ),
             const SizedBox(height: 24),
           ],
-          const Icon(
+          Icon(
             Icons.photo_library_outlined,
             size: 48,
-            color: GlassColors.ink22,
+            color: skin.textDisabled,
           ),
           const SizedBox(height: 16),
           Text(
             loc.vaultIconPickFromGallery,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
-              color: GlassColors.ink60,
+              color: skin.textSecondary,
             ),
           ),
           const SizedBox(height: 4),
           Text(
             loc.vaultIconAutoCrop,
-            style: const TextStyle(fontSize: 11, color: GlassColors.ink35),
+            style: TextStyle(fontSize: 11, color: skin.textTertiary),
           ),
           const SizedBox(height: 24),
           _uploading
-              ? const SizedBox(
+              ? SizedBox(
                   width: 28,
                   height: 28,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: GlassColors.ink,
+                    color: skin.textPrimary,
                   ),
                 )
               : GestureDetector(
@@ -506,21 +519,21 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 18, vertical: 10),
                     decoration: BoxDecoration(
-                      color: GlassColors.ink,
+                      color: skin.accent,
                       borderRadius: BorderRadius.circular(kPillRadius),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.photo_outlined,
-                            size: 16, color: Colors.white),
+                        Icon(Icons.photo_outlined,
+                            size: 16, color: skin.onAccent),
                         const SizedBox(width: 8),
                         Text(
                           loc.vaultIconSelectButton,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
-                            color: Colors.white,
+                            color: skin.onAccent,
                           ),
                         ),
                       ],
@@ -546,10 +559,13 @@ class _TabSegment extends StatelessWidget {
       (_Tab.brands, loc.vaultIconTabBrands),
       (_Tab.upload, loc.vaultIconTabUpload),
     ];
+    final skin = context.skin;
+    // 选中格：药丸底叠在背景上，深色皮肤下不会是刺眼的白块
+    final selectedFill = Color.alphaBlend(skin.surfacePill, skin.bgTop);
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: GlassColors.ink06,
+        color: skin.fillSubtle,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
@@ -563,14 +579,14 @@ class _TabSegment extends StatelessWidget {
                   duration: const Duration(milliseconds: 160),
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   decoration: BoxDecoration(
-                    color: value == t ? Colors.white : Colors.transparent,
+                    color: value == t ? selectedFill : Colors.transparent,
                     borderRadius: BorderRadius.circular(8),
                     boxShadow: value == t
-                        ? const [
+                        ? [
                             BoxShadow(
-                              color: Color(0x0F000000),
+                              color: skin.surfaceShadow,
                               blurRadius: 2,
-                              offset: Offset(0, 1),
+                              offset: const Offset(0, 1),
                             ),
                           ]
                         : null,
@@ -581,9 +597,7 @@ class _TabSegment extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w500,
-                      color: value == t
-                          ? GlassColors.ink
-                          : GlassColors.ink55,
+                      color: value == t ? skin.textPrimary : skin.textSecondary,
                     ),
                   ),
                 ),
@@ -608,6 +622,7 @@ class _BrandCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final skin = context.skin;
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -624,15 +639,18 @@ class _BrandCell extends StatelessWidget {
                   height: 46,
                   cacheWidth: iconCacheExtent(context, 46),
                   fit: BoxFit.cover,
+                  // 深色皮肤下和条目图标一样垫浅色底，透明底的深色标志才看得见
+                  frameBuilder:
+                      brandIconPlateBuilder(brandIconPlateColor(skin)),
                   errorBuilder: (_, __, ___) => Container(
                     width: 46,
                     height: 46,
-                    color: GlassColors.ink05,
+                    color: skin.fillSubtle,
                     alignment: Alignment.center,
-                    child: const Icon(
+                    child: Icon(
                       Icons.image_outlined,
                       size: 22,
-                      color: GlassColors.ink30,
+                      color: skin.textDisabled,
                     ),
                   ),
                 ),
@@ -642,7 +660,7 @@ class _BrandCell extends StatelessWidget {
                   child: Container(
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: GlassColors.ink, width: 2),
+                      border: Border.all(color: skin.accent, width: 2),
                     ),
                   ),
                 ),
@@ -655,7 +673,7 @@ class _BrandCell extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 10,
-              color: selected ? GlassColors.ink : GlassColors.ink55,
+              color: selected ? skin.textPrimary : skin.textSecondary,
               fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
             ),
           ),
@@ -665,13 +683,14 @@ class _BrandCell extends StatelessWidget {
   }
 }
 
-class _BlackPill extends StatelessWidget {
+class _DonePill extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
-  const _BlackPill({required this.label, required this.onTap});
+  const _DonePill({required this.label, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
+    final skin = context.skin;
     return GestureDetector(
       onTap: onTap,
       child: ClipRRect(
@@ -682,16 +701,16 @@ class _BlackPill extends StatelessWidget {
             constraints: const BoxConstraints(minWidth: 56, minHeight: 32),
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
-              color: GlassColors.ink,
+              color: skin.accent,
               borderRadius: BorderRadius.circular(kPillRadius),
             ),
             alignment: Alignment.center,
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w500,
-                color: Colors.white,
+                color: skin.onAccent,
               ),
             ),
           ),

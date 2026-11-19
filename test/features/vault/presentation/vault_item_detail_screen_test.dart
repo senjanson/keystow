@@ -1,11 +1,16 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:password_vault/core/crypto/totp.dart';
 import 'package:password_vault/core/database/app_database.dart';
+import 'package:password_vault/core/security/clipboard_service.dart';
 import 'package:password_vault/features/vault/data/vault_repository.dart';
 import 'package:password_vault/features/vault/domain/vault_item_model.dart';
 import 'package:password_vault/features/vault/presentation/vault_item_detail_screen.dart';
@@ -85,7 +90,8 @@ void main() {
     await settle(tester);
     expect(find.byType(VaultItemDetailScreen), findsOneWidget);
 
-    await tester.tap(find.text(loc.navVault));
+    // 返回只剩图标，按读屏标签找
+    await tester.tap(find.bySemanticsLabel(loc.vaultA11yBack));
     await settle(tester);
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(VaultItemDetailScreen), findsNothing);
@@ -102,5 +108,125 @@ void main() {
 
   testWidgets('条目不存在时也有返回按钮', (tester) async {
     await expectCanGoBack(tester, 'missing');
+  });
+
+  group('整行 / 整卡点击复制', () {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    String? clipboard;
+
+    setUp(() {
+      clipboard = null;
+      // 剪贴板要能读回写入的内容：清除前会读剪贴板确认是自己复制的
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        switch (call.method) {
+          case 'Clipboard.setData':
+            clipboard = (call.arguments as Map)['text'] as String?;
+          case 'Clipboard.getData':
+            return clipboard == null ? null : {'text': clipboard};
+        }
+        return null;
+      });
+    });
+
+    tearDown(() {
+      messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+
+    /// 建一个登录条目并打开它的详情页，返回收尾函数
+    Future<Future<void> Function()> pumpLogin(
+      WidgetTester tester,
+      LoginData data,
+    ) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      final repo = VaultRepository(
+        db: db,
+        fieldKey: Uint8List.fromList(List<int>.filled(32, 4)),
+      );
+      await tester.runAsync(() => repo.create(
+            const VaultItemModel(
+              id: 'login',
+              type: VaultItemType.login,
+              title: 'login',
+              isFavorite: false,
+              createdAt: 1,
+              updatedAt: 1,
+              useCount: 0,
+            ),
+            jsonEncode(data.toJson()),
+          ));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [vaultRepositoryProvider.overrideWithValue(repo)],
+          child: MaterialApp(
+            locale: locale,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const VaultItemDetailScreen(itemId: 'login'),
+          ),
+        ),
+      );
+      await settle(tester);
+      return () async {
+        await ClipboardService.clear();
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 1));
+        await tester.runAsync(db.close);
+      };
+    }
+
+    testWidgets('整行点击复制用户名', (tester) async {
+      final dispose = await pumpLogin(
+        tester,
+        const LoginData(username: 'alice@example.com', password: 'pw-secret'),
+      );
+
+      // 点的是用户名那一行的标签，不是右侧的复制图标
+      await tester.tap(find.text(loc.vaultEditFieldUsername.toUpperCase()));
+      await settle(tester);
+
+      expect(clipboard, 'alice@example.com');
+      expect(
+        find.text(loc.vaultDetailCopiedAutoClear(loc.vaultEditFieldUsername)),
+        findsOneWidget,
+      );
+
+      await dispose();
+    });
+
+    testWidgets('点显示按钮只切换显示，不会顺带复制整行', (tester) async {
+      final dispose = await pumpLogin(
+        tester,
+        const LoginData(password: 'pw-secret'),
+      );
+
+      await tester.tap(find.byIcon(Icons.visibility_outlined));
+      await settle(tester);
+      expect(find.text('pw-secret'), findsOneWidget);
+      expect(clipboard, isNull);
+
+      await dispose();
+    });
+
+    testWidgets('验证码卡片点击复制的是当前验证码，不是密钥', (tester) async {
+      const secret = 'JBSWY3DPEHPK3PXP';
+      final dispose = await pumpLogin(
+        tester,
+        const LoginData(totp: secret),
+      );
+
+      await tester.tap(find.text(loc.vaultListQuickCopyLabelTotpCode));
+      await settle(tester);
+
+      expect(clipboard, isNot(secret));
+      final config = TotpConfig.tryParse(secret)!;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      expect(
+        [config.generate(now), config.generate(now - 30000)],
+        contains(clipboard),
+      );
+
+      await dispose();
+    });
   });
 }

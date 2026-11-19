@@ -139,6 +139,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/trash',
         builder: (_, __) => const TrashScreen(),
       ),
+      // 健康报告从设置页 push 进来，是不带底部导航的二级页
+      GoRoute(
+        path: '/health',
+        builder: (_, __) => const HealthReportScreen(),
+      ),
       GoRoute(
         path: '/restore',
         builder: (_, __) => const RestoreScreen(),
@@ -154,10 +159,6 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/generator',
             builder: (_, __) => const GeneratorScreen(),
-          ),
-          GoRoute(
-            path: '/health',
-            builder: (_, __) => const HealthReportScreen(),
           ),
           GoRoute(
             path: '/settings',

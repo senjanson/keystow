@@ -15,6 +15,7 @@ import 'package:password_vault/features/categories/providers/category_provider.d
 import 'package:password_vault/features/vault/data/vault_repository.dart';
 import 'package:password_vault/features/vault/domain/vault_item_model.dart';
 import 'package:password_vault/features/vault/presentation/vault_list_screen.dart';
+import 'package:password_vault/features/vault/providers/password_health_provider.dart';
 import 'package:password_vault/features/vault/providers/vault_providers.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
 
@@ -42,6 +43,16 @@ void main() {
   tearDown(() {
     messenger.setMockMethodCallHandler(SystemChannels.platform, null);
   });
+
+  // 首页提醒卡片会读密码健康报告，它要把所有登录条目解密一遍；
+  // 这里的用例不关心它，给个空报告，免得多出一串异步数据库读取
+  final healthOverride = passwordHealthReportProvider
+      .overrideWith((ref) => PasswordHealthReport.empty);
+
+  /// 首页的纵向滚动视图（分类标签栏、最近使用是横向的，不算）
+  final mainScrollable = find.byWidgetPredicate(
+    (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+  );
 
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 8; i++) {
@@ -80,6 +91,7 @@ void main() {
           categoryRepositoryProvider.overrideWithValue(
             CategoryRepository(db: db),
           ),
+          healthOverride,
         ],
         child: const MaterialApp(
           locale: Locale('en'),
@@ -120,6 +132,7 @@ void main() {
           categoryRepositoryProvider.overrideWithValue(
             CategoryRepository(db: db),
           ),
+          healthOverride,
         ],
         child: const MaterialApp(
           locale: Locale('en'),
@@ -164,6 +177,7 @@ void main() {
         overrides: [
           vaultRepositoryProvider.overrideWithValue(repo),
           categoryRepositoryProvider.overrideWithValue(cats),
+          healthOverride,
         ],
       );
     });
@@ -174,14 +188,16 @@ void main() {
       String title, {
       String? categoryId,
       String json = '{}',
+      bool isFavorite = false,
+      VaultItemType type = VaultItemType.login,
     }) =>
         tester.runAsync(() => repo.create(
               VaultItemModel(
                 id: id,
-                type: VaultItemType.login,
+                type: type,
                 title: title,
                 categoryId: categoryId,
-                isFavorite: false,
+                isFavorite: isFavorite,
                 createdAt: 1,
                 updatedAt: 1,
                 useCount: 0,
@@ -249,11 +265,9 @@ void main() {
       // 往下滚一段
       await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
       await settle(tester);
-      final offset = tester
-          .state<ScrollableState>(find.byType(Scrollable).last)
-          .position
-          .pixels;
-      expect(offset, greaterThan(0));
+      final offset =
+          tester.state<ScrollableState>(mainScrollable).position.pixels;
+      expect(offset, greaterThan(100));
 
       router.go('/other');
       await settle(tester);
@@ -263,12 +277,11 @@ void main() {
       expect(container.read(vaultCategoryFilterProvider), 'work');
       expect(find.text('Personal'), findsNothing);
       expect(
-        tester
-            .state<ScrollableState>(find.byType(Scrollable).last)
-            .position
-            .pixels,
+        tester.state<ScrollableState>(mainScrollable).position.pixels,
         offset,
       );
+      // 不只是数值对上：最上面的条目确实还在屏幕外
+      expect(find.text('Work item 0'), findsNothing);
 
       // 搜索词也保留
       await tester.tap(find.bySemanticsLabel('Search'));
@@ -303,8 +316,7 @@ void main() {
 
     testWidgets('长按快速复制的是当前验证码，不是密钥', (tester) async {
       String? copied;
-      messenger.setMockMethodCallHandler(SystemChannels.platform,
-          (call) async {
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
         switch (call.method) {
           case 'Clipboard.setData':
             copied = (call.arguments as Map)['text'] as String?;
@@ -348,11 +360,89 @@ void main() {
 
     testWidgets('顶栏图标按钮点击区至少 40，并有读屏标签', (tester) async {
       await pumpList(tester);
-      for (final label in ['Search', 'Lock vault', 'More']) {
+      for (final label in ['Search', 'Sort', 'Lock vault', 'More']) {
         final size = tester.getSize(find.bySemanticsLabel(label));
         expect(size.width, greaterThanOrEqualTo(40), reason: label);
         expect(size.height, greaterThanOrEqualTo(40), reason: label);
       }
+      await disposeAll(tester);
+    });
+
+    testWidgets('点行内复制按钮复制密码并记录使用', (tester) async {
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        switch (call.method) {
+          case 'Clipboard.setData':
+            clipboardText = (call.arguments as Map)['text'] as String?;
+          case 'Clipboard.getData':
+            return clipboardText == null ? null : {'text': clipboardText};
+        }
+        return null;
+      });
+      await create(
+        tester,
+        'a',
+        'GitHub',
+        json: '{"username":"me","password":"pw-secret"}',
+      );
+      await create(tester, 'n', 'Note', type: VaultItemType.secureNote);
+      await pumpList(tester);
+      final loc = lookupAppLocalizations(const Locale('en'));
+
+      // 安全笔记没有复制按钮，只有登录条目这一个
+      final copyButton =
+          find.bySemanticsLabel(loc.vaultListQuickCopyCopyPassword);
+      expect(copyButton, findsOneWidget);
+      final size = tester.getSize(copyButton);
+      expect(size.width, greaterThanOrEqualTo(40));
+      expect(size.height, greaterThanOrEqualTo(40));
+
+      await tester.tap(copyButton);
+      await settle(tester);
+
+      expect(clipboardText, 'pw-secret');
+      expect(
+        find.text(loc.vaultListQuickCopyCopied(
+          loc.vaultListQuickCopyLabelPassword,
+        )),
+        findsOneWidget,
+      );
+      // 没有进详情页，也没有弹长按面板
+      expect(find.text(loc.vaultListQuickCopyCopyUsername), findsNothing);
+      await tester.runAsync(() async {
+        final row =
+            (await db.getAllVaultItems()).singleWhere((r) => r.id == 'a');
+        expect(row.useCount, 1);
+        expect(row.lastUsedAt, isNotNull);
+      });
+
+      await ClipboardService.clear();
+      await disposeAll(tester);
+    });
+
+    testWidgets('收藏筛选只显示收藏条目', (tester) async {
+      await create(tester, 'f', 'Starred one', isFavorite: true);
+      await create(tester, 'p', 'Plain one');
+      await pumpList(tester);
+      final loc = lookupAppLocalizations(const Locale('en'));
+      expect(find.text('Plain one'), findsOneWidget);
+
+      await tester.tap(find.text(loc.vaultListFilterFavorites));
+      await settle(tester);
+      expect(find.text('Starred one'), findsOneWidget);
+      expect(find.text('Plain one'), findsNothing);
+      // 筛选值是哨兵字符串，不是某个分类 id
+      expect(container.read(vaultCategoryFilterProvider), isNotNull);
+
+      // 收藏都取消了，筛选自动清掉，列表回到全部
+      await tester.runAsync(() async {
+        final item = (await repo.getAll()).singleWhere((i) => i.id == 'f');
+        await repo.toggleFavorite(item);
+      });
+      await settle(tester);
+      expect(container.read(vaultCategoryFilterProvider), isNull);
+      expect(find.text('Plain one'), findsOneWidget);
+      expect(find.text('Starred one'), findsOneWidget);
+
       await disposeAll(tester);
     });
   });

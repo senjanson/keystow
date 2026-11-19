@@ -39,7 +39,7 @@ mixin BackupRestoreFlow<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       if (!mounted) return;
       final password = await showDialog<String>(
         context: context,
-        barrierColor: const Color(0x52141416),
+        barrierColor: context.skin.scrim,
         builder: (_) => BackupPasswordDialog(
           title: loc.settingsImportPasswordTitle,
           error: passwordError,
@@ -133,19 +133,16 @@ mixin BackupRestoreFlow<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     final info = loc.restoreBackupInfo(time, backup.itemCount) +
         (trash > 0 ? loc.restoreBackupInfoTrash(trash) : '');
 
+    final skin = context.skin;
     return showDialog<BackupImportMode>(
       context: context,
-      barrierColor: const Color(0x52141416),
+      barrierColor: skin.scrim,
       builder: (ctx) => GlassDialog(
         maxWidth: 300,
         radius: 20,
-        headerIconBg: GlassDialogIcon.info.bg,
+        headerIconBg: GlassDialogIcon.info.bgOf(skin),
         headerIconRadius: GlassDialogIcon.info.radius,
-        headerIcon: Icon(
-          GlassDialogIcon.info.icon,
-          size: GlassDialogIcon.info.size,
-          color: GlassDialogIcon.info.color,
-        ),
+        headerIcon: GlassDialogIcon.info.iconOf(skin),
         title: loc.settingsImportModeTitle,
         body: Padding(
           padding: const EdgeInsets.fromLTRB(0, 4, 0, 14),
@@ -160,26 +157,26 @@ mixin BackupRestoreFlow<T extends ConsumerStatefulWidget> on ConsumerState<T> {
                 ),
                 margin: const EdgeInsets.only(bottom: 12),
                 decoration: BoxDecoration(
-                  color: GlassColors.ink05,
+                  color: skin.fillSubtle,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
                   info,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     height: 1.5,
-                    color: GlassColors.ink,
+                    color: skin.textPrimary,
                   ),
                 ),
               ),
               Text(
                 loc.settingsImportModeContent,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   height: 1.5,
-                  color: GlassColors.ink55,
+                  color: skin.textSecondary,
                 ),
               ),
             ],
@@ -193,7 +190,7 @@ mixin BackupRestoreFlow<T extends ConsumerStatefulWidget> on ConsumerState<T> {
           ),
           GlassDialogAction(
             label: loc.settingsImportModeOverwrite,
-            color: GlassColors.warn,
+            color: skin.danger,
             onPressed: () => Navigator.pop(ctx, BackupImportMode.overwrite),
           ),
           GlassDialogAction(
@@ -216,19 +213,16 @@ mixin BackupRestoreFlow<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     final more = titles.length > maxShown
         ? '\n${loc.restoreFailedTitlesMore(titles.length - maxShown)}'
         : '';
+    final skin = context.skin;
     return showDialog<void>(
       context: context,
-      barrierColor: const Color(0x52141416),
+      barrierColor: skin.scrim,
       builder: (ctx) => GlassDialog(
         maxWidth: 320,
         radius: 20,
-        headerIconBg: GlassDialogIcon.warn.bg,
+        headerIconBg: GlassDialogIcon.warn.bgOf(skin),
         headerIconRadius: GlassDialogIcon.warn.radius,
-        headerIcon: Icon(
-          GlassDialogIcon.warn.icon,
-          size: GlassDialogIcon.warn.size,
-          color: GlassDialogIcon.warn.color,
-        ),
+        headerIcon: GlassDialogIcon.warn.iconOf(skin),
         title: loc.restoreFailedTitlesTitle(titles.length),
         body: Padding(
           padding: const EdgeInsets.fromLTRB(0, 4, 0, 14),
@@ -237,10 +231,10 @@ mixin BackupRestoreFlow<T extends ConsumerStatefulWidget> on ConsumerState<T> {
             child: SingleChildScrollView(
               child: Text(
                 '$summary\n\n$shown$more',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   height: 1.5,
-                  color: GlassColors.ink55,
+                  color: skin.textSecondary,
                 ),
               ),
             ),
@@ -291,22 +285,19 @@ class _BackupPasswordDialogState extends State<BackupPasswordDialog> {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final skin = context.skin;
     return GlassDialog(
       maxWidth: 320,
-      headerIconBg: GlassDialogIcon.lock.bg,
+      headerIconBg: GlassDialogIcon.lock.bgOf(skin),
       headerIconRadius: GlassDialogIcon.lock.radius,
-      headerIcon: Icon(
-        GlassDialogIcon.lock.icon,
-        size: GlassDialogIcon.lock.size,
-        color: GlassDialogIcon.lock.color,
-      ),
+      headerIcon: GlassDialogIcon.lock.iconOf(skin),
       title: widget.title,
       body: Padding(
         padding: const EdgeInsets.fromLTRB(0, 0, 0, 14),
         child: Container(
           padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
           decoration: BoxDecoration(
-            color: GlassColors.ink05,
+            color: skin.fillSubtle,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Column(
@@ -314,10 +305,10 @@ class _BackupPasswordDialogState extends State<BackupPasswordDialog> {
             children: [
               Text(
                 loc.settingsImportPasswordLabel,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
-                  color: GlassColors.ink45,
+                  color: skin.textTertiary,
                   letterSpacing: 0.5,
                 ),
               ),
@@ -328,10 +319,10 @@ class _BackupPasswordDialogState extends State<BackupPasswordDialog> {
                 autofocus: true,
                 autocorrect: false,
                 enableSuggestions: false,
-                cursorColor: GlassColors.ink,
-                style: const TextStyle(
+                cursorColor: skin.textPrimary,
+                style: TextStyle(
                   fontSize: 14,
-                  color: GlassColors.ink,
+                  color: skin.textPrimary,
                   letterSpacing: 0.5,
                   fontFamily: kMonoFamily,
                 ),
@@ -361,9 +352,9 @@ class _BackupPasswordDialogState extends State<BackupPasswordDialog> {
               child: Text(
                 widget.error!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11.5,
-                  color: GlassColors.warn,
+                  color: skin.danger,
                 ),
               ),
             ),
