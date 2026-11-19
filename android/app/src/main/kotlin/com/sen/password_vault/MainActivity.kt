@@ -152,6 +152,29 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        // 扫码页相机权限被拒时的「去设置」（B19）
+        MethodChannel(messenger, "com.sen.password_vault/app_settings").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "openAppSettings" -> result.success(openAppDetailsSettings())
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    /** 打开本 App 的系统应用详情页（权限在这里改） */
+    private fun openAppDetailsSettings(): Boolean {
+        return try {
+            startActivity(
+                android.content.Intent(
+                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.fromParts("package", packageName, null),
+                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            true
+        } catch (e: Exception) {
+            false
+        }
     }
 
     /**
