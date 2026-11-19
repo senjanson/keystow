@@ -70,7 +70,17 @@ class _GeneratorBottomSheetState
 
   Future<void> _copy() async {
     final copying = _password;
+    // 先拿到 notifier：复制完弹窗可能已经关了，不能再用 ref
+    final history = ref.read(generatorHistoryProvider.notifier);
     final ok = await ClipboardService.copyWithAutoClear(copying);
+    // 复制出去多半是拿去注册了，关掉弹窗后还得找得回来，所以和“使用”一样写历史
+    if (ok) {
+      unawaited(
+        history.add(copying).catchError((Object e) {
+          debugPrint('Save generator history failed: ${e.runtimeType}');
+        }),
+      );
+    }
     // 复制期间刷新过的话，现在显示的已经不是剪贴板里那个
     if (!mounted || !ok || _password != copying) return;
     setState(() => _copied = true);
