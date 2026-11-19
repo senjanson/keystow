@@ -11,6 +11,7 @@ import 'package:password_vault/core/crypto/key_derivation.dart';
 import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/features/categories/data/category_repository.dart';
 import 'package:password_vault/features/settings/data/backup_service.dart';
+import 'package:password_vault/features/settings/data/bitwarden_importer.dart';
 import 'package:password_vault/features/vault/data/vault_repository.dart';
 import 'package:password_vault/features/vault/domain/vault_item_model.dart';
 
@@ -93,12 +94,13 @@ void main() {
       // 新版本保留原 id，支持幂等重复导入
       expect(restoredRows.single.id, 'source-id');
 
-      // 再次导入同一份备份：已有 id 应被跳过
+      // 再次导入同一份备份（merge 模式）：已有 id 应被跳过，支持幂等重复导入
       final duplicateResult = await BackupService.import(
         backupBytes,
         password,
         restoreRepo,
         restoreCategoryRepo,
+        mode: BackupImportMode.merge,
       );
       expect(duplicateResult.imported, 0);
       expect(duplicateResult.skipped, 1);
