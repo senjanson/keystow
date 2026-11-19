@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 启动页：App 背景色加居中的 App 图标。App 只有浅色界面，深色模式下也用浅色底 -->
+<!-- 启动页：底色加居中的盾牌。底色和盾牌都跟系统的浅色 / 深色走（values-night、drawable-night-*） -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/launch_background" />
     <item>
