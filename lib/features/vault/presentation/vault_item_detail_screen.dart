@@ -313,15 +313,24 @@ class _DetailView extends ConsumerWidget {
         padding: EdgeInsets.zero,
         child: _DividedColumn(
           children: [
-            for (final f in d.customFields)
-              _FieldRow(
-                icon: Icons.tune_rounded,
-                label: f.name,
-                value: f.value,
-                obscure: f.hidden,
-                maxLines: null,
-                copyable: true,
-              ),
+            for (final (i, f) in d.customFields.indexed)
+              if (f.hidden)
+                // 按字段加 key：前面的字段被删掉后，后面的行挪上来，不能沿用别的字段的“已显示”
+                _PasswordFieldRow(
+                  key: ValueKey('custom-$i-${f.name}'),
+                  icon: Icons.tune_rounded,
+                  value: f.value,
+                  label: f.name,
+                )
+              else
+                _FieldRow(
+                  key: ValueKey('custom-$i-${f.name}'),
+                  icon: Icons.tune_rounded,
+                  label: f.name,
+                  value: f.value,
+                  maxLines: null,
+                  copyable: true,
+                ),
           ],
         ),
       ));
@@ -651,7 +660,6 @@ class _FieldRow extends StatelessWidget {
   final String label;
   final String value;
   final bool mono;
-  final bool obscure;
   final bool copyable;
   final bool launchable;
 
@@ -659,11 +667,11 @@ class _FieldRow extends StatelessWidget {
   final int? maxLines;
 
   const _FieldRow({
+    super.key,
     required this.icon,
     required this.label,
     required this.value,
     this.mono = false,
-    this.obscure = false,
     this.copyable = false,
     this.launchable = false,
     this.maxLines = 6,
@@ -671,7 +679,6 @@ class _FieldRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final display = obscure ? '•' * 12 : value;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
@@ -694,7 +701,7 @@ class _FieldRow extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  display,
+                  value,
                   maxLines: maxLines,
                   overflow: maxLines == null ? null : TextOverflow.ellipsis,
                   style: TextStyle(

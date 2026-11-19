@@ -377,30 +377,37 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
 
     final sortOrder = ref.watch(vaultSortOrderProvider);
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      extendBodyBehindAppBar: true,
-      body: Stack(
-        children: [
-          // 渐变背景
-          const Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [_kBgTop, _kBgBottom],
+    // Android 返回键：搜索中先退出搜索，不直接退出 App
+    return PopScope(
+      canPop: !_searching,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _searching) _stopSearch();
+      },
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        extendBodyBehindAppBar: true,
+        body: Stack(
+          children: [
+            // 渐变背景
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [_kBgTop, _kBgBottom],
+                  ),
                 ),
               ),
             ),
-          ),
-          SafeArea(
-            bottom: false,
-            child: _searching
-                ? _buildSearchingBody()
-                : _buildNormalBody(sortOrder),
-          ),
-        ],
+            SafeArea(
+              bottom: false,
+              child: _searching
+                  ? _buildSearchingBody()
+                  : _buildNormalBody(sortOrder),
+            ),
+          ],
+        ),
       ),
     );
   }

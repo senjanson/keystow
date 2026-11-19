@@ -104,4 +104,43 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     await tester.runAsync(db.close);
   });
+  testWidgets('搜索时按返回键先退出搜索', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final repo = VaultRepository(
+      db: db,
+      fieldKey: Uint8List.fromList(List<int>.filled(32, 4)),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          vaultRepositoryProvider.overrideWithValue(repo),
+          categoryRepositoryProvider.overrideWithValue(
+            CategoryRepository(db: db),
+          ),
+        ],
+        child: const MaterialApp(
+          locale: Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: VaultListScreen(),
+        ),
+      ),
+    );
+    await settle(tester);
+
+    await tester.tap(find.byIcon(Icons.search_rounded));
+    await settle(tester);
+    expect(find.byType(TextField), findsOneWidget);
+
+    // 系统返回键：不能退出页面，只退出搜索
+    final handled = await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(handled, isTrue);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(VaultListScreen), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+    await tester.runAsync(db.close);
+  });
 }

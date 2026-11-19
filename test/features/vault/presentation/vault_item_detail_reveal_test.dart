@@ -83,4 +83,54 @@ void main() {
     container.dispose();
     await tester.runAsync(db.close);
   });
+  testWidgets('隐藏的自定义字段可以切换显示', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final repo = VaultRepository(
+      db: db,
+      fieldKey: Uint8List.fromList(List<int>.filled(32, 4)),
+    );
+    const item = VaultItemModel(
+      id: 'login',
+      type: VaultItemType.login,
+      title: 'login',
+      isFavorite: false,
+      createdAt: 1,
+      updatedAt: 1,
+      useCount: 0,
+    );
+    await tester.runAsync(() => repo.create(
+          item,
+          jsonEncode(const LoginData(customFields: [
+            CustomField(name: 'PIN', value: '24680', hidden: true),
+            CustomField(name: 'Plain', value: 'visible-text'),
+          ]).toJson()),
+        ));
+
+    final container = ProviderContainer(
+      overrides: [vaultRepositoryProvider.overrideWithValue(repo)],
+    );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const VaultItemDetailScreen(itemId: 'login'),
+        ),
+      ),
+    );
+    await settle(tester);
+
+    expect(find.text('24680'), findsNothing);
+    expect(find.text('visible-text'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.visibility_outlined).first);
+    await tester.pump();
+    expect(find.text('24680'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+    container.dispose();
+    await tester.runAsync(db.close);
+  });
 }
