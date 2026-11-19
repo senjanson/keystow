@@ -417,6 +417,9 @@ class SessionManager {
     return savedFieldKey != null;
   }
 
+  /// 关闭生物识别：删除保存的密钥。之后只能用主密码解锁。
+  Future<void> disableBiometrics() => _deleteBiometricKeys();
+
   /// 将当前 session key 保存到 Keychain（供生物识别使用）
   Future<void> saveMasterKeyForBiometrics() async {
     if (_fieldKey == null || _dbKeyHex == null) return;
