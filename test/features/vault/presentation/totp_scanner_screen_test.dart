@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 
 import 'package:password_vault/features/vault/presentation/totp_scanner_screen.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
@@ -78,5 +79,53 @@ void main() {
 
     expect(find.byType(TotpScannerScreen), findsNothing);
     expect(result?.manualEntry, isTrue);
+  });
+
+  Future<AppLocalizations> pumpErrorView(
+    WidgetTester tester,
+    MobileScannerErrorCode code, {
+    VoidCallback? onOpenSettings,
+  }) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('zh'),
+        home: Scaffold(
+          body: TotpScannerErrorView(
+            error: MobileScannerException(errorCode: code),
+            onOpenSettings: onOpenSettings ?? () {},
+          ),
+        ),
+      ),
+    );
+    return AppLocalizations.of(
+      tester.element(find.byType(TotpScannerErrorView)),
+    );
+  }
+
+  testWidgets('相机权限被拒时说明原因，并给出去设置的按钮', (tester) async {
+    var opened = 0;
+    final loc = await pumpErrorView(
+      tester,
+      MobileScannerErrorCode.permissionDenied,
+      onOpenSettings: () => opened++,
+    );
+
+    expect(find.text(loc.vaultTotpPermissionDeniedTitle), findsOneWidget);
+    expect(find.text(loc.vaultTotpPermissionDeniedBody), findsOneWidget);
+    expect(find.textContaining('MobileScannerException'), findsNothing);
+
+    await tester.tap(find.text('去设置'));
+    expect(opened, 1);
+  });
+
+  testWidgets('其他相机错误只给通用说明，没有去设置按钮', (tester) async {
+    final loc =
+        await pumpErrorView(tester, MobileScannerErrorCode.genericError);
+
+    expect(find.text(loc.vaultTotpCameraErrorTitle), findsOneWidget);
+    expect(find.text(loc.vaultTotpOpenSettings), findsNothing);
+    expect(find.textContaining('genericError'), findsNothing);
   });
 }

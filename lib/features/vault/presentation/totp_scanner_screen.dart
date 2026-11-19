@@ -5,6 +5,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../../core/crypto/totp.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../data/app_settings_launcher.dart';
 
 /// 扫码结果
 class TotpScanResult {
@@ -30,7 +31,13 @@ class TotpScanResult {
 }
 
 class TotpScannerScreen extends StatefulWidget {
-  const TotpScannerScreen({super.key});
+  /// 打开系统设置，测试里替换掉。返回 false 表示没打开。
+  final Future<bool> Function() openAppSettings;
+
+  const TotpScannerScreen({
+    super.key,
+    this.openAppSettings = AppSettingsLauncher.open,
+  });
 
   @override
   State<TotpScannerScreen> createState() => _TotpScannerScreenState();
@@ -150,6 +157,15 @@ class _TotpScannerScreenState extends State<TotpScannerScreen>
     await _scannerCtrl.toggleTorch();
   }
 
+  Future<void> _openSettings() async {
+    final opened = await widget.openAppSettings();
+    if (opened || !mounted) return;
+    final loc = AppLocalizations.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(loc.vaultTotpOpenSettingsFailed)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
@@ -163,6 +179,10 @@ class _TotpScannerScreenState extends State<TotpScannerScreen>
             child: MobileScanner(
               controller: _scannerCtrl,
               onDetect: _onDetect,
+              errorBuilder: (context, error, child) => TotpScannerErrorView(
+                error: error,
+                onOpenSettings: _openSettings,
+              ),
             ),
           ),
 
@@ -218,50 +238,67 @@ class _TotpScannerScreenState extends State<TotpScannerScreen>
             ),
           ),
 
-          // 取景框
-          Center(
-            child: SizedBox(
-              width: 240,
-              height: 240,
-              child: Stack(
-                children: [
-                  // 4 角 bracket
-                  const Positioned(top: 0, left: 0, child: _Corner(corner: _CornerKind.tl)),
-                  const Positioned(top: 0, right: 0, child: _Corner(corner: _CornerKind.tr)),
-                  const Positioned(bottom: 0, left: 0, child: _Corner(corner: _CornerKind.bl)),
-                  const Positioned(bottom: 0, right: 0, child: _Corner(corner: _CornerKind.br)),
-                  // 扫描线
-                  AnimatedBuilder(
-                    animation: _scanLineCtrl,
-                    builder: (_, __) {
-                      return Positioned(
-                        left: 8,
-                        right: 8,
-                        top: 8 + (240 - 16) * _scanLineCtrl.value,
-                        child: Container(
-                          height: 2,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(100),
-                            gradient: const LinearGradient(
-                              colors: [
-                                Colors.transparent,
-                                Colors.white,
-                                Colors.transparent,
+          // 取景框（相机出错时不显示，免得像是还在扫）
+          ValueListenableBuilder<MobileScannerState>(
+            valueListenable: _scannerCtrl,
+            builder: (context, state, child) =>
+                state.error == null ? child! : const SizedBox.shrink(),
+            child: Center(
+              child: SizedBox(
+                width: 240,
+                height: 240,
+                child: Stack(
+                  children: [
+                    // 4 角 bracket
+                    const Positioned(
+                        top: 0,
+                        left: 0,
+                        child: _Corner(corner: _CornerKind.tl)),
+                    const Positioned(
+                        top: 0,
+                        right: 0,
+                        child: _Corner(corner: _CornerKind.tr)),
+                    const Positioned(
+                        bottom: 0,
+                        left: 0,
+                        child: _Corner(corner: _CornerKind.bl)),
+                    const Positioned(
+                        bottom: 0,
+                        right: 0,
+                        child: _Corner(corner: _CornerKind.br)),
+                    // 扫描线
+                    AnimatedBuilder(
+                      animation: _scanLineCtrl,
+                      builder: (_, __) {
+                        return Positioned(
+                          left: 8,
+                          right: 8,
+                          top: 8 + (240 - 16) * _scanLineCtrl.value,
+                          child: Container(
+                            height: 2,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(100),
+                              gradient: const LinearGradient(
+                                colors: [
+                                  Colors.transparent,
+                                  Colors.white,
+                                  Colors.transparent,
+                                ],
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.white.withValues(alpha: 0.4),
+                                  blurRadius: 16,
+                                  spreadRadius: 2,
+                                ),
                               ],
                             ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.white.withValues(alpha: 0.4),
-                                blurRadius: 16,
-                                spreadRadius: 2,
-                              ),
-                            ],
                           ),
-                        ),
-                      );
-                    },
-                  ),
-                ],
+                        );
+                      },
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -276,22 +313,30 @@ class _TotpScannerScreenState extends State<TotpScannerScreen>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: Text(
-                      _rejectedRaw == null
-                          ? loc.vaultTotpFrameHint
-                          : loc.vaultTotpUnsupportedCode,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w500,
-                        letterSpacing: -0.2,
+                  ValueListenableBuilder<MobileScannerState>(
+                    valueListenable: _scannerCtrl,
+                    builder: (context, state, child) =>
+                        state.error == null ? child! : const SizedBox.shrink(),
+                    child: Padding(
+                      padding: const EdgeInsets.only(
+                        left: 24,
+                        right: 24,
+                        bottom: 18,
+                      ),
+                      child: Text(
+                        _rejectedRaw == null
+                            ? loc.vaultTotpFrameHint
+                            : loc.vaultTotpUnsupportedCode,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: -0.2,
+                        ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 18),
                   _DarkPill(
                     // 表单里有 TOTP 输入框：带上标记返回，表单把焦点放过去
                     onTap: () => Navigator.pop(
@@ -321,6 +366,84 @@ class _TotpScannerScreenState extends State<TotpScannerScreen>
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ── 相机出错 ────────────────────────────────────────────────────────
+
+/// 相机启动失败时盖在取景区域上的说明。权限被拒时给“去设置”按钮；
+/// 底部的“手动输入”药丸照常可用。
+class TotpScannerErrorView extends StatelessWidget {
+  final MobileScannerException error;
+  final VoidCallback onOpenSettings;
+
+  const TotpScannerErrorView({
+    super.key,
+    required this.error,
+    required this.onOpenSettings,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final denied = error.errorCode == MobileScannerErrorCode.permissionDenied;
+    return ColoredBox(
+      color: const Color(0xFF0A0A0A),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(32, 80, 32, 140),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                denied
+                    ? Icons.no_photography_outlined
+                    : Icons.videocam_off_outlined,
+                size: 40,
+                color: Colors.white70,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                denied
+                    ? loc.vaultTotpPermissionDeniedTitle
+                    : loc.vaultTotpCameraErrorTitle,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                denied
+                    ? loc.vaultTotpPermissionDeniedBody
+                    : loc.vaultTotpCameraErrorBody,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 13.5,
+                  height: 1.45,
+                ),
+              ),
+              if (denied) ...[
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: onOpenSettings,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: Colors.black,
+                    minimumSize: const Size(120, 44),
+                    shape: const StadiumBorder(),
+                  ),
+                  child: Text(loc.vaultTotpOpenSettings),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -378,8 +501,10 @@ class _Corner extends StatelessWidget {
     final radius = switch (corner) {
       _CornerKind.tl => const BorderRadius.only(topLeft: Radius.circular(28)),
       _CornerKind.tr => const BorderRadius.only(topRight: Radius.circular(28)),
-      _CornerKind.bl => const BorderRadius.only(bottomLeft: Radius.circular(28)),
-      _CornerKind.br => const BorderRadius.only(bottomRight: Radius.circular(28)),
+      _CornerKind.bl =>
+        const BorderRadius.only(bottomLeft: Radius.circular(28)),
+      _CornerKind.br =>
+        const BorderRadius.only(bottomRight: Radius.circular(28)),
     };
     final border = switch (corner) {
       _CornerKind.tl => const Border(
