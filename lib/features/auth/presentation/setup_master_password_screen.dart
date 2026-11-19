@@ -2,12 +2,16 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../providers/auth_provider.dart';
 import '../../../core/crypto/password_generator.dart';
+import '../../../core/locale/user_error.dart';
 import '../../../core/locale/vault_error_translator.dart';
 import '../../../core/security/biometric_service.dart';
+import '../../../core/security/session_manager.dart';
 import '../../../core/theme/glass.dart';
+import '../../../core/theme/glass_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
 class SetupMasterPasswordScreen extends ConsumerStatefulWidget {
@@ -33,6 +37,9 @@ class _SetupMasterPasswordScreenState
   bool _obscure1 = true;
   bool _obscure2 = true;
   bool _loading = false;
+
+  /// 弱密码确认框开着。不用 [_loading]：确认期间不该显示转圈
+  bool _confirmingWeak = false;
   bool _enableBiometrics = false;
   bool _biometricAvailable = false;
 
@@ -68,7 +75,7 @@ class _SetupMasterPasswordScreenState
 
   Future<void> _submit() async {
     // 两次并发的设置各用各的 salt，交错后 salt 和数据库密钥可能不配套
-    if (_loading) return;
+    if (_loading || _confirmingWeak) return;
     if (!_formKey.currentState!.validate()) {
       setState(() => _autovalidate = AutovalidateMode.onUserInteraction);
       return;
@@ -76,6 +83,22 @@ class _SetupMasterPasswordScreenState
     FocusScope.of(context).unfocus();
 
     final loc = AppLocalizations.of(context);
+    // 弱密码（比如 12345678）能过 8 位的校验，建库前再确认一次
+    if (PasswordGenerator.evaluate(_passwordCtrl.text) ==
+        PasswordStrength.weak) {
+      _confirmingWeak = true;
+      final useAnyway = await showGlassConfirm(
+        context: context,
+        title: loc.setupWeakTitle,
+        content: loc.setupWeakBody,
+        cancelLabel: loc.setupWeakChange,
+        confirmLabel: loc.setupWeakUseAnyway,
+        destructive: true,
+      );
+      _confirmingWeak = false;
+      if (!mounted || !useAnyway) return;
+    }
+
     // setup 成功后路由立刻离开本页，后面 mounted 为 false，要提前取到 messenger。
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _loading = true);
@@ -101,10 +124,12 @@ class _SetupMasterPasswordScreenState
           );
         }
       }
-    } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(localizeVaultError(loc, e))),
-      );
+    } catch (e, st) {
+      // 已知的密码库错误按类型给文案，其他异常不把原始信息给用户看
+      final message = e is VaultOperationException
+          ? localizeVaultError(loc, e)
+          : userErrorMessage(loc, e, st, 'setup master password');
+      messenger.showSnackBar(SnackBar(content: Text(message)));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -186,6 +211,10 @@ class _SetupMasterPasswordScreenState
 
                           // 强度条
                           _StrengthBar(password: _passwordCtrl.text),
+                          const SizedBox(height: 16),
+
+                          // 不可找回的警示
+                          const _NoRecoveryWarning(),
 
                           if (_biometricAvailable) ...[
                             const SizedBox(height: 16),
@@ -206,6 +235,20 @@ class _SetupMasterPasswordScreenState
                               ),
                             ),
                           ],
+
+                          const SizedBox(height: 8),
+                          Center(
+                            child: TextButton(
+                              key: const ValueKey('setup-restore-link'),
+                              onPressed:
+                                  _loading ? null : () => context.push('/restore'),
+                              style: TextButton.styleFrom(
+                                foregroundColor: GlassColors.ink55,
+                                textStyle: const TextStyle(fontSize: 13),
+                              ),
+                              child: Text(loc.setupHaveBackup),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -371,6 +414,9 @@ class _FieldCard extends StatelessWidget {
               IconButton(
                 padding: const EdgeInsets.all(6),
                 constraints: const BoxConstraints(),
+                tooltip: obscure
+                    ? AppLocalizations.of(context).lockShowPassword
+                    : AppLocalizations.of(context).lockHidePassword,
                 icon: Icon(
                   obscure
                       ? Icons.visibility_outlined
@@ -383,6 +429,64 @@ class _FieldCard extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ── 主密码不可找回的警示 ──────────────────────────────────────────────
+
+class _NoRecoveryWarning extends StatelessWidget {
+  const _NoRecoveryWarning();
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: kHPadding),
+      child: Container(
+        key: const ValueKey('setup-no-recovery'),
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+        decoration: BoxDecoration(
+          color: const Color(0x14CB6940),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0x40CB6940), width: 0.5),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(
+              Icons.warning_amber_rounded,
+              size: 18,
+              color: GlassColors.warn,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    loc.setupNoRecoveryTitle,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: GlassColors.warn,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    loc.setupNoRecoveryBody,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      height: 1.5,
+                      color: GlassColors.ink60,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

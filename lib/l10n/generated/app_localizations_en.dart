@@ -1450,4 +1450,73 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get vaultErrorBackupNewerVersion =>
       'This backup was made by a newer version of the app. Update the app first.';
+
+  @override
+  String get lockForgotPasswordLink => 'Forgot master password?';
+
+  @override
+  String get lockForgotTitle => 'Forgot your master password';
+
+  @override
+  String get lockForgotNoRecoveryTitle =>
+      'Your master password can\'t be recovered';
+
+  @override
+  String get lockForgotNoRecoveryBody =>
+      'Only you know your master password. The app doesn\'t store or upload it, and the developer can\'t see or reset it. Without it, the vault on this device can\'t be opened.';
+
+  @override
+  String get lockForgotRestoreTitle =>
+      'You can erase the data and restore from a backup';
+
+  @override
+  String get lockForgotRestoreBody =>
+      'If you made a backup, erase the data on this device (uninstall and reinstall the app; on Android you can also clear the app\'s data in system settings), create a new vault, then restore from the backup. Anything on this device that wasn\'t backed up will be lost.';
+
+  @override
+  String get lockForgotBackupTitle =>
+      'Restoring a backup needs the master password it was made with';
+
+  @override
+  String get lockForgotBackupBody =>
+      'A backup is encrypted with the master password in use when it was made, and you need that password to restore it. If the backup was made with the password you forgot, it can\'t be restored either.';
+
+  @override
+  String get lockForgotBack => 'Back to unlock';
+
+  @override
+  String get lockShowPassword => 'Show password';
+
+  @override
+  String get lockHidePassword => 'Hide password';
+
+  @override
+  String get setupNoRecoveryTitle => 'Remember your master password';
+
+  @override
+  String get setupNoRecoveryBody =>
+      'Your master password can\'t be recovered or reset. If you forget it, neither your vault nor the backups encrypted with it can be opened. Write it down and keep it somewhere safe.';
+
+  @override
+  String get setupWeakTitle => 'This master password is weak';
+
+  @override
+  String get setupWeakBody =>
+      'This master password is easy to guess: anyone who gets your device or a backup file can try passwords offline as many times as they like. Use 12 or more characters mixing upper- and lowercase letters, numbers and symbols, or a few random words.';
+
+  @override
+  String get setupWeakUseAnyway => 'Use anyway';
+
+  @override
+  String get setupWeakChange => 'Change it';
+
+  @override
+  String get setupHaveBackup => 'Have a backup? Restore it';
+
+  @override
+  String get appErrorTitle => 'Something went wrong here';
+
+  @override
+  String get appErrorBody =>
+      'This part of the screen couldn\'t be shown. Go back and try again; if it keeps happening, restart the app.';
 }

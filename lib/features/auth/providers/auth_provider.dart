@@ -69,6 +69,9 @@ class VaultStatusNotifier extends StateNotifier<VaultStatus> {
   /// 检查是否已有生物识别密钥（用户是否在设置里启用过）
   Future<bool> hasBiometricKey() => _manager.hasBiometricKey();
 
+  /// 输错太多次后还要等多久才能再试，不用等时返回 null（锁屏倒计时用）
+  Future<Duration?> unlockWaitRemaining() => _manager.unlockWaitRemaining();
+
   /// 旧版明文库要先用主密码解锁一次，这时锁屏不自动弹生物识别
   Future<bool> needsPasswordUnlock() => _manager.needsPasswordUnlock();
 

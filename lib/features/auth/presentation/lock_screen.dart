@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
 
 import '../providers/auth_provider.dart';
+import 'forgot_master_password_screen.dart';
+import '../../../core/locale/user_error.dart';
 import '../../../core/locale/vault_error_translator.dart';
 import '../../../core/security/biometric_service.dart';
 import '../../../core/security/session_manager.dart';
@@ -25,6 +28,10 @@ class _LockScreenState extends ConsumerState<LockScreen>
   int _failCount = 0;
   String? _errorText;
 
+  /// 输错太多次后还要等的秒数，倒计时到 0 后清掉。非 null 时不能用主密码解锁。
+  int? _throttleSecondsLeft;
+  Timer? _throttleTimer;
+
   bool _biometricAvailable = false;
   bool _hasFaceId = false;
   bool _hasTouchId = false;
@@ -42,6 +49,7 @@ class _LockScreenState extends ConsumerState<LockScreen>
     _fadeAnim = CurvedAnimation(parent: _fadeCtrl, curve: Curves.easeOut);
     WidgetsBinding.instance.addObserver(this);
     _initBiometrics();
+    _refreshThrottle();
   }
 
   /// 未解锁时没有隐私遮罩。主密码正以明文显示时离开前台，会被拍进任务切换器的快照。
@@ -55,10 +63,61 @@ class _LockScreenState extends ConsumerState<LockScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _throttleTimer?.cancel();
     _passwordCtrl.dispose();
     _fadeCtrl.dispose();
     super.dispose();
   }
+
+  /// 问一下还要等多久。打开锁屏时（上次输错太多次后杀掉 App 重进）、每次输错后、
+  /// 倒计时走完时调用。
+  Future<void> _refreshThrottle() async {
+    Duration? wait;
+    try {
+      wait = await ref.read(vaultStatusProvider.notifier).unlockWaitRemaining();
+    } catch (e, st) {
+      logUserError(e, st, 'read unlock wait');
+      return;
+    }
+    if (!mounted) return;
+    if (wait == null) {
+      if (_throttleSecondsLeft != null) setState(_stopThrottle);
+      return;
+    }
+    _startThrottle(wait);
+  }
+
+  void _startThrottle(Duration wait) {
+    final seconds = (wait.inMilliseconds / 1000).ceil();
+    _throttleTimer?.cancel();
+    setState(() {
+      _throttleSecondsLeft = seconds < 1 ? 1 : seconds;
+      _errorText = null;
+    });
+    _throttleTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      final left = (_throttleSecondsLeft ?? 0) - 1;
+      if (left > 0) {
+        setState(() => _throttleSecondsLeft = left);
+        return;
+      }
+      setState(_stopThrottle);
+      // 以 SessionManager 记的截止时间为准，再确认一次
+      _refreshThrottle();
+    });
+  }
+
+  void _stopThrottle() {
+    _throttleTimer?.cancel();
+    _throttleTimer = null;
+    _throttleSecondsLeft = null;
+  }
+
+  /// 已知的密码库错误按类型给文案，其他异常不把原始信息给用户看
+  String _errorMessage(AppLocalizations loc, Object e, StackTrace st, String where) =>
+      e is VaultOperationException
+          ? localizeVaultError(loc, e)
+          : userErrorMessage(loc, e, st, where);
 
   Future<void> _initBiometrics() async {
     final notifier = ref.read(vaultStatusProvider.notifier);
@@ -105,11 +164,11 @@ class _LockScreenState extends ConsumerState<LockScreen>
       );
       // 密钥对不上当前密码库时已被清除。按钮留着的话，用户每次认证都通过，却没有任何结果
       if (!ok) hasKey = await notifier.hasBiometricKey();
-    } catch (e) {
+    } catch (e, st) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _errorText = localizeVaultError(loc, e);
+        _errorText = _errorMessage(loc, e, st, 'biometric unlock');
       });
       return;
     }
@@ -123,7 +182,7 @@ class _LockScreenState extends ConsumerState<LockScreen>
 
   Future<void> _unlockWithPassword() async {
     // 键盘提交不经过按钮的禁用状态，连按回车会并发派生密钥、失败计数翻倍。
-    if (_loading) return;
+    if (_loading || _throttleSecondsLeft != null) return;
 
     final password = _passwordCtrl.text;
     if (password.isEmpty) return;
@@ -142,16 +201,14 @@ class _LockScreenState extends ConsumerState<LockScreen>
           .unlockWithPassword(password);
     } on UnlockThrottledException catch (e) {
       if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _errorText = loc.authLockThrottled(_waitText(loc, e.retryAfter));
-      });
+      setState(() => _loading = false);
+      _startThrottle(e.retryAfter);
       return;
-    } catch (e) {
+    } catch (e, st) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _errorText = localizeVaultError(loc, e);
+        _errorText = _errorMessage(loc, e, st, 'password unlock');
         _passwordCtrl.clear();
       });
       return;
@@ -170,7 +227,17 @@ class _LockScreenState extends ConsumerState<LockScreen>
             : loc.authLockWrongPasswordCount(_failCount);
         _passwordCtrl.clear();
       });
+      // 这次输错可能刚好触发限流，马上显示倒计时，不用等下一次提交被拒
+      _refreshThrottle();
     }
+  }
+
+  void _openForgotPassword() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const ForgotMasterPasswordScreen(),
+      ),
+    );
   }
 
   /// 向上取整到秒或分钟，不显示 0 秒
@@ -183,6 +250,12 @@ class _LockScreenState extends ConsumerState<LockScreen>
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final throttleLeft = _throttleSecondsLeft;
+    final throttled = throttleLeft != null;
+    final messageText = throttled
+        ? loc.authLockThrottled(_waitText(loc, Duration(seconds: throttleLeft)))
+        : _errorText;
+    final unlockEnabled = !_loading && !throttled;
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: FadeTransition(
@@ -281,7 +354,7 @@ class _LockScreenState extends ConsumerState<LockScreen>
                                 color: const Color(0x8CFFFFFF),
                                 borderRadius: BorderRadius.circular(14),
                                 border: Border.all(
-                                  color: _errorText != null
+                                  color: messageText != null
                                       ? const Color(0xFFCB6940)
                                       : const Color(0x14000000),
                                   width: 0.5,
@@ -314,11 +387,15 @@ class _LockScreenState extends ConsumerState<LockScreen>
                                     horizontal: 16,
                                     vertical: 14,
                                   ),
+                                  // 和建库页、条目编辑页一致：图标表示点了之后会怎样
                                   suffixIcon: IconButton(
+                                    tooltip: _obscure
+                                        ? loc.lockShowPassword
+                                        : loc.lockHidePassword,
                                     icon: Icon(
                                       _obscure
-                                          ? Icons.visibility_off_outlined
-                                          : Icons.visibility_outlined,
+                                          ? Icons.visibility_outlined
+                                          : Icons.visibility_off_outlined,
                                       size: 18,
                                       color: const Color(0x73000000),
                                     ),
@@ -331,11 +408,13 @@ class _LockScreenState extends ConsumerState<LockScreen>
                           ),
                         ),
 
-                        // 错误提示
-                        if (_errorText != null) ...[
+                        // 错误提示，限流时是倒计时
+                        if (messageText != null) ...[
                           const SizedBox(height: 8),
                           Text(
-                            _errorText!,
+                            messageText,
+                            key: const ValueKey('lock-message'),
+                            textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontSize: 12,
                               color: Color(0xFFCB6940),
@@ -347,12 +426,12 @@ class _LockScreenState extends ConsumerState<LockScreen>
 
                         // 解锁按钮（黑色胶囊）
                         GestureDetector(
-                          onTap: _loading ? null : _unlockWithPassword,
+                          onTap: unlockEnabled ? _unlockWithPassword : null,
                           child: Container(
                             width: double.infinity,
                             height: 50,
                             decoration: BoxDecoration(
-                              color: _loading
+                              color: !unlockEnabled
                                   ? const Color(0x80111111)
                                   : const Color(0xFF111111),
                               borderRadius: BorderRadius.circular(14),
@@ -432,6 +511,16 @@ class _LockScreenState extends ConsumerState<LockScreen>
                             ),
                           ),
                         ],
+
+                        const SizedBox(height: 8),
+                        TextButton(
+                          onPressed: _openForgotPassword,
+                          style: TextButton.styleFrom(
+                            foregroundColor: const Color(0x8C000000),
+                            textStyle: const TextStyle(fontSize: 13),
+                          ),
+                          child: Text(loc.lockForgotPasswordLink),
+                        ),
                       ],
                     ),
                   ),

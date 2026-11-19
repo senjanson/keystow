@@ -2589,6 +2589,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This backup was made by a newer version of the app. Update the app first.'**
   String get vaultErrorBackupNewerVersion;
+
+  /// No description provided for @lockForgotPasswordLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot master password?'**
+  String get lockForgotPasswordLink;
+
+  /// No description provided for @lockForgotTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot your master password'**
+  String get lockForgotTitle;
+
+  /// No description provided for @lockForgotNoRecoveryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your master password can\'t be recovered'**
+  String get lockForgotNoRecoveryTitle;
+
+  /// No description provided for @lockForgotNoRecoveryBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Only you know your master password. The app doesn\'t store or upload it, and the developer can\'t see or reset it. Without it, the vault on this device can\'t be opened.'**
+  String get lockForgotNoRecoveryBody;
+
+  /// No description provided for @lockForgotRestoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You can erase the data and restore from a backup'**
+  String get lockForgotRestoreTitle;
+
+  /// No description provided for @lockForgotRestoreBody.
+  ///
+  /// In en, this message translates to:
+  /// **'If you made a backup, erase the data on this device (uninstall and reinstall the app; on Android you can also clear the app\'s data in system settings), create a new vault, then restore from the backup. Anything on this device that wasn\'t backed up will be lost.'**
+  String get lockForgotRestoreBody;
+
+  /// No description provided for @lockForgotBackupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring a backup needs the master password it was made with'**
+  String get lockForgotBackupTitle;
+
+  /// No description provided for @lockForgotBackupBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A backup is encrypted with the master password in use when it was made, and you need that password to restore it. If the backup was made with the password you forgot, it can\'t be restored either.'**
+  String get lockForgotBackupBody;
+
+  /// No description provided for @lockForgotBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to unlock'**
+  String get lockForgotBack;
+
+  /// No description provided for @lockShowPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Show password'**
+  String get lockShowPassword;
+
+  /// No description provided for @lockHidePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide password'**
+  String get lockHidePassword;
+
+  /// No description provided for @setupNoRecoveryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remember your master password'**
+  String get setupNoRecoveryTitle;
+
+  /// No description provided for @setupNoRecoveryBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your master password can\'t be recovered or reset. If you forget it, neither your vault nor the backups encrypted with it can be opened. Write it down and keep it somewhere safe.'**
+  String get setupNoRecoveryBody;
+
+  /// No description provided for @setupWeakTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This master password is weak'**
+  String get setupWeakTitle;
+
+  /// No description provided for @setupWeakBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This master password is easy to guess: anyone who gets your device or a backup file can try passwords offline as many times as they like. Use 12 or more characters mixing upper- and lowercase letters, numbers and symbols, or a few random words.'**
+  String get setupWeakBody;
+
+  /// No description provided for @setupWeakUseAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Use anyway'**
+  String get setupWeakUseAnyway;
+
+  /// No description provided for @setupWeakChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change it'**
+  String get setupWeakChange;
+
+  /// No description provided for @setupHaveBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Have a backup? Restore it'**
+  String get setupHaveBackup;
+
+  /// No description provided for @appErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong here'**
+  String get appErrorTitle;
+
+  /// No description provided for @appErrorBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This part of the screen couldn\'t be shown. Go back and try again; if it keeps happening, restart the app.'**
+  String get appErrorBody;
 }
 
 class _AppLocalizationsDelegate

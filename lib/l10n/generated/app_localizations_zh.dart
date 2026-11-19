@@ -1382,4 +1382,69 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get vaultErrorBackupNewerVersion => '这个备份由更新版本的 App 生成，请先升级 App';
+
+  @override
+  String get lockForgotPasswordLink => '忘记主密码？';
+
+  @override
+  String get lockForgotTitle => '忘记了主密码';
+
+  @override
+  String get lockForgotNoRecoveryTitle => '主密码无法找回';
+
+  @override
+  String get lockForgotNoRecoveryBody =>
+      '主密码只有你自己知道：App 不保存、不上传，开发者也无法查看或重置。没有它，这台设备上的密码库就打不开。';
+
+  @override
+  String get lockForgotRestoreTitle => '可以抹掉数据，再从备份恢复';
+
+  @override
+  String get lockForgotRestoreBody =>
+      '如果之前做过备份，可以先抹掉本机数据（卸载后重新安装 App；Android 也可以在系统设置里清除本 App 的数据），重新创建密码库，再从备份恢复。抹掉后，本机上没有备份过的内容就找不回了。';
+
+  @override
+  String get lockForgotBackupTitle => '恢复备份也需要当时的主密码';
+
+  @override
+  String get lockForgotBackupBody =>
+      '备份用创建它时的主密码加密，恢复时要输入那个主密码。如果备份时用的就是忘记的这个主密码，备份同样无法恢复。';
+
+  @override
+  String get lockForgotBack => '返回输入主密码';
+
+  @override
+  String get lockShowPassword => '显示密码';
+
+  @override
+  String get lockHidePassword => '隐藏密码';
+
+  @override
+  String get setupNoRecoveryTitle => '请牢记主密码';
+
+  @override
+  String get setupNoRecoveryBody =>
+      '主密码无法找回，也无法重置。忘记后，密码库和用它加密的备份都打不开。建议写下来，放在安全的地方。';
+
+  @override
+  String get setupWeakTitle => '主密码太弱';
+
+  @override
+  String get setupWeakBody =>
+      '这个主密码很容易被猜中：拿到你设备或备份文件的人可以离线反复尝试。建议用 12 位以上、混合大小写字母、数字和符号的密码，或者几个随机单词的组合。';
+
+  @override
+  String get setupWeakUseAnyway => '仍然使用';
+
+  @override
+  String get setupWeakChange => '换一个';
+
+  @override
+  String get setupHaveBackup => '已有备份？去恢复';
+
+  @override
+  String get appErrorTitle => '这里出了点问题';
+
+  @override
+  String get appErrorBody => '这部分内容没能显示出来。请返回重试；如果一直这样，请重启 App。';
 }

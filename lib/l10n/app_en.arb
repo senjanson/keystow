@@ -630,5 +630,26 @@
   "bioGoToSettingsDescription": "No biometrics are enrolled on this device. Add them in system settings.",
   "commonErrorGeneric": "Something went wrong. Please try again.",
   "vaultErrorBackupWrongPassword": "Wrong backup password",
-  "vaultErrorBackupNewerVersion": "This backup was made by a newer version of the app. Update the app first."
+  "vaultErrorBackupNewerVersion": "This backup was made by a newer version of the app. Update the app first.",
+
+  "lockForgotPasswordLink": "Forgot master password?",
+  "lockForgotTitle": "Forgot your master password",
+  "lockForgotNoRecoveryTitle": "Your master password can't be recovered",
+  "lockForgotNoRecoveryBody": "Only you know your master password. The app doesn't store or upload it, and the developer can't see or reset it. Without it, the vault on this device can't be opened.",
+  "lockForgotRestoreTitle": "You can erase the data and restore from a backup",
+  "lockForgotRestoreBody": "If you made a backup, erase the data on this device (uninstall and reinstall the app; on Android you can also clear the app's data in system settings), create a new vault, then restore from the backup. Anything on this device that wasn't backed up will be lost.",
+  "lockForgotBackupTitle": "Restoring a backup needs the master password it was made with",
+  "lockForgotBackupBody": "A backup is encrypted with the master password in use when it was made, and you need that password to restore it. If the backup was made with the password you forgot, it can't be restored either.",
+  "lockForgotBack": "Back to unlock",
+  "lockShowPassword": "Show password",
+  "lockHidePassword": "Hide password",
+  "setupNoRecoveryTitle": "Remember your master password",
+  "setupNoRecoveryBody": "Your master password can't be recovered or reset. If you forget it, neither your vault nor the backups encrypted with it can be opened. Write it down and keep it somewhere safe.",
+  "setupWeakTitle": "This master password is weak",
+  "setupWeakBody": "This master password is easy to guess: anyone who gets your device or a backup file can try passwords offline as many times as they like. Use 12 or more characters mixing upper- and lowercase letters, numbers and symbols, or a few random words.",
+  "setupWeakUseAnyway": "Use anyway",
+  "setupWeakChange": "Change it",
+  "setupHaveBackup": "Have a backup? Restore it",
+  "appErrorTitle": "Something went wrong here",
+  "appErrorBody": "This part of the screen couldn't be shown. Go back and try again; if it keeps happening, restart the app."
 }

@@ -4,11 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
 import 'core/database/app_database.dart';
+import 'core/platform/app_error_handling.dart';
 import 'core/security/session_manager.dart';
 import 'core/theme/screen_adapter.dart';
 import 'features/auth/providers/auth_provider.dart';
 
 Future<void> main() async {
+  // 未捕获的异常只进日志；release 下界面出错显示友好提示，不显示原始异常（B5）
+  installGlobalErrorHandlers();
+
   // 无侵入式屏幕适配：把 devicePixelRatio 调整成「逻辑宽度恒等于设计稿
   // 宽度（375）」，并同步修正 hit-test 的 pointer 坐标。代码里所有写
   // 死的尺寸/字号都自动按真机宽度等比缩放，业务零侵入。
