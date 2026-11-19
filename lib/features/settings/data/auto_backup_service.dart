@@ -12,11 +12,10 @@ import '../../categories/data/category_repository.dart';
 import '../../vault/data/vault_repository.dart';
 import 'backup_rotation.dart';
 import 'backup_service.dart';
+import 'backup_status.dart';
 import 'cloud_backup_service.dart';
-import 'vault_id.dart';
 
 const _backupDirKey = 'auto_backup_directory';
-const _lastBackupFailedKey = 'auto_backup_last_failed';
 
 /// 有改动还没备份。只记在内存里的话，改完 5 秒内 App 被杀或备份失败，下次启动
 /// 不会补做，要等下一次改数据。
@@ -47,7 +46,7 @@ class AutoBackupService {
     'com.sen.password_vault/backup_storage',
   );
   static Timer? _debounceTimer;
-  static Future<bool>? _currentBackup;
+  static Future<BackupRunResult>? _currentBackup;
   static _PendingBackup? _pending;
   static _PendingBackup? _scheduled;
   // 自增序号，保证同一毫秒内多次写入文件名也不冲突
@@ -170,7 +169,10 @@ class AutoBackupService {
           .invokeMapMethod<String, dynamic>('iosPickBackupDirectory');
       if (res == null) return null;
       final name = res['displayName'] as String?;
-      return (name == null || name.isEmpty) ? null : name;
+      if (name == null || name.isEmpty) return null;
+      // 新目录里还没有当前内容的备份，下次不能因为内容没变就跳过
+      await BackupStatusStore.invalidate(BackupTarget.local);
+      return name;
     } on PlatformException catch (e) {
       if (e.code == 'INSIDE_APP_CONTAINER') {
         throw const BackupDirInsideAppException();
@@ -216,6 +218,8 @@ class AutoBackupService {
   /// iOS 上传 null 会同步清除原生侧持久化的 bookmark；非 null 路径仅在非 iOS
   /// 平台生效（iOS 的目录必须通过 [iosPickBackupDirectory] 走系统 Picker 选取）。
   static Future<void> setBackupDirectory(String? path) async {
+    // 换了目录，新目录里还没有当前内容的备份，下次不能因为内容没变就跳过
+    await BackupStatusStore.invalidate(BackupTarget.local);
     if (Platform.isIOS) {
       if (path == null) {
         try {
@@ -234,10 +238,11 @@ class AutoBackupService {
     }
   }
 
-  /// 最近一次备份是否失败。自动备份在后台跑，失败了用户看不到，设置页据此提示。
+  /// 最近一次备份是否失败（本地或云端）。自动备份在后台跑，失败了用户看不到，
+  /// 设置页据此提示。
   static Future<bool> lastBackupFailed() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_lastBackupFailedKey) ?? false;
+    final status = await BackupStatusStore.read();
+    return status.local.lastFailed || status.cloud.lastFailed;
   }
 
   /// 上次有改动还没备份成功（包括 App 在备份前被杀）。解锁后据此补做一次。
@@ -258,16 +263,6 @@ class AutoBackupService {
     } catch (e) {
       debugPrint('[AutoBackup] 写入待备份标记失败: ${e.runtimeType}');
     }
-  }
-
-  static Future<bool> _recordResult(bool ok) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_lastBackupFailedKey, !ok);
-    } catch (e, st) {
-      debugPrint('[AutoBackup] 记录备份结果失败: $e\n$st');
-    }
-    return ok;
   }
 
   // ── 触发 ──────────────────────────────────────────────────────────
@@ -379,15 +374,16 @@ class AutoBackupService {
 
   /// 立即执行一次备份（设置页手动触发用）
   ///
-  /// 若当前已有备份在途，会先等待其完成再执行新的一次。
-  static Future<bool> backupNow(
+  /// 若当前已有备份在途，会先等待其完成再执行新的一次。内容和上次成功写入的
+  /// 一样时不再写，结果是 [BackupRunResult.upToDate]。
+  static Future<BackupRunResult> backupNow(
     VaultRepository repo,
     CategoryRepository categoryRepo,
     Uint8List fieldKey,
   ) async {
     if (!await isAutoBackupConfigured()) {
       debugPrint('[AutoBackup] 当前平台未完成安全配置，拒绝立即备份');
-      return false;
+      return BackupRunResult.notConfigured;
     }
     cancelPendingBackup();
     // 连点时多个调用都在等同一个备份，它结束后不能一起启动：先结束的那个会把
@@ -405,7 +401,7 @@ class AutoBackupService {
   // ── 内部 ──────────────────────────────────────────────────────────
 
   /// 启动一次备份并登记为 [_currentBackup]；完成后若有 pending 则重新调度
-  static Future<bool> _startBackup(
+  static Future<BackupRunResult> _startBackup(
     VaultRepository repo,
     CategoryRepository categoryRepo,
     Uint8List fieldKey,
@@ -413,9 +409,12 @@ class AutoBackupService {
     final seqAtStart = _changeSeq;
     final future = _performBackup(repo, categoryRepo, fieldKey);
     _currentBackup = future;
-    future.then((ok) {
-      // 备份途中又有改动的话，那次改动还没备份，标记留着
-      if (ok && _changeSeq == seqAtStart) _setUnbackedChanges(false).ignore();
+    future.then((result) {
+      // 备份途中又有改动的话，那次改动还没备份，标记留着。云端一直失败时也留着：
+      // 解锁后会再试，内容没变时本地不会重复写
+      if (result.ok && _changeSeq == seqAtStart) {
+        _setUnbackedChanges(false).ignore();
+      }
     }, onError: (_) {});
     future.whenComplete(() {
       _currentBackup = null;
@@ -429,7 +428,7 @@ class AutoBackupService {
     return future;
   }
 
-  static Future<bool> _performBackup(
+  static Future<BackupRunResult> _performBackup(
     VaultRepository repo,
     CategoryRepository categoryRepo,
     Uint8List fieldKey,
@@ -437,24 +436,48 @@ class AutoBackupService {
     try {
       if (!await isAutoBackupConfigured()) {
         debugPrint('[AutoBackup] 当前平台未完成安全配置，跳过自动备份');
-        return false;
+        return BackupRunResult.notConfigured;
       }
       final savedDir = await getBackupDirectory();
       final hasCloud = await _hasCloudEnabled();
       // iOS 下没有"默认备份目录"，dir 只给非 iOS 分支使用
       final dir = savedDir ?? (await getDefaultBackupDirectory() ?? '');
+      // iOS 只开了 iCloud、没选文件夹时没有本地目标
+      final hasLocal = !Platform.isIOS || await _iosHasBookmark();
 
-      // 文件名和轮转都要区分是哪个库写的（A3）
-      final vaultId = await ensureVaultId(repo.db);
+      // 先读出内容算指纹：内容和上次成功写入的一样就不再写（B6）。云端一直失败
+      // 时每次解锁都会补做一次，没有这一步就会反复写出相同的本地备份。
+      final prepared =
+          await BackupService.prepareBackup(repo, categoryRepo, fieldKey);
+      final needLocal = hasLocal &&
+          await BackupStatusStore.fingerprint(BackupTarget.local) !=
+              prepared.fingerprint;
+      final needCloud = hasCloud &&
+          await BackupStatusStore.fingerprint(BackupTarget.cloud) !=
+              prepared.fingerprint;
+      BackupTargetOutcome skipped(bool enabled) => enabled
+          ? BackupTargetOutcome.upToDate
+          : BackupTargetOutcome.notConfigured;
+      if (!needLocal && !needCloud) {
+        return BackupRunResult(
+          local: skipped(hasLocal),
+          cloud: skipped(hasCloud),
+        );
+      }
 
-      // 生成加密备份 zip（复用 BackupService 逻辑）
-      final zipBytes =
-          await BackupService.generateBackupBytes(repo, categoryRepo, fieldKey);
+      final zipBytes = await BackupService.encodeBackup(prepared, fieldKey);
+      final vaultId = prepared.vaultId;
 
       // 备份前先在内存中验证 zip 可解析（防止写入损坏内容覆盖已有备份）
       if (!_verifyZipBytes(zipBytes)) {
         debugPrint('[AutoBackup] 生成的 zip 字节校验失败，放弃写入');
-        return _recordResult(false);
+        return _record(
+          BackupRunResult(
+            local: needLocal ? BackupTargetOutcome.failed : skipped(hasLocal),
+            cloud: needCloud ? BackupTargetOutcome.failed : skipped(hasCloud),
+          ),
+          prepared.fingerprint,
+        );
       }
 
       // 毫秒 + 自增序号，确保同一毫秒内多次调用也不冲突。
@@ -470,55 +493,54 @@ class AutoBackupService {
       // 本地备份：
       // - iOS：只要原生侧有持久化 bookmark，就通过 MethodChannel 写入
       //   security-scoped 目录，原子写 + 读回校验 + 轮转全部在 Swift 侧完成。
-      //   没有 bookmark（仅开启了 iCloud）则跳过本地，localOk 置 true 不阻塞云上传。
       // - Android 默认目录：走原生 MediaStore，写入公共 Downloads，卸载后文件仍保留。
       // - 其他平台或用户自定义目录：继续走 .tmp -> flush -> rename 的原子写入。
-      bool localOk = false;
-      try {
-        if (Platform.isIOS) {
-          if (await _iosHasBookmark()) {
+      var local = skipped(hasLocal);
+      if (needLocal) {
+        var localOk = false;
+        try {
+          if (Platform.isIOS) {
             localOk = await _iosWriteBackupFile(fileName, zipBytes, vaultId);
             if (!localOk) {
               debugPrint('[AutoBackup] iOS 原生写入返回 false: $fileName');
             }
-          } else if (hasCloud) {
-            localOk = true;
+          } else if (savedDir == null && Platform.isAndroid) {
+            localOk =
+                await _writeAndroidPublicBackup(fileName, zipBytes, vaultId);
           } else {
-            debugPrint('[AutoBackup] iOS 未配置 bookmark 且未开启云备份，跳过');
-          }
-        } else if (savedDir == null && Platform.isAndroid) {
-          localOk =
-              await _writeAndroidPublicBackup(fileName, zipBytes, vaultId);
-        } else {
-          final directory = Directory(dir);
-          final existed = await directory.exists();
-          if (!existed) {
-            if (savedDir != null) {
-              // 用户显式选的目录已消失（外部盘弹出 / 路径被删），放弃
-              debugPrint('[AutoBackup] 已配置目录不存在，跳过本地备份: $dir');
-            } else {
-              // 默认目录：允许自动创建
-              await directory.create(recursive: true);
+            final directory = Directory(dir);
+            final existed = await directory.exists();
+            if (!existed) {
+              if (savedDir != null) {
+                // 用户显式选的目录已消失（外部盘弹出 / 路径被删），放弃
+                debugPrint('[AutoBackup] 已配置目录不存在，跳过本地备份: $dir');
+              } else {
+                // 默认目录：允许自动创建
+                await directory.create(recursive: true);
+              }
+            }
+            if (await directory.exists()) {
+              localOk = await _writeAtomicAndVerify(dir, fileName, zipBytes);
+              if (localOk) {
+                await rotateBackupsInDirectory(
+                  directory,
+                  vaultId: vaultId,
+                  justWritten: fileName,
+                );
+              }
             }
           }
-          if (await directory.exists()) {
-            localOk = await _writeAtomicAndVerify(dir, fileName, zipBytes);
-            if (localOk) {
-              await rotateBackupsInDirectory(
-                directory,
-                vaultId: vaultId,
-                justWritten: fileName,
-              );
-            }
-          }
+        } catch (e, st) {
+          debugPrint('[AutoBackup] 本地写入失败: $e\n$st');
         }
-      } catch (e, st) {
-        debugPrint('[AutoBackup] 本地写入失败: $e\n$st');
+        local =
+            localOk ? BackupTargetOutcome.success : BackupTargetOutcome.failed;
       }
 
       // 云备份
-      bool cloudOk = true;
-      if (hasCloud) {
+      var cloud = skipped(hasCloud);
+      if (needCloud) {
+        var cloudOk = false;
         try {
           cloudOk = await CloudBackupService.uploadIfEnabled(
             zipBytes,
@@ -530,18 +552,48 @@ class AutoBackupService {
           }
         } catch (e, st) {
           debugPrint('[AutoBackup] 云上传异常: $e\n$st');
-          cloudOk = false;
         }
+        cloud =
+            cloudOk ? BackupTargetOutcome.success : BackupTargetOutcome.failed;
       }
 
-      return _recordResult(localOk && cloudOk);
+      return _record(
+        BackupRunResult(local: local, cloud: cloud),
+        prepared.fingerprint,
+      );
     } catch (e, st) {
       debugPrint('[AutoBackup] 备份失败: $e\n$st');
       // 备份途中会话被锁定（密钥已清零）导致的失败不算：设置页会一直提示“上次
       // 备份失败”，其实只是没来得及。“有改动没备份”的标记还在，解锁后会补做
-      if (fieldKey.every((b) => b == 0)) return false;
-      return _recordResult(false);
+      if (fieldKey.every((b) => b == 0)) return BackupRunResult.failedBoth;
+      final hasCloud = await _hasCloudEnabled().catchError((_) => false);
+      return _record(
+        BackupRunResult(
+          local: BackupTargetOutcome.failed,
+          cloud: hasCloud
+              ? BackupTargetOutcome.failed
+              : BackupTargetOutcome.notConfigured,
+        ),
+        null,
+      );
     }
+  }
+
+  static Future<BackupRunResult> _record(
+    BackupRunResult result,
+    String? fingerprint,
+  ) async {
+    await BackupStatusStore.record(
+      BackupTarget.local,
+      result.local,
+      fingerprint: fingerprint,
+    );
+    await BackupStatusStore.record(
+      BackupTarget.cloud,
+      result.cloud,
+      fingerprint: fingerprint,
+    );
+    return result;
   }
 
   // ── 原子写入 + 完整性校验 ──────────────────────────────────────────

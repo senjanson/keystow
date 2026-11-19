@@ -22,9 +22,12 @@ import '../../categories/providers/category_provider.dart';
 import '../../vault/providers/vault_providers.dart';
 import '../data/auto_backup_service.dart';
 import '../data/backup_service.dart';
+import '../data/backup_status.dart';
 import '../data/bitwarden_importer.dart';
 import '../data/cloud_backup_service.dart';
 import '../data/csv_exporter.dart';
+import '../providers/backup_health_provider.dart';
+import 'backup_format.dart';
 import 'import_progress_dialog.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -82,6 +85,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _autoBackupConfigured = configured;
       });
     }
+    if (gDrive && CloudBackupService.isGDriveAvailable) {
+      // 用户可能在系统设置或网页上退出了登录、token 也可能过期：静默查一次，
+      // 掉了登录就不能再显示“已连接”
+      final valid = await CloudBackupService.verifyGoogleSession();
+      if (mounted) setState(() => _gDriveSessionValid = valid);
+    }
+  }
+
+  /// Google 登录态：null 表示还在检查。
+  bool? _gDriveSessionValid;
+
+  /// “立即备份”（或开启备份后的首次备份）正在进行。
+  bool _backupBusy = false;
+
+  Future<void> _reSignInGoogle() async {
+    final loc = AppLocalizations.of(context);
+    final ok = await CloudBackupService.signInGoogle();
+    if (!mounted) return;
+    setState(() => _gDriveSessionValid = ok);
+    if (!ok) {
+      _showSnack(loc.settingsGDriveSignInFailed);
+      return;
+    }
+    await _runBackupNow(setupMessage: loc.settingsGDriveEnabled);
   }
 
   Future<void> _toggleICloud(bool value) async {
@@ -102,12 +129,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _iCloudEnabled = value;
         _autoBackupConfigured = configured;
       });
+      if (value) {
+        // 开启后马上备份一次，让用户当场看到能不能用
+        await _runBackupNow(setupMessage: loc.settingsICloudEnabled);
+        return;
+      }
       _showSnack(
-        value
-            ? loc.settingsICloudEnabled
-            : (Platform.isIOS && !configured
-                ? loc.settingsICloudDisabledIosWarning
-                : loc.settingsICloudDisabled),
+        Platform.isIOS && !configured
+            ? loc.settingsICloudDisabledIosWarning
+            : loc.settingsICloudDisabled,
       );
     }
   }
@@ -125,15 +155,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
     await CloudBackupService.setGDriveEnabled(value);
     if (mounted) {
-      setState(() => _gDriveEnabled = value);
-      _showSnack(
-          value ? loc.settingsGDriveEnabled : loc.settingsGDriveDisabled);
+      setState(() {
+        _gDriveEnabled = value;
+        _gDriveSessionValid = value ? true : null;
+      });
+      if (value) {
+        await _runBackupNow(setupMessage: loc.settingsGDriveEnabled);
+        return;
+      }
+      _showSnack(loc.settingsGDriveDisabled);
     }
   }
 
   String? _defaultBackupDir;
   bool _autoBackupDirInsideSandbox = false;
-  bool _lastBackupFailed = false;
 
   Future<void> _loadAutoBackupDir() async {
     final dir = await AutoBackupService.getBackupDirectory();
@@ -141,14 +176,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final insideSandbox =
         dir != null ? await AutoBackupService.isInsideSandbox(dir) : false;
     final configured = await AutoBackupService.isAutoBackupConfigured();
-    final lastFailed = await AutoBackupService.lastBackupFailed();
     if (mounted) {
       setState(() {
         _autoBackupDir = dir;
         _defaultBackupDir = defaultDir;
         _autoBackupDirInsideSandbox = insideSandbox;
         _autoBackupConfigured = configured;
-        _lastBackupFailed = lastFailed;
       });
     }
   }
@@ -175,7 +208,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _autoBackupConfigured = configured;
         });
       }
-      _showSnack(loc.settingsAutoBackupDirSet);
+      await _runBackupNow(setupMessage: loc.settingsAutoBackupDirSet);
       return;
     }
 
@@ -207,11 +240,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _autoBackupConfigured = configured;
       });
     }
-    _showSnack(
-      Platform.isIOS && configured
-          ? loc.settingsAutoBackupDirSet
-          : loc.settingsAutoBackupDirSetGeneric,
-    );
+    await _runBackupNow(setupMessage: loc.settingsAutoBackupDirSetGeneric);
   }
 
   Future<void> _clearAutoBackupDir() async {
@@ -287,24 +316,53 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _triggerAutoBackupNow() async {
+    if (Platform.isIOS && !_autoBackupConfigured) {
+      await _showIosAutoBackupSetupDialog();
+      return;
+    }
+    await _runBackupNow();
+  }
+
+  /// 立即备份一次并提示结果。[setupMessage] 是刚完成的设置（选好目录、开启云
+  /// 备份）的提示，和备份结果拼在一起显示。
+  Future<void> _runBackupNow({String? setupMessage}) async {
     final loc = AppLocalizations.of(context);
+    if (!mounted || _backupBusy) return;
     final manager = ref.read(sessionManagerProvider);
     final fieldKey = manager.fieldKey;
     final repo = ref.read(vaultRepositoryProvider);
     final categoryRepo = ref.read(categoryRepositoryProvider);
     if (fieldKey == null || repo == null || categoryRepo == null) {
-      _showSnack(loc.settingsBackupNowUnlockFirst);
+      _showSnack(setupMessage ?? loc.settingsBackupNowUnlockFirst);
       return;
     }
-    if (Platform.isIOS && !_autoBackupConfigured) {
-      await _showIosAutoBackupSetupDialog();
-      return;
+    setState(() => _backupBusy = true);
+    final BackupRunResult result;
+    try {
+      result = await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
+    } finally {
+      if (mounted) setState(() => _backupBusy = false);
     }
-    final ok = await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
-    if (mounted) {
-      setState(() => _lastBackupFailed = !ok);
-      _showSnack(ok ? loc.settingsBackupSuccess : loc.settingsBackupFailed);
+    if (!mounted) return;
+    final message = _backupResultMessage(loc, result);
+    _showSnack(
+      setupMessage == null
+          ? message
+          : loc.settingsBackupAfterSetup(setupMessage, message),
+      duration: result.anyFailed ? const Duration(seconds: 5) : null,
+    );
+  }
+
+  String _backupResultMessage(AppLocalizations loc, BackupRunResult r) {
+    final localFailed = r.local == BackupTargetOutcome.failed;
+    final cloudFailed = r.cloud == BackupTargetOutcome.failed;
+    if (r.nothingConfigured || (localFailed && cloudFailed)) {
+      return loc.settingsBackupFailed;
     }
+    if (localFailed) return loc.settingsBackupLocalFailed;
+    if (cloudFailed) return loc.settingsBackupCloudFailed;
+    if (r.upToDate) return loc.settingsBackupUpToDate;
+    return loc.settingsBackupSuccess;
   }
 
   Future<void> _loadTimeout() async {
@@ -606,8 +664,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (mode == null) return;
 
     if (!mounted) return;
-    final password =
-        await _askPassword(title: loc.settingsImportPasswordTitle);
+    final password = await _askPassword(title: loc.settingsImportPasswordTitle);
     if (password == null) return;
 
     final repo = ref.read(vaultRepositoryProvider);
@@ -808,6 +865,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         .$2;
   }
 
+  bool get _lastBackupFailed {
+    final status = ref.watch(backupStatusProvider).valueOrNull;
+    return status != null &&
+        (status.local.lastFailed || status.cloud.lastFailed);
+  }
+
+  String _lastSuccessDetail(AppLocalizations loc, DateTime? time) =>
+      time == null
+          ? loc.settingsLastBackupNever
+          : formatBackupTime(context, time);
+
   String? _autoBackupBanner(AppLocalizations loc) {
     if (Platform.isIOS && !_autoBackupConfigured) {
       return loc.settingsBannerIosNotConfigured;
@@ -829,6 +897,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
     return null;
   }
+
+  String _gDriveDetail(AppLocalizations loc) {
+    if (!_gDriveEnabled) return loc.settingsGDriveSignInRequired;
+    return switch (_gDriveSessionValid) {
+      null => loc.settingsGDriveChecking,
+      true => loc.settingsGDriveConnected,
+      false => loc.settingsGDriveSessionExpired,
+    };
+  }
+
+  /// 卡片里的行：最后一行不画分割线。条件行用 `if` 加进列表，不再用占位的
+  /// SizedBox（那样前一行仍然以为自己不是最后一行，多出一条线）。
+  Widget _glassRows(List<GlassRow Function(bool isLast)> rows) => Column(
+        children: [
+          for (var i = 0; i < rows.length; i++) rows[i](i == rows.length - 1),
+        ],
+      );
 
   bool get _autoBackupBannerIsWarning =>
       (Platform.isIOS && !_autoBackupConfigured) ||
@@ -853,6 +938,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final loc = AppLocalizations.of(context);
     final currentLocale = ref.watch(localeProvider);
     final banner = _autoBackupBanner(loc);
+    final backupStatus = ref.watch(backupStatusProvider).valueOrNull;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -943,71 +1029,103 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ),
                       ),
                     GlassCard(
-                      child: Column(
-                        children: [
-                          if (Platform.isIOS && !_autoBackupConfigured)
-                            GlassRow(
-                              icon: Icons.shield_outlined,
-                              label: loc.settingsCompleteIosSetup,
+                      child: _glassRows([
+                        if (Platform.isIOS && !_autoBackupConfigured)
+                          (last) => GlassRow(
+                                icon: Icons.shield_outlined,
+                                label: loc.settingsCompleteIosSetup,
+                                showChevron: true,
+                                isLast: last,
+                                onTap: _showIosAutoBackupSetupDialog,
+                              ),
+                        (last) => GlassRow(
+                              icon: Icons.folder_outlined,
+                              label: loc.settingsBackupFolder,
+                              detail: _backupDirDetail(loc),
                               showChevron: true,
-                              onTap: _showIosAutoBackupSetupDialog,
+                              isLast: last,
+                              onTap: _pickAutoBackupDir,
                             ),
-                          GlassRow(
-                            icon: Icons.folder_outlined,
-                            label: loc.settingsBackupFolder,
-                            detail: _backupDirDetail(loc),
-                            showChevron: true,
-                            onTap: _pickAutoBackupDir,
-                          ),
-                          GlassRow(
-                            icon: Icons.backup_outlined,
-                            label: loc.settingsBackupNow,
-                            showChevron: true,
-                            onTap: _triggerAutoBackupNow,
-                          ),
-                          if (_autoBackupDir != null)
-                            GlassRow(
-                              icon: Icons.restart_alt_rounded,
-                              label: loc.settingsResetToDefaultFolder,
-                              isLast: true,
-                              onTap: _clearAutoBackupDir,
-                            )
-                          else
-                            const SizedBox.shrink(),
-                        ],
-                      ),
+                        (last) => GlassRow(
+                              icon: Icons.backup_outlined,
+                              label: _backupBusy
+                                  ? loc.settingsBackupInProgress
+                                  : loc.settingsBackupNow,
+                              showChevron: !_backupBusy,
+                              isLast: last,
+                              trailing: _backupBusy
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: GlassColors.ink45,
+                                      ),
+                                    )
+                                  : null,
+                              // 执行中禁用：连点会排一串备份
+                              onTap: _backupBusy ? null : _triggerAutoBackupNow,
+                            ),
+                        if (!Platform.isIOS || _autoBackupDir != null)
+                          (last) => GlassRow(
+                                icon: Icons.history_rounded,
+                                label: loc.settingsLastBackupLocal,
+                                detail: _lastSuccessDetail(
+                                  loc,
+                                  backupStatus?.local.lastSuccessAt,
+                                ),
+                                isLast: last,
+                              ),
+                        if (_autoBackupDir != null)
+                          (last) => GlassRow(
+                                icon: Icons.restart_alt_rounded,
+                                label: loc.settingsResetToDefaultFolder,
+                                isLast: last,
+                                onTap: _clearAutoBackupDir,
+                              ),
+                      ]),
                     ),
 
                     // 云备份
                     GlassSectionTitle(label: loc.settingsSectionCloud),
                     GlassCard(
-                      child: Column(
-                        children: [
-                          if (CloudBackupService.isICloudAvailable)
-                            GlassRow(
-                              icon: Icons.cloud_outlined,
-                              label: loc.settingsICloudBackup,
-                              isLast: !CloudBackupService.isGDriveAvailable,
-                              trailing: GlassSwitch(
-                                value: _iCloudEnabled,
-                                onChanged: _toggleICloud,
+                      child: _glassRows([
+                        if (CloudBackupService.isICloudAvailable)
+                          (last) => GlassRow(
+                                icon: Icons.cloud_outlined,
+                                label: loc.settingsICloudBackup,
+                                isLast: last,
+                                trailing: GlassSwitch(
+                                  value: _iCloudEnabled,
+                                  onChanged: _toggleICloud,
+                                ),
                               ),
-                            ),
-                          if (CloudBackupService.isGDriveAvailable)
-                            GlassRow(
-                              icon: Icons.add_to_drive_outlined,
-                              label: loc.settingsGDriveBackup,
-                              detail: _gDriveEnabled
-                                  ? loc.settingsGDriveConnected
-                                  : loc.settingsGDriveSignInRequired,
-                              isLast: true,
-                              trailing: GlassSwitch(
-                                value: _gDriveEnabled,
-                                onChanged: _toggleGDrive,
+                        if (CloudBackupService.isGDriveAvailable)
+                          (last) => GlassRow(
+                                icon: Icons.add_to_drive_outlined,
+                                label: loc.settingsGDriveBackup,
+                                detail: _gDriveDetail(loc),
+                                isLast: last,
+                                onTap: _gDriveEnabled &&
+                                        _gDriveSessionValid == false
+                                    ? _reSignInGoogle
+                                    : null,
+                                trailing: GlassSwitch(
+                                  value: _gDriveEnabled,
+                                  onChanged: _toggleGDrive,
+                                ),
                               ),
-                            ),
-                        ],
-                      ),
+                        if (_iCloudEnabled || _gDriveEnabled)
+                          (last) => GlassRow(
+                                icon: Icons.history_rounded,
+                                label: loc.settingsLastBackupCloud,
+                                detail: _lastSuccessDetail(
+                                  loc,
+                                  backupStatus?.cloud.lastSuccessAt,
+                                ),
+                                isLast: last,
+                              ),
+                      ]),
                     ),
 
                     // 数据
@@ -1318,8 +1436,7 @@ class _ChangeMasterPasswordDialogState
         actions: [
           GlassDialogAction(
             label: loc.commonCancel,
-            onPressed:
-                _submitting ? null : () => Navigator.of(context).pop(),
+            onPressed: _submitting ? null : () => Navigator.of(context).pop(),
           ),
           GlassDialogAction(
             label: loc.commonConfirm,
@@ -1450,14 +1567,16 @@ class _PwdStrengthMeter extends StatelessWidget {
     };
     final (label, color) = switch (strength) {
       null => (loc.authSetupStrengthUnknown, GlassColors.ink35),
-      PasswordStrength.weak =>
-        (loc.authSetupStrengthWeak, GlassColors.warn),
-      PasswordStrength.fair =>
-        (loc.authSetupStrengthFair, const Color(0xFFCB8C40)),
-      PasswordStrength.strong =>
-        (loc.authSetupStrengthStrong, GlassColors.ok),
-      PasswordStrength.veryStrong =>
-        (loc.authSetupStrengthVeryStrong, GlassColors.ok),
+      PasswordStrength.weak => (loc.authSetupStrengthWeak, GlassColors.warn),
+      PasswordStrength.fair => (
+          loc.authSetupStrengthFair,
+          const Color(0xFFCB8C40)
+        ),
+      PasswordStrength.strong => (loc.authSetupStrengthStrong, GlassColors.ok),
+      PasswordStrength.veryStrong => (
+          loc.authSetupStrengthVeryStrong,
+          GlassColors.ok
+        ),
     };
 
     return Row(
@@ -1487,8 +1606,7 @@ class _PwdStrengthMeter extends StatelessWidget {
           style: TextStyle(
             fontSize: 10.5,
             color: strength == null ? GlassColors.ink35 : color,
-            fontWeight:
-                strength == null ? FontWeight.w400 : FontWeight.w500,
+            fontWeight: strength == null ? FontWeight.w400 : FontWeight.w500,
           ),
         ),
       ],

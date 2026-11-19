@@ -19,6 +19,7 @@ import 'package:password_vault/l10n/generated/app_localizations.dart';
 
 const _pathProvider = MethodChannel('plugins.flutter.io/path_provider');
 const _packageInfo = MethodChannel('dev.fluttercommunity.plus/package_info');
+const _googleSignIn = MethodChannel('plugins.flutter.io/google_sign_in');
 
 class _UnlockedManager extends SessionManager {
   final AppDatabase db;
@@ -110,6 +111,7 @@ void main() {
   tearDown(() async {
     messenger.setMockMethodCallHandler(_pathProvider, null);
     messenger.setMockMethodCallHandler(_packageInfo, null);
+    messenger.setMockMethodCallHandler(_googleSignIn, null);
     await db.close();
     tmp.deleteSync(recursive: true);
   });
@@ -221,5 +223,60 @@ void main() {
     await pumpSettings(tester);
 
     expect(find.text(loc.settingsBannerLastBackupFailed), findsNothing);
+  });
+
+  testWidgets('立即备份执行中禁用并显示加载态，完成后显示上次成功时间', (tester) async {
+    await pumpSettings(tester);
+    expect(find.text(loc.settingsLastBackupNever), findsOneWidget);
+
+    await tester.tap(find.text(loc.settingsBackupNow));
+    await tester.pump();
+
+    expect(find.text(loc.settingsBackupInProgress), findsOneWidget);
+    expect(find.text(loc.settingsBackupNow), findsNothing);
+    // 执行中再点不会再排一次
+    await tester.tap(find.text(loc.settingsBackupInProgress));
+    await tester.pump();
+
+    for (var i = 0; i < 100; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+      if (find.text(loc.settingsBackupNow).evaluate().isNotEmpty) break;
+    }
+    // 状态 provider 收到通知后重新读一次
+    for (var i = 0; i < 3; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+
+    expect(find.text(loc.settingsBackupNow), findsOneWidget);
+    expect(find.text(loc.settingsBackupSuccess), findsOneWidget);
+    expect(find.text(loc.settingsLastBackupNever), findsNothing);
+    final files = Directory('${tmp.path}/PasswordVault Backups')
+        .listSync()
+        .where((f) => f.path.endsWith('.pvbak'));
+    expect(files, hasLength(1));
+    await tester.pumpAndSettle(const Duration(seconds: 4));
+  });
+
+  testWidgets('Google 登录已失效时不再显示“已连接”', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'app_locale': 'zh',
+      'cloud_gdrive_enabled': true,
+    });
+    messenger.setMockMethodCallHandler(_googleSignIn, (_) async => null);
+
+    await pumpSettings(tester);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+
+    expect(find.text(loc.settingsGDriveConnected), findsNothing);
+    expect(find.text(loc.settingsGDriveSessionExpired), findsOneWidget);
   });
 }

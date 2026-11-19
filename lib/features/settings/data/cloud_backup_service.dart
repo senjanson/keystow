@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'backup_rotation.dart';
+import 'backup_status.dart';
 
 const _iCloudEnabledKey = 'cloud_icloud_enabled';
 const _gDriveEnabledKey = 'cloud_gdrive_enabled';
@@ -63,6 +64,7 @@ class CloudBackupService {
   static Future<void> setICloudEnabled(bool enabled) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_iCloudEnabledKey, enabled);
+    await _cloudSettingsChanged();
   }
 
   static Future<bool> isGDriveEnabled() async {
@@ -73,6 +75,19 @@ class CloudBackupService {
   static Future<void> setGDriveEnabled(bool enabled) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_gDriveEnabledKey, enabled);
+    await _cloudSettingsChanged();
+  }
+
+  /// 开关云备份后：新开的云端还没有当前内容的备份，不能因为内容没变就跳过；
+  /// 全关了的话，之前的失败次数不该继续提示。
+  static Future<void> _cloudSettingsChanged() async {
+    final anyEnabled = (isICloudAvailable && await isICloudEnabled()) ||
+        await isGDriveEnabled();
+    if (anyEnabled) {
+      await BackupStatusStore.invalidate(BackupTarget.cloud);
+    } else {
+      await BackupStatusStore.clear(BackupTarget.cloud);
+    }
   }
 
   // ── 统一上传入口 ────────────────────────────────────────────────────
@@ -264,6 +279,7 @@ class CloudBackupService {
     // 切换账号后，缓存的 folder id 属于上一个账号，必须清掉
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_gDriveFolderIdKey);
+    await BackupStatusStore.invalidate(BackupTarget.cloud);
   }
 
   /// 检查 Google 是否已登录

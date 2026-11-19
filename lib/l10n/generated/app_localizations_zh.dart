@@ -1447,4 +1447,36 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get appErrorBody => '这部分内容没能显示出来。请返回重试；如果一直这样，请重启 App。';
+
+  @override
+  String get settingsLastBackupLocal => '上次本地备份';
+
+  @override
+  String get settingsLastBackupCloud => '上次云端备份';
+
+  @override
+  String get settingsLastBackupNever => '尚未成功';
+
+  @override
+  String get settingsBackupLocalFailed => '本地备份失败，请检查备份目录的权限';
+
+  @override
+  String get settingsBackupCloudFailed => '云端备份失败，请检查网络或云端登录';
+
+  @override
+  String get settingsBackupUpToDate => '内容没有变化，上次的备份已是最新';
+
+  @override
+  String get settingsBackupInProgress => '正在备份…';
+
+  @override
+  String get settingsGDriveSessionExpired => '登录已失效，点按重新登录';
+
+  @override
+  String get settingsGDriveChecking => '正在检查…';
+
+  @override
+  String settingsBackupAfterSetup(String setting, String result) {
+    return '$setting$result';
+  }
 }

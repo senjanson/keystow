@@ -1,0 +1,66 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/backup_status.dart';
+
+/// 连续失败多少次后在密码库首页提示。设置页在第一次失败时就提示。
+const int kBackupFailureAlertThreshold = 3;
+
+/// 本地和云端的备份状态（成功时间、连续失败次数），备份结果变化时自动刷新。
+final backupStatusProvider = FutureProvider<BackupStatus>((ref) {
+  final revision = BackupStatusStore.revision;
+  void listener() => ref.invalidateSelf();
+  revision.addListener(listener);
+  ref.onDispose(() => revision.removeListener(listener));
+  return BackupStatusStore.read();
+});
+
+/// 首页用的备份健康摘要。
+class BackupHealth {
+  /// 本地和云端里较大的那个连续失败次数。
+  final int consecutiveFailures;
+
+  /// 连续失败的是哪些目标。
+  final bool localFailing;
+  final bool cloudFailing;
+
+  /// 最近一次任一目标成功备份的时间；从没成功过为 null。
+  final DateTime? lastSuccessAt;
+
+  const BackupHealth({
+    this.consecutiveFailures = 0,
+    this.localFailing = false,
+    this.cloudFailing = false,
+    this.lastSuccessAt,
+  });
+
+  factory BackupHealth.fromStatus(BackupStatus status) {
+    final local = status.local;
+    final cloud = status.cloud;
+    DateTime? latest;
+    for (final t in [local.lastSuccessAt, cloud.lastSuccessAt]) {
+      if (t != null && (latest == null || t.isAfter(latest))) latest = t;
+    }
+    return BackupHealth(
+      consecutiveFailures: local.consecutiveFailures > cloud.consecutiveFailures
+          ? local.consecutiveFailures
+          : cloud.consecutiveFailures,
+      localFailing: local.lastFailed,
+      cloudFailing: cloud.lastFailed,
+      lastSuccessAt: latest,
+    );
+  }
+
+  /// 连续失败达到 [kBackupFailureAlertThreshold] 次，首页该提示了。
+  bool get needsAttention =>
+      consecutiveFailures >= kBackupFailureAlertThreshold;
+}
+
+/// 首页提示用：`ref.watch(backupHealthProvider).needsAttention`。
+///
+/// 状态还没读出来时返回全零的 [BackupHealth]（不提示）。
+final backupHealthProvider = Provider<BackupHealth>((ref) {
+  final status = ref.watch(backupStatusProvider).valueOrNull;
+  return status == null
+      ? const BackupHealth()
+      : BackupHealth.fromStatus(status);
+});

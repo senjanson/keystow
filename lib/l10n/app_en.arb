@@ -651,5 +651,18 @@
   "setupWeakChange": "Change it",
   "setupHaveBackup": "Have a backup? Restore it",
   "appErrorTitle": "Something went wrong here",
-  "appErrorBody": "This part of the screen couldn't be shown. Go back and try again; if it keeps happening, restart the app."
+  "appErrorBody": "This part of the screen couldn't be shown. Go back and try again; if it keeps happening, restart the app.",
+  "settingsLastBackupLocal": "Last local backup",
+  "settingsLastBackupCloud": "Last cloud backup",
+  "settingsLastBackupNever": "Never",
+  "settingsBackupLocalFailed": "Local backup failed. Check the backup folder's permissions.",
+  "settingsBackupCloudFailed": "Cloud backup failed. Check your network or cloud sign-in.",
+  "settingsBackupUpToDate": "Nothing has changed since the last backup. It's up to date.",
+  "settingsBackupInProgress": "Backing up…",
+  "settingsGDriveSessionExpired": "Signed out. Tap to sign in again",
+  "settingsGDriveChecking": "Checking…",
+  "settingsBackupAfterSetup": "{setting} {result}",
+  "@settingsBackupAfterSetup": {
+    "placeholders": {"setting": {"type": "String"}, "result": {"type": "String"}}
+  }
 }

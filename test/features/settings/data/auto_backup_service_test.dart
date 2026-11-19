@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/features/categories/data/category_repository.dart';
 import 'package:password_vault/features/settings/data/auto_backup_service.dart';
+import 'package:password_vault/features/settings/data/backup_status.dart';
 import 'package:password_vault/features/settings/data/cloud_backup_service.dart';
 import 'package:password_vault/features/settings/data/vault_id.dart';
 import 'package:password_vault/features/vault/data/vault_repository.dart';
@@ -82,8 +83,10 @@ void main() {
   test('文件名用 UTC 时间：往西跨时区后新备份不会排在旧备份前面被轮转删掉', () async {
     final before = DateTime.now().toUtc();
 
-    expect(await AutoBackupService.backupNow(repo, categoryRepo, fieldKey),
-        isTrue);
+    expect(
+      (await AutoBackupService.backupNow(repo, categoryRepo, fieldKey)).ok,
+      isTrue,
+    );
 
     final name = backupNames().single;
     final match =
@@ -109,8 +112,9 @@ void main() {
     await File(otherVault).writeAsString('x');
     await File(legacy).writeAsString('x');
 
-    final ok = await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
-    expect(ok, isTrue);
+    final result =
+        await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
+    expect(result.ok, isTrue);
 
     final vaultId = await db.getSetting(vaultIdSettingKey);
     expect(vaultId, matches(vaultIdPattern));
@@ -152,10 +156,13 @@ void main() {
     await prefs.setBool('cloud_gdrive_enabled', true);
     CloudBackupService.uploadTimeout = const Duration(milliseconds: 50);
 
-    final ok = await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
+    final result =
+        await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
     await AutoBackupService.waitForIdle().timeout(const Duration(seconds: 2));
 
-    expect(ok, isFalse);
+    expect(result.ok, isFalse);
+    expect(result.local, BackupTargetOutcome.success);
+    expect(result.cloud, BackupTargetOutcome.failed);
     expect(backupNames(), hasLength(1), reason: '本地备份不受云上传影响');
 
     hung.complete(null);
@@ -186,17 +193,105 @@ void main() {
     // 用户选的目录已不存在
     await AutoBackupService.setBackupDirectory('${root.path}/gone');
     expect(
-      await AutoBackupService.backupNow(repo, categoryRepo, fieldKey),
+      (await AutoBackupService.backupNow(repo, categoryRepo, fieldKey)).ok,
       isFalse,
     );
     expect(await AutoBackupService.lastBackupFailed(), isTrue);
 
     await AutoBackupService.setBackupDirectory(backupDir.path);
     expect(
-      await AutoBackupService.backupNow(repo, categoryRepo, fieldKey),
+      (await AutoBackupService.backupNow(repo, categoryRepo, fieldKey)).ok,
       isTrue,
     );
     expect(await AutoBackupService.lastBackupFailed(), isFalse);
+  });
+
+  Future<void> addItem(String title) => repo.create(
+        VaultItemModel(
+          id: title,
+          type: VaultItemType.secureNote,
+          title: title,
+          isFavorite: false,
+          createdAt: 0,
+          updatedAt: 0,
+          useCount: 0,
+        ),
+        '{"notes":"x"}',
+      );
+
+  test('内容没变就不写新备份；改了内容或换了目录才写', () async {
+    await addItem('a');
+    final first =
+        await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
+    expect(first.local, BackupTargetOutcome.success);
+    expect(backupNames(), hasLength(1));
+
+    final again =
+        await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
+    expect(again.local, BackupTargetOutcome.upToDate);
+    expect(again.upToDate, isTrue);
+    expect(again.ok, isTrue);
+    expect(backupNames(), hasLength(1), reason: '加密后的字节每次都不同，不能比文件');
+
+    await addItem('b');
+    final changed =
+        await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
+    expect(changed.local, BackupTargetOutcome.success);
+    expect(backupNames(), hasLength(2));
+
+    // 换了目录：新目录里还没有备份，内容没变也要写
+    final otherDir = await Directory('${root.path}/other').create();
+    await AutoBackupService.setBackupDirectory(otherDir.path);
+    final moved =
+        await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
+    expect(moved.local, BackupTargetOutcome.success);
+    expect(otherDir.listSync(), hasLength(1));
+  });
+
+  test('改主密码后（salt 变了）内容没变也写新备份', () async {
+    await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('vault_salt', 'ZmVkY2JhOTg3NjU0MzIxMA==');
+
+    final result =
+        await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
+
+    expect(result.local, BackupTargetOutcome.success);
+    expect(backupNames(), hasLength(2));
+  });
+
+  test('本地和云端分开记录：云端一直失败时本地只写一次，失败次数累加，标记留着', () async {
+    messenger.setMockMethodCallHandler(_googleSignIn, (call) async => null);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('cloud_gdrive_enabled', true);
+    final before = DateTime.now();
+
+    for (var i = 0; i < 3; i++) {
+      AutoBackupService.scheduleBackup(repo, categoryRepo, fieldKey);
+      await AutoBackupService.waitForIdle();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+
+    expect(backupNames(), hasLength(1), reason: '内容没变，本地不重复写');
+    final status = await BackupStatusStore.read();
+    expect(status.local.consecutiveFailures, 0);
+    expect(status.local.lastSuccessAt!.isBefore(before), isFalse);
+    expect(status.cloud.consecutiveFailures, 3);
+    expect(status.cloud.lastSuccessAt, isNull);
+    expect(await AutoBackupService.lastBackupFailed(), isTrue);
+    expect(await AutoBackupService.hasUnbackedChanges(), isTrue,
+        reason: '云端还没备份上，解锁后要再试');
+
+    // 关掉云备份后不再算失败
+    await CloudBackupService.setGDriveEnabled(false);
+    expect((await BackupStatusStore.read()).cloud.consecutiveFailures, 0);
+    expect(await AutoBackupService.lastBackupFailed(), isFalse);
+  });
+
+  test('状态变化时通知刷新', () async {
+    final before = BackupStatusStore.revision.value;
+    await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
+    expect(BackupStatusStore.revision.value, greaterThan(before));
   });
 
   test('启动清理删除缓存里的明文 CSV 和备份副本，不碰别的文件', () async {

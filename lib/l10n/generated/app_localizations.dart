@@ -2709,6 +2709,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This part of the screen couldn\'t be shown. Go back and try again; if it keeps happening, restart the app.'**
   String get appErrorBody;
+
+  /// No description provided for @settingsLastBackupLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Last local backup'**
+  String get settingsLastBackupLocal;
+
+  /// No description provided for @settingsLastBackupCloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Last cloud backup'**
+  String get settingsLastBackupCloud;
+
+  /// No description provided for @settingsLastBackupNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Never'**
+  String get settingsLastBackupNever;
+
+  /// No description provided for @settingsBackupLocalFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Local backup failed. Check the backup folder\'s permissions.'**
+  String get settingsBackupLocalFailed;
+
+  /// No description provided for @settingsBackupCloudFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud backup failed. Check your network or cloud sign-in.'**
+  String get settingsBackupCloudFailed;
+
+  /// No description provided for @settingsBackupUpToDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing has changed since the last backup. It\'s up to date.'**
+  String get settingsBackupUpToDate;
+
+  /// No description provided for @settingsBackupInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Backing up…'**
+  String get settingsBackupInProgress;
+
+  /// No description provided for @settingsGDriveSessionExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed out. Tap to sign in again'**
+  String get settingsGDriveSessionExpired;
+
+  /// No description provided for @settingsGDriveChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get settingsGDriveChecking;
+
+  /// No description provided for @settingsBackupAfterSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'{setting} {result}'**
+  String settingsBackupAfterSetup(String setting, String result);
 }
 
 class _AppLocalizationsDelegate

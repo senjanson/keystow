@@ -1519,4 +1519,39 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get appErrorBody =>
       'This part of the screen couldn\'t be shown. Go back and try again; if it keeps happening, restart the app.';
+
+  @override
+  String get settingsLastBackupLocal => 'Last local backup';
+
+  @override
+  String get settingsLastBackupCloud => 'Last cloud backup';
+
+  @override
+  String get settingsLastBackupNever => 'Never';
+
+  @override
+  String get settingsBackupLocalFailed =>
+      'Local backup failed. Check the backup folder\'s permissions.';
+
+  @override
+  String get settingsBackupCloudFailed =>
+      'Cloud backup failed. Check your network or cloud sign-in.';
+
+  @override
+  String get settingsBackupUpToDate =>
+      'Nothing has changed since the last backup. It\'s up to date.';
+
+  @override
+  String get settingsBackupInProgress => 'Backing up…';
+
+  @override
+  String get settingsGDriveSessionExpired => 'Signed out. Tap to sign in again';
+
+  @override
+  String get settingsGDriveChecking => 'Checking…';
+
+  @override
+  String settingsBackupAfterSetup(String setting, String result) {
+    return '$setting $result';
+  }
 }

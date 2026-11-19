@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data' show BytesBuilder;
 import 'dart:ui' show Rect;
 import 'package:flutter/foundation.dart';
 
 import 'package:archive/archive.dart';
+import 'package:cryptography/cryptography.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -62,19 +64,31 @@ class BackupService {
     CategoryRepository categoryRepo,
     Uint8List fieldKey,
   ) async {
+    final prepared = await prepareBackup(vaultRepo, categoryRepo, fieldKey);
+    return encodeBackup(prepared, fieldKey);
+  }
+
+  /// 读出要备份的内容（还没加密），并算出内容指纹。
+  ///
+  /// 自动备份先比较指纹，内容没变就不再加密和写入（B6）。
+  static Future<PreparedBackup> prepareBackup(
+    VaultRepository vaultRepo,
+    CategoryRepository categoryRepo,
+    Uint8List fieldKey,
+  ) async {
     // 用私有副本：锁定会把会话里的 key 清零。要是中途用全零 key 加密，会写出一份
     // 谁也解不开的备份，还可能把好的备份轮转掉。
     if (fieldKey.every((b) => b == 0)) {
       throw FieldKeyWipedError();
     }
-    final encryptionKey = Uint8List.fromList(fieldKey);
+    final macKey = Uint8List.fromList(fieldKey);
 
     // 一次 DB 查询读取所有条目（含废纸篓）并解密，消除 N+1
     final allDetails = await vaultRepo.getAllDetails(includeTrash: true);
     final allCategories = await categoryRepo.getAll();
 
     final itemsPayload = <Map<String, dynamic>>[];
-    final archive = Archive();
+    final icons = <ArchiveFile>[];
 
     for (final detail in allDetails) {
       final item = detail.item;
@@ -102,7 +116,7 @@ class BackupService {
           final iconFile = await IconStorage.getFile(item.iconValue!);
           if (await iconFile.exists()) {
             final iconBytes = await iconFile.readAsBytes();
-            archive.addFile(
+            icons.add(
               ArchiveFile(
                 'icons/${item.iconValue}',
                 iconBytes.length,
@@ -129,24 +143,71 @@ class BackupService {
       });
     }
 
-    // 加密 payload（条目 + 分类一起加密，便于分类信息也受主密码保护）
+    // 条目 + 分类一起加密，便于分类信息也受主密码保护
     final payloadStr = jsonEncode({
       'items': itemsPayload,
       'categories': categoriesPayload,
     });
-    final encrypted = await FieldEncryptor.encrypt(payloadStr, encryptionKey);
-    encryptionKey.fillRange(0, encryptionKey.length, 0);
 
     // 读取 PBKDF2 salt（用于 import 时重新派生 fieldKey）
     final prefs = await SharedPreferences.getInstance();
     final pbkdf2Salt = prefs.getString(_saltPrefKey) ?? '';
     final vaultId = await ensureVaultId(vaultRepo.db);
 
+    // 指纹覆盖解密后能看到的全部内容，加上 salt（改主密码后旧备份要旧密码才能
+    // 解开，内容没变也得写一份新的）。用 fieldKey 做 HMAC，指纹存在
+    // SharedPreferences 里也推不出内容。
+    final message = BytesBuilder(copy: false)
+      ..add(utf8.encode(payloadStr))
+      ..addByte(0)
+      ..add(utf8.encode(pbkdf2Salt))
+      ..addByte(0)
+      ..add(utf8.encode(vaultId));
+    for (final icon in icons) {
+      message
+        ..addByte(0)
+        ..add(utf8.encode(icon.name))
+        ..addByte(0)
+        ..add(icon.content as List<int>);
+    }
+    final mac = await Hmac.sha256().calculateMac(
+      message.takeBytes(),
+      secretKey: SecretKey(macKey),
+    );
+    macKey.fillRange(0, macKey.length, 0);
+
+    return PreparedBackup._(
+      payload: payloadStr,
+      icons: icons,
+      saltBase64: pbkdf2Salt,
+      vaultId: vaultId,
+      fingerprint: base64Encode(mac.bytes),
+    );
+  }
+
+  /// 加密并打包成 zip。
+  static Future<Uint8List> encodeBackup(
+    PreparedBackup prepared,
+    Uint8List fieldKey,
+  ) async {
+    if (fieldKey.every((b) => b == 0)) {
+      throw FieldKeyWipedError();
+    }
+    final encryptionKey = Uint8List.fromList(fieldKey);
+    final encrypted =
+        await FieldEncryptor.encrypt(prepared.payload, encryptionKey);
+    encryptionKey.fillRange(0, encryptionKey.length, 0);
+
+    final archive = Archive();
+    for (final icon in prepared.icons) {
+      archive.addFile(icon);
+    }
+
     final dataJson = jsonEncode({
       'version': _backupVersion,
       'createdAt': DateTime.now().millisecondsSinceEpoch,
-      'pbkdf2SaltBase64': pbkdf2Salt,
-      'vaultId': vaultId,
+      'pbkdf2SaltBase64': prepared.saltBase64,
+      'vaultId': prepared.vaultId,
       'encryptedPayload': encrypted,
     });
 
@@ -656,4 +717,26 @@ class BackupService {
       errors: errors,
     );
   }
+}
+
+/// [BackupService.prepareBackup] 的结果：还没加密的备份内容和它的指纹。
+///
+/// [payload] 是明文，用完就丢，不要存下来。
+class PreparedBackup {
+  final String payload;
+  final List<ArchiveFile> icons;
+  final String saltBase64;
+  final String vaultId;
+
+  /// 加密前内容的 HMAC-SHA256（base64）。备份文件每次加密的字节都不同，
+  /// 判断内容有没有变只能比这个。
+  final String fingerprint;
+
+  const PreparedBackup._({
+    required this.payload,
+    required this.icons,
+    required this.saltBase64,
+    required this.vaultId,
+    required this.fingerprint,
+  });
 }

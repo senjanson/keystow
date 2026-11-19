@@ -527,5 +527,15 @@
   "setupWeakChange": "换一个",
   "setupHaveBackup": "已有备份？去恢复",
   "appErrorTitle": "这里出了点问题",
-  "appErrorBody": "这部分内容没能显示出来。请返回重试；如果一直这样，请重启 App。"
+  "appErrorBody": "这部分内容没能显示出来。请返回重试；如果一直这样，请重启 App。",
+  "settingsLastBackupLocal": "上次本地备份",
+  "settingsLastBackupCloud": "上次云端备份",
+  "settingsLastBackupNever": "尚未成功",
+  "settingsBackupLocalFailed": "本地备份失败，请检查备份目录的权限",
+  "settingsBackupCloudFailed": "云端备份失败，请检查网络或云端登录",
+  "settingsBackupUpToDate": "内容没有变化，上次的备份已是最新",
+  "settingsBackupInProgress": "正在备份…",
+  "settingsGDriveSessionExpired": "登录已失效，点按重新登录",
+  "settingsGDriveChecking": "正在检查…",
+  "settingsBackupAfterSetup": "{setting}{result}"
 }
