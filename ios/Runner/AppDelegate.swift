@@ -64,6 +64,16 @@ import UniformTypeIdentifiers
       writeBackupFile(fileName: fileName, bytes: typed.data, rotation: rotation, result: result)
     case "iosListBackupFiles":
       listBackupFiles(result: result)
+    case "iosReadBackupFile":
+      guard let args = call.arguments as? [String: Any],
+            let fileName = args["fileName"] as? String else {
+        result(nil)
+        return
+      }
+      readBackupFile(fileName: fileName, result: result)
+    case "iosICloudAvailable":
+      checkICloudAvailable(containerId: (call.arguments as? [String: Any])?["containerId"] as? String,
+                           result: result)
     case "iosCleanupTempFiles":
       cleanupTempFiles(result: result)
     default:
@@ -273,23 +283,71 @@ import UniformTypeIdentifiers
     }
   }
 
+  /// 列出所选目录里的备份文件（自动备份和手动导出的 .pvbak），供恢复页显示。
+  /// 每项：name、size（字节）、modified（毫秒时间戳）。
   private func listBackupFiles(result: @escaping FlutterResult) {
     guard let url = resolveBookmarkURL() else {
-      result([String]())
+      result([[String: Any]]())
       return
     }
     let started = url.startAccessingSecurityScopedResource()
     defer { if started { url.stopAccessingSecurityScopedResource() } }
 
+    let keys: [URLResourceKey] = [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey]
     let contents = (try? FileManager.default.contentsOfDirectory(
       at: url,
-      includingPropertiesForKeys: nil
+      includingPropertiesForKeys: keys
     )) ?? []
-    let names = contents
-      .map { $0.lastPathComponent }
-      .filter { $0.hasPrefix("pv_auto_") && $0.hasSuffix(".pvbak") }
-      .sorted()
-    result(names)
+    var entries: [[String: Any]] = []
+    for f in contents where f.lastPathComponent.hasSuffix(".pvbak") {
+      let values = try? f.resourceValues(forKeys: Set(keys))
+      if values?.isRegularFile == false { continue }
+      var entry: [String: Any] = ["name": f.lastPathComponent]
+      if let size = values?.fileSize { entry["size"] = size }
+      if let date = values?.contentModificationDate {
+        entry["modified"] = Int64(date.timeIntervalSince1970 * 1000)
+      }
+      entries.append(entry)
+    }
+    result(entries)
+  }
+
+  /// 读出所选目录里的一个备份文件（恢复用）。文件名不能带路径。
+  private func readBackupFile(fileName: String, result: @escaping FlutterResult) {
+    guard !fileName.contains("/"), fileName.hasSuffix(".pvbak"),
+          let url = resolveBookmarkURL() else {
+      result(nil)
+      return
+    }
+    let started = url.startAccessingSecurityScopedResource()
+    defer { if started { url.stopAccessingSecurityScopedResource() } }
+    let fileURL = url.appendingPathComponent(fileName)
+    // iCloud Drive 里的文件可能还没下载到本机，用 NSFileCoordinator 读会先下载
+    var coordError: NSError?
+    var data: Data?
+    NSFileCoordinator().coordinate(readingItemAt: fileURL, options: [], error: &coordError) { readURL in
+      data = try? Data(contentsOf: readURL)
+    }
+    if let data = data {
+      result(FlutterStandardTypedData(bytes: data))
+    } else {
+      NSLog("[BackupStorage] 读取备份失败: \(coordError?.localizedDescription ?? "unknown")")
+      result(nil)
+    }
+  }
+
+  /// iCloud 是否可用：已登录 iCloud（ubiquityIdentityToken 非空），并且安装包开通了
+  /// iCloud 容器（url(forUbiquityContainerIdentifier:) 能拿到）。后者可能要等一会儿，
+  /// 不能在主线程调。
+  private func checkICloudAvailable(containerId: String?, result: @escaping FlutterResult) {
+    guard FileManager.default.ubiquityIdentityToken != nil else {
+      result(false)
+      return
+    }
+    DispatchQueue.global(qos: .userInitiated).async {
+      let url = FileManager.default.url(forUbiquityContainerIdentifier: containerId)
+      DispatchQueue.main.async { result(url != nil) }
+    }
   }
 
   private func cleanupTempFiles(result: @escaping FlutterResult) {

@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data' show BytesBuilder;
 
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -19,6 +21,22 @@ const _gDriveFolderName = 'PasswordVault';
 // 创建文件夹时打的私有标记，便于识别"我们自己创建的文件夹"，
 // 避免与用户云盘里已有的同名目录混淆
 const _gDriveAppMarker = 'com.sen.passwordVault';
+
+/// 云端的一个备份文件（恢复页列表用）。
+class CloudBackupFile {
+  /// iCloud 是 backups/ 下的文件名，Google Drive 是文件 id。
+  final String id;
+  final String name;
+  final int? size;
+  final DateTime? modified;
+
+  const CloudBackupFile({
+    required this.id,
+    required this.name,
+    this.size,
+    this.modified,
+  });
+}
 
 /// 云备份服务（iCloud Drive + Google Drive）
 ///
@@ -210,6 +228,62 @@ class CloudBackupService {
     }
   }
 
+  /// 列出 iCloud 里的备份（backups/ 下的 .pvbak）。
+  static Future<List<CloudBackupFile>> listICloudBackups() async {
+    if (!isICloudAvailable) return const [];
+    final files = await ICloudStorage.gather(containerId: _iCloudContainerId);
+    return [
+      for (final f in files)
+        if (f.relativePath.startsWith('backups/') &&
+            f.relativePath.endsWith('.pvbak') &&
+            !f.relativePath.substring('backups/'.length).contains('/'))
+          CloudBackupFile(
+            id: f.relativePath.substring('backups/'.length),
+            name: f.relativePath.substring('backups/'.length),
+            size: f.sizeInBytes,
+            modified: f.contentChangeDate,
+          ),
+    ];
+  }
+
+  /// 下载 iCloud 里的一个备份（[CloudBackupFile.id] 是文件名）。
+  static Future<Uint8List> downloadICloudBackup(String name) async {
+    if (name.contains('/') || !name.endsWith('.pvbak')) {
+      throw ArgumentError.value(name, 'name');
+    }
+    final tmpDir = await getTemporaryDirectory();
+    final file = File(
+      '${tmpDir.path}/cloud_${DateTime.now().microsecondsSinceEpoch}_$name',
+    );
+    try {
+      // 不传 onProgress 的话 download 不等下载完就返回
+      final done = Completer<void>();
+      await ICloudStorage.download(
+        containerId: _iCloudContainerId,
+        relativePath: 'backups/$name',
+        destinationFilePath: file.path,
+        onProgress: (stream) {
+          stream.listen(
+            (_) {},
+            onDone: () {
+              if (!done.isCompleted) done.complete();
+            },
+            onError: (Object e) {
+              if (!done.isCompleted) done.completeError(e);
+            },
+            cancelOnError: true,
+          );
+        },
+      );
+      await done.future.timeout(uploadTimeout);
+      return await file.readAsBytes();
+    } finally {
+      try {
+        if (await file.exists()) await file.delete();
+      } catch (_) {}
+    }
+  }
+
   /// 按 [selectBackupsToDelete] 的规则轮转 iCloud 里本库的自动备份
   static Future<void> _rotateICloudBackups(
     String vaultId,
@@ -362,7 +436,63 @@ class CloudBackupService {
     }
   }
 
-  static Future<String?> _getOrCreateDriveFolder(drive.DriveApi api) async {
+  /// 列出 Google Drive 备份文件夹里的备份。还没有文件夹时返回空列表。
+  static Future<List<CloudBackupFile>> listDriveBackups() async {
+    if (!isGDriveAvailable) return const [];
+    final account = _signIn.currentUser ?? await _signIn.signInSilently();
+    if (account == null) throw const CloudSignInRequiredException();
+    final client = await _signIn.authenticatedClient();
+    if (client == null) throw const CloudSignInRequiredException();
+    try {
+      final api = drive.DriveApi(client);
+      final folderId = await _getOrCreateDriveFolder(api, create: false);
+      if (folderId == null) return const [];
+      final files = await _listDriveBackups(
+        api,
+        folderId,
+        fields: 'nextPageToken, files(id, name, size, modifiedTime)',
+      );
+      return [
+        for (final f in files)
+          if (f.id != null && (f.name ?? '').endsWith('.pvbak'))
+            CloudBackupFile(
+              id: f.id!,
+              name: f.name!,
+              size: int.tryParse(f.size ?? ''),
+              modified: f.modifiedTime,
+            ),
+      ];
+    } finally {
+      client.close();
+    }
+  }
+
+  /// 下载 Google Drive 里的一个备份（[CloudBackupFile.id] 是文件 id）。
+  static Future<Uint8List> downloadDriveBackup(String fileId) async {
+    final account = _signIn.currentUser ?? await _signIn.signInSilently();
+    if (account == null) throw const CloudSignInRequiredException();
+    final client = await _signIn.authenticatedClient();
+    if (client == null) throw const CloudSignInRequiredException();
+    try {
+      final api = drive.DriveApi(client);
+      final media = await api.files.get(
+        fileId,
+        downloadOptions: drive.DownloadOptions.fullMedia,
+      ) as drive.Media;
+      final builder = BytesBuilder(copy: false);
+      await for (final chunk in media.stream) {
+        builder.add(chunk);
+      }
+      return builder.takeBytes();
+    } finally {
+      client.close();
+    }
+  }
+
+  static Future<String?> _getOrCreateDriveFolder(
+    drive.DriveApi api, {
+    bool create = true,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
 
     // 1. 优先复用本地缓存的 folder id（首次创建时存入），
@@ -406,6 +536,7 @@ class CloudBackupService {
     }
 
     // 3. 都没找到，创建新文件夹（带 appProperties 标记），id 写入缓存
+    if (!create) return null;
     final folder = drive.File()
       ..name = _gDriveFolderName
       ..mimeType = 'application/vnd.google-apps.folder'
@@ -468,4 +599,9 @@ class CloudBackupService {
       debugPrint('Google Drive backup rotation failed: $e\n$st');
     }
   }
+}
+
+/// 云端需要重新登录才能列出或下载备份。
+class CloudSignInRequiredException implements Exception {
+  const CloudSignInRequiredException();
 }

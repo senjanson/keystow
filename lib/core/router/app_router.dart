@@ -10,6 +10,7 @@ import '../../features/vault/presentation/vault_item_detail_screen.dart';
 import '../../features/vault/presentation/vault_item_edit_screen.dart';
 import '../../features/vault/providers/vault_providers.dart';
 import '../../features/vault/presentation/vault_list_screen.dart';
+import '../../features/settings/presentation/restore_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/generator/presentation/generator_screen.dart';
 import '../../features/categories/presentation/category_manage_screen.dart';
@@ -43,7 +44,8 @@ class _EditScreenLoader extends ConsumerWidget {
       error: (e, _) => Scaffold(
         appBar: AppBar(),
         body: Center(
-          child: Text(AppLocalizations.of(context).routerLoadFailed(e.toString())),
+          child:
+              Text(AppLocalizations.of(context).routerLoadFailed(e.toString())),
         ),
       ),
       data: (detail) {
@@ -71,6 +73,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       final vaultStatus = ref.read(vaultStatusProvider);
       switch (vaultStatus) {
         case VaultStatus.uninitialized:
+          // 建库页的“已有备份？去恢复”链到恢复页：那里说明要先建库再恢复
+          if (state.matchedLocation == '/restore') return null;
           if (state.matchedLocation != '/setup') return '/setup';
           return null;
         case VaultStatus.locked:
@@ -134,6 +138,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/trash',
         builder: (_, __) => const TrashScreen(),
+      ),
+      GoRoute(
+        path: '/restore',
+        builder: (_, __) => const RestoreScreen(),
       ),
       // 带底部导航的 Shell
       ShellRoute(

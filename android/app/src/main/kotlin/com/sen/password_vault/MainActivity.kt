@@ -75,6 +75,27 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                 }
 
+                "listAndroidPublicBackups" -> {
+                    try {
+                        result.success(listPublicBackups())
+                    } catch (e: Exception) {
+                        result.error("list_failed", e.message, null)
+                    }
+                }
+
+                "readAndroidPublicBackup" -> {
+                    val id = call.argument<String>("id")
+                    if (id.isNullOrBlank()) {
+                        result.error("invalid_args", "id 缺失", null)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        result.success(readPublicBackup(id))
+                    } catch (e: Exception) {
+                        result.error("read_failed", e.message, null)
+                    }
+                }
+
                 else -> result.notImplemented()
             }
         }
@@ -269,6 +290,76 @@ class MainActivity : FlutterFragmentActivity() {
                 resolver.delete(ContentUris.withAppendedId(collection, id), null, null)
             }
         }
+    }
+
+    /**
+     * 列出公共目录 Downloads/PasswordVault Backups 里的 .pvbak（恢复页用）。
+     * 每项：id（读文件时传回来）、name、size、modified（毫秒）。
+     * Android 10 起 MediaStore 只返回本次安装写入的文件，重装前的文件要让用户用
+     * “选择文件”自己选。
+     */
+    private fun listPublicBackups(): List<Map<String, Any>> {
+        val entries = mutableListOf<Map<String, Any>>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val projection = arrayOf(
+                MediaStore.MediaColumns._ID,
+                MediaStore.MediaColumns.DISPLAY_NAME,
+                MediaStore.MediaColumns.SIZE,
+                MediaStore.MediaColumns.DATE_MODIFIED,
+            )
+            val selection =
+                "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?"
+            val selectionArgs = arrayOf("$PUBLIC_BACKUP_RELATIVE_PATH%", "%.pvbak")
+            applicationContext.contentResolver.query(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                projection,
+                selection,
+                selectionArgs,
+                null,
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val name = cursor.getString(1) ?: continue
+                    entries.add(
+                        mapOf(
+                            "id" to "ms:${cursor.getLong(0)}",
+                            "name" to name,
+                            "size" to cursor.getLong(2),
+                            "modified" to cursor.getLong(3) * 1000,
+                        )
+                    )
+                }
+            }
+        } else {
+            File(getPublicBackupDirPath()).listFiles()
+                ?.filter { it.isFile && it.name.endsWith(".pvbak") }
+                ?.forEach {
+                    entries.add(
+                        mapOf(
+                            "id" to "file:${it.name}",
+                            "name" to it.name,
+                            "size" to it.length(),
+                            "modified" to it.lastModified(),
+                        )
+                    )
+                }
+        }
+        return entries
+    }
+
+    private fun readPublicBackup(id: String): ByteArray? {
+        if (id.startsWith("ms:")) {
+            val rowId = id.removePrefix("ms:").toLongOrNull() ?: return null
+            val uri = ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, rowId)
+            return applicationContext.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        }
+        if (id.startsWith("file:")) {
+            val name = id.removePrefix("file:")
+            // 只能读备份目录里的文件，不能带路径
+            if (name.contains('/') || !name.endsWith(".pvbak")) return null
+            val file = File(getPublicBackupDirPath(), name)
+            return if (file.isFile) file.readBytes() else null
+        }
+        return null
     }
 
     private fun writeLegacyPublicFile(

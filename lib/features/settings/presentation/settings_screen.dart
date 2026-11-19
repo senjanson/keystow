@@ -1040,6 +1040,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                             onTap: _exportBackup,
                           ),
                           GlassRow(
+                            icon: Icons.settings_backup_restore_rounded,
+                            label: loc.settingsRestoreFromBackup,
+                            showChevron: true,
+                            onTap: () => context.push('/restore'),
+                          ),
+                          GlassRow(
                             icon: Icons.restore_outlined,
                             label: loc.settingsImportBackup,
                             showChevron: true,

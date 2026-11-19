@@ -1581,4 +1581,52 @@ class AppLocalizationsEn extends AppLocalizations {
   String restoreFailedTitlesMore(int n) {
     return '…and $n more';
   }
+
+  @override
+  String get restoreTitle => 'Restore from backup';
+
+  @override
+  String get restoreBack => 'Back';
+
+  @override
+  String get restoreIntro =>
+      'Pick a backup to restore. You\'ll need the master password that was in use when the backup was made.';
+
+  @override
+  String get restoreNoVaultTitle => 'Create a vault first';
+
+  @override
+  String get restoreNoVaultBody =>
+      'Restoring needs a vault to restore into. Set a master password first, then go to Settings › Restore from backup and pick your backup.\n\nWhen restoring you\'ll enter the master password that was in use when the backup was made. The new vault can use the same master password or a new one.';
+
+  @override
+  String get restoreNoVaultAction => 'Set master password';
+
+  @override
+  String get restoreSectionLocal => 'Backup folder';
+
+  @override
+  String get restoreEmpty => 'No backups found';
+
+  @override
+  String get restoreLoadFailed => 'Couldn\'t load backups';
+
+  @override
+  String get restoreSignInRequired =>
+      'Sign in to Google Drive again to see backups';
+
+  @override
+  String get restoreThisVault => 'This vault';
+
+  @override
+  String get restoreOtherVault => 'Another vault';
+
+  @override
+  String get restorePickFile => 'Choose another backup file…';
+
+  @override
+  String get restoreReadFailed => 'Couldn\'t read this backup';
+
+  @override
+  String get settingsRestoreFromBackup => 'Restore from backup';
 }

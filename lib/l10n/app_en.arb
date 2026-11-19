@@ -682,5 +682,20 @@
   "restoreFailedTitlesMore": "…and {n} more",
   "@restoreFailedTitlesMore": {
     "placeholders": {"n": {"type": "int"}}
-  }
+  },
+  "restoreTitle": "Restore from backup",
+  "restoreBack": "Back",
+  "restoreIntro": "Pick a backup to restore. You'll need the master password that was in use when the backup was made.",
+  "restoreNoVaultTitle": "Create a vault first",
+  "restoreNoVaultBody": "Restoring needs a vault to restore into. Set a master password first, then go to Settings › Restore from backup and pick your backup.\n\nWhen restoring you'll enter the master password that was in use when the backup was made. The new vault can use the same master password or a new one.",
+  "restoreNoVaultAction": "Set master password",
+  "restoreSectionLocal": "Backup folder",
+  "restoreEmpty": "No backups found",
+  "restoreLoadFailed": "Couldn't load backups",
+  "restoreSignInRequired": "Sign in to Google Drive again to see backups",
+  "restoreThisVault": "This vault",
+  "restoreOtherVault": "Another vault",
+  "restorePickFile": "Choose another backup file…",
+  "restoreReadFailed": "Couldn't read this backup",
+  "settingsRestoreFromBackup": "Restore from backup"
 }

@@ -1505,4 +1505,50 @@ class AppLocalizationsZh extends AppLocalizations {
   String restoreFailedTitlesMore(int n) {
     return '…等另外 $n 条';
   }
+
+  @override
+  String get restoreTitle => '从备份恢复';
+
+  @override
+  String get restoreBack => '返回';
+
+  @override
+  String get restoreIntro => '选择要恢复的备份。恢复时需要输入生成那份备份时的主密码。';
+
+  @override
+  String get restoreNoVaultTitle => '请先建一个密码库';
+
+  @override
+  String get restoreNoVaultBody =>
+      '恢复备份要先有一个密码库。请先设置主密码建库，建好后到「设置 › 从备份恢复」选择备份。\n\n恢复时要输入生成那份备份时的主密码。新库可以用同一个主密码，也可以用新的。';
+
+  @override
+  String get restoreNoVaultAction => '去设置主密码';
+
+  @override
+  String get restoreSectionLocal => '备份目录';
+
+  @override
+  String get restoreEmpty => '没有找到备份';
+
+  @override
+  String get restoreLoadFailed => '读取备份列表失败';
+
+  @override
+  String get restoreSignInRequired => '需要重新登录 Google Drive 才能列出备份';
+
+  @override
+  String get restoreThisVault => '当前密码库';
+
+  @override
+  String get restoreOtherVault => '其他密码库';
+
+  @override
+  String get restorePickFile => '选择其他备份文件…';
+
+  @override
+  String get restoreReadFailed => '无法读取这份备份';
+
+  @override
+  String get settingsRestoreFromBackup => '从备份恢复';
 }

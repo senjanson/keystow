@@ -11,6 +11,7 @@ import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/features/auth/presentation/lock_screen.dart';
 import 'package:password_vault/features/auth/presentation/setup_master_password_screen.dart';
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
+import 'package:password_vault/features/settings/presentation/restore_screen.dart';
 import 'package:password_vault/features/vault/presentation/trash_screen.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
 
@@ -64,7 +65,8 @@ void main() {
     Future<void> pumpRouter(WidgetTester tester, VaultStatus initial) async {
       container = ProviderContainer(
         overrides: [
-          sessionManagerProvider.overrideWithValue(_FakeSessionManager(initial)),
+          sessionManagerProvider
+              .overrideWithValue(_FakeSessionManager(initial)),
         ],
       );
       addTearDown(container.dispose);
@@ -107,12 +109,49 @@ void main() {
       expect(location(), '/vault');
     });
 
+    testWidgets('未初始化时可以打开恢复页，页面说明先建库并能回到建库页', (tester) async {
+      await pumpRouter(tester, VaultStatus.uninitialized);
+      final loc = lookupAppLocalizations(const Locale('en'));
+
+      // 建库页用 push 打开，返回时回到建库页
+      container.read(routerProvider).push('/restore');
+      await pumpTransition(tester);
+      expect(find.byType(RestoreScreen), findsOneWidget);
+      await tester.tap(find.text(loc.restoreBack));
+      await pumpTransition(tester);
+      expect(find.byType(RestoreScreen), findsNothing);
+      expect(find.byType(SetupMasterPasswordScreen), findsOneWidget);
+
+      container.read(routerProvider).go('/restore');
+      await pumpTransition(tester);
+      expect(location(), '/restore');
+      expect(find.byType(RestoreScreen), findsOneWidget);
+      expect(find.text(loc.restoreNoVaultTitle), findsOneWidget);
+
+      await tester.tap(find.text(loc.restoreNoVaultAction));
+      await pumpTransition(tester);
+      expect(location(), '/setup');
+      expect(find.byType(SetupMasterPasswordScreen), findsOneWidget);
+    });
+
+    testWidgets('锁定时恢复页也回到锁屏', (tester) async {
+      await pumpRouter(tester, VaultStatus.locked);
+      container.read(routerProvider).go('/restore');
+      await tester.pump();
+      expect(location(), '/lock');
+    });
+
     testWidgets('锁定时任何地址都回到锁屏', (tester) async {
       await pumpRouter(tester, VaultStatus.locked);
       expect(location(), '/lock');
       expect(find.byType(LockScreen), findsOneWidget);
 
-      for (final path in const ['/vault', '/settings', '/trash', '/vault/abc']) {
+      for (final path in const [
+        '/vault',
+        '/settings',
+        '/trash',
+        '/vault/abc'
+      ]) {
         container.read(routerProvider).go(path);
         await tester.pump();
         expect(location(), '/lock', reason: path);
@@ -210,7 +249,8 @@ void main() {
             builder: (_, __, child) => MainShell(child: child),
             routes: [
               GoRoute(path: '/vault', builder: (_, __) => page('vault')),
-              GoRoute(path: '/generator', builder: (_, __) => page('generator')),
+              GoRoute(
+                  path: '/generator', builder: (_, __) => page('generator')),
               GoRoute(path: '/health', builder: (_, __) => page('health')),
               GoRoute(path: '/settings', builder: (_, __) => page('settings')),
             ],

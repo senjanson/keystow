@@ -2805,6 +2805,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'…and {n} more'**
   String restoreFailedTitlesMore(int n);
+
+  /// No description provided for @restoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from backup'**
+  String get restoreTitle;
+
+  /// No description provided for @restoreBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get restoreBack;
+
+  /// No description provided for @restoreIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a backup to restore. You\'ll need the master password that was in use when the backup was made.'**
+  String get restoreIntro;
+
+  /// No description provided for @restoreNoVaultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a vault first'**
+  String get restoreNoVaultTitle;
+
+  /// No description provided for @restoreNoVaultBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring needs a vault to restore into. Set a master password first, then go to Settings › Restore from backup and pick your backup.\n\nWhen restoring you\'ll enter the master password that was in use when the backup was made. The new vault can use the same master password or a new one.'**
+  String get restoreNoVaultBody;
+
+  /// No description provided for @restoreNoVaultAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Set master password'**
+  String get restoreNoVaultAction;
+
+  /// No description provided for @restoreSectionLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup folder'**
+  String get restoreSectionLocal;
+
+  /// No description provided for @restoreEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No backups found'**
+  String get restoreEmpty;
+
+  /// No description provided for @restoreLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load backups'**
+  String get restoreLoadFailed;
+
+  /// No description provided for @restoreSignInRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to Google Drive again to see backups'**
+  String get restoreSignInRequired;
+
+  /// No description provided for @restoreThisVault.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault'**
+  String get restoreThisVault;
+
+  /// No description provided for @restoreOtherVault.
+  ///
+  /// In en, this message translates to:
+  /// **'Another vault'**
+  String get restoreOtherVault;
+
+  /// No description provided for @restorePickFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another backup file…'**
+  String get restorePickFile;
+
+  /// No description provided for @restoreReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read this backup'**
+  String get restoreReadFailed;
+
+  /// No description provided for @settingsRestoreFromBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from backup'**
+  String get settingsRestoreFromBackup;
 }
 
 class _AppLocalizationsDelegate
