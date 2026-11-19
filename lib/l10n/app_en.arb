@@ -98,7 +98,7 @@
   "vaultListOverflowCategories": "Categories",
   "vaultListOverflowTrash": "Trash",
 
-  "vaultListSearchHint": "Search title or username…",
+  "vaultListSearchHint": "Search title, username, URL or notes…",
   "vaultListSearchEmpty": "Type to start searching",
   "vaultListSearchNoResult": "No matching items found",
   "vaultListSearchError": "Search failed: {error}",
@@ -764,5 +764,7 @@
   "vaultA11yNewItem": "New item",
   "vaultA11yScanQr": "Scan QR code",
   "vaultA11yRemove": "Remove",
-  "catA11yReorder": "Drag to reorder"
+  "catA11yReorder": "Drag to reorder",
+  "vaultListBackupFailingBanner": "Backup has failed {count} times in a row. Tap to check.",
+  "@vaultListBackupFailingBanner": {"placeholders": {"count": {"type": "int"}}}
 }

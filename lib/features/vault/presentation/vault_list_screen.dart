@@ -11,6 +11,7 @@ import '../../../core/crypto/totp.dart';
 import '../../../core/locale/user_error.dart';
 import '../../../core/security/clipboard_service.dart';
 import '../../../core/security/post_unlock_notice.dart';
+import '../../../core/theme/glass.dart';
 import '../../../core/theme/glass_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -18,6 +19,7 @@ import '../../categories/domain/category_model.dart';
 import '../../categories/providers/category_provider.dart';
 import '../../settings/data/auto_backup_service.dart';
 import '../../settings/data/cloud_backup_service.dart';
+import '../../settings/providers/backup_health_provider.dart';
 import '../domain/vault_item_model.dart';
 import '../providers/vault_providers.dart';
 import '../presentation/widgets/vault_item_icon.dart';
@@ -242,6 +244,10 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
     if (_iosBackupGuideShownThisLaunch) return;
     _iosBackupGuideShownThisLaunch = true;
 
+    // 安装包没开通 iCloud 或系统没登录时不推荐 iCloud，只留选择文件夹（A6）
+    final iCloudUsable = await CloudBackupService.isICloudUsable();
+    if (!mounted) return;
+
     final loc = AppLocalizations.of(context);
     final action = await showDialog<String>(
       context: context,
@@ -276,10 +282,11 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
             emphasized: true,
             onPressed: () => Navigator.pop(ctx, 'dir'),
           ),
-          GlassDialogAction(
-            label: loc.vaultListIosBackupIcloud,
-            onPressed: () => Navigator.pop(ctx, 'icloud'),
-          ),
+          if (iCloudUsable)
+            GlassDialogAction(
+              label: loc.vaultListIosBackupIcloud,
+              onPressed: () => Navigator.pop(ctx, 'icloud'),
+            ),
           GlassDialogAction(
             label: loc.vaultListIosBackupLater,
             onPressed: () => Navigator.pop(ctx, 'later'),
@@ -477,6 +484,7 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
           onLock: _lock,
           onMore: _showOverflow,
         ),
+        const BackupAlertBanner(),
         const SizedBox(height: 8),
         _CountMeta(filterCategoryId: filterCategoryId),
         _CategoryFilterBar(
@@ -1950,6 +1958,62 @@ class _EmptyHint extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+// ── 备份连续失败的提示（B6） ──────────────────────────────────────────
+/// 本地或云端备份连续失败达到阈值时，在首页顶部提示，点一下去设置页查看。
+class BackupAlertBanner extends ConsumerWidget {
+  const BackupAlertBanner({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final health = ref.watch(backupHealthProvider);
+    if (!health.needsAttention) return const SizedBox.shrink();
+    final loc = AppLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Semantics(
+        button: true,
+        child: Material(
+          color: GlassColors.warn.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => context.push('/settings'),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 40),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                child: Row(
+                  children: [
+                    const Icon(Icons.warning_amber_rounded,
+                        size: 18, color: GlassColors.warn),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        loc.vaultListBackupFailingBanner(
+                            health.consecutiveFailures),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          height: 1.4,
+                          color: GlassColors.warn,
+                        ),
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right_rounded,
+                        size: 18, color: GlassColors.warn),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -242,7 +242,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultListOverflowTrash => 'Trash';
 
   @override
-  String get vaultListSearchHint => 'Search title or username…';
+  String get vaultListSearchHint => 'Search title, username, URL or notes…';
 
   @override
   String get vaultListSearchEmpty => 'Type to start searching';
@@ -1828,4 +1828,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get catA11yReorder => 'Drag to reorder';
+
+  @override
+  String vaultListBackupFailingBanner(int count) {
+    return 'Backup has failed $count times in a row. Tap to check.';
+  }
 }

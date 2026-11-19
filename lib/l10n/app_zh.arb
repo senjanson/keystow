@@ -80,7 +80,7 @@
   "vaultListOverflowCategories": "管理分类",
   "vaultListOverflowTrash": "废纸篓",
 
-  "vaultListSearchHint": "搜索标题或用户名…",
+  "vaultListSearchHint": "搜索标题、用户名、网址或备注…",
   "vaultListSearchEmpty": "输入关键词开始搜索",
   "vaultListSearchNoResult": "未找到匹配的密码",
   "vaultListSearchError": "搜索失败：{error}",
@@ -616,5 +616,6 @@
   "vaultA11yNewItem": "新建条目",
   "vaultA11yScanQr": "扫描二维码",
   "vaultA11yRemove": "移除",
-  "catA11yReorder": "拖动排序"
+  "catA11yReorder": "拖动排序",
+  "vaultListBackupFailingBanner": "备份已连续失败 {count} 次，点这里查看"
 }

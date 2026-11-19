@@ -226,7 +226,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultListOverflowTrash => '废纸篓';
 
   @override
-  String get vaultListSearchHint => '搜索标题或用户名…';
+  String get vaultListSearchHint => '搜索标题、用户名、网址或备注…';
 
   @override
   String get vaultListSearchEmpty => '输入关键词开始搜索';
@@ -1742,4 +1742,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get catA11yReorder => '拖动排序';
+
+  @override
+  String vaultListBackupFailingBanner(int count) {
+    return '备份已连续失败 $count 次，点这里查看';
+  }
 }

@@ -497,7 +497,7 @@ abstract class AppLocalizations {
   /// No description provided for @vaultListSearchHint.
   ///
   /// In en, this message translates to:
-  /// **'Search title or username…'**
+  /// **'Search title, username, URL or notes…'**
   String get vaultListSearchHint;
 
   /// No description provided for @vaultListSearchEmpty.
@@ -3243,6 +3243,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Drag to reorder'**
   String get catA11yReorder;
+
+  /// No description provided for @vaultListBackupFailingBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup has failed {count} times in a row. Tap to check.'**
+  String vaultListBackupFailingBanner(int count);
 }
 
 class _AppLocalizationsDelegate
