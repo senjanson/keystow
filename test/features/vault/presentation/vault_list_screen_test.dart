@@ -4,10 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
+import 'package:password_vault/core/crypto/totp.dart';
 import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/security/clipboard_service.dart';
 import 'package:password_vault/features/categories/data/category_repository.dart';
+import 'package:password_vault/features/categories/domain/category_model.dart';
 import 'package:password_vault/features/categories/providers/category_provider.dart';
 import 'package:password_vault/features/vault/data/vault_repository.dart';
 import 'package:password_vault/features/vault/domain/vault_item_model.dart';
@@ -142,5 +145,215 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 1));
     await tester.runAsync(db.close);
+  });
+  group('列表状态', () {
+    late AppDatabase db;
+    late VaultRepository repo;
+    late CategoryRepository cats;
+    late ProviderContainer container;
+    String? clipboardText;
+
+    setUp(() {
+      db = AppDatabase(NativeDatabase.memory());
+      repo = VaultRepository(
+        db: db,
+        fieldKey: Uint8List.fromList(List<int>.filled(32, 4)),
+      );
+      cats = CategoryRepository(db: db);
+      container = ProviderContainer(
+        overrides: [
+          vaultRepositoryProvider.overrideWithValue(repo),
+          categoryRepositoryProvider.overrideWithValue(cats),
+        ],
+      );
+    });
+
+    Future<void> create(
+      WidgetTester tester,
+      String id,
+      String title, {
+      String? categoryId,
+      String json = '{}',
+    }) =>
+        tester.runAsync(() => repo.create(
+              VaultItemModel(
+                id: id,
+                type: VaultItemType.login,
+                title: title,
+                categoryId: categoryId,
+                isFavorite: false,
+                createdAt: 1,
+                updatedAt: 1,
+                useCount: 0,
+              ),
+              json,
+            ));
+
+    /// 列表页挂在 /vault，另有一个 /other 页签和 /restore 页面
+    Future<GoRouter> pumpList(WidgetTester tester) async {
+      final router = GoRouter(
+        initialLocation: '/vault',
+        routes: [
+          GoRoute(path: '/vault', builder: (_, __) => const VaultListScreen()),
+          GoRoute(
+            path: '/other',
+            builder: (_, __) => const Scaffold(body: Text('other tab')),
+          ),
+          GoRoute(
+            path: '/restore',
+            builder: (_, __) => const Scaffold(body: Text('restore page')),
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            routerConfig: router,
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+          ),
+        ),
+      );
+      await settle(tester);
+      return router;
+    }
+
+    /// 先卸载页面、销毁 container，再走完 drift 取消 stream 的定时器，最后关库。
+    /// 顺序反了的话定时器在假时钟里永远不触发，关库会一直等下去。
+    Future<void> disposeAll(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.runAsync(db.close);
+    }
+
+    testWidgets('切页签回来，分类筛选、搜索词和滚动位置都还在', (tester) async {
+      await tester.runAsync(() => cats.create(const CategoryModel(
+            id: 'work',
+            name: 'Work',
+            sortOrder: 0,
+          )));
+      for (var i = 0; i < 40; i++) {
+        await create(tester, 'w$i', 'Work item $i', categoryId: 'work');
+      }
+      await create(tester, 'p', 'Personal');
+      final router = await pumpList(tester);
+
+      // 选中 Work 分类
+      await tester.tap(find.text('Work').first);
+      await settle(tester);
+      expect(find.text('Personal'), findsNothing);
+
+      // 往下滚一段
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
+      await settle(tester);
+      final offset = tester
+          .state<ScrollableState>(find.byType(Scrollable).last)
+          .position
+          .pixels;
+      expect(offset, greaterThan(0));
+
+      router.go('/other');
+      await settle(tester);
+      router.go('/vault');
+      await settle(tester);
+
+      expect(container.read(vaultCategoryFilterProvider), 'work');
+      expect(find.text('Personal'), findsNothing);
+      expect(
+        tester
+            .state<ScrollableState>(find.byType(Scrollable).last)
+            .position
+            .pixels,
+        offset,
+      );
+
+      // 搜索词也保留
+      await tester.tap(find.bySemanticsLabel('Search'));
+      await settle(tester);
+      await tester.enterText(find.byType(TextField), 'personal');
+      await tester.pump(const Duration(milliseconds: 300));
+      await settle(tester);
+      router.go('/other');
+      await settle(tester);
+      router.go('/vault');
+      await settle(tester);
+      expect(find.widgetWithText(TextField, 'personal'), findsOneWidget);
+      expect(find.text('Personal'), findsOneWidget);
+
+      await disposeAll(tester);
+    });
+
+    testWidgets('条目很多时只构建屏幕附近的行', (tester) async {
+      for (var i = 0; i < 200; i++) {
+        await create(tester, 'i$i', 'Item ${i.toString().padLeft(3, '0')}');
+      }
+      container
+          .read(vaultSortOrderProvider.notifier)
+          .set(VaultSortOrder.alphabetical);
+      await pumpList(tester);
+
+      expect(find.text('Item 000'), findsOneWidget);
+      expect(find.text('Item 199', skipOffstage: false), findsNothing);
+
+      await disposeAll(tester);
+    });
+
+    testWidgets('长按快速复制的是当前验证码，不是密钥', (tester) async {
+      String? copied;
+      messenger.setMockMethodCallHandler(SystemChannels.platform,
+          (call) async {
+        switch (call.method) {
+          case 'Clipboard.setData':
+            copied = (call.arguments as Map)['text'] as String?;
+            clipboardText = copied;
+          case 'Clipboard.getData':
+            return clipboardText == null ? null : {'text': clipboardText};
+        }
+        return null;
+      });
+      const secret = 'JBSWY3DPEHPK3PXP';
+      await create(tester, 't', 'Totp item', json: '{"totp":"$secret"}');
+      await pumpList(tester);
+
+      await tester.longPress(find.text('Totp item'));
+      await settle(tester);
+      final loc = lookupAppLocalizations(const Locale('en'));
+      expect(find.text(loc.vaultListQuickCopyCopyTotpSecret), findsNothing);
+      await tester.tap(find.text(loc.vaultListQuickCopyCopyTotpCode));
+      await settle(tester);
+
+      expect(copied, isNot(secret));
+      final config = TotpConfig.tryParse(secret)!;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      expect(
+        [config.generate(now), config.generate(now - 30000)],
+        contains(copied),
+      );
+
+      await ClipboardService.clear();
+      await disposeAll(tester);
+    });
+
+    testWidgets('空密码库可以去恢复备份', (tester) async {
+      await pumpList(tester);
+      final loc = lookupAppLocalizations(const Locale('en'));
+      await tester.tap(find.text(loc.vaultListEmptyRestoreHint));
+      await settle(tester);
+      expect(find.text('restore page'), findsOneWidget);
+      await disposeAll(tester);
+    });
+
+    testWidgets('顶栏图标按钮点击区至少 40，并有读屏标签', (tester) async {
+      await pumpList(tester);
+      for (final label in ['Search', 'Lock vault', 'More']) {
+        final size = tester.getSize(find.bySemanticsLabel(label));
+        expect(size.width, greaterThanOrEqualTo(40), reason: label);
+        expect(size.height, greaterThanOrEqualTo(40), reason: label);
+      }
+      await disposeAll(tester);
+    });
   });
 }

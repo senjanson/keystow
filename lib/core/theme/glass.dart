@@ -348,13 +348,18 @@ class GlassRow extends StatelessWidget {
             ),
             if (detail != null) ...[
               const SizedBox(width: 8),
-              Text(
-                detail!,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: GlassColors.ink45,
-                  fontFamily: kMonoFamily,
-                  fontFeatures: [FontFeature.tabularFigures()],
+              // 分类名之类的值可能很长，不能把左边的标签挤没或撑出屏幕
+              Flexible(
+                child: Text(
+                  detail!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: GlassColors.ink45,
+                    fontFamily: kMonoFamily,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
             ],

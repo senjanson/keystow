@@ -258,7 +258,9 @@ void main() {
     addTearDown(container.dispose);
 
     // iOS 键盘选联想词后会自动补一个空格
-    await container.read(searchNotifierProvider.notifier).search('github ');
+    final notifier = container.read(searchNotifierProvider.notifier);
+    notifier.search('github ');
+    await notifier.refresh();
 
     final results = container.read(searchNotifierProvider).value!;
     expect(results.map((i) => i.id), ['github']);

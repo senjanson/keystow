@@ -7,11 +7,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/crypto/totp.dart';
+import '../../../core/locale/user_error.dart';
 import '../../../core/security/clipboard_service.dart';
 import '../../../core/security/post_unlock_notice.dart';
 import '../../../core/theme/glass_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../categories/domain/category_model.dart';
 import '../../categories/providers/category_provider.dart';
 import '../../settings/data/auto_backup_service.dart';
 import '../../settings/data/cloud_backup_service.dart';
@@ -55,6 +58,20 @@ final _startupChecksDoneProvider = StateProvider<bool>((ref) {
   return false;
 });
 
+/// 新的滚动视图从记下的位置开始（切页签回来、退出搜索后），滚动时随时记下位置。
+class _RememberingScrollController extends ScrollController {
+  final VaultListScrollMemory memory;
+
+  _RememberingScrollController(this.memory) : super(keepScrollOffset: false) {
+    addListener(() {
+      if (hasClients && positions.length == 1) memory.offset = offset;
+    });
+  }
+
+  @override
+  double get initialScrollOffset => memory.offset;
+}
+
 class VaultListScreen extends ConsumerStatefulWidget {
   const VaultListScreen({super.key});
 
@@ -63,9 +80,11 @@ class VaultListScreen extends ConsumerStatefulWidget {
 }
 
 class _VaultListScreenState extends ConsumerState<VaultListScreen> {
-  bool _searching = false;
-  final _searchCtrl = TextEditingController();
-  String? _filterCategoryId; // null = 全部
+  // 搜索词、分类筛选、滚动位置都放在 provider 里：切页签时这个页面会销毁重建
+  late final TextEditingController _searchCtrl;
+  late final _RememberingScrollController _scrollCtrl;
+
+  bool get _searching => ref.read(vaultSearchQueryProvider) != null;
 
   static const _iosBackupGuideShownKey = 'ios_backup_guide_shown_v1';
 
@@ -76,6 +95,10 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
   @override
   void initState() {
     super.initState();
+    _searchCtrl =
+        TextEditingController(text: ref.read(vaultSearchQueryProvider) ?? '');
+    _scrollCtrl =
+        _RememberingScrollController(ref.read(vaultListScrollMemoryProvider));
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       _showPostUnlockNotice();
@@ -109,6 +132,7 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
   @override
   void dispose() {
     _searchCtrl.dispose();
+    _scrollCtrl.dispose();
     super.dispose();
   }
 
@@ -309,15 +333,30 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
 
   // ── 搜索控制 ─────────────────────────────────────────────────────────
   void _startSearch() {
-    setState(() => _searching = true);
+    ref.read(vaultSearchQueryProvider.notifier).state = _searchCtrl.text;
   }
 
   void _stopSearch() {
-    setState(() {
-      _searching = false;
-      _searchCtrl.clear();
-    });
+    _searchCtrl.clear();
+    ref.read(vaultSearchQueryProvider.notifier).state = null;
     ref.read(searchNotifierProvider.notifier).clear();
+  }
+
+  void _onSearchChanged(String q) {
+    ref.read(vaultSearchQueryProvider.notifier).state = q;
+    ref.read(searchNotifierProvider.notifier).search(q);
+  }
+
+  /// 换了筛选或排序，列表内容整个变了，回到顶部
+  void _resetScroll() {
+    _scrollCtrl.memory.offset = 0;
+    if (_scrollCtrl.hasClients) _scrollCtrl.jumpTo(0);
+  }
+
+  void _selectCategory(String? id) {
+    if (id == ref.read(vaultCategoryFilterProvider)) return;
+    ref.read(vaultCategoryFilterProvider.notifier).set(id);
+    _resetScroll();
   }
 
   // ── 排序菜单（保留原业务，改为 Liquid Glass 风格 sheet） ────────────
@@ -326,7 +365,15 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => _SortSheet(current: current, ref: ref),
+      builder: (ctx) => _SortSheet(
+        current: current,
+        onSelected: (order) {
+          Navigator.pop(ctx);
+          if (order == ref.read(vaultSortOrderProvider)) return;
+          ref.read(vaultSortOrderProvider.notifier).set(order);
+          _resetScroll();
+        },
+      ),
     );
   }
 
@@ -364,22 +411,30 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
       if ((prev ?? 0) != next && !_searching) _startSearch();
     });
 
-    // 所选分类已没有条目时筛选栏不再显示它，甚至整栏隐藏，用户无法取消筛选，
-    // 会误以为密码库空了。
-    ref.listen<AsyncValue<List<VaultItemModel>>>(vaultListProvider, (_, next) {
-      final filter = _filterCategoryId;
-      final items = next.valueOrNull;
-      if (filter == null || items == null || next.isLoading) return;
-      if (!items.any((i) => i.categoryId == filter)) {
-        setState(() => _filterCategoryId = null);
-      }
-    });
+    // 建索引：解锁后列表页一显示就开始，搜的时候不用再等
+    ref.watch(vaultSearchIndexProvider);
 
     final sortOrder = ref.watch(vaultSortOrderProvider);
+    final searching = ref.watch(vaultSearchQueryProvider) != null;
+
+    // 所选分类已没有条目时筛选栏不再显示它，甚至整栏隐藏，用户无法取消筛选，
+    // 会误以为密码库空了。筛选是持久化的，重启后读回来的分类也可能已经空了。
+    var filterCategoryId = ref.watch(vaultCategoryFilterProvider);
+    final listAsync = ref.watch(vaultListProvider);
+    final items = listAsync.valueOrNull;
+    if (filterCategoryId != null &&
+        items != null &&
+        !listAsync.isLoading &&
+        !items.any((i) => i.categoryId == filterCategoryId)) {
+      filterCategoryId = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(vaultCategoryFilterProvider.notifier).set(null);
+      });
+    }
 
     // Android 返回键：搜索中先退出搜索，不直接退出 App
     return PopScope(
-      canPop: !_searching,
+      canPop: !searching,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _searching) _stopSearch();
       },
@@ -402,9 +457,9 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
             ),
             SafeArea(
               bottom: false,
-              child: _searching
+              child: searching
                   ? _buildSearchingBody()
-                  : _buildNormalBody(sortOrder),
+                  : _buildNormalBody(sortOrder, filterCategoryId),
             ),
           ],
         ),
@@ -412,7 +467,7 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
     );
   }
 
-  Widget _buildNormalBody(VaultSortOrder sortOrder) {
+  Widget _buildNormalBody(VaultSortOrder sortOrder, String? filterCategoryId) {
     return Column(
       children: [
         _Header(
@@ -423,16 +478,17 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
           onMore: _showOverflow,
         ),
         const SizedBox(height: 8),
-        _CountMeta(filterCategoryId: _filterCategoryId),
+        _CountMeta(filterCategoryId: filterCategoryId),
         _CategoryFilterBar(
-          selectedId: _filterCategoryId,
-          onSelected: (id) => setState(() => _filterCategoryId = id),
+          selectedId: filterCategoryId,
+          onSelected: _selectCategory,
         ),
         const SizedBox(height: 4),
         Expanded(
           child: _ListBody(
-            filterCategoryId: _filterCategoryId,
+            filterCategoryId: filterCategoryId,
             sortOrder: sortOrder,
+            scrollController: _scrollCtrl,
           ),
         ),
       ],
@@ -445,7 +501,7 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
         _SearchHeader(
           ctrl: _searchCtrl,
           onClose: _stopSearch,
-          onChanged: (q) => ref.read(searchNotifierProvider.notifier).search(q),
+          onChanged: _onSearchChanged,
         ),
         Expanded(child: _SearchBody(ctrl: _searchCtrl)),
       ],
@@ -498,9 +554,10 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    // 右侧图标按钮外有一圈 4 像素的透明点击区，上边距和标题间距各减 4，位置不变
     return Padding(
       padding: EdgeInsets.fromLTRB(
-          _kHPadding + 4, 8, _kHPadding + 4, 0),
+          _kHPadding + 4, 4, _kHPadding + 1, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -533,18 +590,19 @@ class _Header extends StatelessWidget {
                 children: [
                   _GlassIconPill(
                     icon: Icons.search_rounded,
+                    semanticLabel: loc.vaultA11ySearch,
                     iconSize: 17,
                     onTap: onSearch,
                   ),
-                  SizedBox(width: 6),
                   _GlassIconPill(
                     icon: Icons.lock_outline_rounded,
+                    semanticLabel: loc.vaultA11yLock,
                     iconSize: 15,
                     onTap: onLock,
                   ),
-                  SizedBox(width: 6),
                   _GlassIconPill(
                     icon: Icons.more_horiz_rounded,
+                    semanticLabel: loc.vaultDetailMoreTooltip,
                     iconSize: 16,
                     onTap: onMore,
                   ),
@@ -552,7 +610,7 @@ class _Header extends StatelessWidget {
               ),
             ],
           ),
-          SizedBox(height: 14),
+          SizedBox(height: 10),
           Text(
             loc.vaultListTitle,
             style: const TextStyle(
@@ -642,15 +700,34 @@ class _GlassIconPill extends StatelessWidget {
   final IconData icon;
   final double iconSize;
   final VoidCallback? onTap;
+  final String semanticLabel;
+
+  /// 药丸外面一圈透明的点击区：上下 4、左右 3，点击区至少 40×40，看得见的药丸不变。
+  /// 一排药丸之间不用再留间距，这圈透明区就是原来的 6 像素间距。
+  static const hitPadding = EdgeInsets.symmetric(horizontal: 3, vertical: 4);
 
   const _GlassIconPill({
     required this.icon,
+    required this.semanticLabel,
     this.iconSize = 17,
     this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Padding(padding: hitPadding, child: _pill()),
+      ),
+    );
+  }
+
+  Widget _pill() {
     // 圆角矩形 pill（不是圆形）：minWidth 32 / 高度 32 / 横向 padding 10。
     // 见 design device.jsx GlassPill。单图标场景下视觉宽度 ≈ 36。
     return ClipRRect(
@@ -720,13 +797,10 @@ class _GlassCard extends StatelessWidget {
 // ── 排序底部弹窗（玻璃风） ────────────────────────────────────────────
 class _SortSheet extends StatelessWidget {
   final VaultSortOrder current;
-  final WidgetRef ref;
-  const _SortSheet({required this.current, required this.ref});
+  final ValueChanged<VaultSortOrder> onSelected;
+  const _SortSheet({required this.current, required this.onSelected});
 
-  void _select(BuildContext context, VaultSortOrder order) {
-    ref.read(vaultSortOrderProvider.notifier).state = order;
-    Navigator.pop(context);
-  }
+  void _select(BuildContext context, VaultSortOrder order) => onSelected(order);
 
   @override
   Widget build(BuildContext context) {
@@ -894,11 +968,15 @@ class _SearchHeader extends StatelessWidget {
     final loc = AppLocalizations.of(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(
-          _kHPadding + 4, 10, _kHPadding + 4, 8),
+          _kHPadding + 1, 8, _kHPadding + 4, 6),
       child: Row(
         children: [
-          _GlassIconPill(icon: Icons.arrow_back_rounded, onTap: onClose),
-          SizedBox(width: 8),
+          _GlassIconPill(
+            icon: Icons.arrow_back_rounded,
+            semanticLabel: loc.vaultA11yBack,
+            onTap: onClose,
+          ),
+          SizedBox(width: 5),
           Expanded(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(_kPillRadius),
@@ -1084,11 +1162,24 @@ class _Chip extends StatelessWidget {
 }
 
 // ── 列表主体 ───────────────────────────────────────────────────────────
+
+/// 列表里的一段：段标题 + 一张玻璃卡
+class _Section {
+  final String label;
+  final List<VaultItemModel> items;
+  const _Section(this.label, this.items);
+}
+
 class _ListBody extends ConsumerWidget {
   final String? filterCategoryId;
   final VaultSortOrder sortOrder;
+  final ScrollController scrollController;
 
-  const _ListBody({this.filterCategoryId, required this.sortOrder});
+  const _ListBody({
+    this.filterCategoryId,
+    required this.sortOrder,
+    required this.scrollController,
+  });
 
   /// 对列表应用排序
   List<VaultItemModel> _sorted(List<VaultItemModel> items, WidgetRef ref) {
@@ -1125,166 +1216,148 @@ class _ListBody extends ConsumerWidget {
     }
   }
 
+  List<_Section> _sections(
+    AppLocalizations loc,
+    List<VaultItemModel> allItems,
+    List<CategoryModel> categories,
+    WidgetRef ref,
+  ) {
+    // 选中分类：平铺单卡
+    if (filterCategoryId != null) {
+      final filtered = _sorted(
+        allItems.where((i) => i.categoryId == filterCategoryId).toList(),
+        ref,
+      );
+      if (filtered.isEmpty) return const [];
+      // 分类刚被删掉、条目流还没更新时找不到它，categories 也可能已经空了
+      final catName = categories
+              .where((c) => c.id == filterCategoryId)
+              .firstOrNull
+              ?.name ??
+          '';
+      return [_Section(catName, filtered)];
+    }
+
+    // 非分组：单卡平铺
+    if (sortOrder != VaultSortOrder.grouped) {
+      return [_Section(_sortHeaderLabel(loc, sortOrder), _sorted(allItems, ref))];
+    }
+
+    // 分组视图：收藏 → 各分类 → 其他，每段一张玻璃卡
+    final sections = <_Section>[];
+    final favorites = allItems.where((i) => i.isFavorite).toList();
+    final favoriteIds = {for (final f in favorites) f.id};
+    if (favorites.isNotEmpty) {
+      sections.add(_Section(loc.vaultListSectionFavorites, favorites));
+    }
+
+    final byCategory = <String?, List<VaultItemModel>>{};
+    for (final item in allItems) {
+      if (favoriteIds.contains(item.id)) continue;
+      byCategory.putIfAbsent(item.categoryId, () => []).add(item);
+    }
+    for (final cat in categories) {
+      final catItems = byCategory[cat.id] ?? const <VaultItemModel>[];
+      if (catItems.isEmpty) continue;
+      sections.add(_Section(cat.name, catItems));
+    }
+    final uncategorized = byCategory[null] ?? const <VaultItemModel>[];
+    if (uncategorized.isNotEmpty) {
+      sections.add(_Section(loc.vaultListSectionOther, uncategorized));
+    }
+    return sections;
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final loc = AppLocalizations.of(context);
     final categoriesAsync = ref.watch(categoryListProvider);
     final allAsync = ref.watch(vaultListProvider);
 
+    Widget errorView(Object e, StackTrace st) => Center(
+          child: Text(userErrorMessage(loc, e, st, 'vault list')),
+        );
+
     return categoriesAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text(loc.vaultListErrorLoading(e.toString()))),
+      error: errorView,
       data: (categories) {
         return allAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Center(child: Text(loc.vaultListErrorLoading(e.toString()))),
+          error: errorView,
           data: (allItems) {
-            if (allItems.isEmpty) return const _EmptyHint();
+            if (allItems.isEmpty) return const _EmptyHint(showRestore: true);
+            final sections = _sections(loc, allItems, categories, ref);
+            if (sections.isEmpty) return const _EmptyHint();
 
             final bottomPad = MediaQuery.of(context).padding.bottom + 80;
-
-            // 选中分类：平铺单卡
-            if (filterCategoryId != null) {
-              final filtered = _sorted(
-                allItems
-                    .where((i) => i.categoryId == filterCategoryId)
-                    .toList(),
-                ref,
-              );
-              if (filtered.isEmpty) return const _EmptyHint();
-              // 分类刚被删掉、条目流还没更新时找不到它，categories 也可能已经空了
-              final catName = categories
-                      .where((c) => c.id == filterCategoryId)
-                      .firstOrNull
-                      ?.name ??
-                  '';
-              return ListView(
-                padding: EdgeInsets.fromLTRB(0, 6, 0, bottomPad),
-                children: [
-                  _SectionHeader(label: catName, count: filtered.length),
-                  _GlassCard(
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < filtered.length; i++)
-                          _VaultItemTile(
-                            item: filtered[i],
-                            isLast: i == filtered.length - 1,
-                          ),
-                      ],
+            // 懒加载：每段一个 SliverList，只建屏幕附近的行
+            return CustomScrollView(
+              controller: scrollController,
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.only(
+                    top: filterCategoryId == null &&
+                            sortOrder == VaultSortOrder.grouped
+                        ? 2
+                        : 6,
+                  ),
+                ),
+                for (final section in sections) ...[
+                  SliverToBoxAdapter(
+                    child: _SectionHeader(
+                      label: section.label,
+                      count: section.items.length,
                     ),
                   ),
+                  _ItemCardSliver(items: section.items),
                 ],
-              );
-            }
-
-            // 非分组：单卡平铺
-            if (sortOrder != VaultSortOrder.grouped) {
-              final sorted = _sorted(allItems, ref);
-              return ListView(
-                padding: EdgeInsets.fromLTRB(0, 6, 0, bottomPad),
-                children: [
-                  _SectionHeader(
-                    label: _sortHeaderLabel(loc, sortOrder),
-                    count: sorted.length,
-                  ),
-                  _GlassCard(
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < sorted.length; i++)
-                          _VaultItemTile(
-                            item: sorted[i],
-                            isLast: i == sorted.length - 1,
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              );
-            }
-
-            // 分组视图：每个 section 一张玻璃卡
-            final favoriteIds = <String>{};
-            final favorites = allItems.where((i) => i.isFavorite).toList();
-
-            // 按分类分桶
-            final byCategory = <String?, List<VaultItemModel>>{};
-            for (final item in allItems) {
-              byCategory.putIfAbsent(item.categoryId, () => []).add(item);
-            }
-
-            final sections = <Widget>[];
-
-            if (favorites.isNotEmpty) {
-              for (final f in favorites) {
-                favoriteIds.add(f.id);
-              }
-              sections.add(_SectionHeader(
-                label: loc.vaultListSectionFavorites,
-                count: favorites.length,
-              ));
-              sections.add(_GlassCard(
-                child: Column(
-                  children: [
-                    for (var i = 0; i < favorites.length; i++)
-                      _VaultItemTile(
-                        item: favorites[i],
-                        isLast: i == favorites.length - 1,
-                      ),
-                  ],
-                ),
-              ));
-            }
-
-            for (final cat in categories) {
-              final catItems = (byCategory[cat.id] ?? [])
-                  .where((i) => !favoriteIds.contains(i.id))
-                  .toList();
-              if (catItems.isEmpty) continue;
-              sections.add(_SectionHeader(
-                label: cat.name,
-                count: catItems.length,
-              ));
-              sections.add(_GlassCard(
-                child: Column(
-                  children: [
-                    for (var i = 0; i < catItems.length; i++)
-                      _VaultItemTile(
-                        item: catItems[i],
-                        isLast: i == catItems.length - 1,
-                      ),
-                  ],
-                ),
-              ));
-            }
-
-            final uncategorized = (byCategory[null] ?? [])
-                .where((i) => !favoriteIds.contains(i.id))
-                .toList();
-            if (uncategorized.isNotEmpty) {
-              sections.add(_SectionHeader(
-                label: loc.vaultListSectionOther,
-                count: uncategorized.length,
-              ));
-              sections.add(_GlassCard(
-                child: Column(
-                  children: [
-                    for (var i = 0; i < uncategorized.length; i++)
-                      _VaultItemTile(
-                        item: uncategorized[i],
-                        isLast: i == uncategorized.length - 1,
-                      ),
-                  ],
-                ),
-              ));
-            }
-
-            return ListView(
-              padding: EdgeInsets.fromLTRB(0, 2, 0, bottomPad),
-              children: sections,
+                SliverPadding(padding: EdgeInsets.only(bottom: bottomPad)),
+              ],
             );
           },
         );
       },
+    );
+  }
+}
+
+/// 一张玻璃卡里的条目，按需构建。卡片的底色和描边画在整个 sliver 后面。
+class _ItemCardSliver extends StatelessWidget {
+  final List<VaultItemModel> items;
+  const _ItemCardSliver({required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    final ids = {for (var i = 0; i < items.length; i++) items[i].id: i};
+    return SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: _kHPadding),
+      sliver: DecoratedSliver(
+        decoration: BoxDecoration(
+          color: _kGlassFill,
+          borderRadius: BorderRadius.circular(_kCardRadius),
+          border: Border.all(color: _kInk06, width: 0.5),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x0A000000),
+              offset: Offset(0, 1),
+              blurRadius: 2,
+            ),
+          ],
+        ),
+        sliver: SliverList.builder(
+          itemCount: items.length,
+          // 条目增删、换位置时按 id 找回原来的行，滑动删除的状态不会串到别的行
+          findChildIndexCallback: (key) =>
+              key is ValueKey<String> ? ids[key.value] : null,
+          itemBuilder: (context, i) => _VaultItemTile(
+            key: ValueKey<String>(items[i].id),
+            item: items[i],
+            isFirst: i == 0,
+            isLast: i == items.length - 1,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1299,55 +1372,48 @@ class _SearchBody extends ConsumerWidget {
     final loc = AppLocalizations.of(context);
     final state = ref.watch(searchNotifierProvider);
 
-    // 搜索结果是一次性查询：条目增删改后要重新查，否则已删除的条目还能点开。
+    // 条目增删改后要重新查，否则已删除的条目还能点开。
     ref.listen<AsyncValue<List<VaultItemModel>>>(vaultListProvider, (_, next) {
       if (next.isLoading || !next.hasValue) return;
       if (ctrl.text.trim().isEmpty) return;
-      ref.read(searchNotifierProvider.notifier).search(ctrl.text);
+      ref.read(searchNotifierProvider.notifier).refresh();
     });
 
-    return state.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) =>
-          Center(child: Text(loc.vaultListSearchError(e.toString()))),
-      data: (items) {
-        if (ctrl.text.isEmpty) {
-          return Center(
-            child: Text(
-              loc.vaultListSearchEmpty,
-              style: const TextStyle(color: _kInk40, fontSize: 14),
-            ),
-          );
-        }
-        if (items.isEmpty) {
-          return Center(
-            child: Text(
-              loc.vaultListSearchNoResult,
-              style: const TextStyle(color: _kInk40, fontSize: 14),
-            ),
-          );
-        }
-        // paddingOf：键盘动画不触发重建，避免滑动删除的条目在结果刷新前被重建而断言
-        final bottomPad = MediaQuery.paddingOf(context).bottom + 80;
-        return ListView(
-          // 刷新时列表会短暂卸载，靠 PageStorageKey 保留滚动位置
-          key: const PageStorageKey('vault_search_results'),
-          padding: EdgeInsets.fromLTRB(0, 6, 0, bottomPad),
-          children: [
-            _GlassCard(
-              child: Column(
-                children: [
-                  for (var i = 0; i < items.length; i++)
-                    _VaultItemTile(
-                      item: items[i],
-                      isLast: i == items.length - 1,
-                    ),
-                ],
-              ),
-            ),
-          ],
-        );
-      },
+    if (ctrl.text.trim().isEmpty) {
+      return Center(
+        child: Text(
+          loc.vaultListSearchEmpty,
+          style: const TextStyle(color: _kInk40, fontSize: 14),
+        ),
+      );
+    }
+    if (state.hasError && !state.isLoading) {
+      return Center(
+        child: Text(
+          userErrorMessage(loc, state.error!, state.stackTrace, 'search'),
+        ),
+      );
+    }
+    // 查询期间保留上一次的结果；还没有结果时什么都不显示，免得闪一下“无结果”
+    final items = state.valueOrNull ?? const <VaultItemModel>[];
+    if (items.isEmpty) {
+      if (state.isLoading) return const SizedBox.shrink();
+      return Center(
+        child: Text(
+          loc.vaultListSearchNoResult,
+          style: const TextStyle(color: _kInk40, fontSize: 14),
+        ),
+      );
+    }
+    // paddingOf：键盘动画不触发重建，避免滑动删除的条目在结果刷新前被重建而断言
+    final bottomPad = MediaQuery.paddingOf(context).bottom + 80;
+    return CustomScrollView(
+      key: const PageStorageKey('vault_search_results'),
+      slivers: [
+        const SliverPadding(padding: EdgeInsets.only(top: 6)),
+        _ItemCardSliver(items: items),
+        SliverPadding(padding: EdgeInsets.only(bottom: bottomPad)),
+      ],
     );
   }
 }
@@ -1370,16 +1436,20 @@ class _SectionHeader extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Text(
-            label.toUpperCase(),
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: _kInk60,
-              letterSpacing: 0.6,
+          Expanded(
+            child: Text(
+              label.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: _kInk60,
+                letterSpacing: 0.6,
+              ),
             ),
           ),
-          const Spacer(),
+          const SizedBox(width: 8),
           Text(
             count.toString().padLeft(2, '0'),
             style: const TextStyle(
@@ -1398,9 +1468,15 @@ class _SectionHeader extends StatelessWidget {
 // ── 列表行（含滑动删除 + 长按快速复制） ─────────────────────────────────
 class _VaultItemTile extends ConsumerWidget {
   final VaultItemModel item;
+  final bool isFirst;
   final bool isLast;
 
-  const _VaultItemTile({required this.item, required this.isLast});
+  const _VaultItemTile({
+    super.key,
+    required this.item,
+    required this.isFirst,
+    required this.isLast,
+  });
 
   Future<void> _onLongPress(BuildContext context) async {
     if (item.type == VaultItemType.secureNote ||
@@ -1416,6 +1492,18 @@ class _VaultItemTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // 卡片的圆角画在 sliver 背后，首尾两行自己裁圆角，滑动删除的红底才不会露出角
+    final radius = BorderRadius.vertical(
+      top: isFirst ? const Radius.circular(_kCardRadius) : Radius.zero,
+      bottom: isLast ? const Radius.circular(_kCardRadius) : Radius.zero,
+    );
+    final tile = _buildTile(context, ref);
+    return (isFirst || isLast)
+        ? ClipRRect(borderRadius: radius, child: tile)
+        : tile;
+  }
+
+  Widget _buildTile(BuildContext context, WidgetRef ref) {
     final loc = AppLocalizations.of(context);
     return Dismissible(
       key: ValueKey(item.id),
@@ -1529,7 +1617,7 @@ class _QuickCopySheet extends ConsumerStatefulWidget {
 class _QuickCopySheetState extends ConsumerState<_QuickCopySheet> {
   VaultItemDetail? _detail;
   bool _loading = true;
-  String? _error;
+  bool _failed = false;
 
   @override
   void initState() {
@@ -1547,10 +1635,12 @@ class _QuickCopySheetState extends ConsumerState<_QuickCopySheet> {
           _loading = false;
         });
       }
-    } catch (e) {
+    } catch (e, st) {
+      // 原始异常（可能带解密后的内容）只进日志
+      logUserError(e, st, 'quick copy');
       if (mounted) {
         setState(() {
-          _error = '$e';
+          _failed = true;
           _loading = false;
         });
       }
@@ -1612,16 +1702,21 @@ class _QuickCopySheetState extends ConsumerState<_QuickCopySheet> {
               if (widget.item.subtitle != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      widget.item.subtitle!,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: _kInk45,
-                        fontFamily: _kMonoFamily,
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          widget.item.subtitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: _kInk45,
+                            fontFamily: _kMonoFamily,
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
               const Divider(height: 0.5, thickness: 0.5, color: _kInk06),
@@ -1630,11 +1725,11 @@ class _QuickCopySheetState extends ConsumerState<_QuickCopySheet> {
                   padding: EdgeInsets.all(24),
                   child: CircularProgressIndicator(),
                 )
-              else if (_error != null)
+              else if (_failed)
                 Padding(
                   padding: const EdgeInsets.all(16),
                   child: Text(
-                    loc.vaultListQuickCopyLoadError(_error!),
+                    loc.commonErrorGeneric,
                     style: const TextStyle(color: Color(0xFFFF3B30)),
                   ),
                 )
@@ -1682,13 +1777,18 @@ class _QuickCopySheetState extends ConsumerState<_QuickCopySheet> {
               _copy(login.password!, loc.vaultListQuickCopyLabelPassword),
         ));
       }
-      if (login.totp != null && login.totp!.isNotEmpty) {
+      // 复制的是当前验证码，不是密钥：登录时要填的是验证码。点的时候再算，
+      // 弹窗开着跨过了 30 秒也不会复制到过期的码。密钥解析不了就不给这一项。
+      final totp = TotpConfig.tryParse(login.totp ?? '');
+      if (totp != null) {
         actions.add(_QuickCopyTile(
           icon: Icons.timer_outlined,
-          label: loc.vaultListQuickCopyCopyTotpSecret,
+          label: loc.vaultListQuickCopyCopyTotpCode,
           preview: null,
-          onTap: () =>
-              _copy(login.totp!, loc.vaultListQuickCopyLabelTotpSecret),
+          onTap: () => _copy(
+            totp.generate(DateTime.now().millisecondsSinceEpoch),
+            loc.vaultListQuickCopyLabelTotpCode,
+          ),
         ));
       }
     }
@@ -1798,7 +1898,9 @@ class _QuickCopyTile extends StatelessWidget {
 
 // ── 空态 ───────────────────────────────────────────────────────────────
 class _EmptyHint extends StatelessWidget {
-  const _EmptyHint();
+  /// 整个密码库是空的（不是筛选后没有）时，给已有备份的用户一个恢复入口
+  final bool showRestore;
+  const _EmptyHint({this.showRestore = false});
 
   @override
   Widget build(BuildContext context) {
@@ -1832,6 +1934,21 @@ class _EmptyHint extends StatelessWidget {
             loc.vaultListEmptySubtitle,
             style: const TextStyle(fontSize: 12, color: _kInk40),
           ),
+          if (showRestore) ...[
+            const SizedBox(height: 10),
+            TextButton(
+              onPressed: () => context.push('/restore'),
+              style: TextButton.styleFrom(
+                foregroundColor: _kInk60,
+                minimumSize: const Size(44, 40),
+                textStyle: const TextStyle(
+                  fontSize: 12.5,
+                  decoration: TextDecoration.underline,
+                ),
+              ),
+              child: Text(loc.vaultListEmptyRestoreHint),
+            ),
+          ],
         ],
       ),
     );
