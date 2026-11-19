@@ -1732,4 +1732,100 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsOpenLinkFailed => 'Couldn\'t open the link';
+
+  @override
+  String get vaultDetailSectionPasswordHistory => 'Password history';
+
+  @override
+  String vaultDetailPasswordHistoryShow(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Show $count previous passwords',
+      one: 'Show 1 previous password',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get vaultDetailPasswordHistoryHide => 'Hide previous passwords';
+
+  @override
+  String vaultDetailPasswordHistoryEntry(String date) {
+    return 'Replaced $date';
+  }
+
+  @override
+  String get vaultListQuickCopyCopyTotpCode => 'Copy verification code';
+
+  @override
+  String get vaultListQuickCopyLabelTotpCode => 'Verification code';
+
+  @override
+  String get vaultListEmptyRestoreHint => 'Have a backup? Restore it';
+
+  @override
+  String vaultHealthReusedGroup(int count) {
+    return '$count items share this password';
+  }
+
+  @override
+  String get vaultTotpPermissionDeniedTitle => 'Camera access is off';
+
+  @override
+  String get vaultTotpPermissionDeniedBody =>
+      'Scanning needs the camera. Allow camera access for this app in system settings, or enter the key manually.';
+
+  @override
+  String get vaultTotpCameraErrorTitle => 'Camera unavailable';
+
+  @override
+  String get vaultTotpCameraErrorBody =>
+      'The camera couldn\'t start. You can enter the key manually.';
+
+  @override
+  String get vaultTotpOpenSettings => 'Open Settings';
+
+  @override
+  String get vaultTotpOpenSettingsFailed =>
+      'Couldn\'t open system settings. Turn on camera access for this app in system settings.';
+
+  @override
+  String get vaultA11yShow => 'Show';
+
+  @override
+  String get vaultA11yHide => 'Hide';
+
+  @override
+  String get vaultA11yOpenUrl => 'Open website';
+
+  @override
+  String get vaultA11yFavorite => 'Add to favorites';
+
+  @override
+  String get vaultA11yUnfavorite => 'Remove from favorites';
+
+  @override
+  String get vaultA11ySearch => 'Search';
+
+  @override
+  String get vaultA11yLock => 'Lock vault';
+
+  @override
+  String get vaultA11yBack => 'Back';
+
+  @override
+  String get vaultA11yGeneratePassword => 'Generate password';
+
+  @override
+  String get vaultA11yNewItem => 'New item';
+
+  @override
+  String get vaultA11yScanQr => 'Scan QR code';
+
+  @override
+  String get vaultA11yRemove => 'Remove';
+
+  @override
+  String get catA11yReorder => 'Drag to reorder';
 }

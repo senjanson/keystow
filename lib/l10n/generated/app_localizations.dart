@@ -3081,6 +3081,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t open the link'**
   String get settingsOpenLinkFailed;
+
+  /// No description provided for @vaultDetailSectionPasswordHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Password history'**
+  String get vaultDetailSectionPasswordHistory;
+
+  /// No description provided for @vaultDetailPasswordHistoryShow.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Show 1 previous password} other{Show {count} previous passwords}}'**
+  String vaultDetailPasswordHistoryShow(int count);
+
+  /// No description provided for @vaultDetailPasswordHistoryHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide previous passwords'**
+  String get vaultDetailPasswordHistoryHide;
+
+  /// No description provided for @vaultDetailPasswordHistoryEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Replaced {date}'**
+  String vaultDetailPasswordHistoryEntry(String date);
+
+  /// No description provided for @vaultListQuickCopyCopyTotpCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy verification code'**
+  String get vaultListQuickCopyCopyTotpCode;
+
+  /// No description provided for @vaultListQuickCopyLabelTotpCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification code'**
+  String get vaultListQuickCopyLabelTotpCode;
+
+  /// No description provided for @vaultListEmptyRestoreHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Have a backup? Restore it'**
+  String get vaultListEmptyRestoreHint;
+
+  /// No description provided for @vaultHealthReusedGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} items share this password'**
+  String vaultHealthReusedGroup(int count);
+
+  /// No description provided for @vaultTotpPermissionDeniedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera access is off'**
+  String get vaultTotpPermissionDeniedTitle;
+
+  /// No description provided for @vaultTotpPermissionDeniedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanning needs the camera. Allow camera access for this app in system settings, or enter the key manually.'**
+  String get vaultTotpPermissionDeniedBody;
+
+  /// No description provided for @vaultTotpCameraErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera unavailable'**
+  String get vaultTotpCameraErrorTitle;
+
+  /// No description provided for @vaultTotpCameraErrorBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The camera couldn\'t start. You can enter the key manually.'**
+  String get vaultTotpCameraErrorBody;
+
+  /// No description provided for @vaultTotpOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Settings'**
+  String get vaultTotpOpenSettings;
+
+  /// No description provided for @vaultTotpOpenSettingsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open system settings. Turn on camera access for this app in system settings.'**
+  String get vaultTotpOpenSettingsFailed;
+
+  /// No description provided for @vaultA11yShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get vaultA11yShow;
+
+  /// No description provided for @vaultA11yHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get vaultA11yHide;
+
+  /// No description provided for @vaultA11yOpenUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Open website'**
+  String get vaultA11yOpenUrl;
+
+  /// No description provided for @vaultA11yFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to favorites'**
+  String get vaultA11yFavorite;
+
+  /// No description provided for @vaultA11yUnfavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from favorites'**
+  String get vaultA11yUnfavorite;
+
+  /// No description provided for @vaultA11ySearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get vaultA11ySearch;
+
+  /// No description provided for @vaultA11yLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock vault'**
+  String get vaultA11yLock;
+
+  /// No description provided for @vaultA11yBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get vaultA11yBack;
+
+  /// No description provided for @vaultA11yGeneratePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate password'**
+  String get vaultA11yGeneratePassword;
+
+  /// No description provided for @vaultA11yNewItem.
+  ///
+  /// In en, this message translates to:
+  /// **'New item'**
+  String get vaultA11yNewItem;
+
+  /// No description provided for @vaultA11yScanQr.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan QR code'**
+  String get vaultA11yScanQr;
+
+  /// No description provided for @vaultA11yRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get vaultA11yRemove;
+
+  /// No description provided for @catA11yReorder.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to reorder'**
+  String get catA11yReorder;
 }
 
 class _AppLocalizationsDelegate

@@ -133,4 +133,68 @@ void main() {
     container.dispose();
     await tester.runAsync(db.close);
   });
+  testWidgets('密码历史默认收起，展开后能显示旧密码', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final repo = VaultRepository(
+      db: db,
+      fieldKey: Uint8List.fromList(List<int>.filled(32, 4)),
+    );
+    await tester.runAsync(() => repo.create(
+          const VaultItemModel(
+            id: 'login',
+            type: VaultItemType.login,
+            title: 'login',
+            isFavorite: false,
+            createdAt: 1,
+            updatedAt: 1,
+            useCount: 0,
+          ),
+          jsonEncode(const LoginData(
+            password: 'current',
+            passwordHistory: [
+              PasswordHistoryEntry(password: 'old-one', changedAt: 2),
+              PasswordHistoryEntry(password: 'old-two', changedAt: 1),
+            ],
+          ).toJson()),
+        ));
+
+    final container = ProviderContainer(
+      overrides: [vaultRepositoryProvider.overrideWithValue(repo)],
+    );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const VaultItemDetailScreen(itemId: 'login'),
+        ),
+      ),
+    );
+    await settle(tester);
+    final loc = lookupAppLocalizations(const Locale('zh'));
+
+    await tester.scrollUntilVisible(
+      find.text(loc.vaultDetailPasswordHistoryShow(2)),
+      100,
+    );
+    await tester.tap(find.text(loc.vaultDetailPasswordHistoryShow(2)));
+    await tester.pump();
+    expect(find.text(loc.vaultDetailPasswordHistoryHide), findsOneWidget);
+    expect(find.text('old-one'), findsNothing);
+
+    final reveal = find.bySemanticsLabel(RegExp('^${loc.vaultA11yShow} '));
+    // 第一个是当前密码，第二个是最近一条历史
+    await tester.tap(reveal.at(1));
+    await tester.pump();
+    expect(find.text('old-one'), findsOneWidget);
+    expect(find.text('old-two'), findsNothing);
+    expect(find.text('current'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+    container.dispose();
+    await tester.runAsync(db.close);
+  });
 }

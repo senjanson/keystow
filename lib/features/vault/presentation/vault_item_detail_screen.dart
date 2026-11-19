@@ -13,6 +13,8 @@ import '../../../core/security/clipboard_service.dart';
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/glass_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../domain/person_name.dart';
+import '../domain/url_host.dart';
 import '../domain/vault_item_model.dart';
 import '../providers/vault_providers.dart';
 import 'widgets/card_number.dart';
@@ -180,7 +182,10 @@ class _DetailView extends ConsumerWidget {
               children: [
                 const _BackPill(),
                 const Spacer(),
-                GlassPill(
+                _HitArea(
+                  label: item.isFavorite
+                      ? loc.vaultA11yUnfavorite
+                      : loc.vaultA11yFavorite,
                   onTap: () async {
                     final repo = ref.read(vaultRepositoryProvider);
                     await repo?.toggleFavorite(item);
@@ -188,15 +193,17 @@ class _DetailView extends ConsumerWidget {
                       ref.invalidate(vaultItemDetailProvider(item.id));
                     }
                   },
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Icon(
-                    item.isFavorite
-                        ? Icons.star_rounded
-                        : Icons.star_outline_rounded,
-                    size: 17,
-                    color: item.isFavorite
-                        ? GlassColors.ink
-                        : GlassColors.ink60,
+                  child: GlassPill(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Icon(
+                      item.isFavorite
+                          ? Icons.star_rounded
+                          : Icons.star_outline_rounded,
+                      size: 17,
+                      color: item.isFavorite
+                          ? GlassColors.ink
+                          : GlassColors.ink60,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -307,13 +314,33 @@ class _DetailView extends ConsumerWidget {
       ));
     }
 
-    if (d.customFields.isNotEmpty) {
-      widgets.add(_SectionHeader(label: loc.vaultDetailSectionCustom));
-      widgets.add(GlassCard(
+    widgets.addAll(_customFieldSections(loc, d.customFields));
+
+    if (d.passwordHistory.isNotEmpty) {
+      widgets.add(
+        _SectionHeader(label: loc.vaultDetailSectionPasswordHistory),
+      );
+      widgets.add(_PasswordHistoryCard(history: d.passwordHistory));
+    }
+
+    widgets.add(_SectionHeader(label: loc.vaultDetailSectionHistory));
+    widgets.add(_HistoryCard(item: detail.item));
+    return widgets;
+  }
+
+  /// 自定义字段段：四种条目共用。隐藏的字段用带显隐的行。
+  List<Widget> _customFieldSections(
+    AppLocalizations loc,
+    List<CustomField> fields,
+  ) {
+    if (fields.isEmpty) return const [];
+    return [
+      _SectionHeader(label: loc.vaultDetailSectionCustom),
+      GlassCard(
         padding: EdgeInsets.zero,
         child: _DividedColumn(
           children: [
-            for (final (i, f) in d.customFields.indexed)
+            for (final (i, f) in fields.indexed)
               if (f.hidden)
                 // 按字段加 key：前面的字段被删掉后，后面的行挪上来，不能沿用别的字段的“已显示”
                 _PasswordFieldRow(
@@ -333,12 +360,8 @@ class _DetailView extends ConsumerWidget {
                 ),
           ],
         ),
-      ));
-    }
-
-    widgets.add(_SectionHeader(label: loc.vaultDetailSectionHistory));
-    widgets.add(_HistoryCard(item: detail.item));
-    return widgets;
+      ),
+    ];
   }
 
   List<Widget> _cardSections(BuildContext context, VaultItemDetail detail) {
@@ -409,6 +432,7 @@ class _DetailView extends ConsumerWidget {
           ),
         ),
       ],
+      ..._customFieldSections(loc, d.customFields),
       _SectionHeader(label: loc.vaultDetailSectionHistory),
       _HistoryCard(item: detail.item),
     ];
@@ -423,7 +447,7 @@ class _DetailView extends ConsumerWidget {
       rows.add(_FieldRow(
         icon: Icons.badge_outlined,
         label: loc.vaultDetailFieldName,
-        value: '${d.firstName ?? ''} ${d.lastName ?? ''}'.trim(),
+        value: formatPersonName(d.firstName, d.lastName),
         copyable: true,
       ));
     }
@@ -475,6 +499,7 @@ class _DetailView extends ConsumerWidget {
           ),
         ),
       ],
+      ..._customFieldSections(loc, d.customFields),
       _SectionHeader(label: loc.vaultDetailSectionHistory),
       _HistoryCard(item: detail.item),
     ];
@@ -495,6 +520,7 @@ class _DetailView extends ConsumerWidget {
           copyable: d.notes.isNotEmpty,
         ),
       ),
+      ..._customFieldSections(loc, d.customFields),
       _SectionHeader(label: loc.vaultDetailSectionHistory),
       _HistoryCard(item: detail.item),
     ];
@@ -514,9 +540,13 @@ class _Hero extends StatelessWidget {
     final strength =
         (pwd != null && pwd.isNotEmpty) ? PasswordGenerator.evaluate(pwd) : null;
 
-    final firstUrl = detail.loginData?.urls.firstOrNull;
-    final showSubtitle = (firstUrl != null && firstUrl.isNotEmpty) ||
-        (item.subtitle != null && item.subtitle!.isNotEmpty);
+    final firstUrl = detail.loginData?.urls
+        .firstWhere((u) => u.trim().isNotEmpty, orElse: () => '');
+    // 头部只放主机名，完整网址在下面的字段里
+    final subtitle = (firstUrl != null && firstUrl.isNotEmpty)
+        ? urlHost(firstUrl)
+        : (item.subtitle ?? '');
+    final showSubtitle = subtitle.isNotEmpty;
 
     return Column(
       children: [
@@ -529,6 +559,9 @@ class _Hero extends StatelessWidget {
         const SizedBox(height: 10),
         Text(
           item.title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
           style: const TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.w700,
@@ -539,7 +572,10 @@ class _Hero extends StatelessWidget {
         if (showSubtitle) ...[
           const SizedBox(height: 2),
           Text(
-            firstUrl ?? item.subtitle ?? '',
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 12.5,
               color: GlassColors.ink45,
@@ -717,11 +753,13 @@ class _FieldRow extends StatelessWidget {
           if (launchable)
             _ActionIcon(
               icon: Icons.open_in_new_rounded,
+              semanticLabel: AppLocalizations.of(context).vaultA11yOpenUrl,
               onTap: () => _openUrl(context, value),
             ),
           if (copyable)
             _ActionIcon(
               icon: Icons.content_copy_rounded,
+              semanticLabel: '${AppLocalizations.of(context).commonCopy} $label',
               onTap: () => _copy(context, value, label),
             ),
         ],
@@ -785,15 +823,22 @@ Future<void> _copy(BuildContext context, String value, String label) async {
 
 class _ActionIcon extends StatelessWidget {
   final IconData icon;
+  final String semanticLabel;
   final VoidCallback onTap;
-  const _ActionIcon({required this.icon, required this.onTap});
+  const _ActionIcon({
+    required this.icon,
+    required this.semanticLabel,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    // 看得见的方块还是 28，点击区扩到 40（两个按钮之间的 4 像素间距算在点击区里）
+    return _HitArea(
+      label: semanticLabel,
       onTap: onTap,
+      margin: const EdgeInsets.only(left: 4),
       child: Container(
-        margin: const EdgeInsets.only(left: 4),
         width: 28,
         height: 28,
         decoration: BoxDecoration(
@@ -801,6 +846,49 @@ class _ActionIcon extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
         ),
         child: Icon(icon, size: 14, color: GlassColors.ink60),
+      ),
+    );
+  }
+}
+
+/// 给小图标按钮扩大点击区并加读屏标签，看得见的部分 [child] 大小不变。
+///
+/// 点击区至少 40×40，[child] 居中。[margin] 是原来按钮之间的间距，
+/// 算进点击区，不会让一排按钮变宽。
+class _HitArea extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+  final Widget child;
+  final EdgeInsets margin;
+
+  const _HitArea({
+    required this.label,
+    required this.onTap,
+    required this.child,
+    this.margin = EdgeInsets.zero,
+  });
+
+  static const double minSize = 40;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Padding(
+          padding: margin,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: minSize - margin.horizontal,
+              minHeight: minSize,
+            ),
+            child: Center(widthFactor: 1, heightFactor: 1, child: child),
+          ),
+        ),
       ),
     );
   }
@@ -835,6 +923,7 @@ class _PasswordFieldRowState extends State<_PasswordFieldRow> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
@@ -873,10 +962,13 @@ class _PasswordFieldRowState extends State<_PasswordFieldRow> {
             icon: _show
                 ? Icons.visibility_off_outlined
                 : Icons.visibility_outlined,
+            semanticLabel:
+                '${_show ? loc.vaultA11yHide : loc.vaultA11yShow} ${widget.label}',
             onTap: () => setState(() => _show = !_show),
           ),
           _ActionIcon(
             icon: Icons.content_copy_rounded,
+            semanticLabel: '${loc.commonCopy} ${widget.label}',
             onTap: () => _copy(context, widget.value, widget.label),
           ),
         ],
@@ -1013,6 +1105,7 @@ class _TotpRowState extends State<_TotpRow> {
             ),
             _ActionIcon(
               icon: Icons.content_copy_rounded,
+              semanticLabel: '${loc.commonCopy} ${loc.vaultEditFieldTotp}',
               onTap: () => _copy(context, _code, loc.vaultEditFieldTotp),
             ),
           ],
@@ -1052,6 +1145,91 @@ class _TotpRingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _TotpRingPainter old) => old.pct != pct;
+}
+
+// ── 密码历史：默认收起，展开后每条可显示 / 复制 ──────────────────────
+
+String _formatDateTime(int ms) {
+  final dt = DateTime.fromMillisecondsSinceEpoch(ms);
+  String two(int v) => v.toString().padLeft(2, '0');
+  return '${dt.year}-${two(dt.month)}-${two(dt.day)} '
+      '${two(dt.hour)}:${two(dt.minute)}';
+}
+
+class _PasswordHistoryCard extends StatefulWidget {
+  final List<PasswordHistoryEntry> history;
+  const _PasswordHistoryCard({required this.history});
+
+  @override
+  State<_PasswordHistoryCard> createState() => _PasswordHistoryCardState();
+}
+
+class _PasswordHistoryCardState extends State<_PasswordHistoryCard> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final history = widget.history;
+    return GlassCard(
+      padding: EdgeInsets.zero,
+      child: _DividedColumn(
+        children: [
+          if (_expanded)
+            for (final (i, e) in history.indexed)
+              _PasswordFieldRow(
+                // 按时间加 key：保存后历史往后挪一位，显示状态不能跟着位置走
+                key: ValueKey('history-${e.changedAt}-$i'),
+                icon: Icons.history_rounded,
+                value: e.password,
+                label: loc.vaultDetailPasswordHistoryEntry(
+                  _formatDateTime(e.changedAt),
+                ),
+              ),
+          InkWell(
+            onTap: () => setState(() => _expanded = !_expanded),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.history_rounded,
+                      size: 18,
+                      color: GlassColors.ink45,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        _expanded
+                            ? loc.vaultDetailPasswordHistoryHide
+                            : loc.vaultDetailPasswordHistoryShow(
+                                history.length),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: GlassColors.ink,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      _expanded
+                          ? Icons.expand_less_rounded
+                          : Icons.expand_more_rounded,
+                      size: 18,
+                      color: GlassColors.ink40,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 // ── 历史卡：最近使用 / 修改 / 创建 ───────────────────────────────────

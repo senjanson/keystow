@@ -728,5 +728,41 @@
   "settingsFeedback": "Feedback",
   "settingsPrivacyPolicy": "Privacy policy",
   "settingsComingSoon": "Coming soon",
-  "settingsOpenLinkFailed": "Couldn't open the link"
+  "settingsOpenLinkFailed": "Couldn't open the link",
+  "vaultDetailSectionPasswordHistory": "Password history",
+  "vaultDetailPasswordHistoryShow": "{count, plural, =1{Show 1 previous password} other{Show {count} previous passwords}}",
+  "@vaultDetailPasswordHistoryShow": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "vaultDetailPasswordHistoryHide": "Hide previous passwords",
+  "vaultDetailPasswordHistoryEntry": "Replaced {date}",
+  "@vaultDetailPasswordHistoryEntry": {
+    "placeholders": {"date": {"type": "String"}}
+  },
+  "vaultListQuickCopyCopyTotpCode": "Copy verification code",
+  "vaultListQuickCopyLabelTotpCode": "Verification code",
+  "vaultListEmptyRestoreHint": "Have a backup? Restore it",
+  "vaultHealthReusedGroup": "{count} items share this password",
+  "@vaultHealthReusedGroup": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "vaultTotpPermissionDeniedTitle": "Camera access is off",
+  "vaultTotpPermissionDeniedBody": "Scanning needs the camera. Allow camera access for this app in system settings, or enter the key manually.",
+  "vaultTotpCameraErrorTitle": "Camera unavailable",
+  "vaultTotpCameraErrorBody": "The camera couldn't start. You can enter the key manually.",
+  "vaultTotpOpenSettings": "Open Settings",
+  "vaultTotpOpenSettingsFailed": "Couldn't open system settings. Turn on camera access for this app in system settings.",
+  "vaultA11yShow": "Show",
+  "vaultA11yHide": "Hide",
+  "vaultA11yOpenUrl": "Open website",
+  "vaultA11yFavorite": "Add to favorites",
+  "vaultA11yUnfavorite": "Remove from favorites",
+  "vaultA11ySearch": "Search",
+  "vaultA11yLock": "Lock vault",
+  "vaultA11yBack": "Back",
+  "vaultA11yGeneratePassword": "Generate password",
+  "vaultA11yNewItem": "New item",
+  "vaultA11yScanQr": "Scan QR code",
+  "vaultA11yRemove": "Remove",
+  "catA11yReorder": "Drag to reorder"
 }

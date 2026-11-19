@@ -184,6 +184,56 @@ class CustomField {
   );
 }
 
+List<CustomField> _customFieldsFromJson(Object? raw) {
+  if (raw is! List) return const [];
+  return [
+    for (final e in raw)
+      if (e is Map) CustomField.fromJson(e.cast<String, dynamic>()),
+  ];
+}
+
+/// 密码历史的一条：被替换下来的旧密码和替换它的时间（ms）。
+class PasswordHistoryEntry {
+  final String password;
+  final int changedAt;
+
+  const PasswordHistoryEntry({required this.password, required this.changedAt});
+
+  Map<String, dynamic> toJson() => {'password': password, 'changedAt': changedAt};
+
+  /// 内容不完整的记录返回 null，读的时候跳过，不能让一条坏记录拖累整个条目。
+  static PasswordHistoryEntry? tryFromJson(Object? json) {
+    if (json is! Map) return null;
+    final password = json['password'];
+    final changedAt = json['changedAt'];
+    if (password is! String || password.isEmpty || changedAt is! num) {
+      return null;
+    }
+    return PasswordHistoryEntry(password: password, changedAt: changedAt.toInt());
+  }
+}
+
+/// 密码历史最多保留的条数。
+const kPasswordHistoryLimit = 10;
+
+/// 保存时调用：密码改了就把旧密码压到历史最前面，只留最近 [limit] 条。
+///
+/// 旧密码为空（之前没设密码）或没改时原样返回。
+List<PasswordHistoryEntry> pushPasswordHistory(
+  List<PasswordHistoryEntry> history, {
+  required String? oldPassword,
+  required String? newPassword,
+  required int now,
+  int limit = kPasswordHistoryLimit,
+}) {
+  if (oldPassword == null || oldPassword.isEmpty) return history;
+  if (oldPassword == (newPassword ?? '')) return history;
+  return [
+    PasswordHistoryEntry(password: oldPassword, changedAt: now),
+    ...history,
+  ].take(limit).toList();
+}
+
 class LoginData {
   final List<String> urls;
   final String? username;
@@ -192,6 +242,9 @@ class LoginData {
   final String? notes;
   final List<CustomField> customFields;
 
+  /// 以前用过的密码，最新的在前。旧数据没有这个字段，读出来是空列表。
+  final List<PasswordHistoryEntry> passwordHistory;
+
   const LoginData({
     this.urls = const [],
     this.username,
@@ -199,6 +252,7 @@ class LoginData {
     this.totp,
     this.notes,
     this.customFields = const [],
+    this.passwordHistory = const [],
   });
 
   Map<String, dynamic> toJson() => {
@@ -208,6 +262,8 @@ class LoginData {
     'totp': totp,
     'notes': notes,
     'customFields': customFields.map((f) => f.toJson()).toList(),
+    if (passwordHistory.isNotEmpty)
+      'passwordHistory': passwordHistory.map((e) => e.toJson()).toList(),
   };
 
   factory LoginData.fromJson(Map<String, dynamic> json) => LoginData(
@@ -221,6 +277,11 @@ class LoginData {
             ?.map((e) => CustomField.fromJson(e as Map<String, dynamic>))
             .toList() ??
         [],
+    passwordHistory: [
+      if (json['passwordHistory'] is List)
+        for (final e in json['passwordHistory'] as List)
+          if (PasswordHistoryEntry.tryFromJson(e) case final entry?) entry,
+    ],
   );
 }
 
@@ -234,6 +295,7 @@ class CardData {
   final String? expYear;
   final String? cvv;
   final String? notes;
+  final List<CustomField> customFields;
 
   const CardData({
     this.cardholderName,
@@ -243,6 +305,7 @@ class CardData {
     this.expYear,
     this.cvv,
     this.notes,
+    this.customFields = const [],
   });
 
   Map<String, dynamic> toJson() => {
@@ -253,6 +316,9 @@ class CardData {
     'expYear': expYear,
     'cvv': cvv,
     'notes': notes,
+    // 没有自定义字段时不写，和旧版本写出的内容保持一致
+    if (customFields.isNotEmpty)
+      'customFields': customFields.map((f) => f.toJson()).toList(),
   };
 
   factory CardData.fromJson(Map<String, dynamic> json) => CardData(
@@ -263,6 +329,7 @@ class CardData {
     expYear: json['expYear'] as String?,
     cvv: json['cvv'] as String?,
     notes: json['notes'] as String?,
+    customFields: _customFieldsFromJson(json['customFields']),
   );
 }
 
@@ -275,6 +342,7 @@ class IdentityData {
   final String? phone;
   final String? address;
   final String? notes;
+  final List<CustomField> customFields;
 
   const IdentityData({
     this.firstName,
@@ -283,6 +351,7 @@ class IdentityData {
     this.phone,
     this.address,
     this.notes,
+    this.customFields = const [],
   });
 
   Map<String, dynamic> toJson() => {
@@ -292,6 +361,8 @@ class IdentityData {
     'phone': phone,
     'address': address,
     'notes': notes,
+    if (customFields.isNotEmpty)
+      'customFields': customFields.map((f) => f.toJson()).toList(),
   };
 
   factory IdentityData.fromJson(Map<String, dynamic> json) => IdentityData(
@@ -301,6 +372,7 @@ class IdentityData {
     phone: json['phone'] as String?,
     address: json['address'] as String?,
     notes: json['notes'] as String?,
+    customFields: _customFieldsFromJson(json['customFields']),
   );
 }
 
@@ -308,11 +380,18 @@ class IdentityData {
 
 class SecureNoteData {
   final String notes;
+  final List<CustomField> customFields;
 
-  const SecureNoteData({required this.notes});
+  const SecureNoteData({required this.notes, this.customFields = const []});
 
-  Map<String, dynamic> toJson() => {'notes': notes};
+  Map<String, dynamic> toJson() => {
+    'notes': notes,
+    if (customFields.isNotEmpty)
+      'customFields': customFields.map((f) => f.toJson()).toList(),
+  };
 
-  factory SecureNoteData.fromJson(Map<String, dynamic> json) =>
-      SecureNoteData(notes: json['notes'] as String? ?? '');
+  factory SecureNoteData.fromJson(Map<String, dynamic> json) => SecureNoteData(
+    notes: json['notes'] as String? ?? '',
+    customFields: _customFieldsFromJson(json['customFields']),
+  );
 }

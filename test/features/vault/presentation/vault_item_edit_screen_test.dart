@@ -575,6 +575,9 @@ void main() {
             customFields: [
               CustomField(name: 'pin', value: '1234', hidden: true),
             ],
+            passwordHistory: [
+              PasswordHistoryEntry(password: 'older', changedAt: 5),
+            ],
           ),
         ),
       );
@@ -593,6 +596,7 @@ void main() {
             expYear: '2030',
             cvv: '123',
             notes: 'n',
+            customFields: [CustomField(name: 'PIN', value: '0000')],
           ),
         ),
       );
@@ -610,6 +614,9 @@ void main() {
             phone: '123',
             address: 'addr',
             notes: 'n',
+            customFields: [
+              CustomField(name: 'ID', value: 'X123', hidden: true),
+            ],
           ),
         ),
       );
@@ -620,9 +627,77 @@ void main() {
         tester,
         (m) => VaultItemDetail(
           item: m.copyWith(type: VaultItemType.secureNote),
-          secureNoteData: const SecureNoteData(notes: '  keep\nme  '),
+          secureNoteData: const SecureNoteData(
+            notes: '  keep\nme  ',
+            customFields: [CustomField(name: 'k', value: 'v')],
+          ),
         ),
       );
+    });
+  });
+
+  group('密码历史', () {
+    Future<LoginData> saveWithPassword(
+      WidgetTester tester,
+      LoginData original,
+      String newPassword,
+    ) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      final repo = newRepo(db);
+      late VaultItemDetail stored;
+      await tester.runAsync(() async {
+        await repo.create(
+          model(VaultItemType.login),
+          jsonEncode(original.toJson()),
+        );
+        stored = (await repo.getDetail('a'))!;
+      });
+      await pumpEdit(tester, db, repo, existing: stored);
+
+      final passwordField = find.byWidgetPredicate(
+        (w) => w is TextField && w.controller?.text == original.password,
+      );
+      await tester.enterText(passwordField, newPassword);
+      await tester.pump();
+      await tester.tap(find.text(loc.vaultEditNavSave));
+      await settle(tester);
+      expect(find.byType(VaultItemEditScreen), findsNothing);
+
+      late LoginData after;
+      await tester.runAsync(() async {
+        after = (await repo.getDetail('a'))!.loginData!;
+      });
+      await disposeAll(tester);
+      await tester.runAsync(db.close);
+      return after;
+    }
+
+    testWidgets('改了密码时旧密码进历史，最新的在前', (tester) async {
+      final after = await saveWithPassword(
+        tester,
+        const LoginData(
+          password: 'old-pass',
+          passwordHistory: [
+            PasswordHistoryEntry(password: 'oldest', changedAt: 5),
+          ],
+        ),
+        'new-pass',
+      );
+      expect(after.password, 'new-pass');
+      expect(
+        after.passwordHistory.map((e) => e.password),
+        ['old-pass', 'oldest'],
+      );
+      expect(after.passwordHistory.first.changedAt, greaterThan(5));
+    });
+
+    testWidgets('密码没变时不记历史', (tester) async {
+      final after = await saveWithPassword(
+        tester,
+        const LoginData(password: 'same'),
+        'same',
+      );
+      expect(after.passwordHistory, isEmpty);
     });
   });
 

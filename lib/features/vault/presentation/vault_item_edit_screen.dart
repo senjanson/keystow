@@ -16,6 +16,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../categories/providers/category_provider.dart';
 import '../../generator/presentation/generator_bottom_sheet.dart';
 import '../data/icon_storage.dart';
+import '../domain/person_name.dart';
 import '../domain/vault_item_model.dart';
 import '../providers/vault_providers.dart';
 import 'vault_icon_picker.dart';
@@ -130,6 +131,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
           _expYearCtrl.text = d.expYear ?? '';
           _cvvCtrl.text = d.cvv ?? '';
           _cardNotesCtrl.text = d.notes ?? '';
+          _customFields.addAll(d.customFields.map(_CustomFieldDraft.from));
         case VaultItemType.identity:
           final d = ex.identityData ?? const IdentityData();
           _firstNameCtrl.text = d.firstName ?? '';
@@ -138,8 +140,13 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
           _phoneCtrl.text = d.phone ?? '';
           _addressCtrl.text = d.address ?? '';
           _identityNotesCtrl.text = d.notes ?? '';
+          _customFields.addAll(d.customFields.map(_CustomFieldDraft.from));
         case VaultItemType.secureNote:
           _noteCtrl.text = ex.secureNoteData?.notes ?? '';
+          _customFields.addAll(
+            (ex.secureNoteData?.customFields ?? const <CustomField>[])
+                .map(_CustomFieldDraft.from),
+          );
       }
     }
     if (_urlCtrls.isEmpty) _urlCtrls.add(TextEditingController());
@@ -507,6 +514,17 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
       final ex = widget.existing;
       final now = DateTime.now().millisecondsSinceEpoch;
 
+      final customFields = [
+        for (final f in _customFields)
+          // 值不能 trim：多行的值和首尾空格都是内容的一部分
+          if (f.name.text.trim().isNotEmpty || f.value.text.isNotEmpty)
+            CustomField(
+              name: f.name.text.trim(),
+              value: f.value.text,
+              hidden: f.hidden,
+            ),
+      ];
+
       String? subtitle;
       String plainJson;
       switch (_type) {
@@ -514,6 +532,11 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
           subtitle = _usernameCtrl.text.trim().isEmpty
               ? null
               : _usernameCtrl.text.trim();
+          final newPassword =
+              _passwordCtrl.text.isEmpty ? null : _passwordCtrl.text;
+          final oldLogin = ex?.item.type == VaultItemType.login
+              ? ex?.loginData
+              : null;
           final loginData = LoginData(
             urls: _urlCtrls
                 .map((c) => c.text.trim())
@@ -522,24 +545,21 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
             username: _usernameCtrl.text.trim().isEmpty
                 ? null
                 : _usernameCtrl.text.trim(),
-            password:
-                _passwordCtrl.text.isEmpty ? null : _passwordCtrl.text,
+            password: newPassword,
             totp: _totpCtrl.text.trim().isEmpty
                 ? null
                 : _totpCtrl.text.trim(),
             notes: _loginNotesCtrl.text.trim().isEmpty
                 ? null
                 : _loginNotesCtrl.text.trim(),
-            customFields: [
-              for (final f in _customFields)
-                // 值不能 trim：多行的值和首尾空格都是内容的一部分
-                if (f.name.text.trim().isNotEmpty || f.value.text.isNotEmpty)
-                  CustomField(
-                    name: f.name.text.trim(),
-                    value: f.value.text,
-                    hidden: f.hidden,
-                  ),
-            ],
+            customFields: customFields,
+            // 密码改了就把旧密码记进历史，改错了或者新密码在别处还没生效时能找回来
+            passwordHistory: pushPasswordHistory(
+              oldLogin?.passwordHistory ?? const [],
+              oldPassword: oldLogin?.password,
+              newPassword: newPassword,
+              now: now,
+            ),
           );
           plainJson = VaultItemDetail(
             item: VaultItemModel(
@@ -577,6 +597,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
             notes: _cardNotesCtrl.text.trim().isEmpty
                 ? null
                 : _cardNotesCtrl.text.trim(),
+            customFields: customFields,
           );
           plainJson = VaultItemDetail(
             item: VaultItemModel(
@@ -591,10 +612,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
             cardData: cardData,
           ).toEncryptedJson();
         case VaultItemType.identity:
-          subtitle = [
-            _firstNameCtrl.text.trim(),
-            _lastNameCtrl.text.trim(),
-          ].where((s) => s.isNotEmpty).join(' ');
+          subtitle = formatPersonName(_firstNameCtrl.text, _lastNameCtrl.text);
           if (subtitle.isEmpty) subtitle = null;
           final identityData = IdentityData(
             firstName: _firstNameCtrl.text.trim().isEmpty
@@ -615,6 +633,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
             notes: _identityNotesCtrl.text.trim().isEmpty
                 ? null
                 : _identityNotesCtrl.text.trim(),
+            customFields: customFields,
           );
           plainJson = VaultItemDetail(
             item: VaultItemModel(
@@ -630,7 +649,10 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
           ).toEncryptedJson();
         case VaultItemType.secureNote:
           subtitle = null;
-          final noteData = SecureNoteData(notes: _noteCtrl.text);
+          final noteData = SecureNoteData(
+            notes: _noteCtrl.text,
+            customFields: customFields,
+          );
           plainJson = VaultItemDetail(
             item: VaultItemModel(
               id: '',
@@ -943,6 +965,49 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
     );
   }
 
+  /// 自定义字段段：四种条目共用
+  List<Widget> _customFieldsSection(AppLocalizations loc) {
+    return [
+      _BiSectionHeader(
+        zh: loc.vaultDetailSectionCustom,
+        en: 'CUSTOM FIELDS',
+      ),
+      GlassCard(
+        child: Column(
+          children: [
+            for (final field in _customFields)
+              _CustomFieldRow(
+                key: ObjectKey(field),
+                field: field,
+                nameHint: loc.vaultEditCustomFieldNameHint,
+                valueHint: loc.vaultEditCustomFieldValueHint,
+                onToggleHidden: () => setState(() {
+                  field.hidden = !field.hidden;
+                  _isDirty = true;
+                }),
+                onRemove: () => setState(() {
+                  _customFields.remove(field);
+                  field.dispose();
+                  _isDirty = true;
+                }),
+              ),
+            _AddRow(
+              label: loc.vaultEditAddCustomField,
+              isLast: true,
+              onTap: () => setState(() {
+                final field = _CustomFieldDraft();
+                _watchEdits(field.name);
+                _watchEdits(field.value);
+                _customFields.add(field);
+                _isDirty = true;
+              }),
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
   List<Widget> _buildTypeFields(AppLocalizations loc) {
     switch (_type) {
       case VaultItemType.login:
@@ -1072,43 +1137,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
               hint: loc.vaultEditNotesHint,
             ),
           ),
-          _BiSectionHeader(
-            zh: loc.vaultDetailSectionCustom,
-            en: 'CUSTOM FIELDS',
-          ),
-          GlassCard(
-            child: Column(
-              children: [
-                for (final field in _customFields)
-                  _CustomFieldRow(
-                    key: ObjectKey(field),
-                    field: field,
-                    nameHint: loc.vaultEditCustomFieldNameHint,
-                    valueHint: loc.vaultEditCustomFieldValueHint,
-                    onToggleHidden: () => setState(() {
-                      field.hidden = !field.hidden;
-                      _isDirty = true;
-                    }),
-                    onRemove: () => setState(() {
-                      _customFields.remove(field);
-                      field.dispose();
-                      _isDirty = true;
-                    }),
-                  ),
-                _AddRow(
-                  label: loc.vaultEditAddCustomField,
-                  isLast: true,
-                  onTap: () => setState(() {
-                    final field = _CustomFieldDraft();
-                    _watchEdits(field.name);
-                    _watchEdits(field.value);
-                    _customFields.add(field);
-                    _isDirty = true;
-                  }),
-                ),
-              ],
-            ),
-          ),
+          ..._customFieldsSection(loc),
         ];
 
       case VaultItemType.card:
@@ -1203,6 +1232,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
               hint: loc.vaultEditNotesHint,
             ),
           ),
+          ..._customFieldsSection(loc),
         ];
 
       case VaultItemType.identity:
@@ -1272,6 +1302,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
               hint: loc.vaultEditNotesHint,
             ),
           ),
+          ..._customFieldsSection(loc),
         ];
 
       case VaultItemType.secureNote:
@@ -1303,6 +1334,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                   : null,
             ),
           ),
+          ..._customFieldsSection(loc),
         ];
     }
   }

@@ -1649,4 +1649,97 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsOpenLinkFailed => '无法打开链接';
+
+  @override
+  String get vaultDetailSectionPasswordHistory => '密码历史';
+
+  @override
+  String vaultDetailPasswordHistoryShow(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '查看 $count 个旧密码',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get vaultDetailPasswordHistoryHide => '收起旧密码';
+
+  @override
+  String vaultDetailPasswordHistoryEntry(String date) {
+    return '替换于 $date';
+  }
+
+  @override
+  String get vaultListQuickCopyCopyTotpCode => '复制验证码';
+
+  @override
+  String get vaultListQuickCopyLabelTotpCode => '验证码';
+
+  @override
+  String get vaultListEmptyRestoreHint => '已有备份？去恢复';
+
+  @override
+  String vaultHealthReusedGroup(int count) {
+    return '$count 项使用同一个密码';
+  }
+
+  @override
+  String get vaultTotpPermissionDeniedTitle => '没有相机权限';
+
+  @override
+  String get vaultTotpPermissionDeniedBody =>
+      '扫码需要使用相机。请在系统设置中允许本 App 使用相机，或者手动输入密钥。';
+
+  @override
+  String get vaultTotpCameraErrorTitle => '相机不可用';
+
+  @override
+  String get vaultTotpCameraErrorBody => '相机没能启动，可以手动输入密钥。';
+
+  @override
+  String get vaultTotpOpenSettings => '去设置';
+
+  @override
+  String get vaultTotpOpenSettingsFailed => '无法打开系统设置，请在系统设置中为本 App 打开相机权限。';
+
+  @override
+  String get vaultA11yShow => '显示';
+
+  @override
+  String get vaultA11yHide => '隐藏';
+
+  @override
+  String get vaultA11yOpenUrl => '打开网址';
+
+  @override
+  String get vaultA11yFavorite => '加入收藏';
+
+  @override
+  String get vaultA11yUnfavorite => '取消收藏';
+
+  @override
+  String get vaultA11ySearch => '搜索';
+
+  @override
+  String get vaultA11yLock => '锁定密码库';
+
+  @override
+  String get vaultA11yBack => '返回';
+
+  @override
+  String get vaultA11yGeneratePassword => '生成密码';
+
+  @override
+  String get vaultA11yNewItem => '新建条目';
+
+  @override
+  String get vaultA11yScanQr => '扫描二维码';
+
+  @override
+  String get vaultA11yRemove => '移除';
+
+  @override
+  String get catA11yReorder => '拖动排序';
 }
