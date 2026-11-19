@@ -13,6 +13,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../data/brand_icons.dart';
 import '../data/icon_storage.dart';
 import '../domain/vault_item_model.dart';
+import 'widgets/vault_item_icon.dart' show iconCacheExtent;
 
 class IconPickResult {
   final VaultIconType iconType;
@@ -621,6 +622,7 @@ class _BrandCell extends StatelessWidget {
                   brand.assetPath,
                   width: 46,
                   height: 46,
+                  cacheWidth: iconCacheExtent(context, 46),
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => Container(
                     width: 46,

@@ -6,7 +6,21 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../../../core/theme/colors.dart';
+import '../../../../core/theme/screen_adapter.dart';
 import '../../domain/vault_item_model.dart';
+
+/// 图标按显示尺寸解码时用的像素宽度：逻辑尺寸 × 实际渲染用的像素比。
+///
+/// App 用 [ScreenAdapter] 按屏宽缩放界面，真正的像素比是系统的乘以缩放系数，
+/// 只用系统的会解码得偏小、显示发糊。
+int iconCacheExtent(BuildContext context, double size) {
+  final view = View.of(context);
+  final systemDpr = view.devicePixelRatio;
+  final dpr = systemDpr <= 0
+      ? 1.0
+      : systemDpr * ScreenAdapter.scaleFor(view.physicalSize.width / systemDpr);
+  return (size * dpr).ceil().clamp(1, 1024);
+}
 
 /// 缓存 custom_icons 目录路径，避免每次重复异步
 final _customIconBasePath = StateProvider<String?>((ref) => null);
@@ -47,6 +61,8 @@ class VaultItemIcon extends ConsumerWidget {
               'assets/icons/brands/$key.png',
               width: size,
               height: size,
+              // 按显示尺寸解码：原图解码出来比显示的大好几倍，列表里几十个很占内存
+              cacheWidth: iconCacheExtent(context, size),
               fit: BoxFit.cover,
               errorBuilder: (_, __, ___) => _fallback(colors, radius),
             ),
@@ -158,6 +174,7 @@ class _CustomIconWidgetState extends State<_CustomIconWidget> {
         file,
         width: widget.size,
         height: widget.size,
+        cacheWidth: iconCacheExtent(context, widget.size),
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => widget.fallback,
       ),
