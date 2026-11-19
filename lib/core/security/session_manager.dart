@@ -51,6 +51,12 @@ enum VaultErrorKind {
   changeMasterRollbackFailed,
   changeMasterRolledBack,
   backupCorrupted,
+
+  /// 备份密码不对（B8）
+  backupWrongPassword,
+
+  /// 备份格式版本比当前 App 支持的新（B8）
+  backupNewerVersion,
 }
 
 /// 连续输错主密码太多次，要等 [retryAfter] 之后才能再试。

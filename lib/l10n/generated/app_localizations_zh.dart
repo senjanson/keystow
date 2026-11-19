@@ -1373,4 +1373,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get bioGoToSettingsDescription => '设备上还没有录入生物识别信息，请到系统设置中添加';
+
+  @override
+  String get commonErrorGeneric => '出了点问题，请重试。';
+
+  @override
+  String get vaultErrorBackupWrongPassword => '备份密码错误';
+
+  @override
+  String get vaultErrorBackupNewerVersion => '这个备份由更新版本的 App 生成，请先升级 App';
 }

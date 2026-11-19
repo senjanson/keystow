@@ -503,5 +503,8 @@
   "bioScreenLockRequiredTitle": "需要设置锁屏密码",
   "bioScreenLockSetupDescription": "请先在系统设置中设置锁屏密码",
   "bioGoToSettings": "去设置",
-  "bioGoToSettingsDescription": "设备上还没有录入生物识别信息，请到系统设置中添加"
+  "bioGoToSettingsDescription": "设备上还没有录入生物识别信息，请到系统设置中添加",
+  "commonErrorGeneric": "出了点问题，请重试。",
+  "vaultErrorBackupWrongPassword": "备份密码错误",
+  "vaultErrorBackupNewerVersion": "这个备份由更新版本的 App 生成，请先升级 App"
 }

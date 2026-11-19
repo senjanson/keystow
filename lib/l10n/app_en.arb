@@ -627,5 +627,8 @@
   "bioScreenLockRequiredTitle": "Screen lock required",
   "bioScreenLockSetupDescription": "Set up a screen lock in system settings first.",
   "bioGoToSettings": "Go to settings",
-  "bioGoToSettingsDescription": "No biometrics are enrolled on this device. Add them in system settings."
+  "bioGoToSettingsDescription": "No biometrics are enrolled on this device. Add them in system settings.",
+  "commonErrorGeneric": "Something went wrong. Please try again.",
+  "vaultErrorBackupWrongPassword": "Wrong backup password",
+  "vaultErrorBackupNewerVersion": "This backup was made by a newer version of the app. Update the app first."
 }

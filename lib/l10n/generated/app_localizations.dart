@@ -2571,6 +2571,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No biometrics are enrolled on this device. Add them in system settings.'**
   String get bioGoToSettingsDescription;
+
+  /// No description provided for @commonErrorGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Please try again.'**
+  String get commonErrorGeneric;
+
+  /// No description provided for @vaultErrorBackupWrongPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong backup password'**
+  String get vaultErrorBackupWrongPassword;
+
+  /// No description provided for @vaultErrorBackupNewerVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup was made by a newer version of the app. Update the app first.'**
+  String get vaultErrorBackupNewerVersion;
 }
 
 class _AppLocalizationsDelegate

@@ -1440,4 +1440,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get bioGoToSettingsDescription =>
       'No biometrics are enrolled on this device. Add them in system settings.';
+
+  @override
+  String get commonErrorGeneric => 'Something went wrong. Please try again.';
+
+  @override
+  String get vaultErrorBackupWrongPassword => 'Wrong backup password';
+
+  @override
+  String get vaultErrorBackupNewerVersion =>
+      'This backup was made by a newer version of the app. Update the app first.';
 }

@@ -20,6 +20,8 @@ String localizeVaultError(AppLocalizations loc, Object error) {
       VaultErrorKind.changeMasterRolledBack =>
         loc.vaultErrorChangeMasterRolledBack,
       VaultErrorKind.backupCorrupted => loc.vaultErrorBackupCorrupted,
+      VaultErrorKind.backupWrongPassword => loc.vaultErrorBackupWrongPassword,
+      VaultErrorKind.backupNewerVersion => loc.vaultErrorBackupNewerVersion,
     };
   }
   return error.toString().replaceAll('Exception: ', '');
