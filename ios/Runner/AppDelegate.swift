@@ -22,6 +22,7 @@ import UniformTypeIdentifiers
     channel.setMethodCallHandler { [weak self] call, result in
       self?.handle(call: call, result: result)
     }
+    registerClipboardChannel(binaryMessenger: controller.binaryMessenger)
 
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
@@ -312,5 +313,38 @@ import UniformTypeIdentifiers
       }
     }
     result(true)
+  }
+}
+
+// MARK: - Sensitive clipboard
+//
+// 复制密码时不经通用剪贴板（Universal Clipboard）同步到其他设备，并让系统到期自动清掉。
+// 和备份相关的代码分开放，方便合并。
+extension AppDelegate {
+  func registerClipboardChannel(binaryMessenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "com.sen.password_vault/clipboard",
+      binaryMessenger: binaryMessenger
+    )
+    channel.setMethodCallHandler { call, result in
+      switch call.method {
+      case "setSensitiveText":
+        guard let args = call.arguments as? [String: Any],
+              let text = args["text"] as? String else {
+          result(FlutterError(code: "invalid_args", message: "text missing", details: nil))
+          return
+        }
+        let expireSeconds = (args["expireSeconds"] as? Int) ?? 0
+        var options: [UIPasteboard.OptionsKey: Any] = [.localOnly: true]
+        if expireSeconds > 0 {
+          options[.expirationDate] = Date().addingTimeInterval(TimeInterval(expireSeconds))
+        }
+        // Flutter 的 Clipboard.getData 读的是 UIPasteboard.string，也就是这个类型
+        UIPasteboard.general.setItems([["public.utf8-plain-text": text]], options: options)
+        result(true)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
   }
 }

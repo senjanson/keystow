@@ -210,7 +210,12 @@ class DbHelper(private val context: Context) {
     }
 }
 
-/** 条目网址和自动填充请求方的匹配规则 */
+/**
+ * 条目网址和自动填充请求方的匹配规则。
+ *
+ * [webDomain] 必须已由调用方按 [TrustedBrowsers] 核对过：非受信请求方上报的域名一律传 null，
+ * 这样只按 `androidapp://包名` 匹配。
+ */
 internal object UrlMatcher {
 
     fun matches(urls: List<String>, packageName: String, webDomain: String?): Boolean {

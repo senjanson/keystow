@@ -15,8 +15,16 @@ import java.io.IOException
 
 // local_auth 要求 FragmentActivity，用 FlutterActivity 时生物识别一律失败
 class MainActivity : FlutterFragmentActivity() {
+    /**
+     * 前台是否禁止截屏和录屏（FLAG_SECURE）。默认禁止；用户在设置里允许截屏后，解锁时由
+     * Dart 经 screen_security 通道关掉，锁定时再打开。
+     */
+    private var secureScreen = true
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 首帧前就加上，解锁前的界面和启动过程也不能被截屏
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         // Android 13 起可以只禁止任务切换器的缩略图，不影响用户自己截屏
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             setRecentsScreenshotEnabled(false)
@@ -24,7 +32,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     // Android 12 及以下没有 setRecentsScreenshotEnabled：离开前台时临时加 FLAG_SECURE，
-    // 任务切换器的缩略图就是黑的；回到前台再去掉，不影响用户自己截屏
+    // 任务切换器的缩略图就是黑的；回到前台时只有用户允许截屏才去掉
     override fun onPause() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -34,7 +42,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && !secureScreen) {
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
     }
@@ -64,6 +72,114 @@ class MainActivity : FlutterFragmentActivity() {
 
                 else -> result.notImplemented()
             }
+        }
+        registerSecurityChannels(flutterEngine)
+    }
+
+    // ── 剪贴板、截屏、自动填充状态 ─────────────────────────────────────
+    // 这一段只用全限定类名、不加 import，和备份相关的改动分开，合并时不冲突
+
+    private val clipboardChannelName = "com.sen.password_vault/clipboard"
+    private val screenSecurityChannelName = "com.sen.password_vault/screen_security"
+    private val autofillStatusChannelName = "com.sen.password_vault/autofill_status"
+
+    private fun registerSecurityChannels(flutterEngine: FlutterEngine) {
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+
+        MethodChannel(messenger, clipboardChannelName).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "setSensitiveText" -> {
+                    val text = call.argument<String>("text")
+                    if (text == null) {
+                        result.error("invalid_args", "text 缺失", null)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        setSensitiveClip(text)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        // 不带 message：个别 ROM 的异常信息里可能有剪贴板内容
+                        result.error("copy_failed", e.javaClass.simpleName, null)
+                    }
+                }
+
+                else -> result.notImplemented()
+            }
+        }
+
+        MethodChannel(messenger, screenSecurityChannelName).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "setSecure" -> {
+                    val secure = call.argument<Boolean>("secure") ?: true
+                    applySecureScreen(secure)
+                    result.success(null)
+                }
+
+                else -> result.notImplemented()
+            }
+        }
+
+        MethodChannel(messenger, autofillStatusChannelName).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "isEnabled" -> result.success(isAutofillServiceEnabled())
+                "openSettings" -> result.success(openAutofillSettings())
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    /**
+     * 写入剪贴板并标记为敏感内容：Android 13 起系统的剪贴板预览只显示圆点，不显示明文；
+     * 部分输入法的剪贴板历史也会跳过。标签和 Flutter 自带的 Clipboard.setData 一致。
+     */
+    private fun setSensitiveClip(text: String) {
+        val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        val clip = android.content.ClipData.newPlainText("text label?", text)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            clip.description.extras = android.os.PersistableBundle().apply {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true)
+                } else {
+                    // 13 以前没有这个常量，部分输入法认这个键
+                    putBoolean("android.content.extra.IS_SENSITIVE", true)
+                }
+            }
+        }
+        clipboard.setPrimaryClip(clip)
+    }
+
+    private fun applySecureScreen(secure: Boolean) {
+        secureScreen = secure
+        if (secure) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+
+    private fun isAutofillServiceEnabled(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        return try {
+            val manager = getSystemService(android.view.autofill.AutofillManager::class.java)
+            manager?.hasEnabledAutofillServices() ?: false
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** 打开“选择自动填充服务”的系统页。本 App 已是自动填充服务时系统可能直接返回、不显示页面 */
+    private fun openAutofillSettings(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        return try {
+            startActivity(
+                android.content.Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE)
+                    .setData(android.net.Uri.parse("package:$packageName")),
+            )
+            true
+        } catch (e: android.content.ActivityNotFoundException) {
+            false
+        } catch (e: SecurityException) {
+            false
         }
     }
 

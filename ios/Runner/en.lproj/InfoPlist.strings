@@ -1,0 +1,8 @@
+/* App name on the home screen */
+"CFBundleDisplayName" = "Password Vault";
+/* Face ID permission */
+"NSFaceIDUsageDescription" = "Use Face ID to unlock your vault";
+/* Photo library permission */
+"NSPhotoLibraryUsageDescription" = "Choose a picture as the icon of a vault item";
+/* Camera permission */
+"NSCameraUsageDescription" = "Scan a QR code to import a two-step verification (TOTP) key";

@@ -1,0 +1,8 @@
+/* 主屏幕上的 App 名称 */
+"CFBundleDisplayName" = "密码库";
+/* 面容 ID 权限 */
+"NSFaceIDUsageDescription" = "使用面容 ID 解锁密码库";
+/* 相册权限 */
+"NSPhotoLibraryUsageDescription" = "选择图片作为密码条目的图标";
+/* 相机权限 */
+"NSCameraUsageDescription" = "扫描二维码以导入 TOTP 两步验证密钥";
