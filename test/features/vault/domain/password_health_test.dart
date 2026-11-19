@@ -33,6 +33,23 @@ void main() {
     expect(health.reusedGroups, isEmpty);
   });
 
+  test('人数多的重复组排在前面，组内保持传入顺序', () {
+    final health = analyzePasswords([
+      (_item('a'), fair),
+      (_item('b'), strong),
+      (_item('c'), strong),
+      (_item('d'), fair),
+      (_item('e'), strong),
+    ]);
+    expect(
+      health.reusedGroups.map((g) => g.map((i) => i.id).toList()).toList(),
+      [
+        ['b', 'c', 'e'],
+        ['a', 'd'],
+      ],
+    );
+  });
+
   test('重复密码按密码分组，组和组内保持传入顺序', () {
     final health = analyzePasswords([
       (_item('a'), strong),

@@ -7,7 +7,7 @@ class PasswordHealth {
   final List<VaultItemModel> weak;
 
   /// 重复使用的密码，按密码分组：每组是用同一个密码的条目（至少两个）。
-  /// 组和组内条目都保持传入顺序。
+  /// 人数多的组在前（同样多的保持传入顺序），组内条目保持传入顺序。
   final List<List<VaultItemModel>> reusedGroups;
 
   const PasswordHealth({required this.weak, required this.reusedGroups});
@@ -27,8 +27,15 @@ PasswordHealth analyzePasswords(
     if (evaluate(password) == PasswordStrength.weak) weak.add(item);
     byPassword.putIfAbsent(password, () => []).add(item);
   }
+  final groups = byPassword.values.where((g) => g.length > 1).toList();
+  // List.sort 不保证稳定，带上原位置做次序
+  final indexed = [for (var i = 0; i < groups.length; i++) (i, groups[i])]
+    ..sort((a, b) {
+      final bySize = b.$2.length.compareTo(a.$2.length);
+      return bySize != 0 ? bySize : a.$1.compareTo(b.$1);
+    });
   return PasswordHealth(
     weak: weak,
-    reusedGroups: byPassword.values.where((g) => g.length > 1).toList(),
+    reusedGroups: [for (final (_, g) in indexed) g],
   );
 }
