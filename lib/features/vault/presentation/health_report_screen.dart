@@ -4,9 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/crypto/password_generator.dart';
+import '../../../core/locale/user_error.dart';
 import '../../../core/theme/glass.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../domain/password_health.dart';
 import '../domain/vault_item_model.dart';
 import '../providers/vault_providers.dart';
 import 'widgets/vault_item_icon.dart';
@@ -16,7 +17,12 @@ import 'widgets/vault_item_icon.dart';
 final _healthReportProvider = FutureProvider<_HealthReport>((ref) async {
   final repo = ref.watch(vaultRepositoryProvider);
   if (repo == null) {
-    return const _HealthReport(weak: [], duplicate: [], unreadable: [], total: 0);
+    return const _HealthReport(
+      weak: [],
+      reusedGroups: [],
+      unreadable: [],
+      total: 0,
+    );
   }
 
   final allItems = await ref.watch(vaultListProvider.future);
@@ -37,34 +43,15 @@ final _healthReportProvider = FutureProvider<_HealthReport>((ref) async {
     }),
   );
 
-  final weak = <VaultItemModel>[];
-  final passwordMap = <String, List<String>>{};
-
-  for (var i = 0; i < loginItems.length; i++) {
-    final detail = details[i];
-    final password = detail?.loginData?.password;
-    if (password == null || password.isEmpty) continue;
-
-    final strength = PasswordGenerator.evaluate(password);
-    if (strength == PasswordStrength.weak ||
-        strength == PasswordStrength.fair) {
-      weak.add(loginItems[i]);
-    }
-
-    passwordMap.putIfAbsent(password, () => []).add(loginItems[i].id);
-  }
-
-  final duplicateIds = passwordMap.values
-      .where((ids) => ids.length > 1)
-      .expand((ids) => ids)
-      .toSet();
-
-  final duplicate =
-      loginItems.where((i) => duplicateIds.contains(i.id)).toList();
+  // 只把“弱”算问题，“一般”不算：和详情页的强度标签一致
+  final health = analyzePasswords([
+    for (var i = 0; i < loginItems.length; i++)
+      (loginItems[i], details[i]?.loginData?.password),
+  ]);
 
   return _HealthReport(
-    weak: weak,
-    duplicate: duplicate,
+    weak: health.weak,
+    reusedGroups: health.reusedGroups,
     unreadable: loginItems.where((i) => unreadableIds.contains(i.id)).toList(),
     total: loginItems.length,
   );
@@ -72,15 +59,19 @@ final _healthReportProvider = FutureProvider<_HealthReport>((ref) async {
 
 class _HealthReport {
   final List<VaultItemModel> weak;
-  final List<VaultItemModel> duplicate;
+
+  /// 按密码分组的重复使用条目，每组用的是同一个密码
+  final List<List<VaultItemModel>> reusedGroups;
 
   /// 解密或解析失败的条目。它们的密码没检查过，不能算作健康。
   final List<VaultItemModel> unreadable;
   final int total;
 
+  List<VaultItemModel> get duplicate => [for (final g in reusedGroups) ...g];
+
   const _HealthReport({
     required this.weak,
-    required this.duplicate,
+    required this.reusedGroups,
     required this.unreadable,
     required this.total,
   });
@@ -181,9 +172,9 @@ class HealthReportScreen extends ConsumerWidget {
                   // 列表被卸载，返回时滚动位置就丢了
                   skipLoadingOnReload: true,
                   loading: () => const _LoadingView(),
-                  error: (e, _) => Center(
+                  error: (e, st) => Center(
                     child: Text(
-                      loc.vaultHealthScanError(e.toString()),
+                      userErrorMessage(loc, e, st, 'health report'),
                       style: const TextStyle(color: GlassColors.ink55),
                     ),
                   ),
@@ -239,22 +230,36 @@ class _ReportBody extends StatelessWidget {
     final weakIds = {for (final w in report.weak) w.id};
     final duplicateIds = {for (final d in report.duplicate) d.id};
     final weakOnly = report.weak.where((w) => !duplicateIds.contains(w.id));
-    final issues = [
+    // 读不出的和只是弱密码的放一张卡
+    final singles = [
       for (final i in report.unreadable)
         _IssueRow(item: i, kind: loc.vaultHealthKindUnreadable, sev: _sevWeak),
-      for (final i in report.duplicate)
-        // 既弱又重复的两个问题都要标出来，只标“重复”的话改成不重复后还是弱密码
-        if (weakIds.contains(i.id))
-          _IssueRow(
-            item: i,
-            kind: '${loc.vaultHealthKindWeak} · ${loc.vaultHealthKindReused}',
-            sev: _sevWeak,
-          )
-        else
-          _IssueRow(item: i, kind: loc.vaultHealthKindReused, sev: _sevWarn),
       for (final i in weakOnly)
         _IssueRow(item: i, kind: loc.vaultHealthKindWeak, sev: _sevWeak),
     ];
+    // 重复的按密码分组，每组一张卡，看得出谁和谁用了同一个密码
+    final groups = [
+      for (final group in report.reusedGroups)
+        [
+          for (final i in group)
+            // 既弱又重复的两个问题都要标出来，只标“重复”的话改成不重复后还是弱密码
+            if (weakIds.contains(i.id))
+              _IssueRow(
+                item: i,
+                kind:
+                    '${loc.vaultHealthKindWeak} · ${loc.vaultHealthKindReused}',
+                sev: _sevWeak,
+              )
+            else
+              _IssueRow(
+                item: i,
+                kind: loc.vaultHealthKindReused,
+                sev: _sevWarn,
+              ),
+        ],
+    ];
+    final issueCount =
+        singles.length + groups.fold<int>(0, (n, g) => n + g.length);
 
     return ListView(
       // 底部 padding 里有浮动导航栏的高度
@@ -319,7 +324,7 @@ class _ReportBody extends StatelessWidget {
               ),
               const Spacer(),
               Text(
-                loc.vaultHealthIssuesCount(issues.length),
+                loc.vaultHealthIssuesCount(issueCount),
                 style: const TextStyle(
                   fontSize: 10,
                   color: GlassColors.ink35,
@@ -330,22 +335,46 @@ class _ReportBody extends StatelessWidget {
           ),
         ),
 
-        if (issues.isEmpty)
-          const _EmptyIssues()
-        else
-          GlassCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                for (int i = 0; i < issues.length; i++)
-                  _IssueTile(
-                    row: issues[i],
-                    isLast: i == issues.length - 1,
-                  ),
-              ],
+        if (issueCount == 0) const _EmptyIssues(),
+        if (singles.isNotEmpty) _IssueCard(rows: singles),
+        for (final (gi, group) in groups.indexed) ...[
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              kHPadding + 4,
+              singles.isEmpty && gi == 0 ? 0 : 14,
+              kHPadding + 4,
+              6,
+            ),
+            child: Text(
+              loc.vaultHealthReusedGroup(group.length),
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                color: GlassColors.ink45,
+              ),
             ),
           ),
+          _IssueCard(rows: group),
+        ],
       ],
+    );
+  }
+}
+
+class _IssueCard extends StatelessWidget {
+  final List<_IssueRow> rows;
+  const _IssueCard({required this.rows});
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          for (int i = 0; i < rows.length; i++)
+            _IssueTile(row: rows[i], isLast: i == rows.length - 1),
+        ],
+      ),
     );
   }
 }

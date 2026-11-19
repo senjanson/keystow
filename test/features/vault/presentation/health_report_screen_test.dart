@@ -13,6 +13,8 @@ import 'package:password_vault/l10n/generated/app_localizations.dart';
 
 const _weakJson = '{"username":"u","password":"123"}';
 const _strongJson = '{"username":"u","password":"correct-Horse-battery-9-staple!"}';
+const _fairJson = '{"username":"u","password":"kmzrvqtxB7"}';
+const _otherStrongJson = '{"username":"u","password":"unique-Pass-word-42!x"}';
 
 Future<void> settle(WidgetTester tester) async {
   for (var i = 0; i < 6; i++) {
@@ -141,6 +143,46 @@ void main() {
 
     expect(find.text('100'), findsOneWidget);
     expect(find.text('无法读取'), findsNothing);
+
+    await disposeReport(tester);
+  });
+
+  testWidgets('强度“一般”的密码不算弱密码', (tester) async {
+    await pumpReport(tester, readableJson: [_fairJson]);
+
+    expect(find.text('100'), findsOneWidget);
+    expect(find.text('弱密码'), findsNothing);
+
+    await disposeReport(tester);
+  });
+
+  testWidgets('重复使用的密码按密码分组显示', (tester) async {
+    await pumpReport(
+      tester,
+      readableJson: [
+        _strongJson,
+        _otherStrongJson,
+        _strongJson,
+        _otherStrongJson,
+        _strongJson,
+      ],
+    );
+
+    expect(find.text('3 项使用同一个密码'), findsOneWidget);
+    expect(find.text('2 项使用同一个密码'), findsOneWidget);
+    expect(find.text('重复使用'), findsNWidgets(5));
+
+    // 第一组在第二组上面，组内条目在自己的组标题下面
+    final g1 = tester.getTopLeft(find.text('3 项使用同一个密码')).dy;
+    final g2 = tester.getTopLeft(find.text('2 项使用同一个密码')).dy;
+    expect(g1, lessThan(g2));
+    for (final id in ['x0', 'x2', 'x4']) {
+      final y = tester.getTopLeft(find.text(id)).dy;
+      expect(y, inExclusiveRange(g1, g2));
+    }
+    for (final id in ['x1', 'x3']) {
+      expect(tester.getTopLeft(find.text(id)).dy, greaterThan(g2));
+    }
 
     await disposeReport(tester);
   });
