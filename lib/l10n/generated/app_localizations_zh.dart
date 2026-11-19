@@ -1269,7 +1269,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultErrorChangeMasterRolledBack => '修改主密码失败，数据已回滚';
 
   @override
-  String get vaultErrorBackupCorrupted => '密码错误或备份文件已损坏/不支持';
+  String get vaultErrorBackupCorrupted => '备份文件已损坏或不是支持的备份';
 
   @override
   String get authLockBiometricReason => '验证身份以解锁密码库';
@@ -1478,5 +1478,31 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String settingsBackupAfterSetup(String setting, String result) {
     return '$setting$result';
+  }
+
+  @override
+  String restoreBackupInfo(String time, int count) {
+    return '备份时间：$time\n共 $count 条';
+  }
+
+  @override
+  String restoreBackupInfoTrash(int n) {
+    return '（其中废纸篓 $n 条）';
+  }
+
+  @override
+  String get restoreBackupTimeUnknown => '未知';
+
+  @override
+  String get restoreWrongPasswordRetry => '密码不对。请输入生成这份备份时的主密码。';
+
+  @override
+  String restoreFailedTitlesTitle(int n) {
+    return '$n 条没能恢复';
+  }
+
+  @override
+  String restoreFailedTitlesMore(int n) {
+    return '…等另外 $n 条';
   }
 }

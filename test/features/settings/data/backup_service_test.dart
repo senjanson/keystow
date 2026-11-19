@@ -173,8 +173,9 @@ void main() {
       );
       final restored = await restoreDb.getAllVaultItems();
 
+      // 条目照常导入，只是换成默认图标：不能既算新增又算失败
       expect(result.imported, 1);
-      expect(result.errors, isNotEmpty);
+      expect(result.errors, isEmpty);
       expect(restored.single.iconType, VaultIconType.auto.dbValue);
       expect(restored.single.iconValue, isNull);
 

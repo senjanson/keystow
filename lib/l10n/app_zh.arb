@@ -463,7 +463,7 @@
   "vaultErrorSaveNewMasterFailed": "保存新主密码信息失败",
   "vaultErrorChangeMasterRollbackFailed": "修改主密码失败，且回滚未完成，请立即检查数据",
   "vaultErrorChangeMasterRolledBack": "修改主密码失败，数据已回滚",
-  "vaultErrorBackupCorrupted": "密码错误或备份文件已损坏/不支持",
+  "vaultErrorBackupCorrupted": "备份文件已损坏或不是支持的备份",
 
   "authLockBiometricReason": "验证身份以解锁密码库",
 
@@ -537,5 +537,11 @@
   "settingsBackupInProgress": "正在备份…",
   "settingsGDriveSessionExpired": "登录已失效，点按重新登录",
   "settingsGDriveChecking": "正在检查…",
-  "settingsBackupAfterSetup": "{setting}{result}"
+  "settingsBackupAfterSetup": "{setting}{result}",
+  "restoreBackupInfo": "备份时间：{time}\n共 {count} 条",
+  "restoreBackupInfoTrash": "（其中废纸篓 {n} 条）",
+  "restoreBackupTimeUnknown": "未知",
+  "restoreWrongPasswordRetry": "密码不对。请输入生成这份备份时的主密码。",
+  "restoreFailedTitlesTitle": "{n} 条没能恢复",
+  "restoreFailedTitlesMore": "…等另外 {n} 条"
 }

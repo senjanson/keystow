@@ -1329,7 +1329,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vaultErrorBackupCorrupted =>
-      'Wrong password or backup file is corrupted / unsupported';
+      'The backup file is corrupted or not a supported backup';
 
   @override
   String get authLockBiometricReason =>
@@ -1553,5 +1553,32 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String settingsBackupAfterSetup(String setting, String result) {
     return '$setting $result';
+  }
+
+  @override
+  String restoreBackupInfo(String time, int count) {
+    return 'Backup from $time\n$count items';
+  }
+
+  @override
+  String restoreBackupInfoTrash(int n) {
+    return ' ($n in trash)';
+  }
+
+  @override
+  String get restoreBackupTimeUnknown => 'unknown time';
+
+  @override
+  String get restoreWrongPasswordRetry =>
+      'Wrong password. Enter the master password used when this backup was made.';
+
+  @override
+  String restoreFailedTitlesTitle(int n) {
+    return '$n items couldn\'t be restored';
+  }
+
+  @override
+  String restoreFailedTitlesMore(int n) {
+    return '…and $n more';
   }
 }

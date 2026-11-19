@@ -10,10 +10,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:password_vault/core/crypto/key_derivation.dart';
 import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
+import 'package:password_vault/features/categories/data/category_repository.dart';
 import 'package:password_vault/features/settings/data/auto_backup_service.dart';
+import 'package:password_vault/features/settings/data/backup_service.dart';
+import 'package:password_vault/features/vault/data/vault_repository.dart';
+import 'package:password_vault/features/vault/domain/vault_item_model.dart';
 import 'package:password_vault/features/settings/presentation/settings_screen.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
 
@@ -278,5 +283,79 @@ void main() {
 
     expect(find.text(loc.settingsGDriveConnected), findsNothing);
     expect(find.text(loc.settingsGDriveSessionExpired), findsOneWidget);
+  });
+
+  /// 跑真实的异步（文件、isolate 里的密钥派生），直到 [finder] 出现。
+  Future<void> waitFor(WidgetTester tester, Finder finder) async {
+    for (var i = 0; i < 300; i++) {
+      if (finder.evaluate().isNotEmpty) return;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
+    fail('没等到 $finder');
+  }
+
+  testWidgets('恢复备份：密码输错可以直接重输，选模式前显示时间和条数', (tester) async {
+    const salt = 'MDEyMzQ1Njc4OWFiY2RlZg==';
+    const password = 'backup-password';
+    final backup = (await tester.runAsync(() async {
+      SharedPreferences.setMockInitialValues({'vault_salt': salt});
+      final keys = await KeyDerivationService.deriveKeys(
+        password: password,
+        saltBase64: salt,
+      );
+      final sourceDb = AppDatabase(NativeDatabase.memory());
+      final sourceRepo = VaultRepository(db: sourceDb, fieldKey: keys.fieldKey);
+      await sourceRepo.create(
+        const VaultItemModel(
+          id: 'restored',
+          type: VaultItemType.secureNote,
+          title: 'Restored note',
+          isFavorite: false,
+          createdAt: 1,
+          updatedAt: 1,
+          useCount: 0,
+        ),
+        '{"notes":"x"}',
+      );
+      final bytes = await BackupService.generateBackupBytes(
+        sourceRepo,
+        CategoryRepository(db: sourceDb),
+        keys.fieldKey,
+      );
+      await sourceDb.close();
+      SharedPreferences.setMockInitialValues({'app_locale': 'zh'});
+      return bytes;
+    }))!;
+    FilePicker.platform = _FakeFilePicker(backup);
+    await pumpSettings(tester);
+
+    await tester.tap(find.text(loc.settingsImportBackup));
+    await waitFor(tester, find.text(loc.settingsImportPasswordTitle));
+    await tester.enterText(find.byType(TextField), 'wrong');
+    await tester.tap(find.text(loc.settingsImportOk));
+    await tester.pump();
+
+    // 密码错：回到输入框并提示，不用重新选文件
+    await waitFor(tester, find.text(loc.restoreWrongPasswordRetry));
+    expect(find.text(loc.settingsImportPasswordTitle), findsOneWidget);
+    await tester.enterText(find.byType(TextField), password);
+    await tester.tap(find.text(loc.settingsImportOk));
+    await tester.pump();
+
+    await waitFor(tester, find.text(loc.settingsImportModeTitle));
+    expect(find.textContaining('共 1 条'), findsOneWidget);
+    await tester.tap(find.text(loc.settingsImportModeAppend));
+    await tester.pump();
+
+    await waitFor(
+      tester,
+      find.text(loc.settingsImportSuccess(1, '', '', '')),
+    );
+    expect(await tester.runAsync(db.getAllVaultItems), hasLength(1));
+    AutoBackupService.cancelPendingBackup();
+    await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 }

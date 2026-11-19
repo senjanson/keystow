@@ -259,9 +259,8 @@ class BackupService {
 
   /// 从备份文件导入
   ///
-  /// 自动检测格式：
-  ///   - zip（以 PK 魔数开头）→ v2 / v3 格式
-  ///   - 其他 → v1 旧 JSON 格式，无图标/分类/废纸篓
+  /// 等于 [decrypt] 再 [importDecrypted]。界面上要在选模式前显示备份时间和条数、
+  /// 密码输错时让用户重输，所以分成两步调用。
   ///
   /// 整个导入在单个 DB 事务内完成。
   /// 若某条分类/条目本身格式非法，会记录到 errors 并跳过该条；
@@ -273,115 +272,61 @@ class BackupService {
     CategoryRepository categoryRepo, {
     BackupImportMode mode = BackupImportMode.overwrite,
   }) async {
-    // zip 文件以 PK（0x50 0x4B）开头
-    final isZip =
-        fileBytes.length > 2 && fileBytes[0] == 0x50 && fileBytes[1] == 0x4B;
-
-    if (isZip) {
-      return _importZip(fileBytes, password, vaultRepo, categoryRepo, mode);
-    }
-
-    final String fileContent;
-    try {
-      fileContent = utf8.decode(fileBytes);
-    } on FormatException {
-      throw const VaultOperationException(
-        VaultErrorKind.backupCorrupted,
-        detail: 'invalid file format',
-      );
-    }
-    return _importLegacyJson(
-      fileContent,
-      password,
-      vaultRepo,
-      categoryRepo,
-      mode,
-    );
+    final backup = await decrypt(fileBytes, password);
+    return importDecrypted(backup, vaultRepo, categoryRepo, mode: mode);
   }
 
-  // ── zip 格式（v2 / v3）────────────────────────────────────────────
+  /// 读出备份头（不需要密码）：版本、创建时间、写入它的库。
+  ///
+  /// 自动检测格式：
+  ///   - zip（以 PK 魔数开头）→ v2 / v3 格式
+  ///   - 其他 → v1 旧 JSON 格式，无图标/分类/废纸篓
+  ///
+  /// 不是备份文件或已损坏时抛 [VaultErrorKind.backupCorrupted]；版本号比这个
+  /// App 能读的高时抛 [VaultErrorKind.backupNewerVersion]（提示升级）。
+  static BackupHeader readHeader(Uint8List fileBytes) =>
+      _parse(fileBytes).header;
 
-  static Future<ImportResult> _importZip(
-    Uint8List zipBytes,
+  /// 用 [password] 解开备份。
+  ///
+  /// 密码不对时抛 [VaultErrorKind.backupWrongPassword]，可以让用户直接重输；
+  /// 其他错误同 [readHeader]。
+  static Future<DecryptedBackup> decrypt(
+    Uint8List fileBytes,
     String password,
-    VaultRepository vaultRepo,
-    CategoryRepository categoryRepo,
-    BackupImportMode mode,
   ) async {
-    final Archive archive;
-    try {
-      archive = ZipDecoder().decodeBytes(zipBytes);
-    } catch (_) {
-      throw const VaultOperationException(
-        VaultErrorKind.backupCorrupted,
-        detail: 'invalid file format',
-      );
-    }
+    final parsed = _parse(fileBytes);
+    final header = parsed.header;
 
-    final dataFile = archive.findFile('data.json');
-    if (dataFile == null) {
-      throw const VaultOperationException(
-        VaultErrorKind.backupCorrupted,
-        detail: 'missing data.json',
-      );
-    }
-
-    final Map<String, dynamic> map;
-    try {
-      map = jsonDecode(
-        utf8.decode(dataFile.content as List<int>),
-      ) as Map<String, dynamic>;
-    } catch (_) {
-      throw const VaultOperationException(
-        VaultErrorKind.backupCorrupted,
-        detail: 'data.json invalid',
-      );
-    }
-
-    // 文件选择器不限类型，选到别的 JSON 时字段类型可能不对，要当作无效文件而不是抛类型错误
-    final version = map['version'];
-    if (version != 2 && version != 3) {
-      throw VaultOperationException(
-        VaultErrorKind.backupCorrupted,
-        detail: 'unsupported version: $version',
-      );
-    }
-
-    final pbkdf2Salt = map['pbkdf2SaltBase64'];
-    final encryptedPayload = map['encryptedPayload'];
-    if (pbkdf2Salt is! String ||
-        pbkdf2Salt.isEmpty ||
-        encryptedPayload is! String ||
-        encryptedPayload.isEmpty) {
-      throw const VaultOperationException(
-        VaultErrorKind.backupCorrupted,
-        detail: 'missing salt or payload',
-      );
-    }
-
-    final keys = await _deriveBackupKeys(password, pbkdf2Salt);
+    final keys = await _deriveBackupKeys(password, parsed.saltBase64);
     final String payloadStr;
     try {
       payloadStr =
-          await FieldEncryptor.decrypt(encryptedPayload, keys.fieldKey);
+          await FieldEncryptor.decrypt(parsed.encryptedPayload, keys.fieldKey);
+    } on SecretBoxAuthenticationError {
+      // AES-GCM 校验不过：绝大多数情况是密码不对（也可能被篡改，分不出来）
+      throw const VaultOperationException(
+        VaultErrorKind.backupWrongPassword,
+        detail: 'wrong password or payload tampered',
+      );
     } catch (_) {
       throw const VaultOperationException(
         VaultErrorKind.backupCorrupted,
-        detail: 'wrong password or payload tampered',
+        detail: 'payload malformed',
       );
     }
 
-    // 同时兼容 v2（List）和 v3（Map）两种 payload 形态
+    // v1 是 List，v2 兼容 List，v3 是 {items, categories}
     List<dynamic> itemsRaw;
     List<dynamic> categoriesRaw;
     try {
-      final parsed = jsonDecode(payloadStr);
-      if (parsed is List) {
-        itemsRaw = parsed;
+      final decoded = jsonDecode(payloadStr);
+      if (decoded is List) {
+        itemsRaw = decoded;
         categoriesRaw = const [];
-      } else if (parsed is Map<String, dynamic>) {
-        itemsRaw = (parsed['items'] as List<dynamic>?) ?? const [];
-        categoriesRaw = (parsed['categories'] as List<dynamic>?) ?? const [];
+      } else if (decoded is Map<String, dynamic> && header.version >= 2) {
+        itemsRaw = (decoded['items'] as List<dynamic>?) ?? const [];
+        categoriesRaw = (decoded['categories'] as List<dynamic>?) ?? const [];
       } else {
         throw const FormatException('unexpected payload shape');
       }
@@ -392,37 +337,84 @@ class BackupService {
       );
     }
 
-    return _writeImport(
+    return DecryptedBackup._(
+      header: header,
       itemsRaw: itemsRaw,
       categoriesRaw: categoriesRaw,
-      archive: archive,
+      archive: parsed.archive,
+    );
+  }
+
+  /// 把 [decrypt] 解开的备份写进当前库。
+  static Future<ImportResult> importDecrypted(
+    DecryptedBackup backup,
+    VaultRepository vaultRepo,
+    CategoryRepository categoryRepo, {
+    BackupImportMode mode = BackupImportMode.overwrite,
+  }) {
+    return _writeImport(
+      itemsRaw: backup.itemsRaw,
+      categoriesRaw: backup.categoriesRaw,
+      archive: backup.archive,
       vaultRepo: vaultRepo,
       categoryRepo: categoryRepo,
       mode: mode,
     );
   }
 
-  // ── v1 旧 JSON 格式（向后兼容）────────────────────────────────────────
+  static _ParsedBackup _parse(Uint8List fileBytes) {
+    // zip 文件以 PK（0x50 0x4B）开头
+    final isZip =
+        fileBytes.length > 2 && fileBytes[0] == 0x50 && fileBytes[1] == 0x4B;
 
-  static Future<ImportResult> _importLegacyJson(
-    String fileContent,
-    String password,
-    VaultRepository vaultRepo,
-    CategoryRepository categoryRepo,
-    BackupImportMode mode,
-  ) async {
+    Archive? archive;
     final Map<String, dynamic> map;
-    try {
-      map = jsonDecode(fileContent) as Map<String, dynamic>;
-    } catch (_) {
-      throw const VaultOperationException(
-        VaultErrorKind.backupCorrupted,
-        detail: 'invalid file format',
-      );
+    if (isZip) {
+      try {
+        archive = ZipDecoder().decodeBytes(fileBytes);
+      } catch (_) {
+        throw const VaultOperationException(
+          VaultErrorKind.backupCorrupted,
+          detail: 'invalid file format',
+        );
+      }
+      final dataFile = archive.findFile('data.json');
+      if (dataFile == null) {
+        throw const VaultOperationException(
+          VaultErrorKind.backupCorrupted,
+          detail: 'missing data.json',
+        );
+      }
+      try {
+        map = jsonDecode(utf8.decode(dataFile.content as List<int>))
+            as Map<String, dynamic>;
+      } catch (_) {
+        throw const VaultOperationException(
+          VaultErrorKind.backupCorrupted,
+          detail: 'data.json invalid',
+        );
+      }
+    } else {
+      try {
+        map = jsonDecode(utf8.decode(fileBytes)) as Map<String, dynamic>;
+      } catch (_) {
+        throw const VaultOperationException(
+          VaultErrorKind.backupCorrupted,
+          detail: 'invalid file format',
+        );
+      }
     }
 
+    // 文件选择器不限类型，选到别的 JSON 时字段类型可能不对，要当作无效文件而不是抛类型错误
     final version = map['version'];
-    if (version != 1) {
+    if (version is int && version > kMaxSupportedBackupVersion) {
+      throw VaultOperationException(
+        VaultErrorKind.backupNewerVersion,
+        detail: 'unsupported version: $version',
+      );
+    }
+    final supported = isZip ? (version == 2 || version == 3) : version == 1;
+    if (!supported) {
       throw VaultOperationException(
         VaultErrorKind.backupCorrupted,
         detail: 'unsupported version: $version',
@@ -441,35 +433,21 @@ class BackupService {
       );
     }
 
-    final keys = await _deriveBackupKeys(password, pbkdf2Salt);
-    final String payloadStr;
-    try {
-      payloadStr =
-          await FieldEncryptor.decrypt(encryptedPayload, keys.fieldKey);
-    } catch (_) {
-      throw const VaultOperationException(
-        VaultErrorKind.backupCorrupted,
-        detail: 'wrong password or payload tampered',
-      );
-    }
-
-    final List<dynamic> items;
-    try {
-      items = jsonDecode(payloadStr) as List<dynamic>;
-    } catch (_) {
-      throw const VaultOperationException(
-        VaultErrorKind.backupCorrupted,
-        detail: 'payload parse failed',
-      );
-    }
-
-    return _writeImport(
-      itemsRaw: items,
-      categoriesRaw: const [],
-      archive: null,
-      vaultRepo: vaultRepo,
-      categoryRepo: categoryRepo,
-      mode: mode,
+    final createdAt = map['createdAt'];
+    final vaultId = map['vaultId'];
+    return _ParsedBackup(
+      header: BackupHeader(
+        version: version as int,
+        createdAt: createdAt is int
+            ? DateTime.fromMillisecondsSinceEpoch(createdAt)
+            : null,
+        vaultId: vaultId is String && vaultIdPattern.hasMatch(vaultId)
+            ? vaultId
+            : null,
+      ),
+      saltBase64: pbkdf2Salt,
+      encryptedPayload: encryptedPayload,
+      archive: archive,
     );
   }
 
@@ -519,6 +497,15 @@ class BackupService {
     int replaced = 0;
     int categoriesImported = 0;
     final errors = <String>[];
+    // 失败条目的标题，结果里列给用户看
+    final failedTitles = <String>[];
+    void itemFailed(int i, String reason) {
+      errors.add('条目 $i: $reason');
+      final raw = itemsRaw[i];
+      final title = raw is Map ? raw['title'] : null;
+      failedTitles
+          .add(title is String && title.isNotEmpty ? title : '#${i + 1}');
+    }
 
     // overwrite 模式下被覆盖的旧自定义图标文件名，事务提交后再删除
     final iconsToCleanup = <String>{};
@@ -571,7 +558,7 @@ class BackupService {
             final item = itemsRaw[i] as Map<String, dynamic>;
             final originalId = item['id'] as String?;
             if (originalId == null || originalId.isEmpty) {
-              errors.add('条目 $i: 缺少 id');
+              itemFailed(i, '缺少 id');
               continue;
             }
             final existingRow = existingItemMap[originalId];
@@ -586,7 +573,7 @@ class BackupService {
             if (type is! int ||
                 type < 0 ||
                 type >= VaultItemType.values.length) {
-              errors.add('条目 $i: 不支持的类型 $type');
+              itemFailed(i, '不支持的类型 $type');
               continue;
             }
 
@@ -613,7 +600,9 @@ class BackupService {
             // 恢复 custom 图标文件
             if (iconType == VaultIconType.custom && iconValue != null) {
               if (!IconStorage.isSafeFilename(iconValue)) {
-                errors.add('条目 $i: 非法图标文件名，已跳过自定义图标');
+                // 条目照常导入，只是换成默认图标：和图标文件缺失一样处理，
+                // 不能既算导入成功又算失败
+                debugPrint('[BackupService] 条目 $i 的图标文件名非法，已改用默认图标');
                 iconType = VaultIconType.auto;
                 iconValue = null;
               } else {
@@ -687,7 +676,7 @@ class BackupService {
               imported++;
             }
           } catch (e) {
-            errors.add('条目 $i: $e');
+            itemFailed(i, '$e');
           }
         }
       });
@@ -715,6 +704,7 @@ class BackupService {
       skipped: skipped,
       replaced: replaced,
       errors: errors,
+      failedTitles: failedTitles,
     );
   }
 }
@@ -738,5 +728,57 @@ class PreparedBackup {
     required this.saltBase64,
     required this.vaultId,
     required this.fingerprint,
+  });
+}
+
+/// 备份头里不需要密码就能读的信息。
+class BackupHeader {
+  final int version;
+
+  /// 备份生成的时间；很老的备份可能没有。
+  final DateTime? createdAt;
+
+  /// 写入这份备份的密码库（A3 之后的备份才有）。
+  final String? vaultId;
+
+  const BackupHeader({required this.version, this.createdAt, this.vaultId});
+}
+
+/// [BackupService.decrypt] 解开的备份，交给 [BackupService.importDecrypted] 写入。
+///
+/// 里面是明文，用完就丢。
+class DecryptedBackup {
+  final BackupHeader header;
+  final List<dynamic> itemsRaw;
+  final List<dynamic> categoriesRaw;
+  final Archive? archive;
+
+  const DecryptedBackup._({
+    required this.header,
+    required this.itemsRaw,
+    required this.categoriesRaw,
+    required this.archive,
+  });
+
+  /// 条目数（含废纸篓里的）。
+  int get itemCount => itemsRaw.length;
+
+  /// 废纸篓里的条目数。
+  int get trashCount => itemsRaw
+      .where((e) => e is Map<String, dynamic> && e['deletedAt'] != null)
+      .length;
+}
+
+class _ParsedBackup {
+  final BackupHeader header;
+  final String saltBase64;
+  final String encryptedPayload;
+  final Archive? archive;
+
+  const _ParsedBackup({
+    required this.header,
+    required this.saltBase64,
+    required this.encryptedPayload,
+    required this.archive,
   });
 }

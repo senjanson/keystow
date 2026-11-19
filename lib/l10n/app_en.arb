@@ -577,7 +577,7 @@
   "vaultErrorSaveNewMasterFailed": "Failed to save new master password",
   "vaultErrorChangeMasterRollbackFailed": "Failed to change master password and rollback incomplete, please check data immediately",
   "vaultErrorChangeMasterRolledBack": "Failed to change master password, data has been rolled back",
-  "vaultErrorBackupCorrupted": "Wrong password or backup file is corrupted / unsupported",
+  "vaultErrorBackupCorrupted": "The backup file is corrupted or not a supported backup",
 
   "authLockBiometricReason": "Verify your identity to unlock the vault",
 
@@ -664,5 +664,23 @@
   "settingsBackupAfterSetup": "{setting} {result}",
   "@settingsBackupAfterSetup": {
     "placeholders": {"setting": {"type": "String"}, "result": {"type": "String"}}
+  },
+  "restoreBackupInfo": "Backup from {time}\n{count} items",
+  "@restoreBackupInfo": {
+    "placeholders": {"time": {"type": "String"}, "count": {"type": "int"}}
+  },
+  "restoreBackupInfoTrash": " ({n} in trash)",
+  "@restoreBackupInfoTrash": {
+    "placeholders": {"n": {"type": "int"}}
+  },
+  "restoreBackupTimeUnknown": "unknown time",
+  "restoreWrongPasswordRetry": "Wrong password. Enter the master password used when this backup was made.",
+  "restoreFailedTitlesTitle": "{n} items couldn't be restored",
+  "@restoreFailedTitlesTitle": {
+    "placeholders": {"n": {"type": "int"}}
+  },
+  "restoreFailedTitlesMore": "…and {n} more",
+  "@restoreFailedTitlesMore": {
+    "placeholders": {"n": {"type": "int"}}
   }
 }

@@ -16,6 +16,9 @@ class ImportResult {
   final int replaced;
   final List<String> errors;
 
+  /// 失败条目的标题（备份恢复用），给用户看哪些没导进来。
+  final List<String> failedTitles;
+
   /// 导入到一半时密码库被锁定，后面的行没有处理。
   final bool interrupted;
 
@@ -27,6 +30,7 @@ class ImportResult {
     required this.skipped,
     this.replaced = 0,
     this.errors = const [],
+    this.failedTitles = const [],
     this.interrupted = false,
     this.total = 0,
   });

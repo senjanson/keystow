@@ -28,6 +28,7 @@ import '../data/cloud_backup_service.dart';
 import '../data/csv_exporter.dart';
 import '../providers/backup_health_provider.dart';
 import 'backup_format.dart';
+import 'backup_restore_flow.dart';
 import 'import_progress_dialog.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -37,7 +38,8 @@ class SettingsScreen extends ConsumerStatefulWidget {
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+class _SettingsScreenState extends ConsumerState<SettingsScreen>
+    with BackupRestoreFlow {
   bool _biometricAvailable = false;
   String _selectedTimeout = '30';
   String? _autoBackupDir;
@@ -615,101 +617,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _showSnack(loc.settingsImportReadFileFailed);
       return;
     }
-
     if (!mounted) return;
-    final mode = await showDialog<BackupImportMode>(
-      context: context,
-      barrierColor: const Color(0x52141416),
-      builder: (ctx) => GlassDialog(
-        maxWidth: 290,
-        radius: 20,
-        headerIconBg: GlassDialogIcon.info.bg,
-        headerIconRadius: GlassDialogIcon.info.radius,
-        headerIcon: Icon(
-          GlassDialogIcon.info.icon,
-          size: GlassDialogIcon.info.size,
-          color: GlassDialogIcon.info.color,
-        ),
-        title: loc.settingsImportModeTitle,
-        body: Padding(
-          padding: const EdgeInsets.fromLTRB(0, 4, 0, 14),
-          child: Text(
-            loc.settingsImportModeContent,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 13,
-              height: 1.5,
-              color: GlassColors.ink55,
-            ),
-          ),
-        ),
-        actions: [
-          GlassDialogAction(
-            label: loc.settingsImportModeAppend,
-            emphasized: true,
-            onPressed: () => Navigator.pop(ctx, BackupImportMode.merge),
-          ),
-          GlassDialogAction(
-            label: loc.settingsImportModeOverwrite,
-            color: GlassColors.warn,
-            onPressed: () => Navigator.pop(ctx, BackupImportMode.overwrite),
-          ),
-          GlassDialogAction(
-            label: loc.commonCancel,
-            onPressed: () => Navigator.pop(ctx),
-          ),
-        ],
-      ),
-    );
-    if (mode == null) return;
-
-    if (!mounted) return;
-    final password = await _askPassword(title: loc.settingsImportPasswordTitle);
-    if (password == null) return;
-
-    final repo = ref.read(vaultRepositoryProvider);
-    final categoryRepo = ref.read(categoryRepositoryProvider);
-    if (repo == null || categoryRepo == null) {
-      _showSnack(loc.settingsImportUnlockFirst);
-      return;
-    }
-
-    if (!mounted) return;
-    // 派生密钥要跑好几秒，没有进度提示的话用户会以为没反应，重复点击
-    final closeDialog = showImportProgressDialog(context, loc);
-    // 导入途中被锁定时本页已销毁，ref 不能再用，先把要用的取出来
-    final notice = ref.read(postUnlockNoticeProvider.notifier);
-
-    try {
-      final importResult = await BackupService.import(
-        bytes,
-        password,
-        repo,
-        categoryRepo,
-        mode: mode,
-      );
-      closeDialog();
-      _reportImport(notice, (loc) {
-        final replaced = importResult.replaced > 0
-            ? loc.settingsImportSuccessReplaced(importResult.replaced)
-            : '';
-        final skipped = importResult.skipped > 0
-            ? loc.settingsImportSuccessSkipped(importResult.skipped)
-            : '';
-        final errors = importResult.errors.isNotEmpty
-            ? loc.settingsImportSuccessErrors(importResult.errors.length)
-            : '';
-        return loc.settingsImportSuccess(
-            importResult.imported, replaced, skipped, errors);
-      });
-    } catch (e) {
-      closeDialog();
-      if (mounted) {
-        _showSnack(localizeVaultError(loc, e));
-      } else {
-        notice.state = (loc) => loc.settingsImportBackupInterrupted;
-      }
-    }
+    await restoreBackupBytes(bytes);
   }
 
   /// 导入结束后给出结果。页面还在就直接提示；途中被锁定时页面已经没了，留到
@@ -812,15 +721,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       },
       duration: const Duration(seconds: 4),
     );
-  }
-
-  Future<String?> _askPassword({required String title}) async {
-    final result = await showDialog<String>(
-      context: context,
-      barrierColor: const Color(0x52141416),
-      builder: (_) => _PasswordPromptDialog(title: title),
-    );
-    return (result == null || result.isEmpty) ? null : result;
   }
 
   Future<void> _rebindBiometric() async {
@@ -1179,106 +1079,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// 输入密码的对话框。控制器由对话框的 State 持有：在 `await showDialog` 之后才 dispose
-/// 的话，退场动画期间输入框还在用它，会报 “used after being disposed”。
-class _PasswordPromptDialog extends StatefulWidget {
-  final String title;
-
-  const _PasswordPromptDialog({required this.title});
-
-  @override
-  State<_PasswordPromptDialog> createState() => _PasswordPromptDialogState();
-}
-
-class _PasswordPromptDialogState extends State<_PasswordPromptDialog> {
-  final _ctrl = TextEditingController();
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final loc = AppLocalizations.of(context);
-    return GlassDialog(
-      maxWidth: 320,
-      headerIconBg: GlassDialogIcon.lock.bg,
-      headerIconRadius: GlassDialogIcon.lock.radius,
-      headerIcon: Icon(
-        GlassDialogIcon.lock.icon,
-        size: GlassDialogIcon.lock.size,
-        color: GlassDialogIcon.lock.color,
-      ),
-      title: widget.title,
-      body: Padding(
-        padding: const EdgeInsets.fromLTRB(0, 0, 0, 14),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
-          decoration: BoxDecoration(
-            color: GlassColors.ink05,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                loc.settingsImportPasswordLabel,
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  color: GlassColors.ink45,
-                  letterSpacing: 0.5,
-                ),
-              ),
-              const SizedBox(height: 1),
-              TextField(
-                controller: _ctrl,
-                obscureText: true,
-                autofocus: true,
-                autocorrect: false,
-                enableSuggestions: false,
-                cursorColor: GlassColors.ink,
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: GlassColors.ink,
-                  letterSpacing: 0.5,
-                  fontFamily: kMonoFamily,
-                ),
-                decoration: const InputDecoration(
-                  isDense: true,
-                  filled: false,
-                  fillColor: Colors.transparent,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  disabledBorder: InputBorder.none,
-                  errorBorder: InputBorder.none,
-                  focusedErrorBorder: InputBorder.none,
-                  contentPadding: EdgeInsets.zero,
-                ),
-                onSubmitted: (v) => Navigator.pop(context, v),
-              ),
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        GlassDialogAction(
-          label: loc.commonCancel,
-          onPressed: () => Navigator.pop(context),
-        ),
-        GlassDialogAction(
-          label: loc.settingsImportOk,
-          emphasized: true,
-          onPressed: () => Navigator.pop(context, _ctrl.text),
-        ),
-      ],
     );
   }
 }

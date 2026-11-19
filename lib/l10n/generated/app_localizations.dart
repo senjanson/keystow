@@ -2377,7 +2377,7 @@ abstract class AppLocalizations {
   /// No description provided for @vaultErrorBackupCorrupted.
   ///
   /// In en, this message translates to:
-  /// **'Wrong password or backup file is corrupted / unsupported'**
+  /// **'The backup file is corrupted or not a supported backup'**
   String get vaultErrorBackupCorrupted;
 
   /// No description provided for @authLockBiometricReason.
@@ -2769,6 +2769,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{setting} {result}'**
   String settingsBackupAfterSetup(String setting, String result);
+
+  /// No description provided for @restoreBackupInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup from {time}\n{count} items'**
+  String restoreBackupInfo(String time, int count);
+
+  /// No description provided for @restoreBackupInfoTrash.
+  ///
+  /// In en, this message translates to:
+  /// **' ({n} in trash)'**
+  String restoreBackupInfoTrash(int n);
+
+  /// No description provided for @restoreBackupTimeUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'unknown time'**
+  String get restoreBackupTimeUnknown;
+
+  /// No description provided for @restoreWrongPasswordRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong password. Enter the master password used when this backup was made.'**
+  String get restoreWrongPasswordRetry;
+
+  /// No description provided for @restoreFailedTitlesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} items couldn\'t be restored'**
+  String restoreFailedTitlesTitle(int n);
+
+  /// No description provided for @restoreFailedTitlesMore.
+  ///
+  /// In en, this message translates to:
+  /// **'…and {n} more'**
+  String restoreFailedTitlesMore(int n);
 }
 
 class _AppLocalizationsDelegate
