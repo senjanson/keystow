@@ -1,0 +1,216 @@
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// 备份目标：本地目录（含 iOS 选的文件夹、Android 公共目录）或云端（iCloud / Google Drive）。
+enum BackupTarget { local, cloud }
+
+/// 一次备份里某个目标的结果。
+enum BackupTargetOutcome {
+  /// 写入成功。
+  success,
+
+  /// 写入失败。
+  failed,
+
+  /// 内容和上次成功写入的一样，没有再写。
+  upToDate,
+
+  /// 这个目标没有启用（例如 iOS 只开了 iCloud、没选文件夹；或者没开云备份）。
+  notConfigured,
+}
+
+/// 一次备份（自动或“立即备份”）的结果。
+class BackupRunResult {
+  final BackupTargetOutcome local;
+  final BackupTargetOutcome cloud;
+
+  const BackupRunResult({required this.local, required this.cloud});
+
+  /// 本地和云端都没有启用（iOS 还没完成配置），什么也没做。
+  static const notConfigured = BackupRunResult(
+    local: BackupTargetOutcome.notConfigured,
+    cloud: BackupTargetOutcome.notConfigured,
+  );
+
+  /// 备份没能进行（生成失败、会话中途被锁定等），两个目标都算失败。
+  static const failedBoth = BackupRunResult(
+    local: BackupTargetOutcome.failed,
+    cloud: BackupTargetOutcome.failed,
+  );
+
+  bool get anyFailed =>
+      local == BackupTargetOutcome.failed ||
+      cloud == BackupTargetOutcome.failed;
+
+  bool get nothingConfigured =>
+      local == BackupTargetOutcome.notConfigured &&
+      cloud == BackupTargetOutcome.notConfigured;
+
+  /// 所有启用的目标都已经有当前内容的备份。
+  bool get ok => !anyFailed && !nothingConfigured;
+
+  /// 这次确实写了新备份。
+  bool get wroteAnything =>
+      local == BackupTargetOutcome.success ||
+      cloud == BackupTargetOutcome.success;
+
+  /// 内容没变，所有启用的目标都不需要再写。
+  bool get upToDate => ok && !wroteAnything;
+
+  @override
+  String toString() => 'BackupRunResult(local: $local, cloud: $cloud)';
+}
+
+/// 某个目标的备份状态。
+class BackupTargetStatus {
+  /// 上次成功写入的时间。
+  final DateTime? lastSuccessAt;
+
+  /// 从上次成功以来连续失败的次数。
+  final int consecutiveFailures;
+
+  const BackupTargetStatus({this.lastSuccessAt, this.consecutiveFailures = 0});
+
+  bool get lastFailed => consecutiveFailures > 0;
+}
+
+/// 本地和云端的备份状态。
+class BackupStatus {
+  final BackupTargetStatus local;
+  final BackupTargetStatus cloud;
+
+  const BackupStatus({
+    this.local = const BackupTargetStatus(),
+    this.cloud = const BackupTargetStatus(),
+  });
+
+  BackupTargetStatus of(BackupTarget target) =>
+      target == BackupTarget.local ? local : cloud;
+}
+
+/// 备份状态的持久化（SharedPreferences）。
+///
+/// 本地和云端分开记：成功时间、连续失败次数、上次成功写入的内容指纹。指纹用来
+/// 判断“内容没变就不写新备份”：它是加密前内容的 HMAC，备份文件每次加密的字节
+/// 都不一样，不能拿来比。
+class BackupStatusStore {
+  BackupStatusStore._();
+
+  /// 旧版本只有这一个布尔值。继续写它，降级回旧版本时设置页的提示还对。
+  static const legacyLastFailedKey = 'auto_backup_last_failed';
+
+  static String _successKey(BackupTarget t) => 'backup_${t.name}_last_success';
+  static String _failCountKey(BackupTarget t) => 'backup_${t.name}_fail_count';
+  static String _fingerprintKey(BackupTarget t) =>
+      'backup_${t.name}_fingerprint';
+
+  /// 状态每变一次加一。设置页和首页据此刷新。
+  static final ValueNotifier<int> revision = ValueNotifier<int>(0);
+
+  static Future<BackupStatus> read() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      BackupTargetStatus readTarget(BackupTarget t) {
+        final ms = prefs.getInt(_successKey(t));
+        return BackupTargetStatus(
+          lastSuccessAt:
+              ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms),
+          consecutiveFailures: prefs.getInt(_failCountKey(t)) ?? 0,
+        );
+      }
+
+      var local = readTarget(BackupTarget.local);
+      final cloud = readTarget(BackupTarget.cloud);
+      // 升级前最后一次失败只记在旧的布尔值里，没法分清是哪个目标，算在本地上
+      if (!local.lastFailed &&
+          !cloud.lastFailed &&
+          (prefs.getBool(legacyLastFailedKey) ?? false)) {
+        local = BackupTargetStatus(
+          lastSuccessAt: local.lastSuccessAt,
+          consecutiveFailures: 1,
+        );
+      }
+      return BackupStatus(local: local, cloud: cloud);
+    } catch (e) {
+      debugPrint('[BackupStatus] 读取失败: ${e.runtimeType}');
+      return const BackupStatus();
+    }
+  }
+
+  static Future<String?> fingerprint(BackupTarget target) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getString(_fingerprintKey(target));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 换了备份目录、开关了云备份或换了账号后调用：新位置还没有当前内容的备份，
+  /// 下次不能因为内容没变就跳过。
+  static Future<void> invalidate(BackupTarget target) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_fingerprintKey(target));
+    } catch (e) {
+      debugPrint('[BackupStatus] 清除指纹失败: ${e.runtimeType}');
+    }
+  }
+
+  /// 记下一个目标的结果。[upToDate] 和 [notConfigured] 不改变状态。
+  static Future<void> record(
+    BackupTarget target,
+    BackupTargetOutcome outcome, {
+    String? fingerprint,
+    DateTime? now,
+  }) async {
+    if (outcome == BackupTargetOutcome.upToDate ||
+        outcome == BackupTargetOutcome.notConfigured) {
+      return;
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (outcome == BackupTargetOutcome.success) {
+        await prefs.setInt(
+          _successKey(target),
+          (now ?? DateTime.now()).millisecondsSinceEpoch,
+        );
+        await prefs.setInt(_failCountKey(target), 0);
+        if (fingerprint != null) {
+          await prefs.setString(_fingerprintKey(target), fingerprint);
+        }
+      } else {
+        await prefs.setInt(
+          _failCountKey(target),
+          (prefs.getInt(_failCountKey(target)) ?? 0) + 1,
+        );
+      }
+      final anyFailed =
+          (prefs.getInt(_failCountKey(BackupTarget.local)) ?? 0) > 0 ||
+              (prefs.getInt(_failCountKey(BackupTarget.cloud)) ?? 0) > 0;
+      await prefs.setBool(legacyLastFailedKey, anyFailed);
+    } catch (e, st) {
+      debugPrint('[BackupStatus] 记录备份结果失败: $e\n$st');
+    }
+    revision.value++;
+  }
+
+  /// 关掉云备份后，之前的失败次数不再有意义，不能一直在首页提示。
+  static Future<void> clear(BackupTarget target) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_failCountKey(target));
+      await prefs.remove(_fingerprintKey(target));
+      final other = target == BackupTarget.local
+          ? BackupTarget.cloud
+          : BackupTarget.local;
+      await prefs.setBool(
+        legacyLastFailedKey,
+        (prefs.getInt(_failCountKey(other)) ?? 0) > 0,
+      );
+    } catch (e) {
+      debugPrint('[BackupStatus] 清除状态失败: ${e.runtimeType}');
+    }
+    revision.value++;
+  }
+}

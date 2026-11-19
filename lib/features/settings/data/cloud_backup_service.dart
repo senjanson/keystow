@@ -8,6 +8,8 @@ import 'package:icloud_storage/icloud_storage.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'backup_rotation.dart';
+
 const _iCloudEnabledKey = 'cloud_icloud_enabled';
 const _gDriveEnabledKey = 'cloud_gdrive_enabled';
 const _gDriveFolderIdKey = 'cloud_gdrive_folder_id';
@@ -16,7 +18,6 @@ const _gDriveFolderName = 'PasswordVault';
 // 创建文件夹时打的私有标记，便于识别"我们自己创建的文件夹"，
 // 避免与用户云盘里已有的同名目录混淆
 const _gDriveAppMarker = 'com.sen.passwordVault';
-const _maxCloudBackups = 5;
 
 /// 云备份服务（iCloud Drive + Google Drive）
 ///
@@ -79,10 +80,15 @@ class CloudBackupService {
   /// 将备份内容上传到已启用的云服务
   ///
   /// [zipBytes]  加密备份 zip 字节
-  /// [fileName]  备份文件名（如 pv_auto_2026-04-09T12-30-00.pvbak）
+  /// [fileName]  备份文件名（见 autoBackupFileName）
+  /// [vaultId]   写入这份备份的库，轮转只删这个库的文件
   ///
   /// 超过 [uploadTimeout] 或上一批还没结束时返回 false，不会一直挂起。
-  static Future<bool> uploadIfEnabled(Uint8List zipBytes, String fileName) {
+  static Future<bool> uploadIfEnabled(
+    Uint8List zipBytes,
+    String fileName, {
+    required String vaultId,
+  }) {
     final startedAt = _uploadStartedAt;
     if (_uploadRunning && startedAt != null) {
       if (DateTime.now().difference(startedAt) <
@@ -96,7 +102,7 @@ class CloudBackupService {
     _uploadRunning = true;
     _uploadStartedAt = DateTime.now();
     _uploadTimedOut = false;
-    return _runUpload(zipBytes, fileName, generation).timeout(
+    return _runUpload(zipBytes, fileName, vaultId, generation).timeout(
       uploadTimeout,
       onTimeout: () {
         if (generation == _uploadGeneration) {
@@ -112,6 +118,7 @@ class CloudBackupService {
   static Future<bool> _runUpload(
     Uint8List zipBytes,
     String fileName,
+    String vaultId,
     int generation,
   ) async {
     File? tmpFile;
@@ -130,8 +137,8 @@ class CloudBackupService {
       await file.writeAsBytes(zipBytes);
 
       final results = await Future.wait([
-        if (useICloud) _uploadToICloud(file.path, fileName),
-        if (useGDrive) _uploadToGDrive(file, fileName, generation),
+        if (useICloud) _uploadToICloud(file.path, fileName, vaultId),
+        if (useGDrive) _uploadToGDrive(file, fileName, vaultId, generation),
       ]);
       return results.every((ok) => ok);
     } catch (e, st) {
@@ -158,6 +165,7 @@ class CloudBackupService {
   static Future<bool> _uploadToICloud(
     String localFilePath,
     String fileName,
+    String vaultId,
   ) async {
     try {
       await ICloudStorage.upload(
@@ -165,7 +173,7 @@ class CloudBackupService {
         destinationRelativePath: 'backups/$fileName',
         containerId: _iCloudContainerId,
       );
-      await _rotateICloudBackups();
+      await _rotateICloudBackups(vaultId, fileName);
       return true;
     } catch (e, st) {
       debugPrint('iCloud upload failed: $e\n$st');
@@ -187,28 +195,30 @@ class CloudBackupService {
     }
   }
 
-  /// 保留最近 [_maxCloudBackups] 份 iCloud 自动备份，删除更早的
-  static Future<void> _rotateICloudBackups() async {
+  /// 按 [selectBackupsToDelete] 的规则轮转 iCloud 里本库的自动备份
+  static Future<void> _rotateICloudBackups(
+    String vaultId,
+    String justWritten,
+  ) async {
     try {
       final files = await ICloudStorage.gather(
         containerId: _iCloudContainerId,
       );
-      final backups = files
-          .where(
-            (f) =>
-                f.relativePath.startsWith('backups/pv_auto_') &&
-                f.relativePath.endsWith('.pvbak'),
-          )
-          .toList();
-      if (backups.length <= _maxCloudBackups) return;
-
-      // 按相对路径排序（路径内含时间戳，最旧的在前）
-      backups.sort((a, b) => a.relativePath.compareTo(b.relativePath));
-      final toDelete = backups.sublist(0, backups.length - _maxCloudBackups);
-      for (final f in toDelete) {
+      final names = [
+        for (final f in files)
+          if (f.relativePath.startsWith('backups/') &&
+              !f.relativePath.substring('backups/'.length).contains('/'))
+            f.relativePath.substring('backups/'.length),
+      ];
+      final toDelete = selectBackupsToDelete(
+        names,
+        vaultId: vaultId,
+        justWritten: justWritten,
+      );
+      for (final name in toDelete) {
         await ICloudStorage.delete(
           containerId: _iCloudContainerId,
-          relativePath: f.relativePath,
+          relativePath: 'backups/$name',
         );
       }
     } catch (e, st) {
@@ -267,8 +277,7 @@ class CloudBackupService {
   /// 或 token 已失效。调用不会弹出登录 UI。
   static Future<bool> verifyGoogleSession() async {
     try {
-      final account =
-          _signIn.currentUser ?? await _signIn.signInSilently();
+      final account = _signIn.currentUser ?? await _signIn.signInSilently();
       return account != null;
     } catch (e, st) {
       debugPrint('Google silent sign-in failed: $e\n$st');
@@ -279,6 +288,7 @@ class CloudBackupService {
   static Future<bool> _uploadToGDrive(
     File localFile,
     String fileName,
+    String vaultId,
     int generation,
   ) async {
     var account = _signIn.currentUser;
@@ -325,7 +335,7 @@ class CloudBackupService {
       if (_isStale(generation)) return false;
 
       // 轮转旧备份
-      await _rotateDriveBackups(api, folderId);
+      await _rotateDriveBackups(api, folderId, vaultId, fileName);
       return true;
     } catch (e, st) {
       debugPrint('Google Drive upload failed: $e\n$st');
@@ -392,28 +402,51 @@ class CloudBackupService {
     return newId;
   }
 
+  /// 列出备份文件夹里的备份文件（不含子文件夹），翻完所有页。
+  static Future<List<drive.File>> _listDriveBackups(
+    drive.DriveApi api,
+    String folderId, {
+    String fields = 'nextPageToken, files(id, name)',
+  }) async {
+    // 限定 mimeType 为非 folder，避免误删文件夹。不按扩展名过滤：Drive 的
+    // name contains 只做前缀匹配，调用方自己按文件名筛
+    final query = "'$folderId' in parents "
+        "and mimeType != 'application/vnd.google-apps.folder' and trashed = false";
+    final files = <drive.File>[];
+    String? pageToken;
+    do {
+      final result = await api.files.list(
+        q: query,
+        spaces: 'drive',
+        pageSize: 1000,
+        pageToken: pageToken,
+        $fields: fields,
+      );
+      files.addAll(result.files ?? const []);
+      pageToken = result.nextPageToken;
+    } while (pageToken != null && pageToken.isNotEmpty);
+    return files;
+  }
+
+  /// 按 [selectBackupsToDelete] 的规则轮转 Drive 里本库的自动备份
   static Future<void> _rotateDriveBackups(
     drive.DriveApi api,
     String folderId,
+    String vaultId,
+    String justWritten,
   ) async {
     try {
-      // 限定 mimeType 为非 folder，避免误删文件夹
-      final query =
-          "'$folderId' in parents and name contains 'pv_auto_' "
-          "and mimeType != 'application/vnd.google-apps.folder' and trashed = false";
-      final result = await api.files.list(
-        q: query,
-        orderBy: 'name',
-        spaces: 'drive',
-      );
-
-      final files = result.files ?? [];
-      if (files.length <= _maxCloudBackups) return;
-
-      // 按名称排序（时间戳递增），删除最旧的
-      for (int i = 0; i < files.length - _maxCloudBackups; i++) {
-        final id = files[i].id;
-        if (id != null) await api.files.delete(id);
+      final files = await _listDriveBackups(api, folderId);
+      final toDelete = selectBackupsToDelete(
+        [for (final f in files) f.name ?? ''],
+        vaultId: vaultId,
+        justWritten: justWritten,
+      ).toSet();
+      for (final f in files) {
+        final id = f.id;
+        if (id != null && toDelete.contains(f.name)) {
+          await api.files.delete(id);
+        }
       }
     } catch (e, st) {
       debugPrint('Google Drive backup rotation failed: $e\n$st');

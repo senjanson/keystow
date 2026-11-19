@@ -18,6 +18,7 @@ import '../../vault/data/icon_storage.dart';
 import '../../vault/data/vault_repository.dart';
 import '../../vault/domain/vault_item_model.dart';
 import 'bitwarden_importer.dart';
+import 'vault_id.dart';
 
 const _saltPrefKey = 'vault_salt';
 
@@ -26,13 +27,21 @@ const _saltPrefKey = 'vault_salt';
 /// v1：纯 JSON 文件（无图标数据，无分类数据，无废纸篓）—— 仅用于兼容老备份
 /// v2：zip 包，含 data.json（条目加密 payload）和 icons/；无分类、不备份废纸篓
 /// v3：zip 包，新增 categories（分类元数据）和 includeTrash 字段，payload 含 deletedAt
+///
+/// data.json 里新加的字段（如 vaultId）都是可选的，不升版本号：旧版本 App 只认
+/// version 2 / 3，升了版本号旧 App 就打不开新备份了；它们会忽略不认识的字段。
+/// 只有旧 App 读了会出错（比如 payload 结构变了）时才升版本号。
 const _backupVersion = 3;
+
+/// 这个版本能读的最高版本号。更大的说明是更新版本的 App 写的，提示升级而不是报损坏。
+const kMaxSupportedBackupVersion = _backupVersion;
 
 /// 加密备份服务
 ///
 /// 备份格式（v3）：zip 包
 ///   data.json  →  {
 ///     version, createdAt, pbkdf2SaltBase64,
+///     vaultId            (可选，写入这份备份的密码库 ID，A3),
 ///     encryptedPayload   (AES-256-GCM(fieldKey) of {items, categories}),
 ///   }
 ///   icons/     →  自定义图标 PNG（仅 iconType == custom 时存在）
@@ -131,11 +140,13 @@ class BackupService {
     // 读取 PBKDF2 salt（用于 import 时重新派生 fieldKey）
     final prefs = await SharedPreferences.getInstance();
     final pbkdf2Salt = prefs.getString(_saltPrefKey) ?? '';
+    final vaultId = await ensureVaultId(vaultRepo.db);
 
     final dataJson = jsonEncode({
       'version': _backupVersion,
       'createdAt': DateTime.now().millisecondsSinceEpoch,
       'pbkdf2SaltBase64': pbkdf2Salt,
+      'vaultId': vaultId,
       'encryptedPayload': encrypted,
     });
 
@@ -157,12 +168,14 @@ class BackupService {
     required String shareSubjectPrefix,
     Rect? sharePositionOrigin,
   }) async {
-    final zipBytes = await generateBackupBytes(vaultRepo, categoryRepo, fieldKey);
+    final zipBytes =
+        await generateBackupBytes(vaultRepo, categoryRepo, fieldKey);
 
     final dir = await getTemporaryDirectory();
     final now = DateTime.now();
     // 文件名含微秒，避免用户连续两次导出时临时文件互相覆盖
-    final ts = now.toIso8601String()
+    final ts = now
+        .toIso8601String()
         .replaceAll(':', '-')
         .replaceAll('.', '-')
         .substring(0, 19);
@@ -200,9 +213,8 @@ class BackupService {
     BackupImportMode mode = BackupImportMode.overwrite,
   }) async {
     // zip 文件以 PK（0x50 0x4B）开头
-    final isZip = fileBytes.length > 2 &&
-        fileBytes[0] == 0x50 &&
-        fileBytes[1] == 0x4B;
+    final isZip =
+        fileBytes.length > 2 && fileBytes[0] == 0x50 && fileBytes[1] == 0x4B;
 
     if (isZip) {
       return _importZip(fileBytes, password, vaultRepo, categoryRepo, mode);
@@ -289,7 +301,8 @@ class BackupService {
     final keys = await _deriveBackupKeys(password, pbkdf2Salt);
     final String payloadStr;
     try {
-      payloadStr = await FieldEncryptor.decrypt(encryptedPayload, keys.fieldKey);
+      payloadStr =
+          await FieldEncryptor.decrypt(encryptedPayload, keys.fieldKey);
     } catch (_) {
       throw const VaultOperationException(
         VaultErrorKind.backupCorrupted,
@@ -370,7 +383,8 @@ class BackupService {
     final keys = await _deriveBackupKeys(password, pbkdf2Salt);
     final String payloadStr;
     try {
-      payloadStr = await FieldEncryptor.decrypt(encryptedPayload, keys.fieldKey);
+      payloadStr =
+          await FieldEncryptor.decrypt(encryptedPayload, keys.fieldKey);
     } catch (_) {
       throw const VaultOperationException(
         VaultErrorKind.backupCorrupted,

@@ -78,11 +78,13 @@ class CsvExporter {
   }
 
   /// 将字段列表拼成一行 CSV（RFC 4180 转义）
-  static String _row(List<String> fields) =>
-      fields.map(_escape).join(',');
+  static String _row(List<String> fields) => fields.map(_escape).join(',');
 
   static String _escape(String s) {
-    if (s.contains(',') || s.contains('"') || s.contains('\n') || s.contains('\r')) {
+    if (s.contains(',') ||
+        s.contains('"') ||
+        s.contains('\n') ||
+        s.contains('\r')) {
       return '"${s.replaceAll('"', '""')}"';
     }
     return s;

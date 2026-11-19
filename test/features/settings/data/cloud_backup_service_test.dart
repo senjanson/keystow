@@ -57,7 +57,8 @@ void main() {
   }
 
   test('超时后返回失败，临时文件留到上传真正结束才删', () async {
-    final ok = await CloudBackupService.uploadIfEnabled(bytes, 'a.pvbak');
+    final ok = await CloudBackupService.uploadIfEnabled(bytes, 'a.pvbak',
+        vaultId: 'aaaaaaaaaaaa');
 
     expect(ok, isFalse);
     expect(tempFiles(), hasLength(1));
@@ -68,13 +69,15 @@ void main() {
 
   test('上一批没结束时不发起新上传，结束后可以继续', () async {
     expect(
-      await CloudBackupService.uploadIfEnabled(bytes, 'a.pvbak'),
+      await CloudBackupService.uploadIfEnabled(bytes, 'a.pvbak',
+          vaultId: 'aaaaaaaaaaaa'),
       isFalse,
     );
     await Future<void>.delayed(const Duration(milliseconds: 20));
     final signInsBefore = hungSignIns.length;
 
-    final second = await CloudBackupService.uploadIfEnabled(bytes, 'b.pvbak');
+    final second = await CloudBackupService.uploadIfEnabled(bytes, 'b.pvbak',
+        vaultId: 'aaaaaaaaaaaa');
 
     expect(second, isFalse);
     // 没有第二个临时文件，也没有再发起登录
@@ -85,7 +88,8 @@ void main() {
     await finishHungUpload();
 
     // 账号没登录，这一批很快结束并返回失败，但确实发起了
-    final third = await CloudBackupService.uploadIfEnabled(bytes, 'c.pvbak');
+    final third = await CloudBackupService.uploadIfEnabled(bytes, 'c.pvbak',
+        vaultId: 'aaaaaaaaaaaa');
     await finishHungUpload();
     expect(third, isFalse);
     expect(hungSignIns.length, greaterThan(signInsBefore));
@@ -94,20 +98,23 @@ void main() {
 
   test('上一批一直卡着、超过 5 个超时后放弃它，新一批照常发起', () async {
     expect(
-      await CloudBackupService.uploadIfEnabled(bytes, 'a.pvbak'),
+      await CloudBackupService.uploadIfEnabled(bytes, 'a.pvbak',
+          vaultId: 'aaaaaaaaaaaa'),
       isFalse,
     );
     expect(tempFiles(), hasLength(1));
 
     // 还没到放弃的时间：跳过，不写新的临时文件
     expect(
-      await CloudBackupService.uploadIfEnabled(bytes, 'b.pvbak'),
+      await CloudBackupService.uploadIfEnabled(bytes, 'b.pvbak',
+          vaultId: 'aaaaaaaaaaaa'),
       isFalse,
     );
     expect(tempFiles(), hasLength(1));
 
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    final third = CloudBackupService.uploadIfEnabled(bytes, 'c.pvbak');
+    final third = CloudBackupService.uploadIfEnabled(bytes, 'c.pvbak',
+        vaultId: 'aaaaaaaaaaaa');
     await Future<void>.delayed(const Duration(milliseconds: 20));
     // 第一批的文件还在（它还没结束），第三批写了自己的
     expect(tempFiles(), hasLength(2));
@@ -119,8 +126,10 @@ void main() {
   });
 
   test('同时发起两批时第二批直接失败', () async {
-    final first = CloudBackupService.uploadIfEnabled(bytes, 'a.pvbak');
-    final second = CloudBackupService.uploadIfEnabled(bytes, 'b.pvbak');
+    final first = CloudBackupService.uploadIfEnabled(bytes, 'a.pvbak',
+        vaultId: 'aaaaaaaaaaaa');
+    final second = CloudBackupService.uploadIfEnabled(bytes, 'b.pvbak',
+        vaultId: 'aaaaaaaaaaaa');
 
     expect(await second, isFalse);
     expect(await first, isFalse);
@@ -131,7 +140,10 @@ void main() {
   test('没有启用任何云服务时不写临时文件，返回成功', () async {
     SharedPreferences.setMockInitialValues({});
 
-    expect(await CloudBackupService.uploadIfEnabled(bytes, 'a.pvbak'), isTrue);
+    expect(
+        await CloudBackupService.uploadIfEnabled(bytes, 'a.pvbak',
+            vaultId: 'aaaaaaaaaaaa'),
+        isTrue);
     expect(tempFiles(), isEmpty);
   });
 }

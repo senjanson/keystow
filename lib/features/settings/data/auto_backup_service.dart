@@ -10,8 +10,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../categories/data/category_repository.dart';
 import '../../vault/data/vault_repository.dart';
+import 'backup_rotation.dart';
 import 'backup_service.dart';
 import 'cloud_backup_service.dart';
+import 'vault_id.dart';
 
 const _backupDirKey = 'auto_backup_directory';
 const _lastBackupFailedKey = 'auto_backup_last_failed';
@@ -19,7 +21,6 @@ const _lastBackupFailedKey = 'auto_backup_last_failed';
 /// 有改动还没备份。只记在内存里的话，改完 5 秒内 App 被杀或备份失败，下次启动
 /// 不会补做，要等下一次改数据。
 const _unbackedChangesKey = 'auto_backup_unbacked_changes';
-const _maxBackups = 5;
 const _debounceDuration = Duration(seconds: 5);
 const _androidPublicBackupSubdir = 'PasswordVault Backups';
 
@@ -30,10 +31,10 @@ class BackupDirInsideAppException implements Exception {
 
 /// 自动备份服务
 ///
-/// 数据变更后自动将加密 .pvbak 写入用户选择的外部目录，
-/// 保留最近 [_maxBackups] 份，自动轮转删除旧备份。
+/// 数据变更后自动将加密 .pvbak 写入用户选择的外部目录，按 backup_rotation.dart
+/// 的规则轮转（最近 3 份 + 最近 7 个有备份的日子各 1 份），只删本库写的文件。
 ///
-/// 备份文件命名：pv_auto_u2026-04-09T12-30-00.pvbak（UTC，按时间戳排序）。
+/// 备份文件命名见 [autoBackupFileName]：`pv_auto_u<UTC 时间戳>_<库 ID>.pvbak`。
 ///
 /// 并发模型：
 ///   - 至多一个备份在途（`_currentBackup`）；
@@ -443,6 +444,9 @@ class AutoBackupService {
       // iOS 下没有"默认备份目录"，dir 只给非 iOS 分支使用
       final dir = savedDir ?? (await getDefaultBackupDirectory() ?? '');
 
+      // 文件名和轮转都要区分是哪个库写的（A3）
+      final vaultId = await ensureVaultId(repo.db);
+
       // 生成加密备份 zip（复用 BackupService 逻辑）
       final zipBytes =
           await BackupService.generateBackupBytes(repo, categoryRepo, fieldKey);
@@ -453,25 +457,15 @@ class AutoBackupService {
         return _recordResult(false);
       }
 
-      // 毫秒 + 自增序号，确保同一毫秒内多次调用也不冲突
-      // 格式示例：2026-04-10T12-30-45-123-0001
-      String pad2(int v) => v.toString().padLeft(2, '0');
-      String pad3(int v) => v.toString().padLeft(3, '0');
-      String pad4(int v) => v.toString().padLeft(4, '0');
+      // 毫秒 + 自增序号，确保同一毫秒内多次调用也不冲突。
       // 必须用 UTC：所有轮转（含原生和云端）都按文件名排序。用本地时间的话，
-      // 往西跨时区或夏令时回拨后，新备份排在最前面，写完就被当成最旧的删掉。
+      // 往西跨时区或夏令时回拨后，新备份排在最前面。轮转虽然不删刚写的那份，
+      // 但下一次就会把它当成最旧的删掉。
       final now = DateTime.now().toUtc();
-      // 必须用 % 10000 而不是 & 0xFFFF：后者范围 0..65535，超过 9999 后
-      // toString() 变成 5 位，pad4 只补最短 4 位不会截断，导致文件名长度
-      // 变化、字符串字典序与时间序错位，_rotateBackups 会删错文件。
+      // 必须用 % 10000 而不是 & 0xFFFF：超过 9999 后序号变成 5 位，文件名长度
+      // 变化、字符串字典序与时间序错位，轮转会删错文件。
       _fileNameSeq = (_fileNameSeq + 1) % 10000;
-      final ts = '${now.year}-${pad2(now.month)}-${pad2(now.day)}'
-          'T${pad2(now.hour)}-${pad2(now.minute)}-${pad2(now.second)}'
-          '-${pad3(now.millisecond)}'
-          '-${pad4(_fileNameSeq)}';
-      // u 排在数字后面：旧版本文件名是本地时间，东八区的旧备份比 UTC 的新备份“晚”
-      // 8 小时。不加的话，升级后新备份会排在它们前面，写完就被轮转删掉。
-      final fileName = 'pv_auto_u$ts.pvbak';
+      final fileName = autoBackupFileName(now, _fileNameSeq, vaultId);
 
       // 本地备份：
       // - iOS：只要原生侧有持久化 bookmark，就通过 MethodChannel 写入
@@ -483,7 +477,7 @@ class AutoBackupService {
       try {
         if (Platform.isIOS) {
           if (await _iosHasBookmark()) {
-            localOk = await _iosWriteBackupFile(fileName, zipBytes);
+            localOk = await _iosWriteBackupFile(fileName, zipBytes, vaultId);
             if (!localOk) {
               debugPrint('[AutoBackup] iOS 原生写入返回 false: $fileName');
             }
@@ -493,7 +487,8 @@ class AutoBackupService {
             debugPrint('[AutoBackup] iOS 未配置 bookmark 且未开启云备份，跳过');
           }
         } else if (savedDir == null && Platform.isAndroid) {
-          localOk = await _writeAndroidPublicBackup(fileName, zipBytes);
+          localOk =
+              await _writeAndroidPublicBackup(fileName, zipBytes, vaultId);
         } else {
           final directory = Directory(dir);
           final existed = await directory.exists();
@@ -509,7 +504,11 @@ class AutoBackupService {
           if (await directory.exists()) {
             localOk = await _writeAtomicAndVerify(dir, fileName, zipBytes);
             if (localOk) {
-              await _rotateBackups(directory);
+              await rotateBackupsInDirectory(
+                directory,
+                vaultId: vaultId,
+                justWritten: fileName,
+              );
             }
           }
         }
@@ -524,6 +523,7 @@ class AutoBackupService {
           cloudOk = await CloudBackupService.uploadIfEnabled(
             zipBytes,
             fileName,
+            vaultId: vaultId,
           );
           if (!cloudOk) {
             debugPrint('[AutoBackup] 云上传失败: $fileName');
@@ -702,6 +702,7 @@ class AutoBackupService {
   static Future<bool> _iosWriteBackupFile(
     String fileName,
     Uint8List zipBytes,
+    String vaultId,
   ) async {
     try {
       final ok = await _backupChannel.invokeMethod<bool>(
@@ -709,7 +710,7 @@ class AutoBackupService {
         {
           'fileName': fileName,
           'bytes': zipBytes,
-          'maxBackups': _maxBackups,
+          ..._nativeRotationArgs(vaultId),
         },
       );
       return ok ?? false;
@@ -726,13 +727,14 @@ class AutoBackupService {
   static Future<bool> _writeAndroidPublicBackup(
     String fileName,
     Uint8List zipBytes,
+    String vaultId,
   ) async {
     try {
       final ok = await _backupChannel
           .invokeMethod<bool>('writeAndroidPublicAutoBackup', {
         'fileName': fileName,
         'bytes': zipBytes,
-        'maxBackups': _maxBackups,
+        ..._nativeRotationArgs(vaultId),
       });
       return ok ?? false;
     } catch (e, st) {
@@ -749,21 +751,38 @@ class AutoBackupService {
     return CloudBackupService.isGDriveEnabled();
   }
 
-  /// 保留最近 [_maxBackups] 份自动备份，删除更早的
-  static Future<void> _rotateBackups(Directory dir) async {
-    final entities = await dir.list().toList();
-    final backups = entities.whereType<File>().where((f) {
-      final name = f.uri.pathSegments.last;
-      return name.startsWith('pv_auto_') && name.endsWith('.pvbak');
-    }).toList();
+  /// 原生轮转的参数。规则和 [selectBackupsToDelete] 一致，原生侧照着实现：
+  /// 只看文件名带 [vaultId] 的新命名文件，刚写入的 fileName 不删。
+  static Map<String, Object> _nativeRotationArgs(String vaultId) => {
+        'vaultId': vaultId,
+        'keepRecent': kKeepRecentBackups,
+        'keepDays': kKeepDailyBackupDays,
+      };
 
-    if (backups.length <= _maxBackups) return;
-
-    // 按文件名排序（内含时间戳，最旧的在前）
-    backups.sort((a, b) => a.path.compareTo(b.path));
-    final toDelete = backups.sublist(0, backups.length - _maxBackups);
-    for (final f in toDelete) {
-      await f.delete();
+  /// 按 [selectBackupsToDelete] 的规则轮转 [dir] 里本库的自动备份。
+  ///
+  /// 别的库写的、旧命名（不带库 ID）的文件都不碰；[justWritten] 不删。
+  @visibleForTesting
+  static Future<void> rotateBackupsInDirectory(
+    Directory dir, {
+    required String vaultId,
+    String? justWritten,
+  }) async {
+    final names = <String>[];
+    await for (final entity in dir.list()) {
+      if (entity is File) names.add(p.basename(entity.path));
+    }
+    final toDelete = selectBackupsToDelete(
+      names,
+      vaultId: vaultId,
+      justWritten: justWritten,
+    );
+    for (final name in toDelete) {
+      try {
+        await File(p.join(dir.path, name)).delete();
+      } catch (e) {
+        debugPrint('[AutoBackup] 删除旧备份失败: $name (${e.runtimeType})');
+      }
     }
   }
 }

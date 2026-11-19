@@ -51,12 +51,17 @@ import UniformTypeIdentifiers
     case "iosWriteBackupFile":
       guard let args = call.arguments as? [String: Any],
             let fileName = args["fileName"] as? String,
-            let typed = args["bytes"] as? FlutterStandardTypedData,
-            let maxBackups = args["maxBackups"] as? Int else {
+            let typed = args["bytes"] as? FlutterStandardTypedData else {
         result(false)
         return
       }
-      writeBackupFile(fileName: fileName, bytes: typed.data, maxBackups: maxBackups, result: result)
+      let rotation = BackupRotation(
+        vaultId: args["vaultId"] as? String ?? "",
+        justWritten: fileName,
+        keepRecent: args["keepRecent"] as? Int ?? 3,
+        keepDays: args["keepDays"] as? Int ?? 7
+      )
+      writeBackupFile(fileName: fileName, bytes: typed.data, rotation: rotation, result: result)
     case "iosListBackupFiles":
       listBackupFiles(result: result)
     case "iosCleanupTempFiles":
@@ -211,7 +216,7 @@ import UniformTypeIdentifiers
   private func writeBackupFile(
     fileName: String,
     bytes: Data,
-    maxBackups: Int,
+    rotation: BackupRotation,
     result: @escaping FlutterResult
   ) {
     guard let url = resolveBookmarkURL() else {
@@ -251,21 +256,14 @@ import UniformTypeIdentifiers
       }
       try FileManager.default.moveItem(at: tmpURL, to: targetURL)
 
-      // 轮转：保留最近 maxBackups 份
+      // 轮转：只删本库的旧备份，规则见 BackupRotation
       let contents = (try? FileManager.default.contentsOfDirectory(
         at: url,
         includingPropertiesForKeys: nil
       )) ?? []
-      let backups = contents.filter { f in
-        let n = f.lastPathComponent
-        return n.hasPrefix("pv_auto_") && n.hasSuffix(".pvbak")
-      }.sorted { $0.lastPathComponent < $1.lastPathComponent }
-
-      if backups.count > maxBackups {
-        let excess = backups.count - maxBackups
-        for f in backups.prefix(excess) {
-          try? FileManager.default.removeItem(at: f)
-        }
+      let toDelete = Set(rotation.selectToDelete(contents.map { $0.lastPathComponent }))
+      for f in contents where toDelete.contains(f.lastPathComponent) {
+        try? FileManager.default.removeItem(at: f)
       }
 
       result(true)
@@ -346,5 +344,45 @@ extension AppDelegate {
         result(FlutterMethodNotImplemented)
       }
     }
+  }
+}
+
+/// 自动备份轮转规则，和 Dart 侧 lib/features/settings/data/backup_rotation.dart 的
+/// selectBackupsToDelete 保持一致：
+/// - 只看本库按新命名写的文件 pv_auto_u<UTC 时间戳>_<vaultId>.pvbak，
+///   别的库和旧命名（不带库 ID）的文件一律不删；
+/// - 保留最近 keepRecent 份，再加最近 keepDays 个有备份的日子（文件名里的 UTC 日期）
+///   各自最新的一份；
+/// - 刚写入的 justWritten 永远不删（系统时间回拨时它的时间戳比已有的旧）。
+private struct BackupRotation {
+  let vaultId: String
+  let justWritten: String
+  let keepRecent: Int
+  let keepDays: Int
+
+  func selectToDelete(_ names: [String]) -> [String] {
+    guard vaultId.range(of: "^[0-9a-f]{12}$", options: .regularExpression) != nil else {
+      return []
+    }
+    let pattern = "^pv_auto_u\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}-\\d{3}-\\d{4}_"
+      + vaultId + "\\.pvbak$"
+    // 时间戳定长，文件名排序就是时间顺序；最新的在前
+    let own = Array(Set(names.filter {
+      $0.range(of: pattern, options: .regularExpression) != nil
+    })).sorted(by: >)
+    var keep = Set(own.prefix(keepRecent))
+    var days = Set<String>()
+    for name in own {
+      // pv_auto_u 之后的 10 个字符是 UTC 日期 yyyy-MM-dd
+      let start = name.index(name.startIndex, offsetBy: 9)
+      let end = name.index(start, offsetBy: 10)
+      let day = String(name[start..<end])
+      if days.contains(day) { continue }
+      if days.count >= keepDays { break }
+      days.insert(day)
+      keep.insert(name)
+    }
+    keep.insert(justWritten)
+    return own.filter { !keep.contains($0) }
   }
 }

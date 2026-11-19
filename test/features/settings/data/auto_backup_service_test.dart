@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:archive/archive.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +12,7 @@ import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/features/categories/data/category_repository.dart';
 import 'package:password_vault/features/settings/data/auto_backup_service.dart';
 import 'package:password_vault/features/settings/data/cloud_backup_service.dart';
+import 'package:password_vault/features/settings/data/vault_id.dart';
 import 'package:password_vault/features/vault/data/vault_repository.dart';
 import 'package:password_vault/features/vault/domain/vault_item_model.dart';
 
@@ -79,11 +82,13 @@ void main() {
   test('文件名用 UTC 时间：往西跨时区后新备份不会排在旧备份前面被轮转删掉', () async {
     final before = DateTime.now().toUtc();
 
-    expect(await AutoBackupService.backupNow(repo, categoryRepo, fieldKey), isTrue);
+    expect(await AutoBackupService.backupNow(repo, categoryRepo, fieldKey),
+        isTrue);
 
     final name = backupNames().single;
-    final match = RegExp(r'^pv_auto_u(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})')
-        .firstMatch(name)!;
+    final match =
+        RegExp(r'^pv_auto_u(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})')
+            .firstMatch(name)!;
     final stamp = DateTime.parse(
       '${match[1]}T${match[2]}:${match[3]}:${match[4]}Z',
     );
@@ -94,6 +99,34 @@ void main() {
       name.compareTo('pv_auto_2099-12-31T23-59-59-999-9999.pvbak'),
       greaterThan(0),
     );
+  });
+
+  test('文件名和备份头带本库 ID；轮转不删别的库和旧命名的文件', () async {
+    final otherVault = '${backupDir.path}/'
+        'pv_auto_u2020-01-01T00-00-00-000-0001_ba9876543210.pvbak';
+    final legacy =
+        '${backupDir.path}/pv_auto_u2020-01-01T00-00-00-000-0001.pvbak';
+    await File(otherVault).writeAsString('x');
+    await File(legacy).writeAsString('x');
+
+    final ok = await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
+    expect(ok, isTrue);
+
+    final vaultId = await db.getSetting(vaultIdSettingKey);
+    expect(vaultId, matches(vaultIdPattern));
+    final mine = backupNames().where((n) => n.contains('_$vaultId.')).toList();
+    expect(mine, hasLength(1));
+    expect(File(otherVault).existsSync(), isTrue);
+    expect(File(legacy).existsSync(), isTrue);
+
+    final archive = ZipDecoder().decodeBytes(
+        File('${backupDir.path}/${mine.single}').readAsBytesSync());
+    final header = jsonDecode(
+      utf8.decode(archive.findFile('data.json')!.content as List<int>),
+    ) as Map<String, dynamic>;
+    expect(header['vaultId'], vaultId);
+    // 新增字段不升版本号，旧版本 App 还能读
+    expect(header['version'], 3);
   });
 
   test('连点立即备份不会并发：在途备份结束后逐个执行', () async {

@@ -58,13 +58,18 @@ class MainActivity : FlutterFragmentActivity() {
                 "writeAndroidPublicAutoBackup" -> {
                     val fileName = call.argument<String>("fileName")
                     val bytes = call.argument<ByteArray>("bytes")
-                    val maxBackups = call.argument<Int>("maxBackups") ?: 5
+                    val rotation = BackupRotation(
+                        vaultId = call.argument<String>("vaultId") ?: "",
+                        justWritten = fileName ?: "",
+                        keepRecent = call.argument<Int>("keepRecent") ?: 3,
+                        keepDays = call.argument<Int>("keepDays") ?: 7,
+                    )
                     if (fileName.isNullOrBlank() || bytes == null) {
                         result.error("invalid_args", "fileName/bytes 缺失", null)
                         return@setMethodCallHandler
                     }
                     try {
-                        result.success(writeAndroidPublicAutoBackup(fileName, bytes, maxBackups))
+                        result.success(writeAndroidPublicAutoBackup(fileName, bytes, rotation))
                     } catch (e: Exception) {
                         result.error("write_failed", e.message, null)
                     }
@@ -192,19 +197,19 @@ class MainActivity : FlutterFragmentActivity() {
     private fun writeAndroidPublicAutoBackup(
         fileName: String,
         bytes: ByteArray,
-        maxBackups: Int,
+        rotation: BackupRotation,
     ): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            writeViaMediaStore(fileName, bytes, maxBackups)
+            writeViaMediaStore(fileName, bytes, rotation)
         } else {
-            writeLegacyPublicFile(fileName, bytes, maxBackups)
+            writeLegacyPublicFile(fileName, bytes, rotation)
         }
     }
 
     private fun writeViaMediaStore(
         fileName: String,
         bytes: ByteArray,
-        maxBackups: Int,
+        rotation: BackupRotation,
     ): Boolean {
         val resolver = applicationContext.contentResolver
         val values = ContentValues().apply {
@@ -226,7 +231,7 @@ class MainActivity : FlutterFragmentActivity() {
                 put(MediaStore.MediaColumns.IS_PENDING, 0)
             }
             resolver.update(uri, completed, null, null)
-            rotateMediaStoreBackups(maxBackups)
+            rotateMediaStoreBackups(rotation)
             return true
         } catch (e: Exception) {
             resolver.delete(uri, null, null)
@@ -234,7 +239,7 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
-    private fun rotateMediaStoreBackups(maxBackups: Int) {
+    private fun rotateMediaStoreBackups(rotation: BackupRotation) {
         val resolver = applicationContext.contentResolver
         val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
         val projection = arrayOf(
@@ -244,31 +249,32 @@ class MainActivity : FlutterFragmentActivity() {
         val selection =
             "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?"
         val selectionArgs = arrayOf("$PUBLIC_BACKUP_RELATIVE_PATH%", "pv_auto_%.pvbak")
-        val idsToDelete = mutableListOf<Long>()
+        val idsByName = mutableMapOf<String, MutableList<Long>>()
 
         resolver.query(
             collection,
             projection,
             selection,
             selectionArgs,
-            "${MediaStore.MediaColumns.DISPLAY_NAME} ASC",
+            null,
         )?.use { cursor ->
             while (cursor.moveToNext()) {
-                idsToDelete.add(cursor.getLong(0))
+                val name = cursor.getString(1) ?: continue
+                idsByName.getOrPut(name) { mutableListOf() }.add(cursor.getLong(0))
             }
         }
 
-        if (idsToDelete.size <= maxBackups) return
-        val deleteCount = idsToDelete.size - maxBackups
-        idsToDelete.take(deleteCount).forEach { id ->
-            resolver.delete(ContentUris.withAppendedId(collection, id), null, null)
+        rotation.selectToDelete(idsByName.keys).forEach { name ->
+            idsByName[name]?.forEach { id ->
+                resolver.delete(ContentUris.withAppendedId(collection, id), null, null)
+            }
         }
     }
 
     private fun writeLegacyPublicFile(
         fileName: String,
         bytes: ByteArray,
-        maxBackups: Int,
+        rotation: BackupRotation,
     ): Boolean {
         val directory = File(getPublicBackupDirPath())
         if (!directory.exists() && !directory.mkdirs()) {
@@ -301,21 +307,56 @@ class MainActivity : FlutterFragmentActivity() {
             if (tmpFile.exists()) tmpFile.delete()
             throw e
         }
-        rotateLegacyBackups(directory, maxBackups)
+        rotateLegacyBackups(directory, rotation)
         return true
     }
 
-    private fun rotateLegacyBackups(directory: File, maxBackups: Int) {
-        val backups = directory.listFiles()
-            ?.filter { it.isFile && it.name.startsWith("pv_auto_") && it.name.endsWith(".pvbak") }
-            ?.sortedBy { it.name }
-            ?: return
+    private fun rotateLegacyBackups(directory: File, rotation: BackupRotation) {
+        val files = directory.listFiles()?.filter { it.isFile } ?: return
+        val toDelete = rotation.selectToDelete(files.map { it.name }).toSet()
+        files.filter { it.name in toDelete }.forEach { it.delete() }
+    }
 
-        if (backups.size <= maxBackups) return
-        backups.take(backups.size - maxBackups).forEach { it.delete() }
+    /**
+     * 自动备份轮转规则，和 Dart 侧 lib/features/settings/data/backup_rotation.dart 的
+     * selectBackupsToDelete 保持一致：
+     * - 只看本库按新命名写的文件 pv_auto_u<UTC 时间戳>_<vaultId>.pvbak，
+     *   别的库和旧命名（不带库 ID）的文件一律不删；
+     * - 保留最近 [keepRecent] 份，再加最近 [keepDays] 个有备份的日子（文件名里的
+     *   UTC 日期）各自最新的一份；
+     * - 刚写入的 [justWritten] 永远不删（系统时间回拨时它的时间戳比已有的旧）。
+     */
+    private class BackupRotation(
+        val vaultId: String,
+        val justWritten: String,
+        val keepRecent: Int,
+        val keepDays: Int,
+    ) {
+        fun selectToDelete(names: Collection<String>): List<String> {
+            if (!VAULT_ID_REGEX.matches(vaultId)) return emptyList()
+            val ownRegex = Regex(
+                "^pv_auto_u\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}-\\d{3}-\\d{4}_" +
+                    Regex.escape(vaultId) + "\\.pvbak$"
+            )
+            // 时间戳定长，文件名排序就是时间顺序；最新的在前
+            val own = names.filter { ownRegex.matches(it) }.distinct().sortedDescending()
+            val keep = own.take(keepRecent).toMutableSet()
+            val days = mutableSetOf<String>()
+            for (name in own) {
+                // pv_auto_u 之后的 10 个字符是 UTC 日期 yyyy-MM-dd
+                val day = name.substring(9, 19)
+                if (day in days) continue
+                if (days.size >= keepDays) break
+                days.add(day)
+                keep.add(name)
+            }
+            keep.add(justWritten)
+            return own.filter { it !in keep }
+        }
     }
 
     private companion object {
+        val VAULT_ID_REGEX = Regex("^[0-9a-f]{12}$")
         const val PUBLIC_BACKUP_SUBDIR = "PasswordVault Backups"
         val PUBLIC_BACKUP_RELATIVE_PATH =
             "${Environment.DIRECTORY_DOWNLOADS}/$PUBLIC_BACKUP_SUBDIR"
