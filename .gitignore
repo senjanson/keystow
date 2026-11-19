@@ -61,5 +61,8 @@ macos/Pods/
 ios/Runner/GeneratedPluginRegistrant.h
 ios/Runner/GeneratedPluginRegistrant.m
 
+# Claude Code 运行时生成的定时任务锁
+.claude/scheduled_tasks.lock
+
 doc/
 dev/
