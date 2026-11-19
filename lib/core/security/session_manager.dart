@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:cryptography/cryptography.dart';
-import 'package:drift/remote.dart' show DriftRemoteException;
+// 从 isolate.dart 引入：同一个类，remote.dart 整个库被标成实验性，会报 analyze 警告
+import 'package:drift/isolate.dart' show DriftRemoteException;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqlite3/sqlite3.dart' show SqliteException;
@@ -11,6 +12,7 @@ import '../crypto/field_encryptor.dart';
 import '../crypto/key_derivation.dart';
 import '../database/app_database.dart';
 import '../../features/settings/data/auto_backup_service.dart';
+import '../../features/settings/data/vault_id.dart';
 import 'biometric_service.dart';
 
 const _saltKey = 'vault_salt';
@@ -218,6 +220,19 @@ class SessionManager {
       }
       throw const VaultOperationException(VaultErrorKind.setupFailed);
     }
+    await _ensureVaultIdQuietly();
+  }
+
+  /// 建库和每次解锁成功后确保这个库有 ID（A3：备份轮转只删同一个库的文件）。
+  /// 已有的库首次解锁时补生成。失败只记日志，不影响建库和解锁，下次解锁再补。
+  Future<void> _ensureVaultIdQuietly() async {
+    final db = database;
+    if (db == null) return;
+    try {
+      await ensureVaultId(db);
+    } catch (e, st) {
+      debugPrint('ensureVaultId failed: $e\n$st');
+    }
   }
 
   // ── 主密码解锁 ─────────────────────────────────────────────────
@@ -247,6 +262,7 @@ class SessionManager {
 
         final ok = await _unlockWithPassword(password);
         await _recordUnlockAttempt(prefs, ok);
+        if (ok) await _ensureVaultIdQuietly();
         return ok;
       });
 
@@ -333,6 +349,7 @@ class SessionManager {
         // 本人刷过脸，之前输错的次数清零
         if (ok) {
           await _recordUnlockAttempt(await SharedPreferences.getInstance(), true);
+          await _ensureVaultIdQuietly();
         }
         return ok;
       });
