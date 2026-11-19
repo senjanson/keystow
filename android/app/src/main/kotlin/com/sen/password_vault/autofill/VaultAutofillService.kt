@@ -24,9 +24,10 @@ private const val TAG = "PV_AutofillService"
  * Password Vault AutofillService
  *
  * 1. 用 StructureParser 识别用户名 / 密码输入框
- * 2. 用 DbHelper 找出网址和请求方对得上的登录条目（不启动 Flutter Engine）
- * 3. 下拉列表只显示标题和用户名；用户选中一条后，先在 [AutofillAuthActivity] 里过生物识别
- *    或锁屏密码，通过了才解密密码并填入
+ * 2. 用 DbHelper 找出网址和请求方对得上的登录条目（不启动 Flutter Engine）。只有签名对得上的
+ *    受信浏览器（[TrustedBrowsers]）上报的网页域名才算数，其他 App 只按 `androidapp://包名` 匹配
+ * 3. 下拉列表只显示标题和用户名；用户选中一条后，先在 [AutofillAuthActivity] 里过生物识别，
+ *    通过了才解密密码并填入
  *
  * 前提：用户在主 App 里开了生物识别解锁（密钥才会存进 EncryptedSharedPreferences）。
  * 没开或没有对得上的条目时不给任何建议。
@@ -61,8 +62,14 @@ class VaultAutofillService : AutofillService() {
         // 自己的界面不填
         if (parsed.packageName == packageName) return null
 
+        // webDomain 是请求方自己填的，任何 App 都能声称在显示某个网站，只信白名单里的浏览器
+        val webDomain = parsed.webDomain?.takeIf {
+            TrustedBrowsers.isTrusted(applicationContext, parsed.packageName)
+        }
+        val target = parsed.copy(webDomain = webDomain)
+
         val candidates = try {
-            DbHelper(applicationContext).findCandidates(parsed.packageName, parsed.webDomain)
+            DbHelper(applicationContext).findCandidates(target.packageName, target.webDomain)
         } catch (e: Throwable) {
             Log.w(TAG, "findCandidates failed: ${e.javaClass.simpleName}")
             emptyList()
@@ -73,7 +80,7 @@ class VaultAutofillService : AutofillService() {
         // 请求 id 只在一个会话里唯一，再加一个随机值，保证不同响应的 PendingIntent 不会撞上
         val responseKey = "${request.id}-${UUID.randomUUID()}"
         candidates.forEachIndexed { index, candidate ->
-            response.addDataset(buildLockedDataset(parsed, candidate, responseKey, index))
+            response.addDataset(buildLockedDataset(target, candidate, responseKey, index))
         }
         return response.build()
     }

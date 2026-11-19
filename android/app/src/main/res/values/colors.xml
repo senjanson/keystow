@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#1B2064</color>
+    <!-- 启动页底色：和 App 的背景（GlassColors.bgTop）一致，首帧接上时不闪 -->
+    <color name="launch_background">#F5F5F7</color>
 </resources>

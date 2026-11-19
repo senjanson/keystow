@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_name">密码库</string>
     <string name="autofill_auth_title">填充密码</string>
-    <string name="autofill_needs_screen_lock">设置锁屏密码后才能使用自动填充</string>
+    <string name="autofill_auth_requester">请求方：%1$s</string>
+    <string name="autofill_auth_website">网站：%1$s</string>
+    <string name="autofill_needs_biometric">请先在系统设置中录入指纹或面容，才能使用自动填充</string>
     <string name="autofill_load_failed">读取条目失败，请打开 Password Vault 后重试</string>
 </resources>

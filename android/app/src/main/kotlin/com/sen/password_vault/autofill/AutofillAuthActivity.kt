@@ -15,8 +15,6 @@ import android.widget.Toast
 import androidx.annotation.RequiresApi
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
-import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
-import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
@@ -25,7 +23,10 @@ import com.sen.password_vault.R
 private const val TAG = "PV_AutofillAuth"
 
 /**
- * 自动填充选中一条后的认证页：过了生物识别或锁屏密码才解密密码，作为 Dataset 交回系统填入。
+ * 自动填充选中一条后的认证页：过了生物识别才解密密码，作为 Dataset 交回系统填入。
+ *
+ * 和 App 内的生物识别解锁一样不接受锁屏密码：知道锁屏密码的人不能借此拿到保存的密码。
+ * 弹窗上写明请求方 App 和网站，用户能看出是谁在要这条密码。
  *
  * 不导出，只能由 [VaultAutofillService] 交给系统的 PendingIntent 启动。
  */
@@ -48,10 +49,9 @@ class AutofillAuthActivity : FragmentActivity() {
             return
         }
 
-        val authenticators = allowedAuthenticators()
-        val status = BiometricManager.from(this).canAuthenticate(authenticators)
+        val status = BiometricManager.from(this).canAuthenticate(AUTHENTICATORS)
         if (status != BiometricManager.BIOMETRIC_SUCCESS) {
-            Toast.makeText(this, R.string.autofill_needs_screen_lock, Toast.LENGTH_LONG).show()
+            Toast.makeText(this, R.string.autofill_needs_biometric, Toast.LENGTH_LONG).show()
             finish()
             return
         }
@@ -59,10 +59,40 @@ class AutofillAuthActivity : FragmentActivity() {
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle(getString(R.string.autofill_auth_title))
             .setSubtitle(intent.getStringExtra(EXTRA_ITEM_TITLE) ?: "")
-            .setAllowedAuthenticators(authenticators)
+            .setDescription(requesterDescription())
+            .setAllowedAuthenticators(AUTHENTICATORS)
+            // 不带 DEVICE_CREDENTIAL 时必须有取消按钮，否则 build() 抛异常
+            .setNegativeButtonText(getString(android.R.string.cancel))
             .build()
         attachPrompt().authenticate(info)
     }
+
+    /** 弹窗说明：请求方 App 名（附包名，防止同名 App 冒充）和网站（只有受信浏览器才有） */
+    private fun requesterDescription(): String {
+        val requester = intent.getStringExtra(EXTRA_PACKAGE) ?: return ""
+        val lines = mutableListOf(getString(R.string.autofill_auth_requester, appLabel(requester)))
+        trustedWebDomain(requester)?.let {
+            lines.add(getString(R.string.autofill_auth_website, it))
+        }
+        return lines.joinToString("\n")
+    }
+
+    /** 请求方的 App 名。看不到这个包（Android 11 起的包可见性限制）时只显示包名 */
+    private fun appLabel(requester: String): String = try {
+        val pm = packageManager
+        val label = pm.getApplicationLabel(pm.getApplicationInfo(requester, 0)).toString()
+        if (label.isBlank() || label == requester) requester else "$label ($requester)"
+    } catch (e: Exception) {
+        requester
+    }
+
+    /**
+     * 服务只给受信浏览器传网站域名，这里再核对一次请求方：Intent 虽然只由本 App 构造，
+     * 解密前多查一次也不贵。
+     */
+    private fun trustedWebDomain(requester: String): String? =
+        intent.getStringExtra(EXTRA_WEB_DOMAIN)
+            ?.takeIf { it.isNotBlank() && TrustedBrowsers.isTrusted(this, requester) }
 
     private fun attachPrompt(): BiometricPrompt = BiometricPrompt(
         this,
@@ -78,14 +108,6 @@ class AutofillAuthActivity : FragmentActivity() {
         },
     )
 
-    /** Android 11 起才能把强生物识别和锁屏密码组合在一起，之前只能配弱生物识别 */
-    private fun allowedAuthenticators(): Int =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            BIOMETRIC_STRONG or DEVICE_CREDENTIAL
-        } else {
-            BIOMETRIC_WEAK or DEVICE_CREDENTIAL
-        }
-
     private fun fillAndFinish() {
         val itemId = intent.getStringExtra(EXTRA_ITEM_ID)
         val packageName = intent.getStringExtra(EXTRA_PACKAGE)
@@ -93,7 +115,7 @@ class AutofillAuthActivity : FragmentActivity() {
             finish()
             return
         }
-        val webDomain = intent.getStringExtra(EXTRA_WEB_DOMAIN)
+        val webDomain = trustedWebDomain(packageName)
         val usernameId = autofillIdExtra(EXTRA_USERNAME_ID)
         val passwordId = autofillIdExtra(EXTRA_PASSWORD_ID)
 
@@ -151,6 +173,9 @@ class AutofillAuthActivity : FragmentActivity() {
         }
 
     companion object {
+        /** 只用强生物识别，不降级到锁屏密码（和 App 内解锁一致） */
+        private const val AUTHENTICATORS = BIOMETRIC_STRONG
+
         const val EXTRA_ITEM_ID = "item_id"
         const val EXTRA_ITEM_TITLE = "item_title"
         const val EXTRA_ITEM_LABEL = "item_label"
