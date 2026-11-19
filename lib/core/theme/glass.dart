@@ -104,8 +104,7 @@ class GlassPill extends StatelessWidget {
             onTap: onTap,
             child: Container(
               constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-              padding: padding ??
-                  const EdgeInsets.symmetric(horizontal: 12),
+              padding: padding ?? const EdgeInsets.symmetric(horizontal: 12),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(kPillRadius),
                 border: Border.all(color: GlassColors.ink08, width: 0.5),
@@ -431,3 +430,42 @@ class GlassSwitch extends StatelessWidget {
     );
   }
 }
+
+// ── 图标按钮的点按区 ─────────────────────────────────────────────────
+
+/// 只有图标的按钮：读屏读出 [label]，[child] 整块（含图标四周留白）都能点。
+///
+/// 点按区大小由 [child] 决定，图标按钮至少给到 [kMinTapTarget]×[kMinTapTarget]，
+/// 图标本身的视觉大小不变。
+class GlassTapTarget extends StatelessWidget {
+  final String label;
+  final VoidCallback? onTap;
+  final Widget child;
+  final bool? selected;
+
+  const GlassTapTarget({
+    super.key,
+    required this.label,
+    required this.onTap,
+    required this.child,
+    this.selected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: child,
+      ),
+    );
+  }
+}
+
+/// 图标按钮点按区的最小边长。
+const double kMinTapTarget = 40;

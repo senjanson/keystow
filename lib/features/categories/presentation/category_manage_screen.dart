@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/locale/user_error.dart';
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/glass_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -79,8 +80,8 @@ class CategoryManageScreen extends ConsumerWidget {
                       color: GlassColors.ink,
                     ),
                   ),
-                  error: (e, _) => Center(
-                    child: Text(loc.vaultListErrorLoading(e.toString()),
+                  error: (e, st) => Center(
+                    child: Text(userErrorMessage(loc, e, st, 'categories'),
                         style: const TextStyle(color: GlassColors.ink55)),
                   ),
                   data: (cats) {
@@ -147,8 +148,8 @@ class _CategoryListState extends ConsumerState<_CategoryList> {
       children: [
         // 段标题
         Padding(
-          padding: const EdgeInsets.fromLTRB(
-              kHPadding + 4, 12, kHPadding + 4, 6),
+          padding:
+              const EdgeInsets.fromLTRB(kHPadding + 4, 12, kHPadding + 4, 6),
           child: Text(
             loc.catCountLabel(cats.length).toUpperCase(),
             style: const TextStyle(
@@ -167,8 +168,8 @@ class _CategoryListState extends ConsumerState<_CategoryList> {
             physics: const NeverScrollableScrollPhysics(),
             buildDefaultDragHandles: false,
             itemCount: cats.length,
-            onReorder: (oldIndex, newIndex) async {
-              if (newIndex > oldIndex) newIndex--;
+            // onReorderItem 的 newIndex 已经按移走的那一项调整过
+            onReorderItem: (oldIndex, newIndex) async {
               final reordered = List<CategoryModel>.from(cats);
               reordered.insert(newIndex, reordered.removeAt(oldIndex));
               // 数据库在后台 isolate，等 Stream 回写前会先渲染一帧旧顺序，所以先改本地
@@ -177,12 +178,16 @@ class _CategoryListState extends ConsumerState<_CategoryList> {
                 await ref
                     .read(categoryNotifierProvider.notifier)
                     .reorder(reordered);
-              } catch (e) {
+              } catch (e, st) {
                 if (!context.mounted) return;
                 setState(() => _cats = widget.cats);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text(loc.vaultEditSaveFailed(e.toString())),
+                    content: Text(
+                      loc.vaultEditSaveFailed(
+                        userErrorMessage(loc, e, st, 'reorder categories'),
+                      ),
+                    ),
                   ),
                 );
               }
@@ -235,7 +240,8 @@ class _CategoryRow extends ConsumerWidget {
                 bottom: BorderSide(color: GlassColors.ink06, width: 0.5),
               ),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      // 右侧按钮的点按区 40 高，上下内边距少 1，行高和原来一样
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
       child: Row(
         children: [
           // 图标块
@@ -286,16 +292,16 @@ class _CategoryRow extends ConsumerWidget {
               fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
-          // 编辑
-          GestureDetector(
+          // 编辑（图标大小不变，点按区 40×40）
+          GlassTapTarget(
+            label: loc.catDialogTitleEdit,
             onTap: () => showDialog(
               context: context,
               builder: (_) => _CategoryEditDialog(existing: cat),
             ),
-            child: Container(
-              margin: const EdgeInsets.only(left: 8),
-              padding: const EdgeInsets.all(4),
-              child: const Icon(
+            child: const SizedBox.square(
+              dimension: kMinTapTarget,
+              child: Icon(
                 Icons.edit_outlined,
                 size: 16,
                 color: GlassColors.ink40,
@@ -303,33 +309,41 @@ class _CategoryRow extends ConsumerWidget {
             ),
           ),
           // 删除
-          GestureDetector(
+          GlassTapTarget(
+            label: loc.catDeleteTitle,
             onTap: () => _confirmDelete(context, ref),
-            child: Container(
-              padding: const EdgeInsets.all(4),
-              child: const Icon(
+            child: const SizedBox.square(
+              dimension: kMinTapTarget,
+              child: Icon(
                 Icons.delete_outline_rounded,
                 size: 16,
                 color: GlassColors.warn,
               ),
             ),
           ),
-          // Drag 手柄
-          ReorderableDragStartListener(
-            index: index,
-            child: Container(
-              padding: const EdgeInsets.all(4),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: List.generate(
-                  3,
-                  (_) => Container(
-                    margin: const EdgeInsets.symmetric(vertical: 1),
-                    width: 14,
-                    height: 1.5,
-                    decoration: BoxDecoration(
-                      color: GlassColors.ink30,
-                      borderRadius: BorderRadius.circular(10),
+          // Drag 手柄：透明底让留白也能按住拖动
+          Semantics(
+            container: true,
+            label: loc.catA11yReorder,
+            child: ReorderableDragStartListener(
+              index: index,
+              child: Container(
+                width: kMinTapTarget,
+                height: kMinTapTarget,
+                color: Colors.transparent,
+                alignment: Alignment.center,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: List.generate(
+                    3,
+                    (_) => Container(
+                      margin: const EdgeInsets.symmetric(vertical: 1),
+                      width: 14,
+                      height: 1.5,
+                      decoration: BoxDecoration(
+                        color: GlassColors.ink30,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
                   ),
                 ),
@@ -355,10 +369,16 @@ class _CategoryRow extends ConsumerWidget {
     if (!ok || !context.mounted) return;
     try {
       await ref.read(categoryNotifierProvider.notifier).delete(cat.id);
-    } catch (e) {
+    } catch (e, st) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(loc.catDeleteFailed(e.toString()))),
+          SnackBar(
+            content: Text(
+              loc.catDeleteFailed(
+                userErrorMessage(loc, e, st, 'delete category'),
+              ),
+            ),
+          ),
         );
       }
     }
@@ -617,8 +637,7 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
       actions: [
         GlassDialogAction(
           label: loc.commonCancel,
-          onPressed:
-              _saving ? null : () => Navigator.pop(context),
+          onPressed: _saving ? null : () => Navigator.pop(context),
         ),
         GlassDialogAction(
           label: loc.commonSave,
@@ -673,9 +692,7 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
       if (ex == null) {
         final maxSort = cats.isEmpty
             ? -1
-            : cats
-                .map((c) => c.sortOrder)
-                .reduce((a, b) => a > b ? a : b);
+            : cats.map((c) => c.sortOrder).reduce((a, b) => a > b ? a : b);
         await notifier.create(
           CategoryModel(
             id: _uuid.v4(),
@@ -695,10 +712,16 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
         );
       }
       if (mounted) Navigator.pop(context);
-    } catch (e) {
+    } catch (e, st) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(loc.vaultEditSaveFailed(e.toString()))),
+          SnackBar(
+            content: Text(
+              loc.vaultEditSaveFailed(
+                userErrorMessage(loc, e, st, 'save category'),
+              ),
+            ),
+          ),
         );
       }
     } finally {

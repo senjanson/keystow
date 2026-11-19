@@ -809,4 +809,37 @@ void main() {
     await disposeAll(tester);
     await tester.runAsync(db.close);
   });
+
+  testWidgets('密码行的显隐和生成按钮有读屏标签，点击区至少 40，点图标旁边也算', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await pumpEdit(tester, db, newRepo(db));
+
+    for (final label in [
+      loc.vaultA11yShow,
+      loc.vaultA11yGeneratePassword,
+      loc.vaultA11yScanQr,
+    ]) {
+      final finder = find.bySemanticsLabel(label);
+      expect(finder, findsOneWidget, reason: label);
+      final size = tester.getSize(finder);
+      expect(size.width, greaterThanOrEqualTo(40), reason: label);
+      expect(size.height, greaterThanOrEqualTo(40), reason: label);
+    }
+
+    // 图标本身还是 16
+    final eye = find.byIcon(Icons.visibility_outlined);
+    final glyph = tester.getRect(
+      find.descendant(of: eye, matching: find.byType(RichText)),
+    );
+    expect(glyph.height, 16);
+
+    // 点图标上方 16 处（原来的点按区外面）也能切换显隐
+    await tester.tapAt(glyph.center + const Offset(0, -16));
+    await tester.pump();
+    expect(find.bySemanticsLabel(loc.vaultA11yHide), findsOneWidget);
+    expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
+
+    await disposeAll(tester);
+    await tester.runAsync(db.close);
+  });
 }

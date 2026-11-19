@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/crypto/totp.dart';
 import '../../../core/security/edit_draft_store.dart';
+import '../../../core/locale/user_error.dart';
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/glass_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -694,11 +695,17 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
 
       if (ex != null) ref.invalidate(vaultItemDetailProvider(model.id));
       context.pop();
-    } catch (e) {
+    } catch (e, st) {
       if (mounted) {
         final loc = AppLocalizations.of(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(loc.vaultEditSaveFailed(e.toString()))),
+          SnackBar(
+            content: Text(
+              loc.vaultEditSaveFailed(
+                userErrorMessage(loc, e, st, 'save item'),
+              ),
+            ),
+          ),
         );
       }
     } finally {
@@ -1032,6 +1039,8 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                     trailing: _urlCtrls.length > 1
                         ? _CompactIcon(
                             icon: Icons.remove_circle_outline_rounded,
+                            label: loc.vaultA11yRemove,
+                            top: 14,
                             color: GlassColors.warn,
                             onTap: () => setState(() {
                               _urlCtrls[i].dispose();
@@ -1073,12 +1082,17 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                         icon: _showPassword
                             ? Icons.visibility_off_outlined
                             : Icons.visibility_outlined,
+                        label: _showPassword
+                            ? loc.vaultA11yHide
+                            : loc.vaultA11yShow,
+                        top: _InlineIcon.inputLineTop,
                         onTap: () =>
                             setState(() => _showPassword = !_showPassword),
                       ),
-                      const SizedBox(width: 10),
                       _InlineIcon(
                         icon: Icons.refresh_rounded,
+                        label: loc.vaultA11yGeneratePassword,
+                        top: _InlineIcon.inputLineTop,
                         onTap: () async {
                           final pwd =
                               await GeneratorBottomSheet.show(context);
@@ -1099,6 +1113,8 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                   isLast: true,
                   trailing: _CompactIcon(
                     icon: Icons.qr_code_scanner_rounded,
+                    label: loc.vaultA11yScanQr,
+                    top: 14,
                     onTap: () async {
                       final result = await Navigator.of(context)
                           .push<TotpScanResult>(
@@ -1575,13 +1591,8 @@ class _LabeledFieldRow extends StatelessWidget {
                   ],
                 ),
               ),
-              if (trailing != null) ...[
-                const SizedBox(width: 10),
-                Padding(
-                  padding: const EdgeInsets.only(top: 14),
-                  child: trailing!,
-                ),
-              ],
+              // trailing 是图标按钮，自带点按区留白和对齐输入行的上边距
+              if (trailing != null) trailing!,
             ],
           ),
         ),
@@ -1763,6 +1774,7 @@ class _CustomFieldRowState extends State<_CustomFieldRow> {
     final obscure = field.hidden &&
         !_valueFocus.hasFocus &&
         !field.value.text.contains('\n');
+    final loc = AppLocalizations.of(context);
     return Stack(
       children: [
         Padding(
@@ -1825,16 +1837,16 @@ class _CustomFieldRowState extends State<_CustomFieldRow> {
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
               _InlineIcon(
                 icon: field.hidden
                     ? Icons.visibility_off_outlined
                     : Icons.visibility_outlined,
+                label: field.hidden ? loc.vaultA11yShow : loc.vaultA11yHide,
                 onTap: onToggleHidden,
               ),
-              const SizedBox(width: 10),
               _CompactIcon(
                 icon: Icons.remove_circle_outline_rounded,
+                label: loc.vaultA11yRemove,
                 color: GlassColors.warn,
                 onTap: onRemove,
               ),
@@ -1957,27 +1969,45 @@ class _EdgeSwipeBackState extends State<_EdgeSwipeBack> {
 
 class _CompactIcon extends StatelessWidget {
   final IconData icon;
+  final String label;
   final VoidCallback onTap;
   final Color color;
+
+  /// 灰底方块上方的留白。点按区宽 40，高至少 40；默认上下居中。
+  final double top;
+
   const _CompactIcon({
     required this.icon,
+    required this.label,
     required this.onTap,
     this.color = GlassColors.ink55,
+    this.top = (kMinTapTarget - 28) / 2,
   });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return GlassTapTarget(
+      label: label,
       onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        width: 28,
-        height: 28,
-        decoration: BoxDecoration(
-          color: GlassColors.ink05,
-          borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: EdgeInsets.only(
+          top: top,
+          bottom: top >= kMinTapTarget - 28 ? 0 : kMinTapTarget - 28 - top,
         ),
-        child: Icon(icon, size: 14, color: color),
+        child: SizedBox(
+          width: kMinTapTarget,
+          child: Center(
+            child: Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: GlassColors.ink05,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(icon, size: 14, color: color),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1987,15 +2017,35 @@ class _CompactIcon extends StatelessWidget {
 
 class _InlineIcon extends StatelessWidget {
   final IconData icon;
+  final String label;
   final VoidCallback onTap;
-  const _InlineIcon({required this.icon, required this.onTap});
+
+  /// 图标上方的留白，点按区 40×40；默认上下居中。
+  final double top;
+
+  /// 字段行里和左侧图标对齐到输入行时用的 [top]：左侧图标块（14 + 16）和这个
+  /// 40 高的点按区都在行里上下居中，图标要落在同一高度。
+  static const double inputLineTop = 19;
+
+  const _InlineIcon({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.top = (kMinTapTarget - 16) / 2,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return GlassTapTarget(
+      label: label,
       onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Icon(icon, size: 16, color: GlassColors.ink50),
+      child: Padding(
+        padding: EdgeInsets.only(top: top, bottom: kMinTapTarget - 16 - top),
+        child: SizedBox(
+          width: kMinTapTarget,
+          child: Icon(icon, size: 16, color: GlassColors.ink50),
+        ),
+      ),
     );
   }
 }

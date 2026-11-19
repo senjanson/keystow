@@ -86,6 +86,7 @@ class MainShell extends StatelessWidget {
                     tabs: tabs,
                     onTap: (i) => context.go(tabs[i].path),
                     onPlus: () => context.push('/vault/edit'),
+                    plusLabel: AppLocalizations.of(context).vaultA11yNewItem,
                   ),
                 ),
               ),
@@ -113,12 +114,14 @@ class _FloatingNavBar extends StatelessWidget {
   final List<_TabItem> tabs;
   final ValueChanged<int> onTap;
   final VoidCallback onPlus;
+  final String plusLabel;
 
   const _FloatingNavBar({
     required this.currentIndex,
     required this.tabs,
     required this.onTap,
     required this.onPlus,
+    required this.plusLabel,
   });
 
   @override
@@ -128,7 +131,8 @@ class _FloatingNavBar extends StatelessWidget {
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
         child: Container(
-          padding: const EdgeInsets.all(4),
+          // 上下不留内边距：按钮的点按区占满整条高度（44），视觉和原来的 4 边距一样
+          padding: const EdgeInsets.fromLTRB(4, 0, 2, 0),
           decoration: BoxDecoration(
             color: const Color(0xC7FFFFFF), // ≈ rgba(255,255,255,0.78)
             borderRadius: BorderRadius.circular(kPillRadius),
@@ -156,8 +160,7 @@ class _FloatingNavBar extends StatelessWidget {
                   selected: i == currentIndex,
                   onTap: () => onTap(i),
                 ),
-              const SizedBox(width: 2),
-              _PlusButton(onTap: onPlus),
+              _PlusButton(onTap: onPlus, label: plusLabel),
             ],
           ),
         ),
@@ -179,41 +182,48 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return GlassTapTarget(
+      label: tab.label,
+      selected: selected,
       onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-        padding: EdgeInsets.symmetric(
-          horizontal: selected ? 14 : 12,
-          vertical: 8,
-        ),
-        decoration: BoxDecoration(
-          color: selected ? GlassColors.ink : Colors.transparent,
-          borderRadius: BorderRadius.circular(kPillRadius),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              tab.icon,
-              size: 18,
-              color: selected ? Colors.white : GlassColors.ink50,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Center(
+          widthFactor: 1,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
+            padding: EdgeInsets.symmetric(
+              horizontal: selected ? 14 : 12,
+              vertical: 8,
             ),
-            if (selected) ...[
-              const SizedBox(width: 5),
-              Text(
-                tab.label,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: Colors.white,
-                  letterSpacing: -0.1,
+            decoration: BoxDecoration(
+              color: selected ? GlassColors.ink : Colors.transparent,
+              borderRadius: BorderRadius.circular(kPillRadius),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  tab.icon,
+                  size: 18,
+                  color: selected ? Colors.white : GlassColors.ink50,
                 ),
-              ),
-            ],
-          ],
+                if (selected) ...[
+                  const SizedBox(width: 5),
+                  Text(
+                    tab.label,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.white,
+                      letterSpacing: -0.1,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -222,22 +232,30 @@ class _NavItem extends StatelessWidget {
 
 class _PlusButton extends StatelessWidget {
   final VoidCallback onTap;
-  const _PlusButton({required this.onTap});
+  final String label;
+  const _PlusButton({required this.onTap, required this.label});
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    // 圆 36，点按区 40×44：左右各 2 的留白顶替原来按钮前的间隔和导航栏右内边距
+    return GlassTapTarget(
+      label: label,
       onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        width: 36,
-        height: 36,
-        decoration: const BoxDecoration(
-          color: GlassColors.ink,
-          shape: BoxShape.circle,
+      child: SizedBox(
+        width: 40,
+        height: 44,
+        child: Center(
+          child: Container(
+            width: 36,
+            height: 36,
+            decoration: const BoxDecoration(
+              color: GlassColors.ink,
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: const Icon(Icons.add_rounded, size: 20, color: Colors.white),
+          ),
         ),
-        alignment: Alignment.center,
-        child: const Icon(Icons.add_rounded, size: 20, color: Colors.white),
       ),
     );
   }
