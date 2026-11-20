@@ -2983,20 +2983,86 @@ abstract class AppLocalizations {
   /// No description provided for @settingsImportCsv.
   ///
   /// In en, this message translates to:
-  /// **'Import from CSV'**
+  /// **'Import from another password manager'**
   String get settingsImportCsv;
 
   /// No description provided for @settingsImportCsvSources.
   ///
   /// In en, this message translates to:
-  /// **'Bitwarden, Chrome, Edge or Safari export'**
+  /// **'Exports from Bitwarden, 1Password, KeePass, LastPass, Enpass, Chrome, Safari and more'**
   String get settingsImportCsvSources;
 
   /// No description provided for @settingsImportCsvUnrecognized.
   ///
   /// In en, this message translates to:
-  /// **'This CSV file isn\'t recognized. Use a password export from Bitwarden, Chrome, Edge or Safari.'**
+  /// **'This file isn\'t recognized. Supported: Bitwarden (CSV or JSON, including password-protected JSON); 1Password (.1pux or CSV); KeePass / KeePassXC (.kdbx, XML or CSV); Enpass (JSON); Dashlane (the exported zip or its CSV files); and CSV exports from LastPass, Proton Pass, NordPass, RoboForm, Chrome, Edge, Firefox and Safari.'**
   String get settingsImportCsvUnrecognized;
+
+  /// No description provided for @settingsImportEncryptedFile.
+  ///
+  /// In en, this message translates to:
+  /// **'This Bitwarden export is encrypted with your account key and can only be opened by that Bitwarden account. Export again from Bitwarden as .json, or as encrypted .json with a file password.'**
+  String get settingsImportEncryptedFile;
+
+  /// No description provided for @settingsImportFilePasswordBitwarden.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the export file password'**
+  String get settingsImportFilePasswordBitwarden;
+
+  /// No description provided for @settingsImportFilePasswordKeePass.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the KeePass master password'**
+  String get settingsImportFilePasswordKeePass;
+
+  /// No description provided for @settingsImportFilePasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'File password'**
+  String get settingsImportFilePasswordLabel;
+
+  /// No description provided for @settingsImportFileWrongPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong password. Please try again.'**
+  String get settingsImportFileWrongPassword;
+
+  /// No description provided for @settingsImportKeePassWrongPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong master password or key file. Please try again.'**
+  String get settingsImportKeePassWrongPassword;
+
+  /// No description provided for @settingsImportKeyFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Key file'**
+  String get settingsImportKeyFile;
+
+  /// No description provided for @settingsImportKeyFileNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None (optional)'**
+  String get settingsImportKeyFileNone;
+
+  /// No description provided for @settingsImportKeyFileChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose'**
+  String get settingsImportKeyFileChoose;
+
+  /// No description provided for @settingsImportKeyFileRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t use a key file'**
+  String get settingsImportKeyFileRemove;
+
+  /// No description provided for @settingsImportUnsupportedFile.
+  ///
+  /// In en, this message translates to:
+  /// **'This file uses a version or encryption method that isn\'t supported yet ({detail}). Export it as XML or CSV from the original app and import that instead.'**
+  String settingsImportUnsupportedFile(String detail);
 
   /// No description provided for @settingsBackupDirNotWritable.
   ///

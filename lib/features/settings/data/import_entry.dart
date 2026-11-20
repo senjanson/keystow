@@ -1,0 +1,208 @@
+import 'dart:convert';
+
+import '../../vault/domain/person_name.dart';
+import '../../vault/domain/vault_item_model.dart';
+
+/// 从别的密码管理器读出来、还没写进密码库的一条数据。
+///
+/// 各种来源（CSV、Bitwarden JSON）都先转成它，后面的去重、建分类、写入只有一套。
+class ImportEntry {
+  final String title;
+
+  /// 来源里的文件夹 / 分组名，导入时变成分类。
+  final String? folder;
+  final bool favorite;
+
+  final LoginData? login;
+  final CardData? card;
+  final IdentityData? identity;
+  final SecureNoteData? note;
+
+  const ImportEntry.login(
+    this.title,
+    LoginData data, {
+    this.folder,
+    this.favorite = false,
+  })  : login = data,
+        card = null,
+        identity = null,
+        note = null;
+
+  const ImportEntry.card(
+    this.title,
+    CardData data, {
+    this.folder,
+    this.favorite = false,
+  })  : login = null,
+        card = data,
+        identity = null,
+        note = null;
+
+  const ImportEntry.identity(
+    this.title,
+    IdentityData data, {
+    this.folder,
+    this.favorite = false,
+  })  : login = null,
+        card = null,
+        identity = data,
+        note = null;
+
+  const ImportEntry.note(
+    this.title,
+    SecureNoteData data, {
+    this.folder,
+    this.favorite = false,
+  })  : login = null,
+        card = null,
+        identity = null,
+        note = data;
+
+  VaultItemType get type {
+    if (login != null) return VaultItemType.login;
+    if (card != null) return VaultItemType.card;
+    if (identity != null) return VaultItemType.identity;
+    return VaultItemType.secureNote;
+  }
+
+  /// 列表里显示的副标题，规则和编辑页保存时一致。
+  String? get subtitle {
+    final value = switch (type) {
+      VaultItemType.login => login!.username,
+      VaultItemType.card => card!.cardholderName,
+      VaultItemType.identity =>
+        formatPersonName(identity!.firstName, identity!.lastName),
+      VaultItemType.secureNote => null,
+    };
+    return (value == null || value.isEmpty) ? null : value;
+  }
+
+  /// 要加密保存的内容。
+  String get plainJson => jsonEncode(switch (type) {
+        VaultItemType.login => login!.toJson(),
+        VaultItemType.card => card!.toJson(),
+        VaultItemType.identity => identity!.toJson(),
+        VaultItemType.secureNote => note!.toJson(),
+      });
+}
+
+/// 去掉首尾空白，空的返回 null。
+String? importNonEmpty(String? s) =>
+    (s == null || s.trim().isEmpty) ? null : s.trim();
+
+/// 密码类的值：首尾的空格也是值的一部分，不能 trim，只把空的变成 null。
+String? importSecret(String? s) => (s == null || s.isEmpty) ? null : s;
+
+/// 把非空的值拼成自定义字段，空的不加。
+List<CustomField> importExtraFields(
+  Map<String, String?> values, {
+  Set<String> hidden = const {},
+}) =>
+    [
+      for (final e in values.entries)
+        if (importNonEmpty(e.value) case final value?)
+          CustomField(
+            name: e.key,
+            value: value,
+            hidden: hidden.contains(e.key),
+          ),
+    ];
+
+/// 没有标题时用网址的域名当标题，解析不出域名就用网址本身。
+String importTitleFromUrl(String url) {
+  final trimmed = url.trim();
+  final host = Uri.tryParse(trimmed)?.host ?? '';
+  if (host.isEmpty) return trimmed;
+  return host.startsWith('www.') ? host.substring(4) : host;
+}
+
+/// 把有效期拆成（月, 年）。认得 `MM/YY`、`MM/YYYY`、`YYYY-MM`、`MM-YYYY`，
+/// 认不出时两个都是 null。两位的年份补成 20xx。
+(String?, String?) importSplitExpiry(String? raw) {
+  final value = raw?.trim() ?? '';
+  final parts = value.split(RegExp(r'[/\-. ]+'));
+  if (parts.length != 2) return (null, null);
+  final a = int.tryParse(parts[0]);
+  final b = int.tryParse(parts[1]);
+  if (a == null || b == null) return (null, null);
+  final yearFirst = parts[0].length == 4;
+  final month = yearFirst ? b : a;
+  var year = yearFirst ? a : b;
+  if (month < 1 || month > 12) return (null, null);
+  if (year < 100) year += 2000;
+  return (month.toString().padLeft(2, '0'), year.toString());
+}
+
+/// 一个导出文件里读出来的全部条目，交给 `BwImporter.importBatch` 写入。
+///
+/// 只有数据，没有闭包：在 isolate 里解密、解析完可以直接传回来。
+class ImportBatch {
+  /// 每项是 [ImportEntry]、null（跳过）或 [_ImportEntryError]（这一条读不出来）。
+  final List<Object?> _items;
+
+  const ImportBatch._(this._items);
+
+  /// 逐条转换。某一条转换时抛异常只记成这一条的错误，不影响别的条目。
+  factory ImportBatch.build(
+      int count, ImportEntry? Function(int index) convert) {
+    return ImportBatch._([
+      for (int i = 0; i < count; i++) _tryConvert(() => convert(i)),
+    ]);
+  }
+
+  /// 按顺序逐条转换 [sources]，规则同 [ImportBatch.build]。
+  static ImportBatch map<T>(
+    Iterable<T> sources,
+    ImportEntry? Function(T source) convert,
+  ) =>
+      ImportBatch._([for (final s in sources) _tryConvert(() => convert(s))]);
+
+  /// 把几个文件读出来的条目接在一起（比如 Dashlane 的 zip 里有好几个 CSV）。
+  factory ImportBatch.concat(Iterable<ImportBatch> batches) =>
+      ImportBatch._([for (final b in batches) ...b._items]);
+
+  int get length => _items.length;
+
+  /// 第 [index] 条，null 表示跳过；这一条读不出来时抛异常。
+  ImportEntry? entryAt(int index) {
+    final item = _items[index];
+    if (item is _ImportEntryError) throw item;
+    return item as ImportEntry?;
+  }
+
+  static Object? _tryConvert(ImportEntry? Function() convert) {
+    try {
+      return convert();
+    } catch (e) {
+      return _ImportEntryError(e.toString());
+    }
+  }
+}
+
+class _ImportEntryError implements Exception {
+  final String message;
+
+  const _ImportEntryError(this.message);
+
+  @override
+  String toString() => message;
+}
+
+/// 文件密码（或 KeePass 的主密码 / 密钥文件）不对。
+class ImportWrongPasswordException implements Exception {
+  const ImportWrongPasswordException();
+
+  @override
+  String toString() => 'ImportWrongPasswordException';
+}
+
+/// 认得这种文件，但它用了还不支持的版本或加密方式。[detail] 是给用户看的技术名称
+/// （比如 `Twofish`、`KDBX 2.0`），不需要翻译。
+class UnsupportedImportFileException implements Exception {
+  final String detail;
+
+  const UnsupportedImportFileException(this.detail);
+
+  @override
+  String toString() => 'UnsupportedImportFileException($detail)';
+}

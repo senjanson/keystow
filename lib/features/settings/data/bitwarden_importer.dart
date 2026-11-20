@@ -1,5 +1,8 @@
 import 'dart:convert';
 
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/crypto/field_encryptor.dart';
@@ -7,6 +10,25 @@ import '../../categories/data/category_repository.dart';
 import '../../categories/domain/category_model.dart';
 import '../../vault/data/vault_repository.dart';
 import '../../vault/domain/vault_item_model.dart';
+import 'bitwarden_encrypted_json.dart';
+import 'bitwarden_json_importer.dart';
+import 'csv_import_formats.dart';
+import 'enpass_json_importer.dart';
+import 'gb18030_decoder.dart';
+import 'import_entry.dart';
+import 'import_file.dart';
+import 'kdbx_reader.dart';
+import 'keepass_xml_importer.dart';
+import 'onepassword_1pux_importer.dart';
+
+export 'bitwarden_json_importer.dart' show EncryptedImportFileException;
+export 'csv_import_formats.dart' show CsvImportFormat;
+export 'import_entry.dart'
+    show
+        ImportBatch,
+        ImportWrongPasswordException,
+        UnsupportedImportFileException;
+export 'import_file.dart';
 
 const _uuid = Uuid();
 
@@ -43,7 +65,7 @@ class ImportResult {
 ///   备份中存在的条目都回到备份时刻的状态；当前库独有的条目保留不动）
 enum BackupImportMode { merge, overwrite }
 
-/// 认不出 CSV 的表头：不是 Bitwarden、Chrome / Edge、Safari 导出的格式。
+/// 认不出文件的格式：不是支持的密码管理器导出的 CSV，也不是 Bitwarden 的 JSON。
 ///
 /// 不校验的话，选错文件只会显示“已导入 0 条”，用户不知道哪里不对。
 class CsvFormatNotRecognizedException implements Exception {
@@ -53,91 +75,148 @@ class CsvFormatNotRecognizedException implements Exception {
   String toString() => 'CsvFormatNotRecognizedException';
 }
 
-/// 支持的 CSV 来源。
-enum CsvImportFormat {
-  /// folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp
-  bitwarden,
-
-  /// Chrome / Edge：name,url,username,password,note（较早的版本没有 note）
-  chrome,
-
-  /// Safari / iCloud 钥匙串：Title,URL,Username,Password,Notes,OTPAuth
-  safari,
-}
-
-/// CSV 导入器（Bitwarden、Chrome / Edge、Safari）
+/// 从别的密码管理器导入（各家的 CSV 和 Bitwarden 的 JSON）。
 ///
-/// Chrome 和 Safari 的列先映射成 Bitwarden 的列名，后面复用同一套解析和去重。
+/// 每一行先按来源转成 [ImportEntry]，后面的去重、建分类、写入是同一套。
 class BwImporter {
   /// 按表头判断是哪种导出格式，认不出返回 null。
-  static CsvImportFormat? detectFormat(List<String> headers) {
-    final h = headers.map((e) => e.trim().toLowerCase()).toSet();
-    if (h.containsAll(const ['type', 'name']) &&
-        (h.contains('login_username') ||
-            h.contains('login_password') ||
-            h.contains('login_uri'))) {
-      return CsvImportFormat.bitwarden;
+  static CsvImportFormat? detectFormat(List<String> headers) =>
+      detectCsvFormat(headers);
+
+  /// 打开一个导出文件，按内容判断格式，不看扩展名（手机上选到的文件名不一定可靠）：
+  ///
+  /// - KeePass 的签名 → .kdbx，要主密码，返回 [LockedImportFile]；
+  /// - zip → 1Password 的 .1pux，或者装着几个 CSV 的 zip（Dashlane 的导出）；
+  /// - 其余先解码成文本（[decodeText]），再交给 [openText]。
+  ///
+  /// 认不出时抛 [CsvFormatNotRecognizedException]；文本编码不对时抛
+  /// [FormatException]；认得但版本或加密方式不支持时抛 [UnsupportedImportFileException]；
+  /// Bitwarden 只用账号加密的导出抛 [EncryptedImportFileException]。
+  static OpenedImportFile openFile(Uint8List bytes) {
+    if (isKeePassDatabase(bytes)) {
+      // 先读头：版本或算法不支持时，不必让用户白输一次密码
+      KdbxFile.parseHeader(bytes);
+      return LockedImportFile.keePass(bytes);
     }
-    if (h.containsAll(const ['title', 'url', 'username', 'password'])) {
-      return CsvImportFormat.safari;
+    if (bytes.length >= 4 &&
+        bytes[0] == 0x50 &&
+        bytes[1] == 0x4B &&
+        bytes[2] == 0x03 &&
+        bytes[3] == 0x04) {
+      return ReadyImportFile(_openZip(bytes));
     }
-    if (h.containsAll(const ['name', 'url', 'username', 'password'])) {
-      return CsvImportFormat.chrome;
-    }
-    return null;
+    return openText(decodeText(bytes));
   }
 
-  /// 把一行按表头读成 Bitwarden 列名的 map。Chrome / Safari 的网址只有一个，
-  /// 放在 [_singleUriKey] 里，不能按逗号拆（网址里可以有逗号）。
-  static Map<String, String> _canonicalRow(
-    CsvImportFormat format,
-    List<String> headers,
-    List<String> fields,
-  ) {
-    final raw = <String, String>{};
-    for (int j = 0; j < headers.length && j < fields.length; j++) {
-      final key = headers[j].trim();
-      raw[format == CsvImportFormat.bitwarden ? key : key.toLowerCase()] =
-          fields[j];
+  /// 打开文本形式的导出：`<` 开头的当 KeePass XML，`{` / `[` 开头的当 JSON
+  /// （Bitwarden 或 Enpass），其余当 CSV。异常同 [openFile]。
+  static OpenedImportFile openText(String content) {
+    final text = _stripBom(content);
+    final head = text.trimLeft();
+    if (head.startsWith('<')) {
+      final batch = KeePassXmlExport.tryParse(text);
+      if (batch == null) throw const CsvFormatNotRecognizedException();
+      return ReadyImportFile(batch);
     }
-    switch (format) {
-      case CsvImportFormat.bitwarden:
-        return raw;
-      case CsvImportFormat.chrome:
-        final url = raw['url'] ?? '';
-        final name = raw['name'] ?? '';
-        return {
-          'type': 'login',
-          // Chrome 有时导出空名字，用网址代替，否则整行被当成空行跳过
-          'name': name.trim().isEmpty ? url.trim() : name,
-          _singleUriKey: url,
-          'login_username': raw['username'] ?? '',
-          'login_password': raw['password'] ?? '',
-          'notes': raw['note'] ?? raw['notes'] ?? '',
-        };
-      case CsvImportFormat.safari:
-        final url = raw['url'] ?? '';
-        final title = raw['title'] ?? '';
-        return {
-          'type': 'login',
-          'name': title.trim().isEmpty ? url.trim() : title,
-          _singleUriKey: url,
-          'login_username': raw['username'] ?? '',
-          'login_password': raw['password'] ?? '',
-          'notes': raw['notes'] ?? '',
-          'login_totp': raw['otpauth'] ?? '',
-        };
+    if (head.startsWith('{') || head.startsWith('[')) {
+      final Object? decoded;
+      try {
+        decoded = jsonDecode(text);
+      } on FormatException {
+        throw const CsvFormatNotRecognizedException();
+      }
+      final locked = BitwardenPasswordProtectedExport.tryParse(decoded);
+      if (locked != null) return LockedImportFile.bitwarden(locked);
+      // Enpass 和 Bitwarden 的顶层都有 items，Enpass 的判断更严，先认它
+      final enpass = EnpassJsonExport.tryParse(decoded);
+      if (enpass != null) return ReadyImportFile(enpass);
+      final bitwarden = BitwardenJsonExport.tryParse(decoded);
+      if (bitwarden == null) throw const CsvFormatNotRecognizedException();
+      return ReadyImportFile(
+        ImportBatch.build(bitwarden.length, bitwarden.entryAt),
+      );
     }
+    return ReadyImportFile(_csvBatch(text));
   }
 
-  static const _singleUriKey = '\u0000url';
+  /// zip 里有 `export.data` 的是 1PUX；否则把里面认得出的 CSV 都读出来接在一起
+  /// （Dashlane 导出的 zip 里有 credentials、securenotes、payments、ids、
+  /// personalInfo 几个 CSV）。
+  static ImportBatch _openZip(Uint8List bytes) {
+    final Archive archive;
+    try {
+      archive = ZipDecoder().decodeBytes(bytes);
+    } catch (_) {
+      throw const CsvFormatNotRecognizedException();
+    }
+    final onePux = OnePuxExport.tryParse(archive);
+    if (onePux != null) return onePux;
 
-  /// 解析 Bitwarden CSV 并批量导入到 VaultRepository
+    final batches = <ImportBatch>[];
+    for (final file in archive.files) {
+      final name = file.name.toLowerCase();
+      if (!file.isFile ||
+          !name.endsWith('.csv') ||
+          // macOS 压缩时带上的资源文件
+          name.startsWith('__macosx/')) {
+        continue;
+      }
+      try {
+        batches.add(_csvBatch(decodeText(file.readBytes() ?? const [])));
+      } on CsvFormatNotRecognizedException {
+        // 只跳过认不出的那一个，别的照常导入
+      }
+    }
+    if (batches.isEmpty) throw const CsvFormatNotRecognizedException();
+    return ImportBatch.concat(batches);
+  }
+
+  /// 把读出来的条目写进密码库，参数的含义和 [importCsv] 一样。
+  static Future<ImportResult> importBatch(
+    ImportBatch batch,
+    VaultRepository repo, {
+    CategoryRepository? categoryRepo,
+    void Function(int current, int total)? onProgress,
+    bool Function()? shouldStop,
+  }) =>
+      _importEntries(
+        batch.length,
+        batch.entryAt,
+        repo,
+        categoryRepo: categoryRepo,
+        onProgress: onProgress,
+        shouldStop: shouldStop,
+      );
+
+  /// 导入一个导出文件的文本内容，格式判断同 [openText]。
+  ///
+  /// 认不出格式时抛 [CsvFormatNotRecognizedException]；要密码的导出（Bitwarden
+  /// 设了文件密码的、账号加密的）抛 [EncryptedImportFileException]，要密码的请用
+  /// [openFile]。这些情况都什么也不写。
+  static Future<ImportResult> importFile(
+    String content,
+    VaultRepository repo, {
+    CategoryRepository? categoryRepo,
+    void Function(int current, int total)? onProgress,
+    bool Function()? shouldStop,
+  }) async {
+    final opened = openText(content);
+    if (opened is! ReadyImportFile) throw const EncryptedImportFileException();
+    return importBatch(
+      opened.batch,
+      repo,
+      categoryRepo: categoryRepo,
+      onProgress: onProgress,
+      shouldStop: shouldStop,
+    );
+  }
+
+  /// 解析 CSV 并批量导入到 VaultRepository
   ///
   /// [onProgress] 每处理一行调用一次：(已处理行数, 总数据行数)
   ///
-  /// 传了 [categoryRepo] 时，CSV 里的 folder 会变成分类：同名分类已存在就直接用，
-  /// 没有就新建。不传则忽略 folder。
+  /// 传了 [categoryRepo] 时，来源里的文件夹会变成分类：同名分类已存在就直接用，
+  /// 没有就新建。不传则忽略文件夹。
   ///
   /// [shouldStop] 返回 true（密码库已锁定）时停止处理剩下的行，结果里
   /// [ImportResult.interrupted] 为 true。不停的话后面每一行都会写入失败，
@@ -149,44 +228,136 @@ class BwImporter {
     void Function(int current, int total)? onProgress,
     bool Function()? shouldStop,
   }) async {
-    // Excel 等存的 UTF-8 CSV 开头有 BOM，留着的话首列表头的引号认不出来
-    final content =
-        csvContent.startsWith('\uFEFF') ? csvContent.substring(1) : csvContent;
-    final lines = _splitCsvRows(content);
+    return importBatch(
+      _csvBatch(csvContent),
+      repo,
+      categoryRepo: categoryRepo,
+      onProgress: onProgress,
+      shouldStop: shouldStop,
+    );
+  }
 
-    if (lines.isEmpty) {
-      return const ImportResult(imported: 0, skipped: 0);
-    }
+  /// 按表头认出格式，把每一行转成条目。认不出时抛 [CsvFormatNotRecognizedException]。
+  static ImportBatch _csvBatch(String csvContent) {
+    // Excel 等存的 UTF-8 CSV 开头有 BOM，留着的话首列表头的引号认不出来
+    final content = _stripBom(csvContent);
+    var lines = _splitCsvRows(content);
+    if (lines.isEmpty) return ImportBatch.build(0, (_) => null);
 
     // 先认表头，认不出就什么都不写
     final headers = _parseCsvLine(lines[0]);
-    final format = detectFormat(headers);
+    final format = detectCsvFormat(headers);
     if (format == null) throw const CsvFormatNotRecognizedException();
 
+    // KeePass 的 CSV (1.x) 用反斜杠转义引号（\"），不是两个引号，要重新拆行
+    final backslash = format == CsvImportFormat.keePass;
+    if (backslash) lines = _splitCsvRows(content, backslashEscapes: true);
+
+    return ImportBatch.build(
+      lines.length - 1,
+      (i) => csvRowToEntry(
+        format,
+        headers,
+        _parseCsvLine(lines[i + 1], backslashEscapes: backslash),
+      ),
+    );
+  }
+
+  /// 导入 Bitwarden 的未加密 JSON 导出，登录、安全备注、银行卡、身份都导入。
+  /// 参数的含义和 [importCsv] 一样。
+  static Future<ImportResult> importBitwardenJson(
+    String jsonContent,
+    VaultRepository repo, {
+    CategoryRepository? categoryRepo,
+    void Function(int current, int total)? onProgress,
+    bool Function()? shouldStop,
+  }) async {
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(_stripBom(jsonContent));
+    } on FormatException {
+      throw const CsvFormatNotRecognizedException();
+    }
+    final export = BitwardenJsonExport.tryParse(decoded);
+    if (export == null) throw const CsvFormatNotRecognizedException();
+
+    return _importEntries(
+      export.length,
+      export.entryAt,
+      repo,
+      categoryRepo: categoryRepo,
+      onProgress: onProgress,
+      shouldStop: shouldStop,
+    );
+  }
+
+  /// 把文件内容解码成文本：有 UTF-16 的 BOM 按 UTF-16，其余先按 UTF-8，不是合法的
+  /// UTF-8 再按 GB18030（含 GBK）。中文 Windows 上 Excel 另存的 CSV 默认是 GBK。
+  ///
+  /// 都不是合法的编码时抛 [FormatException]。不做容错解码：替换字符会悄悄改掉密码。
+  static String decodeText(List<int> bytes) {
+    final littleEndian =
+        bytes.length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE;
+    final bigEndian = bytes.length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF;
+    if (!littleEndian && !bigEndian) {
+      try {
+        return utf8.decode(bytes);
+      } on FormatException {
+        // 带 UTF-8 BOM 却不是合法的 UTF-8，说明文件坏了，不该再猜成 GBK
+        if (bytes.length >= 3 &&
+            bytes[0] == 0xEF &&
+            bytes[1] == 0xBB &&
+            bytes[2] == 0xBF) {
+          rethrow;
+        }
+        return decodeGb18030(bytes);
+      }
+    }
+    if (bytes.length.isOdd) {
+      throw const FormatException('Truncated UTF-16 text');
+    }
+    final units = <int>[
+      for (int i = 2; i < bytes.length; i += 2)
+        littleEndian
+            ? bytes[i] | (bytes[i + 1] << 8)
+            : (bytes[i] << 8) | bytes[i + 1],
+    ];
+    return String.fromCharCodes(units);
+  }
+
+  static String _stripBom(String s) => s.startsWith('﻿') ? s.substring(1) : s;
+
+  /// 把 [total] 条数据逐条写进密码库。[entryAt] 返回 null 表示这一条跳过，
+  /// 抛异常表示这一条读不出来（记进错误，不影响别的条目）。
+  static Future<ImportResult> _importEntries(
+    int total,
+    ImportEntry? Function(int index) entryAt,
+    VaultRepository repo, {
+    CategoryRepository? categoryRepo,
+    void Function(int current, int total)? onProgress,
+    bool Function()? shouldStop,
+  }) async {
     // 现有条目的去重 key：标题、用户名加上全部内容。只丢完全相同的条目，同名同
     // 用户名但密码或网址不同的是两条数据（比如同一网站的两个环境）。
     // 重新导入同一个文件时内容完全相同，照样跳过，被打断的导入可以靠重导补齐。
     final existingKeys = <String>{};
     for (final d in await _existingDetails(repo)) {
-      final key = switch (d.item.type) {
-        VaultItemType.login when d.loginData != null => _dupKey(
-            VaultItemType.login,
-            d.item.title,
-            d.item.subtitle,
-            jsonEncode(d.loginData!.toJson()),
-          ),
-        VaultItemType.secureNote when d.secureNoteData != null => _dupKey(
-            VaultItemType.secureNote,
-            d.item.title,
-            null,
-            jsonEncode(d.secureNoteData!.toJson()),
-          ),
-        _ => null,
+      final content = switch (d.item.type) {
+        VaultItemType.login => d.loginData?.toJson(),
+        VaultItemType.card => d.cardData?.toJson(),
+        VaultItemType.identity => d.identityData?.toJson(),
+        VaultItemType.secureNote => d.secureNoteData?.toJson(),
       };
-      if (key != null) existingKeys.add(key);
+      if (content == null) continue;
+      existingKeys.add(_dupKey(
+        d.item.type,
+        d.item.title,
+        d.item.type == VaultItemType.login ? d.item.subtitle : null,
+        jsonEncode(content),
+      ));
     }
 
-    // 分类名（小写）→ id。用到某个 folder 时才建分类：整行被跳过的话不该留下空分类。
+    // 分类名（小写）→ id。用到某个文件夹时才建分类：整行被跳过的话不该留下空分类。
     final categoryIds = <String, String>{};
     var nextCategorySort = 0;
     if (categoryRepo != null) {
@@ -218,106 +389,51 @@ class BwImporter {
     final errors = <String>[];
     bool interrupted = false;
 
-    for (int i = 1; i < lines.length; i++) {
+    for (int i = 0; i < total; i++) {
       if (shouldStop?.call() ?? false) {
         interrupted = true;
         break;
       }
       try {
-        final row = _canonicalRow(format, headers, _parseCsvLine(lines[i]));
-
-        // 这两列是关键字不是用户数据，放在最后一列时可能带着行尾空白
-        final type = (row['type'] ?? '').trim();
-        final name = row['name'] ?? '';
-
-        if (name.isEmpty) {
+        final entry = entryAt(i);
+        if (entry == null) {
           skipped++;
           continue;
         }
-
-        final isFavorite = row['favorite']?.trim() == '1';
-        final now = DateTime.now().millisecondsSinceEpoch;
-
-        if (type == 'login') {
-          final username = _nonEmpty(row['login_username']);
-          final singleUri = row[_singleUriKey]?.trim() ?? '';
-          final loginData = LoginData(
-            urls: row.containsKey(_singleUriKey)
-                ? [if (singleUri.isNotEmpty) singleUri]
-                : _splitUris(row['login_uri']),
-            username: username,
-            // 密码首尾的空格也是密码的一部分，不能 trim
-            password: (row['login_password']?.isEmpty ?? true)
-                ? null
-                : row['login_password'],
-            totp: _nonEmpty(row['login_totp']),
-            notes: _nonEmpty(row['notes']),
-            customFields: _parseCustomFields(row['fields']),
-          );
-          final plainJson = jsonEncode(loginData.toJson());
-          final dupKey =
-              _dupKey(VaultItemType.login, name, username, plainJson);
-          if (existingKeys.contains(dupKey)) {
-            skipped++;
-            continue;
-          }
-          existingKeys.add(dupKey); // 同一批次内也去重
-          final model = VaultItemModel(
-            id: _uuid.v4(),
-            categoryId: await categoryIdFor(row['folder']),
-            type: VaultItemType.login,
-            title: name,
-            subtitle: username,
-            isFavorite: isFavorite,
-            createdAt: now,
-            updatedAt: now,
-            useCount: 0,
-          );
-          await repo.create(model, plainJson);
-          imported++;
-        } else if (type == 'note') {
-          // 安全备注没有自定义字段，并进正文，不能丢
-          final noteData = SecureNoteData(
-            notes: [
-              if (row['notes']?.isNotEmpty ?? false) row['notes']!,
-              if (row['fields']?.isNotEmpty ?? false) row['fields']!,
-            ].join('\n\n'),
-          );
-          final notePlainJson = jsonEncode(noteData.toJson());
-          final noteDupKey = _dupKey(
-            VaultItemType.secureNote,
-            name,
-            null,
-            notePlainJson,
-          );
-          if (existingKeys.contains(noteDupKey)) {
-            skipped++;
-            continue;
-          }
-          existingKeys.add(noteDupKey);
-          final model = VaultItemModel(
-            id: _uuid.v4(),
-            categoryId: await categoryIdFor(row['folder']),
-            type: VaultItemType.secureNote,
-            title: name,
-            isFavorite: isFavorite,
-            createdAt: now,
-            updatedAt: now,
-            useCount: 0,
-          );
-          await repo.create(model, notePlainJson);
-          imported++;
-        } else {
+        final plainJson = entry.plainJson;
+        final dupKey = _dupKey(
+          entry.type,
+          entry.title,
+          entry.type == VaultItemType.login ? entry.subtitle : null,
+          plainJson,
+        );
+        if (existingKeys.contains(dupKey)) {
           skipped++;
+          continue;
         }
+        existingKeys.add(dupKey); // 同一批次内也去重
+        final now = DateTime.now().millisecondsSinceEpoch;
+        final model = VaultItemModel(
+          id: _uuid.v4(),
+          categoryId: await categoryIdFor(entry.folder),
+          type: entry.type,
+          title: entry.title,
+          subtitle: entry.subtitle,
+          isFavorite: entry.favorite,
+          createdAt: now,
+          updatedAt: now,
+          useCount: 0,
+        );
+        await repo.create(model, plainJson);
+        imported++;
       } on FieldKeyWipedError {
         interrupted = true;
         break;
       } catch (e) {
-        errors.add('行 $i: $e');
+        errors.add('行 ${i + 1}: $e');
       } finally {
         // 放在 finally：跳过的行也要算进度
-        onProgress?.call(i, lines.length - 1);
+        onProgress?.call(i + 1, total);
       }
     }
 
@@ -327,7 +443,7 @@ class BwImporter {
       // 锁定时数据库先关、密钥后清，中间那几行报的是“数据库已关闭”，不是文件的问题
       errors: interrupted ? const [] : errors,
       interrupted: interrupted,
-      total: lines.length - 1,
+      total: total,
     );
   }
 
@@ -359,49 +475,16 @@ class BwImporter {
     }
   }
 
-  /// Bitwarden 把一个条目的多个网址用逗号拼在 login_uri 一列里
-  static List<String> _splitUris(String? raw) => (raw ?? '')
-      .split(',')
-      .map((u) => u.trim())
-      .where((u) => u.isNotEmpty)
-      .toList();
-
-  /// Bitwarden 的 fields 列：每行一个 `name: value`。没有分隔符的行算上一个值的换行。
-  /// CSV 不带字段类型，默认隐藏，免得密保答案之类的直接显示出来。
-  static List<CustomField> _parseCustomFields(String? raw) {
-    final fields = <CustomField>[];
-    for (final line in (raw ?? '').split(RegExp(r'\r\n|\r|\n'))) {
-      // 字段开始之后的空行是值的一部分，跳过就会悄悄改掉多行的值
-      if (line.isEmpty && fields.isEmpty) continue;
-      final delimiter = line.indexOf(': ');
-      if (delimiter >= 0) {
-        fields.add(CustomField(
-          name: line.substring(0, delimiter),
-          value: line.substring(delimiter + 2),
-          hidden: true,
-        ));
-      } else if (fields.isNotEmpty) {
-        final last = fields.removeLast();
-        fields.add(CustomField(
-          name: last.name,
-          value: '${last.value}\n$line',
-          hidden: true,
-        ));
-      } else {
-        fields.add(CustomField(name: '', value: line, hidden: true));
-      }
-    }
-    return fields;
-  }
-
-  static String? _nonEmpty(String? s) =>
-      (s == null || s.trim().isEmpty) ? null : s.trim();
-
   /// RFC 4180 兼容的 CSV 行拆分（支持引号内换行）
   ///
   /// 引号只在字段开头才有特殊含义，否则密码里的一个 `"` 会把后面的行都吞进这一行。
   /// 文件结束时引号还没闭合说明文件被截断或已损坏，直接报错，不导入半截数据。
-  static List<String> _splitCsvRows(String content) {
+  ///
+  /// [backslashEscapes] 为 true 时，引号里的 `\"` 和 `\\` 是转义，不结束字段。
+  static List<String> _splitCsvRows(
+    String content, {
+    bool backslashEscapes = false,
+  }) {
     final rows = <String>[];
     final buf = StringBuffer();
     bool inQuote = false;
@@ -411,7 +494,9 @@ class BwImporter {
       final c = content[i];
       if (inQuote) {
         buf.write(c);
-        if (c == '"') {
+        if (backslashEscapes && c == r'\' && i + 1 < content.length) {
+          buf.write(content[++i]);
+        } else if (c == '"') {
           if (i + 1 < content.length && content[i + 1] == '"') {
             buf.write('"');
             i++;
@@ -446,7 +531,12 @@ class BwImporter {
   }
 
   /// RFC 4180 兼容的 CSV 行解析（支持引号内逗号和双引号转义）
-  static List<String> _parseCsvLine(String line) {
+  ///
+  /// [backslashEscapes] 为 true 时，引号里的 `\"` 和 `\\` 还原成 `"` 和 `\`。
+  static List<String> _parseCsvLine(
+    String line, {
+    bool backslashEscapes = false,
+  }) {
     final fields = <String>[];
     final buf = StringBuffer();
     bool inQuote = false;
@@ -455,7 +545,12 @@ class BwImporter {
     for (int i = 0; i < line.length; i++) {
       final c = line[i];
       if (inQuote) {
-        if (c != '"') {
+        if (backslashEscapes &&
+            c == r'\' &&
+            i + 1 < line.length &&
+            (line[i + 1] == '"' || line[i + 1] == r'\')) {
+          buf.write(line[++i]);
+        } else if (c != '"') {
           buf.write(c);
         } else if (i + 1 < line.length && line[i + 1] == '"') {
           // 双引号转义 → 输出单个 "

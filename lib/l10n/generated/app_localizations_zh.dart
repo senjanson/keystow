@@ -1597,14 +1597,51 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsChangePwdSuccessOldBackups => '主密码已修改。之前的备份恢复时仍需要旧密码。';
 
   @override
-  String get settingsImportCsv => '从 CSV 导入';
+  String get settingsImportCsv => '从其他密码管理器导入';
 
   @override
-  String get settingsImportCsvSources => 'Bitwarden、Chrome、Edge、Safari 导出的文件';
+  String get settingsImportCsvSources =>
+      'Bitwarden、1Password、KeePass、LastPass、Enpass、Chrome、Safari 等导出的文件';
 
   @override
   String get settingsImportCsvUnrecognized =>
-      '认不出这个 CSV 文件。请使用 Bitwarden、Chrome、Edge 或 Safari 导出的密码文件。';
+      '认不出这个文件。支持：Bitwarden（CSV、JSON，含设了文件密码的 JSON）；1Password（.1pux 或 CSV）；KeePass / KeePassXC（.kdbx、XML 或 CSV）；Enpass（JSON）；Dashlane（导出的 zip 或其中的 CSV）；以及 LastPass、Proton Pass、NordPass、RoboForm、Chrome、Edge、Firefox、Safari 导出的 CSV。';
+
+  @override
+  String get settingsImportEncryptedFile =>
+      '这份 Bitwarden 导出是用账号密钥加密的，离开 Bitwarden 账号就解不开。请在 Bitwarden 里重新导出：选 .json，或者选「加密的 .json」并设置文件密码。';
+
+  @override
+  String get settingsImportFilePasswordBitwarden => '输入导出文件的密码';
+
+  @override
+  String get settingsImportFilePasswordKeePass => '输入 KeePass 数据库的主密码';
+
+  @override
+  String get settingsImportFilePasswordLabel => '文件密码';
+
+  @override
+  String get settingsImportFileWrongPassword => '密码不对，请重新输入。';
+
+  @override
+  String get settingsImportKeePassWrongPassword => '主密码或密钥文件不对，请重新输入。';
+
+  @override
+  String get settingsImportKeyFile => '密钥文件';
+
+  @override
+  String get settingsImportKeyFileNone => '不用（可选）';
+
+  @override
+  String get settingsImportKeyFileChoose => '选择';
+
+  @override
+  String get settingsImportKeyFileRemove => '不用密钥文件';
+
+  @override
+  String settingsImportUnsupportedFile(String detail) {
+    return '这个文件用了还不支持的版本或加密方式（$detail）。请在原来的软件里导出成 XML 或 CSV 再导入。';
+  }
 
   @override
   String get settingsBackupDirNotWritable => '这个文件夹无法写入，请换一个。';

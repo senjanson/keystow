@@ -25,6 +25,7 @@ import 'package:password_vault/features/auth/providers/auth_provider.dart';
 import 'package:password_vault/features/categories/data/category_repository.dart';
 import 'package:password_vault/features/settings/data/auto_backup_service.dart';
 import 'package:password_vault/features/settings/data/backup_service.dart';
+import 'package:password_vault/features/settings/data/cloud_backup_service.dart';
 import 'package:password_vault/features/vault/data/vault_repository.dart';
 import 'package:password_vault/features/vault/domain/vault_item_model.dart';
 import 'package:password_vault/features/settings/presentation/appearance_screen.dart';
@@ -137,6 +138,7 @@ void main() {
     messenger.setMockMethodCallHandler(_pathProvider, null);
     messenger.setMockMethodCallHandler(_packageInfo, null);
     messenger.setMockMethodCallHandler(_googleSignIn, null);
+    CloudBackupService.debugGDriveAvailableOverride = null;
     await db.close();
     tmp.deleteSync(recursive: true);
   });
@@ -308,6 +310,8 @@ void main() {
       'cloud_gdrive_enabled': true,
     });
     messenger.setMockMethodCallHandler(_googleSignIn, (_) async => null);
+    // 测试跑在 macOS 上，那里不提供 Google Drive 入口
+    CloudBackupService.debugGDriveAvailableOverride = true;
 
     await pumpSettings(tester);
     await tester.runAsync(
@@ -528,6 +532,67 @@ void main() {
 
     expect(await tester.runAsync(db.getAllVaultItems), isEmpty);
     await tester.pumpAndSettle(const Duration(seconds: 7));
+  });
+
+  testWidgets('设了文件密码的 Bitwarden 导出：输错可以直接重输，输对后导入', (tester) async {
+    FilePicker.platform = _FakeFilePicker(
+      File('test/fixtures/bitwarden/password_protected_pbkdf2.json')
+          .readAsBytesSync(),
+    );
+    await pumpSettings(tester);
+    await openDataTransfer(tester);
+
+    await tester.tap(find.text(loc.settingsImportCsv));
+    await waitFor(tester, find.text(loc.settingsImportFilePasswordBitwarden));
+    expect(find.text(loc.settingsImportFilePasswordLabel), findsOneWidget);
+    // Bitwarden 没有密钥文件
+    expect(find.text(loc.settingsImportKeyFile), findsNothing);
+    await tester.enterText(find.byType(TextField), 'wrong');
+    await tester.tap(find.text(loc.settingsImportOk));
+    await tester.pump();
+
+    await waitFor(tester, find.text(loc.settingsImportFileWrongPassword));
+    expect(await tester.runAsync(db.getAllVaultItems), isEmpty);
+    await tester.enterText(find.byType(TextField), 'correct horse 电池');
+    await tester.tap(find.text(loc.settingsImportOk));
+    await tester.pump();
+
+    await waitFor(
+      tester,
+      find.text(loc.settingsImportBitwardenSuccess(2, '', '')),
+    );
+    expect(await tester.runAsync(db.getAllVaultItems), hasLength(2));
+    AutoBackupService.cancelPendingBackup();
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  testWidgets('KeePass 的 .kdbx：弹框带可选的密钥文件，主密码错了提示重输', (tester) async {
+    FilePicker.platform = _FakeFilePicker(
+      File('test/fixtures/kdbx/KDBX4.1.kdbx').readAsBytesSync(),
+    );
+    await pumpSettings(tester);
+    await openDataTransfer(tester);
+
+    await tester.tap(find.text(loc.settingsImportCsv));
+    await waitFor(tester, find.text(loc.settingsImportFilePasswordKeePass));
+    expect(find.text(loc.settingsImportKeyFile), findsOneWidget);
+    expect(find.text(loc.settingsImportKeyFileNone), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'wrong');
+    await tester.tap(find.text(loc.settingsImportOk));
+    await tester.pump();
+
+    await waitFor(tester, find.text(loc.settingsImportKeePassWrongPassword));
+    await tester.enterText(find.byType(TextField), 'test');
+    await tester.tap(find.text(loc.settingsImportOk));
+    await tester.pump();
+
+    await waitFor(
+      tester,
+      find.text(loc.settingsImportBitwardenSuccess(3, '', '')),
+    );
+    expect(await tester.runAsync(db.getAllVaultItems), hasLength(3));
+    AutoBackupService.cancelPendingBackup();
+    await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 
   testWidgets('分组顺序：健康报告在密码库组，备份标题合并成“备份与同步”', (tester) async {

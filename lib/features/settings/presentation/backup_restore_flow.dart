@@ -259,15 +259,31 @@ mixin BackupRestoreFlow<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   }
 }
 
-/// 输入备份密码的对话框。控制器由对话框的 State 持有：在 `await showDialog` 之后才
-/// dispose 的话，退场动画期间输入框还在用它，会报 “used after being disposed”。
+/// 选好的密钥文件（KeePass 用）。
+typedef PickedKeyFile = ({String name, Uint8List bytes});
+
+/// 输入备份密码的对话框，导入别的密码管理器的加密文件时也用它。控制器由对话框的
+/// State 持有：在 `await showDialog` 之后才 dispose 的话，退场动画期间输入框还在
+/// 用它，会报 “used after being disposed”。
 ///
-/// [error] 不为空时显示在输入框下面（例如上次输入的密码不对）。
+/// [error] 不为空时显示在输入框下面（例如上次输入的密码不对）。[label] 是输入框上方
+/// 的小标题，默认是“主密码”。传了 [keyFile] 时多一行可选的密钥文件，点“选择”调用
+/// [onPickKeyFile]，由调用方选文件后写进 [keyFile]，重输密码时不用再选一次。
 class BackupPasswordDialog extends StatefulWidget {
   final String title;
   final String? error;
+  final String? label;
+  final ValueNotifier<PickedKeyFile?>? keyFile;
+  final Future<void> Function()? onPickKeyFile;
 
-  const BackupPasswordDialog({super.key, required this.title, this.error});
+  const BackupPasswordDialog({
+    super.key,
+    required this.title,
+    this.error,
+    this.label,
+    this.keyFile,
+    this.onPickKeyFile,
+  });
 
   @override
   State<BackupPasswordDialog> createState() => _BackupPasswordDialogState();
@@ -282,6 +298,121 @@ class _BackupPasswordDialogState extends State<BackupPasswordDialog> {
     super.dispose();
   }
 
+  Widget _passwordBox(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final skin = context.skin;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
+      decoration: BoxDecoration(
+        color: skin.fillSubtle,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            widget.label ?? loc.settingsImportPasswordLabel,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: skin.textTertiary,
+              letterSpacing: 0.5,
+            ),
+          ),
+          const SizedBox(height: 1),
+          TextField(
+            controller: _ctrl,
+            obscureText: true,
+            autofocus: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            cursorColor: skin.textPrimary,
+            style: TextStyle(
+              fontSize: 14,
+              color: skin.textPrimary,
+              letterSpacing: 0.5,
+              fontFamily: kMonoFamily,
+            ),
+            decoration: const InputDecoration(
+              isDense: true,
+              filled: false,
+              fillColor: Colors.transparent,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              disabledBorder: InputBorder.none,
+              errorBorder: InputBorder.none,
+              focusedErrorBorder: InputBorder.none,
+              contentPadding: EdgeInsets.zero,
+            ),
+            onSubmitted: (v) => Navigator.pop(context, v),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _keyFileRow(
+      BuildContext context, ValueNotifier<PickedKeyFile?> keyFile) {
+    final loc = AppLocalizations.of(context);
+    final skin = context.skin;
+    return ValueListenableBuilder<PickedKeyFile?>(
+      valueListenable: keyFile,
+      builder: (context, picked, _) => Container(
+        padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+        decoration: BoxDecoration(
+          color: skin.fillSubtle,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    loc.settingsImportKeyFile,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: skin.textTertiary,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    picked?.name ?? loc.settingsImportKeyFileNone,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color:
+                          picked == null ? skin.textTertiary : skin.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (picked != null)
+              IconButton(
+                tooltip: loc.settingsImportKeyFileRemove,
+                visualDensity: VisualDensity.compact,
+                icon: Icon(Icons.close, size: 18, color: skin.textSecondary),
+                onPressed: () => keyFile.value = null,
+              ),
+            TextButton(
+              onPressed: widget.onPickKeyFile,
+              child: Text(
+                loc.settingsImportKeyFileChoose,
+                style: TextStyle(fontSize: 13, color: skin.textPrimary),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
@@ -294,54 +425,15 @@ class _BackupPasswordDialogState extends State<BackupPasswordDialog> {
       title: widget.title,
       body: Padding(
         padding: const EdgeInsets.fromLTRB(0, 0, 0, 14),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
-          decoration: BoxDecoration(
-            color: skin.fillSubtle,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                loc.settingsImportPasswordLabel,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  color: skin.textTertiary,
-                  letterSpacing: 0.5,
-                ),
-              ),
-              const SizedBox(height: 1),
-              TextField(
-                controller: _ctrl,
-                obscureText: true,
-                autofocus: true,
-                autocorrect: false,
-                enableSuggestions: false,
-                cursorColor: skin.textPrimary,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: skin.textPrimary,
-                  letterSpacing: 0.5,
-                  fontFamily: kMonoFamily,
-                ),
-                decoration: const InputDecoration(
-                  isDense: true,
-                  filled: false,
-                  fillColor: Colors.transparent,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  disabledBorder: InputBorder.none,
-                  errorBorder: InputBorder.none,
-                  focusedErrorBorder: InputBorder.none,
-                  contentPadding: EdgeInsets.zero,
-                ),
-                onSubmitted: (v) => Navigator.pop(context, v),
-              ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _passwordBox(context),
+            if (widget.keyFile case final keyFile?) ...[
+              const SizedBox(height: 8),
+              _keyFileRow(context, keyFile),
             ],
-          ),
+          ],
         ),
       ),
       // 放在 footer：键盘弹起时 body 只露出一部分，写在 body 末尾会被裁掉

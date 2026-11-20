@@ -1678,15 +1678,55 @@ class AppLocalizationsEn extends AppLocalizations {
       'Master password updated. Backups made before now still need the old password to restore.';
 
   @override
-  String get settingsImportCsv => 'Import from CSV';
+  String get settingsImportCsv => 'Import from another password manager';
 
   @override
   String get settingsImportCsvSources =>
-      'Bitwarden, Chrome, Edge or Safari export';
+      'Exports from Bitwarden, 1Password, KeePass, LastPass, Enpass, Chrome, Safari and more';
 
   @override
   String get settingsImportCsvUnrecognized =>
-      'This CSV file isn\'t recognized. Use a password export from Bitwarden, Chrome, Edge or Safari.';
+      'This file isn\'t recognized. Supported: Bitwarden (CSV or JSON, including password-protected JSON); 1Password (.1pux or CSV); KeePass / KeePassXC (.kdbx, XML or CSV); Enpass (JSON); Dashlane (the exported zip or its CSV files); and CSV exports from LastPass, Proton Pass, NordPass, RoboForm, Chrome, Edge, Firefox and Safari.';
+
+  @override
+  String get settingsImportEncryptedFile =>
+      'This Bitwarden export is encrypted with your account key and can only be opened by that Bitwarden account. Export again from Bitwarden as .json, or as encrypted .json with a file password.';
+
+  @override
+  String get settingsImportFilePasswordBitwarden =>
+      'Enter the export file password';
+
+  @override
+  String get settingsImportFilePasswordKeePass =>
+      'Enter the KeePass master password';
+
+  @override
+  String get settingsImportFilePasswordLabel => 'File password';
+
+  @override
+  String get settingsImportFileWrongPassword =>
+      'Wrong password. Please try again.';
+
+  @override
+  String get settingsImportKeePassWrongPassword =>
+      'Wrong master password or key file. Please try again.';
+
+  @override
+  String get settingsImportKeyFile => 'Key file';
+
+  @override
+  String get settingsImportKeyFileNone => 'None (optional)';
+
+  @override
+  String get settingsImportKeyFileChoose => 'Choose';
+
+  @override
+  String get settingsImportKeyFileRemove => 'Don\'t use a key file';
+
+  @override
+  String settingsImportUnsupportedFile(String detail) {
+    return 'This file uses a version or encryption method that isn\'t supported yet ($detail). Export it as XML or CSV from the original app and import that instead.';
+  }
 
   @override
   String get settingsBackupDirNotWritable =>

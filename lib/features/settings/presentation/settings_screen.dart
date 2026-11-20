@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -810,8 +809,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   Future<void> _importBitwardenCsv() async {
     final loc = AppLocalizations.of(context);
     final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['csv'],
+      // 手机上 file_picker 会把系统不认识的扩展名（1pux、kdbx）悄悄丢掉：iOS 上解析成
+      // dyn. 开头的类型被跳过，Android 上查不到 MIME 类型被忽略，这些文件就会变灰
+      // 选不了。格式本来就按文件内容判断，手机上不限制类型
+      type:
+          Platform.isIOS || Platform.isAndroid ? FileType.any : FileType.custom,
+      allowedExtensions: Platform.isIOS || Platform.isAndroid
+          ? null
+          : const ['csv', 'json', 'xml', 'zip', '1pux', 'kdbx'],
       withData: true,
     );
     if (result == null || result.files.isEmpty) return;
@@ -822,14 +827,45 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       _showSnack(loc.settingsImportReadFileFailed);
       return;
     }
-    final String csvContent;
+
+    ImportBatch? batch;
     try {
-      csvContent = utf8.decode(bytes);
+      switch (BwImporter.openFile(bytes)) {
+        case ReadyImportFile(batch: final ready):
+          batch = ready;
+        case final LockedImportFile locked:
+          batch = await _unlockImportFile(locked);
+      }
+    } on CsvFormatNotRecognizedException {
+      _showSnack(
+        loc.settingsImportCsvUnrecognized,
+        duration: const Duration(seconds: 6),
+      );
+      return;
+    } on EncryptedImportFileException {
+      _showSnack(
+        loc.settingsImportEncryptedFile,
+        duration: const Duration(seconds: 6),
+      );
+      return;
+    } on UnsupportedImportFileException catch (e) {
+      _showSnack(
+        loc.settingsImportUnsupportedFile(e.detail),
+        duration: const Duration(seconds: 6),
+      );
+      return;
     } on FormatException {
-      // 不用 allowMalformed：替换字符会悄悄改掉密码
+      // 编码不对或文件损坏。不用 allowMalformed：替换字符会悄悄改掉密码
       _showSnack(loc.settingsImportReadFileFailed);
       return;
+    } catch (e, st) {
+      if (mounted) {
+        _showSnack(loc.settingsImportBitwardenFailed(
+            userErrorMessage(loc, e, st, 'open import file')));
+      }
+      return;
     }
+    if (batch == null || !mounted) return;
 
     final repo = ref.read(vaultRepositoryProvider);
     if (repo == null) {
@@ -842,8 +878,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     final notice = ref.read(postUnlockNoticeProvider.notifier);
     final manager = ref.read(sessionManagerProvider);
 
-    final importFuture = BwImporter.importCsv(
-      csvContent,
+    final importFuture = BwImporter.importBatch(
+      batch,
       repo,
       categoryRepo: ref.read(categoryRepositoryProvider),
       onProgress: (cur, tot) => progress.value = (cur, tot),
@@ -857,14 +893,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     ImportResult importResult;
     try {
       importResult = await importFuture;
-    } on CsvFormatNotRecognizedException {
-      closeDialog?.call();
-      progress.dispose();
-      _showSnack(
-        loc.settingsImportCsvUnrecognized,
-        duration: const Duration(seconds: 6),
-      );
-      return;
     } catch (e, st) {
       closeDialog?.call();
       progress.dispose();
@@ -903,6 +931,77 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       },
       duration: const Duration(seconds: 4),
     );
+  }
+
+  /// 要密码的导出（Bitwarden 设了文件密码的 JSON、KeePass 的 .kdbx）：和恢复备份
+  /// 一样，输错了留在这一步带着提示重输。用户取消时返回 null。
+  Future<ImportBatch?> _unlockImportFile(LockedImportFile file) async {
+    final loc = AppLocalizations.of(context);
+    final keePass = file.kind == LockedImportKind.keePass;
+    // 不 dispose：取消时对话框的退场动画还在监听它，提前 dispose 会报
+    // “used after being disposed”。它只是个普通对象，没有要释放的资源
+    final keyFile =
+        file.acceptsKeyFile ? ValueNotifier<PickedKeyFile?>(null) : null;
+    String? passwordError;
+    while (true) {
+      if (!mounted) return null;
+      final password = await showDialog<String>(
+        context: context,
+        barrierColor: context.skin.scrim,
+        builder: (_) => BackupPasswordDialog(
+          title: keePass
+              ? loc.settingsImportFilePasswordKeePass
+              : loc.settingsImportFilePasswordBitwarden,
+          label: keePass ? null : loc.settingsImportFilePasswordLabel,
+          error: passwordError,
+          keyFile: keyFile,
+          onPickKeyFile: keyFile == null ? null : () => _pickKeyFile(keyFile),
+        ),
+      );
+      // KeePass 的数据库可以没有密码（只用密钥文件），也可以就是空密码，空的也要试
+      if (password == null || !mounted) return null;
+      if (password.isEmpty && !keePass) {
+        passwordError = loc.settingsImportFileWrongPassword;
+        continue;
+      }
+
+      // 派生密钥要跑好几秒，没有进度提示的话用户会以为没反应，重复点击
+      final closeDialog = showImportProgressDialog(context, loc);
+      try {
+        final batch = await file.unlock(
+          password,
+          keyFile: keyFile?.value?.bytes,
+        );
+        closeDialog();
+        return batch;
+      } on ImportWrongPasswordException {
+        closeDialog();
+        passwordError = keePass
+            ? loc.settingsImportKeePassWrongPassword
+            : loc.settingsImportFileWrongPassword;
+      } catch (_) {
+        closeDialog();
+        rethrow;
+      }
+    }
+  }
+
+  Future<void> _pickKeyFile(ValueNotifier<PickedKeyFile?> keyFile) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.any,
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty) return;
+    final file = result.files.first;
+    await _clearPickerCache();
+    final bytes = file.bytes;
+    if (bytes == null) {
+      if (mounted) {
+        _showSnack(AppLocalizations.of(context).settingsImportReadFileFailed);
+      }
+      return;
+    }
+    keyFile.value = (name: file.name, bytes: bytes);
   }
 
   /// 生物识别开关（B2）：打开走原来的绑定流程，关闭时删掉保存的密钥。
