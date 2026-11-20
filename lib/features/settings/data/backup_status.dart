@@ -103,6 +103,7 @@ class BackupStatusStore {
   static String _failCountKey(BackupTarget t) => 'backup_${t.name}_fail_count';
   static String _fingerprintKey(BackupTarget t) =>
       'backup_${t.name}_fingerprint';
+  static String _lastFileKey(BackupTarget t) => 'backup_${t.name}_last_file';
 
   /// 状态每变一次加一。设置页和首页据此刷新。
   static final ValueNotifier<int> revision = ValueNotifier<int>(0);
@@ -146,12 +147,24 @@ class BackupStatusStore {
     }
   }
 
+  /// 上次成功写入的备份文件名。指纹只说明这份内容备份过，文件还在不在要拿
+  /// 这个名字去备份目录里核对。旧版本没记，返回 null。
+  static Future<String?> lastFileName(BackupTarget target) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getString(_lastFileKey(target));
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// 换了备份目录、开关了云备份或换了账号后调用：新位置还没有当前内容的备份，
   /// 下次不能因为内容没变就跳过。
   static Future<void> invalidate(BackupTarget target) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_fingerprintKey(target));
+      await prefs.remove(_lastFileKey(target));
     } catch (e) {
       debugPrint('[BackupStatus] 清除指纹失败: ${e.runtimeType}');
     }
@@ -162,6 +175,7 @@ class BackupStatusStore {
     BackupTarget target,
     BackupTargetOutcome outcome, {
     String? fingerprint,
+    String? fileName,
     DateTime? now,
   }) async {
     if (outcome == BackupTargetOutcome.upToDate ||
@@ -178,6 +192,9 @@ class BackupStatusStore {
         await prefs.setInt(_failCountKey(target), 0);
         if (fingerprint != null) {
           await prefs.setString(_fingerprintKey(target), fingerprint);
+        }
+        if (fileName != null) {
+          await prefs.setString(_lastFileKey(target), fileName);
         }
       } else {
         await prefs.setInt(
@@ -201,6 +218,7 @@ class BackupStatusStore {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_failCountKey(target));
       await prefs.remove(_fingerprintKey(target));
+      await prefs.remove(_lastFileKey(target));
       final other = target == BackupTarget.local
           ? BackupTarget.cloud
           : BackupTarget.local;

@@ -248,6 +248,63 @@ void main() {
     expect(otherDir.listSync(), hasLength(1));
   });
 
+  test('备份文件被删掉后，内容没变也补写一份', () async {
+    await addItem('a');
+    await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
+    expect(await AutoBackupService.localBackupMissing(), isFalse);
+
+    // 用户清空了备份目录
+    File('${backupDir.path}/${backupNames().single}').deleteSync();
+    expect(await AutoBackupService.localBackupMissing(), isTrue);
+
+    final result =
+        await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
+    expect(result.local, BackupTargetOutcome.success);
+    expect(backupNames(), hasLength(1));
+    expect(await AutoBackupService.localBackupMissing(), isFalse);
+  });
+
+  test('只删了最新那份、旧的还在，也算丢失', () async {
+    await addItem('a');
+    await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
+    final older = backupNames().single;
+    await addItem('b');
+    await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
+    final newest = backupNames().firstWhere((n) => n != older);
+
+    File('${backupDir.path}/$newest').deleteSync();
+
+    expect(await AutoBackupService.localBackupMissing(), isTrue);
+  });
+
+  test('用户选的目录暂时不在（外接盘没插上）不算丢失，不会每次解锁都记一次失败', () async {
+    await addItem('a');
+    await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
+
+    await backupDir.rename('${root.path}/unplugged');
+
+    expect(await AutoBackupService.localBackupMissing(), isFalse);
+    final result =
+        await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
+    expect(result.local, BackupTargetOutcome.upToDate);
+    expect(await AutoBackupService.lastBackupFailed(), isFalse);
+  });
+
+  test('从没成功备份过时不算丢失；旧版本没记文件名时补写一份', () async {
+    expect(await AutoBackupService.localBackupMissing(), isFalse);
+
+    await addItem('a');
+    await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('backup_local_last_file');
+
+    expect(await AutoBackupService.localBackupMissing(), isTrue);
+    final result =
+        await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
+    expect(result.local, BackupTargetOutcome.success);
+    expect(await AutoBackupService.localBackupMissing(), isFalse);
+  });
+
   test('改主密码后（salt 变了）内容没变也写新备份', () async {
     await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
     final prefs = await SharedPreferences.getInstance();
@@ -294,11 +351,13 @@ void main() {
     expect(BackupStatusStore.revision.value, greaterThan(before));
   });
 
-  test('启动清理删除缓存里的明文 CSV 和备份副本，不碰别的文件', () async {
+  test('启动清理删除缓存里的明文 CSV / JSON 导出和备份副本，不碰别的文件', () async {
     final shareCache = await Directory('${cacheDir.path}/share_plus').create();
     final residue = [
       File('${cacheDir.path}/passwords_export_1.csv'),
       File('${shareCache.path}/passwords_export_1.csv'),
+      File('${cacheDir.path}/passwords_export_2.json'),
+      File('${shareCache.path}/passwords_export_2.json'),
       File('${cacheDir.path}/password_vault_backup_x_1.pvbak'),
       File('${shareCache.path}/password_vault_backup_x_1.pvbak'),
       File('${cacheDir.path}/cloud_1_pv_auto_x.pvbak'),
@@ -306,15 +365,22 @@ void main() {
     for (final file in residue) {
       await file.writeAsString('x');
     }
-    final unrelated = File('${cacheDir.path}/image.png');
-    await unrelated.writeAsString('x');
+    final unrelated = [
+      File('${cacheDir.path}/image.png'),
+      File('${cacheDir.path}/other.json'),
+    ];
+    for (final file in unrelated) {
+      await file.writeAsString('x');
+    }
 
     await AutoBackupService.cleanupStaleTempFiles();
 
     for (final file in residue) {
       expect(await file.exists(), isFalse, reason: file.path);
     }
-    expect(await unrelated.exists(), isTrue);
+    for (final file in unrelated) {
+      expect(await file.exists(), isTrue, reason: file.path);
+    }
   });
 
   test('启动清理在拿不到缓存目录时不抛异常', () async {

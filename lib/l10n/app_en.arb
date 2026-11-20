@@ -451,7 +451,7 @@
   "settingsIosAutoBackupSetupChooseFolder": "Choose folder",
 
   "settingsBannerIosNotConfigured": "iOS auto-backup is not enabled. You must first select a folder outside the app sandbox or enable iCloud Drive backup.",
-  "settingsBannerAndroidDefault": "When no folder is configured, auto-backup writes to \"PasswordVault Backups\" in the system Downloads folder, which is preserved after uninstalling. It is recommended to also enable cloud backup.",
+  "settingsBannerAndroidDefault": "When no folder is configured, auto-backup writes to \"PasswordVault Backups\" in the system Downloads folder, which is preserved after uninstalling. It is lost if the phone is lost or factory reset, so copy the backup files to a computer or cloud drive from time to time.",
   "settingsBannerIosCloudOnly": "On iOS, local auto-backup requires selecting an external folder via the Files app. Currently only cloud backup is enabled; consider also selecting an external folder as a second layer.",
   "settingsBannerDefault": "When no folder is configured, backup writes to the default location. It is recommended to also enable cloud backup or choose a folder outside the app.",
   "settingsBannerSandboxWarning": "⚠ The current backup folder is inside the app sandbox. Uninstalling or reinstalling the app will delete all backups. Please switch to a folder outside the sandbox or enable cloud backup.",
@@ -483,6 +483,11 @@
   "settingsExportCsvContent": "The CSV file will contain all plaintext passwords (including username, password, and TOTP secret).\n\nOnly do this in a secure environment. Delete the file promptly after export and do not transmit it over insecure channels.",
   "settingsExportCsvConfirm": "Export",
   "settingsExportSubject": "Password Vault CSV Export",
+  "settingsExportJson": "Export as JSON",
+  "settingsExportJsonSubtitle": "Includes cards and identities; can be imported back",
+  "settingsExportJsonContent": "The JSON file will contain every item in plaintext: usernames, passwords, TOTP secrets, card numbers and security codes, identities and notes.\n\nOnly do this in a secure environment. Delete the file promptly after export and do not transmit it over insecure channels.",
+  "settingsExportJsonNotIncluded": "Items in the trash and custom icons are not included. To move everything to a new device, use an encrypted backup.",
+  "settingsExportJsonSubject": "Password Vault JSON Export",
   "settingsExportFailed": "Export failed: {error}",
   "@settingsExportFailed": {
     "placeholders": {"error": {"type": "String"}}

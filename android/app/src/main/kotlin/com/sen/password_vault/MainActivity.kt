@@ -238,19 +238,8 @@ class MainActivity : FlutterFragmentActivity() {
         return File(downloadsDir, PUBLIC_BACKUP_SUBDIR).absolutePath
     }
 
+    /** 经 MediaStore 写入公共 Downloads：不需要存储权限，卸载后文件仍保留（minSdk 29）。 */
     private fun writeAndroidPublicAutoBackup(
-        fileName: String,
-        bytes: ByteArray,
-        rotation: BackupRotation,
-    ): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            writeViaMediaStore(fileName, bytes, rotation)
-        } else {
-            writeLegacyPublicFile(fileName, bytes, rotation)
-        }
-    }
-
-    private fun writeViaMediaStore(
         fileName: String,
         bytes: ByteArray,
         rotation: BackupRotation,
@@ -318,117 +307,46 @@ class MainActivity : FlutterFragmentActivity() {
     /**
      * 列出公共目录 Downloads/PasswordVault Backups 里的 .pvbak（恢复页用）。
      * 每项：id（读文件时传回来）、name、size、modified（毫秒）。
-     * Android 10 起 MediaStore 只返回本次安装写入的文件，重装前的文件要让用户用
-     * “选择文件”自己选。
+     * MediaStore 只返回本次安装写入的文件，重装前的文件要让用户用“选择文件”自己选。
      */
     private fun listPublicBackups(): List<Map<String, Any>> {
         val entries = mutableListOf<Map<String, Any>>()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val projection = arrayOf(
-                MediaStore.MediaColumns._ID,
-                MediaStore.MediaColumns.DISPLAY_NAME,
-                MediaStore.MediaColumns.SIZE,
-                MediaStore.MediaColumns.DATE_MODIFIED,
-            )
-            val selection =
-                "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?"
-            val selectionArgs = arrayOf("$PUBLIC_BACKUP_RELATIVE_PATH%", "%.pvbak")
-            applicationContext.contentResolver.query(
-                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
-                projection,
-                selection,
-                selectionArgs,
-                null,
-            )?.use { cursor ->
-                while (cursor.moveToNext()) {
-                    val name = cursor.getString(1) ?: continue
-                    entries.add(
-                        mapOf(
-                            "id" to "ms:${cursor.getLong(0)}",
-                            "name" to name,
-                            "size" to cursor.getLong(2),
-                            "modified" to cursor.getLong(3) * 1000,
-                        )
+        val projection = arrayOf(
+            MediaStore.MediaColumns._ID,
+            MediaStore.MediaColumns.DISPLAY_NAME,
+            MediaStore.MediaColumns.SIZE,
+            MediaStore.MediaColumns.DATE_MODIFIED,
+        )
+        val selection =
+            "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?"
+        val selectionArgs = arrayOf("$PUBLIC_BACKUP_RELATIVE_PATH%", "%.pvbak")
+        applicationContext.contentResolver.query(
+            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            projection,
+            selection,
+            selectionArgs,
+            null,
+        )?.use { cursor ->
+            while (cursor.moveToNext()) {
+                val name = cursor.getString(1) ?: continue
+                entries.add(
+                    mapOf(
+                        "id" to "ms:${cursor.getLong(0)}",
+                        "name" to name,
+                        "size" to cursor.getLong(2),
+                        "modified" to cursor.getLong(3) * 1000,
                     )
-                }
+                )
             }
-        } else {
-            File(getPublicBackupDirPath()).listFiles()
-                ?.filter { it.isFile && it.name.endsWith(".pvbak") }
-                ?.forEach {
-                    entries.add(
-                        mapOf(
-                            "id" to "file:${it.name}",
-                            "name" to it.name,
-                            "size" to it.length(),
-                            "modified" to it.lastModified(),
-                        )
-                    )
-                }
         }
         return entries
     }
 
     private fun readPublicBackup(id: String): ByteArray? {
-        if (id.startsWith("ms:")) {
-            val rowId = id.removePrefix("ms:").toLongOrNull() ?: return null
-            val uri = ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, rowId)
-            return applicationContext.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-        }
-        if (id.startsWith("file:")) {
-            val name = id.removePrefix("file:")
-            // 只能读备份目录里的文件，不能带路径
-            if (name.contains('/') || !name.endsWith(".pvbak")) return null
-            val file = File(getPublicBackupDirPath(), name)
-            return if (file.isFile) file.readBytes() else null
-        }
-        return null
-    }
-
-    private fun writeLegacyPublicFile(
-        fileName: String,
-        bytes: ByteArray,
-        rotation: BackupRotation,
-    ): Boolean {
-        val directory = File(getPublicBackupDirPath())
-        if (!directory.exists() && !directory.mkdirs()) {
-            return false
-        }
-
-        // 原子写入：.tmp → flush/fsync → rename，避免进程被系统 kill
-        // 时留下半写入的目标文件覆盖上一次有效备份。
-        val targetFile = File(directory, fileName)
-        val tmpFile = File(directory, "$fileName.tmp")
-        try {
-            java.io.FileOutputStream(tmpFile).use { fos ->
-                fos.write(bytes)
-                fos.flush()
-                try {
-                    fos.fd.sync()
-                } catch (_: java.io.SyncFailedException) {
-                    // 某些老设备 / 文件系统不支持 fsync，忽略
-                }
-            }
-            if (targetFile.exists() && !targetFile.delete()) {
-                tmpFile.delete()
-                return false
-            }
-            if (!tmpFile.renameTo(targetFile)) {
-                tmpFile.delete()
-                return false
-            }
-        } catch (e: IOException) {
-            if (tmpFile.exists()) tmpFile.delete()
-            throw e
-        }
-        rotateLegacyBackups(directory, rotation)
-        return true
-    }
-
-    private fun rotateLegacyBackups(directory: File, rotation: BackupRotation) {
-        val files = directory.listFiles()?.filter { it.isFile } ?: return
-        val toDelete = rotation.selectToDelete(files.map { it.name }).toSet()
-        files.filter { it.name in toDelete }.forEach { it.delete() }
+        if (!id.startsWith("ms:")) return null
+        val rowId = id.removePrefix("ms:").toLongOrNull() ?: return null
+        val uri = ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, rowId)
+        return applicationContext.contentResolver.openInputStream(uri)?.use { it.readBytes() }
     }
 
     /**

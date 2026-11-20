@@ -1925,7 +1925,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsBannerAndroidDefault.
   ///
   /// In en, this message translates to:
-  /// **'When no folder is configured, auto-backup writes to \"PasswordVault Backups\" in the system Downloads folder, which is preserved after uninstalling. It is recommended to also enable cloud backup.'**
+  /// **'When no folder is configured, auto-backup writes to \"PasswordVault Backups\" in the system Downloads folder, which is preserved after uninstalling. It is lost if the phone is lost or factory reset, so copy the backup files to a computer or cloud drive from time to time.'**
   String get settingsBannerAndroidDefault;
 
   /// No description provided for @settingsBannerIosCloudOnly.
@@ -2083,6 +2083,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Password Vault CSV Export'**
   String get settingsExportSubject;
+
+  /// No description provided for @settingsExportJson.
+  ///
+  /// In en, this message translates to:
+  /// **'Export as JSON'**
+  String get settingsExportJson;
+
+  /// No description provided for @settingsExportJsonSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Includes cards and identities; can be imported back'**
+  String get settingsExportJsonSubtitle;
+
+  /// No description provided for @settingsExportJsonContent.
+  ///
+  /// In en, this message translates to:
+  /// **'The JSON file will contain every item in plaintext: usernames, passwords, TOTP secrets, card numbers and security codes, identities and notes.\n\nOnly do this in a secure environment. Delete the file promptly after export and do not transmit it over insecure channels.'**
+  String get settingsExportJsonContent;
+
+  /// No description provided for @settingsExportJsonNotIncluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Items in the trash and custom icons are not included. To move everything to a new device, use an encrypted backup.'**
+  String get settingsExportJsonNotIncluded;
+
+  /// No description provided for @settingsExportJsonSubject.
+  ///
+  /// In en, this message translates to:
+  /// **'Password Vault JSON Export'**
+  String get settingsExportJsonSubject;
 
   /// No description provided for @settingsExportFailed.
   ///

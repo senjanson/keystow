@@ -175,8 +175,7 @@ class BackupListing {
           if (bytes == null) throw const FileSystemException('read failed');
           return bytes;
         }
-        if (Platform.isAndroid &&
-            (entry.id.startsWith('ms:') || entry.id.startsWith('file:'))) {
+        if (Platform.isAndroid && entry.id.startsWith('ms:')) {
           final bytes = await _channel.invokeMethod<Uint8List>(
             'readAndroidPublicBackup',
             {'id': entry.id},

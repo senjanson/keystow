@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../categories/data/category_repository.dart';
 import '../../vault/data/vault_repository.dart';
+import 'backup_listing.dart';
 import 'backup_rotation.dart';
 import 'backup_service.dart';
 import 'backup_status.dart';
@@ -283,6 +284,39 @@ class AutoBackupService {
     }
   }
 
+  /// 上次写入的本地备份文件已经不在备份目录里（被用户或清理工具删了）。解锁后
+  /// 据此补写一份：内容没变时不会有别的时机重新备份，这期间卸载就没有备份可用。
+  static Future<bool> localBackupMissing() async {
+    if (Platform.isIOS && !await _iosHasBookmark()) return false;
+    // 还没成功备份过，或刚换了目录：有改动或选完目录时自然会备份，不归这里管
+    if (await BackupStatusStore.fingerprint(BackupTarget.local) == null) {
+      return false;
+    }
+    return _lastLocalBackupMissing();
+  }
+
+  /// 说不准的情况（读取出错、用户选的目录暂时不在，比如外接盘没插上）一律当作
+  /// 文件还在：这时也写不进去，只会白白记一次失败。
+  static Future<bool> _lastLocalBackupMissing() async {
+    try {
+      final name = await BackupStatusStore.lastFileName(BackupTarget.local);
+      // 旧版本没记文件名，核对不了：补写一份，之后就有记录了
+      if (name == null) return true;
+      final savedDir = await getBackupDirectory();
+      if (Platform.isIOS || (savedDir == null && Platform.isAndroid)) {
+        final entries = await BackupListing.listLocal();
+        return !entries.any((e) => e.name == name);
+      }
+      final dir = savedDir ?? await getDefaultBackupDirectory();
+      if (dir == null) return false;
+      if (savedDir != null && !await Directory(dir).exists()) return false;
+      return !await File(p.join(dir, name)).exists();
+    } catch (e) {
+      debugPrint('[AutoBackup] 核对备份文件失败: ${e.runtimeType}');
+      return false;
+    }
+  }
+
   static Future<void> _setUnbackedChanges(bool value) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -474,11 +508,13 @@ class AutoBackupService {
 
       // 先读出内容算指纹：内容和上次成功写入的一样就不再写（B6）。云端一直失败
       // 时每次解锁都会补做一次，没有这一步就会反复写出相同的本地备份。
+      // 指纹一样但文件已经被删掉的话还是要写。
       final prepared =
           await BackupService.prepareBackup(repo, categoryRepo, fieldKey);
       final needLocal = hasLocal &&
-          await BackupStatusStore.fingerprint(BackupTarget.local) !=
-              prepared.fingerprint;
+          (await BackupStatusStore.fingerprint(BackupTarget.local) !=
+                  prepared.fingerprint ||
+              await _lastLocalBackupMissing());
       final needCloud = hasCloud &&
           await BackupStatusStore.fingerprint(BackupTarget.cloud) !=
               prepared.fingerprint;
@@ -587,6 +623,7 @@ class AutoBackupService {
       return _record(
         BackupRunResult(local: local, cloud: cloud),
         prepared.fingerprint,
+        localFileName: fileName,
       );
     } catch (e, st) {
       debugPrint('[AutoBackup] 备份失败: $e\n$st');
@@ -608,12 +645,14 @@ class AutoBackupService {
 
   static Future<BackupRunResult> _record(
     BackupRunResult result,
-    String? fingerprint,
-  ) async {
+    String? fingerprint, {
+    String? localFileName,
+  }) async {
     await BackupStatusStore.record(
       BackupTarget.local,
       result.local,
       fingerprint: fingerprint,
+      fileName: localFileName,
     );
     await BackupStatusStore.record(
       BackupTarget.cloud,
@@ -668,7 +707,7 @@ class AutoBackupService {
     }
   }
 
-  /// 清理缓存目录里导出和上传留下的文件，其中 CSV 是明文。
+  /// 清理缓存目录里导出和上传留下的文件，其中 CSV 和 JSON 导出是明文。
   ///
   /// 分享时进程被杀，删除临时文件的 finally 就跑不到；share_plus 在 Android 上
   /// 还会另存一份到 share_plus/，下次分享才清。刚启动时没有进行中的分享和上传。
@@ -681,7 +720,8 @@ class AutoBackupService {
           if (entity is! File) continue;
           final name = p.basename(entity.path);
           final isResidue =
-              (name.startsWith('passwords_export_') && name.endsWith('.csv')) ||
+              (name.startsWith('passwords_export_') &&
+                      (name.endsWith('.csv') || name.endsWith('.json'))) ||
                   (name.startsWith('password_vault_backup_') &&
                       name.endsWith('.pvbak')) ||
                   (name.startsWith('cloud_') && name.endsWith('.pvbak'));

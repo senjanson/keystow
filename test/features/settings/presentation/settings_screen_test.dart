@@ -688,6 +688,7 @@ void main() {
     expect(find.text(loc.settingsImportBackup), findsOneWidget);
     expect(find.text(loc.settingsImportCsv), findsOneWidget);
     expect(find.text(loc.settingsExportCsv), findsOneWidget);
+    expect(find.text(loc.settingsExportJson), findsOneWidget);
     // 盖住了设置页
     expect(find.text(loc.settingsSectionAbout), findsNothing);
 

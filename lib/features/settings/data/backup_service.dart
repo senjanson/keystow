@@ -33,6 +33,10 @@ const _saltPrefKey = 'vault_salt';
 /// data.json 里新加的字段（如 vaultId）都是可选的，不升版本号：旧版本 App 只认
 /// version 2 / 3，升了版本号旧 App 就打不开新备份了；它们会忽略不认识的字段。
 /// 只有旧 App 读了会出错（比如 payload 结构变了）时才升版本号。
+///
+/// 自定义图标原先以明文 PNG 放在 zip 的 icons/ 下，拿到备份文件的人不用密码就能
+/// 看到。现在放进加密的 payload（icons 字段），同样不升版本号：旧 App 读新备份时
+/// 找不到 icons/ 文件，条目照常导入，只是换成默认图标。
 const _backupVersion = 3;
 
 /// 这个版本能读的最高版本号。更大的说明是更新版本的 App 写的，提示升级而不是报损坏。
@@ -44,13 +48,14 @@ const kMaxSupportedBackupVersion = _backupVersion;
 ///   data.json  →  {
 ///     version, createdAt, pbkdf2SaltBase64,
 ///     vaultId            (可选，写入这份备份的密码库 ID，A3),
-///     encryptedPayload   (AES-256-GCM(fieldKey) of {items, categories}),
+///     encryptedPayload   (AES-256-GCM(fieldKey) of {items, categories, icons}),
 ///   }
-///   icons/     →  自定义图标 PNG（仅 iconType == custom 时存在）
+///   icons/     →  只有旧备份有：明文的自定义图标 PNG。新备份不再写，导入时仍然认
 ///
-/// encryptedPayload 解密后为 {"items": [...], "categories": [...]}：
+/// encryptedPayload 解密后为 {"items": [...], "categories": [...], "icons": {...}}：
 ///   - items 覆盖全部条目（含废纸篓，通过 deletedAt 区分）
 ///   - categories 保留分类元数据，确保导入时外键完整，避免静默丢失带分类的条目
+///   - icons 是 {文件名: base64(PNG)}，只有用了自定义图标才有这个字段
 ///
 /// 导入时用主密码 + salt 重新派生 fieldKey，解密后在单个事务内批量写入：
 /// 先分类、再条目，按原 id 去重（同 id 跳过）。
@@ -88,7 +93,8 @@ class BackupService {
     final allCategories = await categoryRepo.getAll();
 
     final itemsPayload = <Map<String, dynamic>>[];
-    final icons = <ArchiveFile>[];
+    // 自定义图标跟条目一起加密：图标本身就能看出用户有哪些账号
+    final iconsPayload = <String, String>{};
 
     for (final detail in allDetails) {
       final item = detail.item;
@@ -115,14 +121,8 @@ class BackupService {
         try {
           final iconFile = await IconStorage.getFile(item.iconValue!);
           if (await iconFile.exists()) {
-            final iconBytes = await iconFile.readAsBytes();
-            icons.add(
-              ArchiveFile(
-                'icons/${item.iconValue}',
-                iconBytes.length,
-                iconBytes,
-              ),
-            );
+            iconsPayload[item.iconValue!] =
+                base64Encode(await iconFile.readAsBytes());
           }
         } catch (e) {
           // 图标文件不存在，跳过；恢复时该条目降级为默认图标
@@ -143,10 +143,12 @@ class BackupService {
       });
     }
 
-    // 条目 + 分类一起加密，便于分类信息也受主密码保护
+    // 条目、分类、自定义图标一起加密，都受主密码保护。没有自定义图标时不写
+    // icons 字段，payload 和以前一样，指纹不变，升级后不会平白多写一份备份
     final payloadStr = jsonEncode({
       'items': itemsPayload,
       'categories': categoriesPayload,
+      if (iconsPayload.isNotEmpty) 'icons': iconsPayload,
     });
 
     // 读取 PBKDF2 salt（用于 import 时重新派生 fieldKey）
@@ -154,22 +156,15 @@ class BackupService {
     final pbkdf2Salt = prefs.getString(_saltPrefKey) ?? '';
     final vaultId = await ensureVaultId(vaultRepo.db);
 
-    // 指纹覆盖解密后能看到的全部内容，加上 salt（改主密码后旧备份要旧密码才能
-    // 解开，内容没变也得写一份新的）。用 fieldKey 做 HMAC，指纹存在
-    // SharedPreferences 里也推不出内容。
+    // 指纹覆盖解密后能看到的全部内容（图标在 payload 里），加上 salt（改主密码后
+    // 旧备份要旧密码才能解开，内容没变也得写一份新的）。用 fieldKey 做 HMAC，
+    // 指纹存在 SharedPreferences 里也推不出内容。
     final message = BytesBuilder(copy: false)
       ..add(utf8.encode(payloadStr))
       ..addByte(0)
       ..add(utf8.encode(pbkdf2Salt))
       ..addByte(0)
       ..add(utf8.encode(vaultId));
-    for (final icon in icons) {
-      message
-        ..addByte(0)
-        ..add(utf8.encode(icon.name))
-        ..addByte(0)
-        ..add(icon.content as List<int>);
-    }
     final mac = await Hmac.sha256().calculateMac(
       message.takeBytes(),
       secretKey: SecretKey(macKey),
@@ -178,7 +173,6 @@ class BackupService {
 
     return PreparedBackup._(
       payload: payloadStr,
-      icons: icons,
       saltBase64: pbkdf2Salt,
       vaultId: vaultId,
       fingerprint: base64Encode(mac.bytes),
@@ -199,9 +193,6 @@ class BackupService {
     encryptionKey.fillRange(0, encryptionKey.length, 0);
 
     final archive = Archive();
-    for (final icon in prepared.icons) {
-      archive.addFile(icon);
-    }
 
     final dataJson = jsonEncode({
       'version': _backupVersion,
@@ -316,9 +307,10 @@ class BackupService {
       );
     }
 
-    // v1 是 List，v2 兼容 List，v3 是 {items, categories}
+    // v1 是 List，v2 兼容 List，v3 是 {items, categories, icons}
     List<dynamic> itemsRaw;
     List<dynamic> categoriesRaw;
+    var iconsRaw = const <String, dynamic>{};
     try {
       final decoded = jsonDecode(payloadStr);
       if (decoded is List) {
@@ -327,6 +319,8 @@ class BackupService {
       } else if (decoded is Map<String, dynamic> && header.version >= 2) {
         itemsRaw = (decoded['items'] as List<dynamic>?) ?? const [];
         categoriesRaw = (decoded['categories'] as List<dynamic>?) ?? const [];
+        final icons = decoded['icons'];
+        if (icons is Map<String, dynamic>) iconsRaw = icons;
       } else {
         throw const FormatException('unexpected payload shape');
       }
@@ -341,6 +335,7 @@ class BackupService {
       header: header,
       itemsRaw: itemsRaw,
       categoriesRaw: categoriesRaw,
+      iconsRaw: iconsRaw,
       archive: parsed.archive,
     );
   }
@@ -355,6 +350,7 @@ class BackupService {
     return _writeImport(
       itemsRaw: backup.itemsRaw,
       categoriesRaw: backup.categoriesRaw,
+      iconsRaw: backup.iconsRaw,
       archive: backup.archive,
       vaultRepo: vaultRepo,
       categoryRepo: categoryRepo,
@@ -469,6 +465,24 @@ class BackupService {
     }
   }
 
+  /// 备份里某个自定义图标的字节：新备份在加密的 payload 里，旧备份在 zip 的
+  /// icons/ 下。都没有或内容坏了时返回 null（条目改用默认图标）。
+  static Uint8List? _backupIconBytes(
+    String name,
+    Map<String, dynamic> iconsRaw,
+    Archive? archive,
+  ) {
+    try {
+      final encoded = iconsRaw[name];
+      if (encoded is String) return base64Decode(encoded);
+      final entry = archive?.findFile('icons/$name');
+      if (entry != null) return Uint8List.fromList(entry.content as List<int>);
+    } catch (e) {
+      debugPrint('[BackupService] 备份里的图标读不出来 (${e.runtimeType})');
+    }
+    return null;
+  }
+
   // ── 统一写入 ──────────────────────────────────────────────────────
   //
   // 在单个事务内：先写分类、再写条目。
@@ -481,6 +495,7 @@ class BackupService {
   static Future<ImportResult> _writeImport({
     required List<dynamic> itemsRaw,
     required List<dynamic> categoriesRaw,
+    required Map<String, dynamic> iconsRaw,
     required Archive? archive,
     required VaultRepository vaultRepo,
     required CategoryRepository categoryRepo,
@@ -606,11 +621,9 @@ class BackupService {
                 iconType = VaultIconType.auto;
                 iconValue = null;
               } else {
-                final iconEntry = archive?.findFile('icons/$iconValue');
-                if (iconEntry != null) {
+                final iconBytes = _backupIconBytes(iconValue, iconsRaw, archive);
+                if (iconBytes != null) {
                   try {
-                    final iconBytes =
-                        Uint8List.fromList(iconEntry.content as List<int>);
                     await IconStorage.saveImage(iconBytes, iconValue);
                   } catch (_) {
                     iconType = VaultIconType.auto;
@@ -714,7 +727,6 @@ class BackupService {
 /// [payload] 是明文，用完就丢，不要存下来。
 class PreparedBackup {
   final String payload;
-  final List<ArchiveFile> icons;
   final String saltBase64;
   final String vaultId;
 
@@ -724,7 +736,6 @@ class PreparedBackup {
 
   const PreparedBackup._({
     required this.payload,
-    required this.icons,
     required this.saltBase64,
     required this.vaultId,
     required this.fingerprint,
@@ -751,12 +762,16 @@ class DecryptedBackup {
   final BackupHeader header;
   final List<dynamic> itemsRaw;
   final List<dynamic> categoriesRaw;
+
+  /// 自定义图标 {文件名: base64(PNG)}；旧备份没有，图标在 [archive] 的 icons/ 下。
+  final Map<String, dynamic> iconsRaw;
   final Archive? archive;
 
   const DecryptedBackup._({
     required this.header,
     required this.itemsRaw,
     required this.categoriesRaw,
+    required this.iconsRaw,
     required this.archive,
   });
 

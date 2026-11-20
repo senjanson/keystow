@@ -68,11 +68,14 @@ class CloudBackupService {
   /// iCloud 仅在 iOS / macOS 上可用
   static bool get isICloudAvailable => Platform.isIOS || Platform.isMacOS;
 
-  /// Google Drive 登录目前只有 Android 能走到失败提示。iOS / macOS 的 Info.plist
-  /// 还没配 GIDClientID，发起登录时原生 SDK 抛 NSException，插件捕获后又重新抛出，
-  /// Dart 的 try/catch 接不住，App 直接闪退。配好之前这两个平台不提供入口。
-  static bool get isGDriveAvailable =>
-      debugGDriveAvailableOverride ?? !(Platform.isIOS || Platform.isMacOS);
+  /// Google Drive 暂时在所有平台都不提供入口：还没有在 Google Cloud 后台登记
+  /// OAuth 凭据（下个版本做）。Android 上没有凭据时登录只会失败；iOS / macOS 的
+  /// Info.plist 没配 GIDClientID，发起登录时原生 SDK 抛 NSException，插件捕获后
+  /// 又重新抛出，Dart 的 try/catch 接不住，App 直接闪退。
+  ///
+  /// 登记好之后：Android 配了 Android 类型的凭据就可以放开；iOS / macOS 要先把
+  /// iOS 类型凭据的客户端 ID 配进 Info.plist。
+  static bool get isGDriveAvailable => debugGDriveAvailableOverride ?? false;
 
   /// 测试用：覆盖 [isGDriveAvailable] 的平台判断。测试在 macOS 上跑时
   /// Google Drive 那一行不显示，相关的用例要靠它打开。

@@ -23,7 +23,9 @@ import '../../../core/theme/glass.dart';
 import '../../../core/theme/glass_dialog.dart';
 import '../../../core/theme/skin_provider.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../categories/data/category_repository.dart';
 import '../../categories/providers/category_provider.dart';
+import '../../vault/data/vault_repository.dart';
 import '../../vault/providers/vault_providers.dart';
 import '../data/app_links.dart';
 import '../data/auto_backup_service.dart';
@@ -32,6 +34,7 @@ import '../data/backup_status.dart';
 import '../data/bitwarden_importer.dart';
 import '../data/cloud_backup_service.dart';
 import '../data/csv_exporter.dart';
+import '../data/json_exporter.dart';
 import '../data/third_party_licenses.dart';
 import '../providers/backup_health_provider.dart';
 import 'appearance_screen.dart';
@@ -674,7 +677,49 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     );
   }
 
-  Future<void> _exportCsv() async {
+  Future<void> _exportCsv() {
+    final loc = AppLocalizations.of(context);
+    return _exportPlaintext(
+      title: loc.settingsExportCsvTitle,
+      // 不说的话，用 CSV 迁移的用户会以为银行卡和身份信息也导出了
+      content:
+          '${loc.settingsExportCsvContent}\n\n${loc.settingsExportCsvNotIncluded}',
+      subject: loc.settingsExportSubject,
+      extension: 'csv',
+      mimeType: 'text/csv',
+      generate: CsvExporter.generate,
+    );
+  }
+
+  /// 四种条目类型都有的明文导出（Bitwarden JSON），CSV 里放不下银行卡和身份信息。
+  Future<void> _exportJson() {
+    final loc = AppLocalizations.of(context);
+    return _exportPlaintext(
+      title: loc.settingsExportJson,
+      content:
+          '${loc.settingsExportJsonContent}\n\n${loc.settingsExportJsonNotIncluded}',
+      subject: loc.settingsExportJsonSubject,
+      extension: 'json',
+      mimeType: 'application/json',
+      generate: JsonExporter.generate,
+    );
+  }
+
+  /// 明文导出：先警告，再生成文件交给系统分享，分享完删掉临时文件。
+  ///
+  /// 文件名固定以 `passwords_export_` 开头：进程中途被杀时，启动清理
+  /// （AutoBackupService.cleanupStaleTempFiles）靠它认出残留的明文文件。
+  Future<void> _exportPlaintext({
+    required String title,
+    required String content,
+    required String subject,
+    required String extension,
+    required String mimeType,
+    required Future<String> Function(
+      VaultRepository repo, {
+      CategoryRepository? categoryRepo,
+    }) generate,
+  }) async {
     final loc = AppLocalizations.of(context);
     final repo = ref.read(vaultRepositoryProvider);
     if (repo == null) {
@@ -684,10 +729,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
 
     final confirmed = await showGlassConfirm(
       context: context,
-      title: loc.settingsExportCsvTitle,
-      // 不说的话，用 CSV 迁移的用户会以为银行卡和身份信息也导出了
-      content:
-          '${loc.settingsExportCsvContent}\n\n${loc.settingsExportCsvNotIncluded}',
+      title: title,
+      content: content,
       cancelLabel: loc.commonCancel,
       confirmLabel: loc.settingsExportCsvConfirm,
       icon: GlassDialogIcon.warn,
@@ -696,23 +739,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
 
     File? file;
     try {
-      final csv = await CsvExporter.generate(
+      final text = await generate(
         repo,
         categoryRepo: ref.read(categoryRepositoryProvider),
       );
       final dir = await getTemporaryDirectory();
       final ts = DateTime.now().microsecondsSinceEpoch;
-      file = File('${dir.path}/passwords_export_$ts.csv');
-      await file.writeAsString(csv);
+      file = File('${dir.path}/passwords_export_$ts.$extension');
+      await file.writeAsString(text);
       await Share.shareXFiles(
-        [XFile(file.path, mimeType: 'text/csv')],
-        subject: loc.settingsExportSubject,
+        [XFile(file.path, mimeType: mimeType)],
+        subject: subject,
         sharePositionOrigin: _shareOrigin(),
       );
     } catch (e, st) {
       if (mounted) {
         _showSnack(loc.settingsExportFailed(
-            userErrorMessage(loc, e, st, 'export csv')));
+            userErrorMessage(loc, e, st, 'export $extension')));
       }
     } finally {
       if (file != null) {
@@ -1215,6 +1258,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           onImportBackup: _importBackup,
           onImportCsv: _importBitwardenCsv,
           onExportCsv: _exportCsv,
+          onExportJson: _exportJson,
         ),
       ),
     );
@@ -1545,19 +1589,21 @@ class _SubgroupLabel extends StatelessWidget {
   }
 }
 
-/// 「导入与导出」二级页。业务逻辑仍在 `_SettingsScreenState`，这里只摆四行，
+/// 「导入与导出」二级页。业务逻辑仍在 `_SettingsScreenState`，这里只摆几行，
 /// 点了调用传进来的回调（ADR-10）。
 class _DataTransferPage extends StatelessWidget {
   final Future<void> Function() onExportBackup;
   final Future<void> Function() onImportBackup;
   final Future<void> Function() onImportCsv;
   final Future<void> Function() onExportCsv;
+  final Future<void> Function() onExportJson;
 
   const _DataTransferPage({
     required this.onExportBackup,
     required this.onImportBackup,
     required this.onImportCsv,
     required this.onExportCsv,
+    required this.onExportJson,
   });
 
   @override
@@ -1607,8 +1653,15 @@ class _DataTransferPage extends StatelessWidget {
                             icon: Icons.table_rows_outlined,
                             label: loc.settingsExportCsv,
                             showChevron: true,
-                            isLast: true,
                             onTap: onExportCsv,
+                          ),
+                          GlassRow(
+                            icon: Icons.data_object_rounded,
+                            label: loc.settingsExportJson,
+                            subtitle: loc.settingsExportJsonSubtitle,
+                            showChevron: true,
+                            isLast: true,
+                            onTap: onExportJson,
                           ),
                         ],
                       ),

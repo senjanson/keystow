@@ -1011,7 +1011,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsBannerAndroidDefault =>
-      '未手动配置目录时，自动备份会写入系统 Downloads 下的 \"PasswordVault Backups\"，APP 卸载后仍可保留。建议同时开启云备份。';
+      '未手动配置目录时，自动备份会写入系统 Downloads 下的 \"PasswordVault Backups\"，APP 卸载后仍可保留。手机丢失或恢复出厂设置时这份备份也会没有，建议定期把备份文件另存到电脑或网盘。';
 
   @override
   String get settingsBannerIosCloudOnly =>
@@ -1096,6 +1096,23 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsExportSubject => '密码库 CSV 导出';
+
+  @override
+  String get settingsExportJson => '导出明文 JSON';
+
+  @override
+  String get settingsExportJsonSubtitle => '含银行卡和身份信息，可以再导入';
+
+  @override
+  String get settingsExportJsonContent =>
+      'JSON 文件将以明文包含全部条目：账号、密码、TOTP 密钥、银行卡号和安全码、身份信息、备注。\n\n请仅在安全环境下操作，导出后及时删除文件，不要通过不安全渠道传输。';
+
+  @override
+  String get settingsExportJsonNotIncluded =>
+      '废纸篓中的条目和自定义图标不会导出。要完整搬到新设备，请用加密备份。';
+
+  @override
+  String get settingsExportJsonSubject => '密码库 JSON 导出';
 
   @override
   String settingsExportFailed(String error) {

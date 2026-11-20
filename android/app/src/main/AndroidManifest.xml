@@ -2,9 +2,6 @@
     <!-- Google Drive 备份需要联网；只在 debug/profile 清单里声明的话，release 包没有这个权限 -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
-    <uses-permission
-        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="28" />
     <!-- 关闭系统自动备份：恢复后 Keystore 主密钥对不上，EncryptedSharedPreferences 读取会直接抛异常。
          Android 12 起换机迁移不看 allowBackup，要靠 dataExtractionRules 排除 -->
     <application

@@ -1044,7 +1044,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsBannerAndroidDefault =>
-      'When no folder is configured, auto-backup writes to \"PasswordVault Backups\" in the system Downloads folder, which is preserved after uninstalling. It is recommended to also enable cloud backup.';
+      'When no folder is configured, auto-backup writes to \"PasswordVault Backups\" in the system Downloads folder, which is preserved after uninstalling. It is lost if the phone is lost or factory reset, so copy the backup files to a computer or cloud drive from time to time.';
 
   @override
   String get settingsBannerIosCloudOnly =>
@@ -1130,6 +1130,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsExportSubject => 'Password Vault CSV Export';
+
+  @override
+  String get settingsExportJson => 'Export as JSON';
+
+  @override
+  String get settingsExportJsonSubtitle =>
+      'Includes cards and identities; can be imported back';
+
+  @override
+  String get settingsExportJsonContent =>
+      'The JSON file will contain every item in plaintext: usernames, passwords, TOTP secrets, card numbers and security codes, identities and notes.\n\nOnly do this in a secure environment. Delete the file promptly after export and do not transmit it over insecure channels.';
+
+  @override
+  String get settingsExportJsonNotIncluded =>
+      'Items in the trash and custom icons are not included. To move everything to a new device, use an encrypted backup.';
+
+  @override
+  String get settingsExportJsonSubject => 'Password Vault JSON Export';
 
   @override
   String settingsExportFailed(String error) {

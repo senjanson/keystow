@@ -38,7 +38,9 @@ android {
         applicationId = "com.sen.password_vault"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdkVersion = flutter.minSdkVersion
+        // Android 10 起才能不申请存储权限就把自动备份写进公共 Downloads（MediaStore），
+        // 卸载后备份仍保留。更低的版本要运行时权限，不支持
+        minSdkVersion = 29
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
