@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/locale/locale_provider.dart';
 import 'core/platform/screen_security_service.dart';
 import 'core/router/app_router.dart';
+import 'core/security/auto_lock_hold.dart';
 import 'core/security/biometric_service.dart';
 import 'core/security/clipboard_service.dart';
 import 'core/security/lock_timeout.dart';
@@ -41,6 +43,10 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
   /// 读到之前会先画出已解锁的内容。
   int? _timeoutAtPause;
 
+  /// 进后台时本 App 自己打开的系统选择器正开着。选择器的结果可能比回到前台的
+  /// 通知先到，所以在离开时记下，不在回来时现查。
+  bool _heldAtPause = false;
+
   // ── 前台无操作自动锁定（B1） ─────────────────────────────────────
 
   /// 距上次触摸、滚轮或按键过了多久，由计时器每次醒来时累加。不用时钟：前台
@@ -67,6 +73,7 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     // 启动时清理上次进程被 kill 时残留的备份临时文件
     // fire-and-forget：不阻塞 UI，失败只记日志
     AutoBackupService.cleanupStaleTempFiles();
+    AutoLockHold.changes.addListener(_onUserActivity);
     ref.listenManual<VaultStatus>(
       vaultStatusProvider,
       (_, status) => _onVaultStatusChanged(status),
@@ -78,6 +85,7 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_onKeyEvent);
+    AutoLockHold.changes.removeListener(_onUserActivity);
     _idleTimer?.cancel();
     super.dispose();
   }
@@ -96,7 +104,8 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     }
   }
 
-  /// 有操作：清零无操作时间，从现在起重新计。
+  /// 有操作：清零无操作时间，从现在起重新计。打开和关掉系统选择器也算：选择器
+  /// 里的触摸到不了这里，关掉后要从头计，不能一回来就锁。
   void _onUserActivity() {
     _idleElapsed = Duration.zero;
     if (_idleTimer != null) _scheduleIdleTick();
@@ -139,7 +148,12 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     if (!mounted || !_inForeground || _idleTimer != null) return;
     if (ref.read(vaultStatusProvider) != VaultStatus.unlocked) return;
 
-    final limit = _idleLimit = foregroundIdleLimit(timeout);
+    var limit = foregroundIdleLimit(timeout);
+    // iOS 和桌面端的选择器开着时 App 还在前台，但触摸到不了这里
+    if (limit != null && AutoLockHold.active && limit < AutoLockHold.maxHold) {
+      limit = AutoLockHold.maxHold;
+    }
+    _idleLimit = limit;
     if (limit != null && _idleElapsed >= limit) {
       ref.read(vaultStatusProvider.notifier).lock(auto: true);
       return;
@@ -180,6 +194,7 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     _cancelIdleTimer();
     if (_pausedAt != null) return;
     _pausedAt = DateTime.now();
+    _heldAtPause = AutoLockHold.active;
     _awayWatch
       ..reset()
       ..start();
@@ -214,6 +229,8 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     final monotonicElapsed = _awayWatch.elapsed.inSeconds;
     _awayWatch.stop();
     _pausedAt = null;
+    final held = _heldAtPause;
+    _heldAtPause = false;
     // 系统时间被改早时墙上时钟偏小甚至为负，单调时钟仍然准
     final elapsed =
         wallElapsed > monotonicElapsed ? wallElapsed : monotonicElapsed;
@@ -221,6 +238,13 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     final timeoutSeconds = _timeoutAtPause ?? await _readLockTimeout();
 
     if (timeoutSeconds == kLockTimeoutNever) return; // 不锁定
+
+    // 离开是因为本 App 自己打开的系统选择器：按放宽后的上限算，「立即」也一样，
+    // 不然选好的文件回来没人接。系统时间被改早（墙上时钟为负）时不放宽
+    if (held && wallElapsed >= 0) {
+      final limit = math.max(timeoutSeconds, AutoLockHold.maxHold.inSeconds);
+      if (elapsed < limit) return;
+    }
 
     // 「立即」：离开过就锁。系统时间被改早得比离开时间还多时墙上时钟为负，同样视为已超时
     if (timeoutSeconds == kLockTimeoutImmediate ||

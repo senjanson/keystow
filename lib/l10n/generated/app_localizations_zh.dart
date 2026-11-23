@@ -1540,6 +1540,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get restoreEmpty => '没有找到备份';
 
   @override
+  String get restoreEmptyReinstallHint =>
+      '如果重装过 App：以前的备份文件还在手机里，只是系统不让 App 直接列出来。点下面的「选择其他备份文件…」，到「下载 › PasswordVault Backups」里选最新的一份。';
+
+  @override
   String get restoreLoadFailed => '读取备份列表失败';
 
   @override

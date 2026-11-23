@@ -16,6 +16,7 @@ import '../../../core/locale/user_error.dart';
 import '../../../core/locale/vault_error_translator.dart';
 import '../../../core/platform/autofill_status_service.dart';
 import '../../../core/platform/screen_security_service.dart';
+import '../../../core/security/auto_lock_hold.dart';
 import '../../../core/security/lock_timeout.dart';
 import '../../../core/security/post_unlock_notice.dart';
 import '../../../core/security/biometric_service.dart';
@@ -318,7 +319,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     if (Platform.isIOS) {
       final String? displayName;
       try {
-        displayName = await AutoBackupService.iosPickBackupDirectory();
+        displayName = await AutoLockHold.during(
+          AutoBackupService.iosPickBackupDirectory,
+        );
       } on BackupDirInsideAppException {
         _showSnack(
           loc.settingsBackupDirInsideApp,
@@ -339,9 +342,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       return;
     }
 
-    final picked = await FilePicker.platform.getDirectoryPath(
-      dialogTitle: loc.settingsPickFolderDialogTitle,
-      initialDirectory: _autoBackupDir ?? _defaultBackupDir,
+    final picked = await AutoLockHold.during(
+      () => FilePicker.platform.getDirectoryPath(
+        dialogTitle: loc.settingsPickFolderDialogTitle,
+        initialDirectory: _autoBackupDir ?? _defaultBackupDir,
+      ),
     );
     if (picked == null) return;
 
@@ -818,9 +823,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
 
   Future<void> _importBackup() async {
     final loc = AppLocalizations.of(context);
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.any,
-      withData: true,
+    final result = await AutoLockHold.during(
+      () => FilePicker.platform.pickFiles(type: FileType.any, withData: true),
     );
     if (result == null || result.files.isEmpty) return;
 
@@ -851,16 +855,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
 
   Future<void> _importBitwardenCsv() async {
     final loc = AppLocalizations.of(context);
-    final result = await FilePicker.platform.pickFiles(
-      // 手机上 file_picker 会把系统不认识的扩展名（1pux、kdbx）悄悄丢掉：iOS 上解析成
-      // dyn. 开头的类型被跳过，Android 上查不到 MIME 类型被忽略，这些文件就会变灰
-      // 选不了。格式本来就按文件内容判断，手机上不限制类型
-      type:
-          Platform.isIOS || Platform.isAndroid ? FileType.any : FileType.custom,
-      allowedExtensions: Platform.isIOS || Platform.isAndroid
-          ? null
-          : const ['csv', 'json', 'xml', 'zip', '1pux', 'kdbx'],
-      withData: true,
+    final result = await AutoLockHold.during(
+      () => FilePicker.platform.pickFiles(
+        // 手机上 file_picker 会把系统不认识的扩展名（1pux、kdbx）悄悄丢掉：iOS 上解析成
+        // dyn. 开头的类型被跳过，Android 上查不到 MIME 类型被忽略，这些文件就会变灰
+        // 选不了。格式本来就按文件内容判断，手机上不限制类型
+        type: Platform.isIOS || Platform.isAndroid
+            ? FileType.any
+            : FileType.custom,
+        allowedExtensions: Platform.isIOS || Platform.isAndroid
+            ? null
+            : const ['csv', 'json', 'xml', 'zip', '1pux', 'kdbx'],
+        withData: true,
+      ),
     );
     if (result == null || result.files.isEmpty) return;
 
@@ -1030,9 +1037,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   }
 
   Future<void> _pickKeyFile(ValueNotifier<PickedKeyFile?> keyFile) async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.any,
-      withData: true,
+    final result = await AutoLockHold.during(
+      () => FilePicker.platform.pickFiles(type: FileType.any, withData: true),
     );
     if (result == null || result.files.isEmpty) return;
     final file = result.files.first;

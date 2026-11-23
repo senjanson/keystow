@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +12,7 @@ import 'package:password_vault/app.dart';
 import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/platform/screen_security_service.dart';
 import 'package:password_vault/core/router/app_router.dart';
+import 'package:password_vault/core/security/auto_lock_hold.dart';
 import 'package:password_vault/core/security/lock_timeout.dart';
 import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
@@ -124,6 +127,44 @@ void main() {
     await tester.pump(const Duration(seconds: 40));
     expect(status(), VaultStatus.unlocked);
 
+    await cleanUp(tester);
+  });
+
+  testWidgets('系统选择器开着（iOS、桌面端 App 还在前台）时不按平常的无操作时间锁，关掉后从头计',
+      (tester) async {
+    await pumpApp(tester, '60');
+    await tester.pump(const Duration(seconds: 40));
+    final picked = Completer<void>();
+    final picking = AutoLockHold.during(() => picked.future);
+
+    // 选择器里的触摸到不了 App，这 100 秒在 App 看来都是无操作
+    await tester.pump(const Duration(seconds: 100));
+    expect(status(), VaultStatus.unlocked);
+
+    picked.complete();
+    await picking;
+    await tester.pump(const Duration(seconds: 59));
+    expect(status(), VaultStatus.unlocked);
+    await tester.pump(const Duration(seconds: 2));
+    expect(status(), VaultStatus.locked);
+
+    await cleanUp(tester);
+  });
+
+  testWidgets('系统选择器开得太久，超过上限照样锁', (tester) async {
+    AutoLockHold.debugMaxHold = const Duration(seconds: 90);
+    addTearDown(() => AutoLockHold.debugMaxHold = null);
+    await pumpApp(tester, '60');
+    final picked = Completer<void>();
+    final picking = AutoLockHold.during(() => picked.future);
+
+    await tester.pump(const Duration(seconds: 89));
+    expect(status(), VaultStatus.unlocked);
+    await tester.pump(const Duration(seconds: 2));
+    expect(status(), VaultStatus.locked);
+
+    picked.complete();
+    await picking;
     await cleanUp(tester);
   });
 

@@ -554,6 +554,7 @@
   "restoreNoVaultAction": "去设置主密码",
   "restoreSectionLocal": "备份目录",
   "restoreEmpty": "没有找到备份",
+  "restoreEmptyReinstallHint": "如果重装过 App：以前的备份文件还在手机里，只是系统不让 App 直接列出来。点下面的「选择其他备份文件…」，到「下载 › PasswordVault Backups」里选最新的一份。",
   "restoreLoadFailed": "读取备份列表失败",
   "restoreSignInRequired": "需要重新登录 Google Drive 才能列出备份",
   "restoreThisVault": "当前密码库",

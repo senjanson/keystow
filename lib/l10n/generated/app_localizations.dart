@@ -2866,6 +2866,12 @@ abstract class AppLocalizations {
   /// **'No backups found'**
   String get restoreEmpty;
 
+  /// No description provided for @restoreEmptyReinstallHint.
+  ///
+  /// In en, this message translates to:
+  /// **'If you reinstalled the app, your earlier backups are still on this phone — Android just doesn\'t let the app list them. Tap \"Choose another backup file…\" below and pick the newest file in Downloads › PasswordVault Backups.'**
+  String get restoreEmptyReinstallHint;
+
   /// No description provided for @restoreLoadFailed.
   ///
   /// In en, this message translates to:

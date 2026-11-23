@@ -8,6 +8,7 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../core/security/auto_lock_hold.dart';
 import '../../../core/theme/glass.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/brand_icons.dart';
@@ -73,9 +74,8 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
   @override
   void initState() {
     super.initState();
-    _tab = widget.currentType == VaultIconType.custom
-        ? _Tab.upload
-        : _Tab.brands;
+    _tab =
+        widget.currentType == VaultIconType.custom ? _Tab.upload : _Tab.brands;
     _pendingType = widget.currentType;
     _pendingValue = widget.currentValue;
   }
@@ -126,7 +126,9 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
     String? pickedPath;
     String? croppedPath;
     try {
-      final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
+      final picked = await AutoLockHold.during(
+        () => ImagePicker().pickImage(source: ImageSource.gallery),
+      );
       pickedPath = picked?.path;
       if (picked == null || !mounted) return;
 
@@ -134,35 +136,37 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
       // image_cropper 没有 macOS 实现，调用只会报 MissingPlugin；
       // 跳过也不影响结果，saveImage 会居中裁成正方形
       if (!Platform.isMacOS) {
-        final cropped = await ImageCropper().cropImage(
-          sourcePath: picked.path,
-          // 最终只存 256x256。不限的话裁出来还是原图分辨率，saveImage 在界面线程
-          // 解码几千万像素的图会卡住好几秒，低内存设备可能被系统杀掉
-          maxWidth: 1024,
-          maxHeight: 1024,
-          aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
-          uiSettings: [
-            // TOCropViewController 没有颜色参数，iOS 裁剪页固定是系统深色界面
-            IOSUiSettings(
-              title: loc.vaultIconCropTitle,
-              aspectRatioLockEnabled: true,
-              aspectRatioPickerButtonHidden: true,
-              rotateButtonsHidden: true,
-              resetButtonHidden: true,
-            ),
-            AndroidUiSettings(
-              toolbarTitle: loc.vaultIconCropTitle,
-              lockAspectRatio: true,
-              hideBottomControls: false,
-              // 工具栏、背景、控件跟皮肤；状态栏和导航栏图标随明暗切换
-              toolbarColor: skin.bgTop,
-              toolbarWidgetColor: skin.textPrimary,
-              backgroundColor: skin.bgTop,
-              activeControlsWidgetColor: skin.accent,
-              statusBarLight: !skin.isDark,
-              navBarLight: !skin.isDark,
-            ),
-          ],
+        final cropped = await AutoLockHold.during(
+          () => ImageCropper().cropImage(
+            sourcePath: picked.path,
+            // 最终只存 256x256。不限的话裁出来还是原图分辨率，saveImage 在界面线程
+            // 解码几千万像素的图会卡住好几秒，低内存设备可能被系统杀掉
+            maxWidth: 1024,
+            maxHeight: 1024,
+            aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+            uiSettings: [
+              // TOCropViewController 没有颜色参数，iOS 裁剪页固定是系统深色界面
+              IOSUiSettings(
+                title: loc.vaultIconCropTitle,
+                aspectRatioLockEnabled: true,
+                aspectRatioPickerButtonHidden: true,
+                rotateButtonsHidden: true,
+                resetButtonHidden: true,
+              ),
+              AndroidUiSettings(
+                toolbarTitle: loc.vaultIconCropTitle,
+                lockAspectRatio: true,
+                hideBottomControls: false,
+                // 工具栏、背景、控件跟皮肤；状态栏和导航栏图标随明暗切换
+                toolbarColor: skin.bgTop,
+                toolbarWidgetColor: skin.textPrimary,
+                backgroundColor: skin.bgTop,
+                activeControlsWidgetColor: skin.accent,
+                statusBarLight: !skin.isDark,
+                navBarLight: !skin.isDark,
+              ),
+            ],
+          ),
         );
         croppedPath = cropped?.path;
         if (cropped == null || !mounted) return;
@@ -321,8 +325,7 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
                               height: 1.0,
                             ),
                           ),
-                          onChanged: (v) =>
-                              setState(() => _query = v.trim()),
+                          onChanged: (v) => setState(() => _query = v.trim()),
                         ),
                       ),
                     ),
@@ -420,8 +423,7 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
             child: GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              gridDelegate:
-                  const SliverGridDelegateWithFixedCrossAxisCount(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 5,
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 12,

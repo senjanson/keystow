@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/locale/user_error.dart';
+import '../../../core/security/auto_lock_hold.dart';
 import '../../../core/security/session_manager.dart';
 import '../../../core/theme/glass.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -181,6 +182,9 @@ class _RestoreListState extends ConsumerState<_RestoreList>
   String? _vaultId;
   bool _reading = false;
 
+  /// 本机列表空着不代表没有备份，见 [BackupListing.localListMayMissEarlierInstalls]。
+  bool _mayMissEarlierInstalls = false;
+
   @override
   void initState() {
     super.initState();
@@ -193,6 +197,8 @@ class _RestoreListState extends ConsumerState<_RestoreList>
       final id = await db.getSetting(vaultIdSettingKey);
       if (mounted) setState(() => _vaultId = id);
     }
+    final mayMiss = await BackupListing.localListMayMissEarlierInstalls();
+    if (mounted) setState(() => _mayMissEarlierInstalls = mayMiss);
 
     final loaders = <BackupSource, Future<List<BackupListEntry>> Function()>{
       BackupSource.local: BackupListing.listLocal,
@@ -249,9 +255,8 @@ class _RestoreListState extends ConsumerState<_RestoreList>
 
   Future<void> _pickFile() async {
     final loc = AppLocalizations.of(context);
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.any,
-      withData: true,
+    final result = await AutoLockHold.during(
+      () => FilePicker.platform.pickFiles(type: FileType.any, withData: true),
     );
     if (result == null || result.files.isEmpty) return;
     final bytes = result.files.first.bytes;
@@ -338,6 +343,22 @@ class _RestoreListState extends ConsumerState<_RestoreList>
       children: [
         GlassSectionTitle(label: _sourceTitle(loc, source)),
         GlassCard(child: body),
+        if (source == BackupSource.local &&
+            _mayMissEarlierInstalls &&
+            state.entries != null &&
+            state.entries!.isEmpty)
+          Padding(
+            padding:
+                const EdgeInsets.fromLTRB(kHPadding + 4, 8, kHPadding + 4, 0),
+            child: Text(
+              loc.restoreEmptyReinstallHint,
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.5,
+                color: context.skin.textSecondary,
+              ),
+            ),
+          ),
       ],
     );
   }

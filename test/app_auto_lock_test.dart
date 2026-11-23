@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:password_vault/app.dart';
 import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/router/app_router.dart';
+import 'package:password_vault/core/security/auto_lock_hold.dart';
 import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
 
@@ -162,6 +165,86 @@ void main() {
     expect(container.read(vaultStatusProvider), VaultStatus.locked);
 
     await cleanUp(tester);
+  });
+
+  group('本 App 自己打开的系统选择器开着时', () {
+    testWidgets('离开超过设置的超时也不锁，选好的文件回来有人接', (tester) async {
+      await pumpApp(tester, '1');
+      final picked = Completer<void>();
+      final picking = AutoLockHold.during(() => picked.future);
+
+      await goBackground(tester, const Duration(milliseconds: 1100));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+
+      expect(container.read(vaultStatusProvider), VaultStatus.unlocked);
+
+      picked.complete();
+      await picking;
+      await cleanUp(tester);
+    });
+
+    testWidgets('选择器的结果比回到前台的通知先到，也不锁', (tester) async {
+      await pumpApp(tester, '1');
+      final picked = Completer<void>();
+      final picking = AutoLockHold.during(() => picked.future);
+
+      await goBackground(tester, const Duration(milliseconds: 1100));
+      picked.complete();
+      await picking;
+      expect(AutoLockHold.active, isFalse);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+
+      expect(container.read(vaultStatusProvider), VaultStatus.unlocked);
+
+      await cleanUp(tester);
+    });
+
+    testWidgets('「立即」也不锁', (tester) async {
+      await pumpApp(tester, '-1');
+      final picked = Completer<void>();
+      final picking = AutoLockHold.during(() => picked.future);
+
+      await goBackground(tester, const Duration(milliseconds: 300));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+
+      expect(container.read(vaultStatusProvider), VaultStatus.unlocked);
+
+      picked.complete();
+      await picking;
+      await cleanUp(tester);
+    });
+
+    testWidgets('开得太久，超过上限照样锁', (tester) async {
+      AutoLockHold.debugMaxHold = const Duration(seconds: 1);
+      addTearDown(() => AutoLockHold.debugMaxHold = null);
+      await pumpApp(tester, '-1');
+      final picked = Completer<void>();
+      final picking = AutoLockHold.during(() => picked.future);
+
+      await goBackground(tester, const Duration(milliseconds: 1100));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
+      expect(container.read(vaultStatusProvider), VaultStatus.locked);
+
+      picked.complete();
+      await picking;
+      await cleanUp(tester);
+    });
+
+    testWidgets('选择器关掉以后再离开，按平常的超时锁', (tester) async {
+      await pumpApp(tester, '1');
+      await AutoLockHold.during(() async {});
+
+      await goBackground(tester, const Duration(milliseconds: 1100));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
+      expect(container.read(vaultStatusProvider), VaultStatus.locked);
+
+      await cleanUp(tester);
+    });
   });
 
   testWidgets('自动锁定不影响下次回到锁屏时自动弹生物识别', (tester) async {

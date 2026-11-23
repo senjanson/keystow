@@ -1618,6 +1618,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restoreEmpty => 'No backups found';
 
   @override
+  String get restoreEmptyReinstallHint =>
+      'If you reinstalled the app, your earlier backups are still on this phone — Android just doesn\'t let the app list them. Tap \"Choose another backup file…\" below and pick the newest file in Downloads › PasswordVault Backups.';
+
+  @override
   String get restoreLoadFailed => 'Couldn\'t load backups';
 
   @override

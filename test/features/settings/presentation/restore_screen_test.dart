@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
+import 'package:password_vault/features/settings/data/backup_listing.dart';
 import 'package:password_vault/features/settings/data/vault_id.dart';
 import 'package:password_vault/features/settings/presentation/restore_screen.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
@@ -100,5 +101,61 @@ void main() {
     expect(find.textContaining(loc.restoreThisVault), findsOneWidget);
     expect(find.textContaining(loc.restoreOtherVault), findsOneWidget);
     expect(find.text(loc.restorePickFile), findsOneWidget);
+    expect(find.text(loc.restoreEmptyReinstallHint), findsNothing);
+  });
+
+  Future<void> pumpRestore(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionManagerProvider.overrideWithValue(_UnlockedManager(db)),
+        ],
+        child: const MaterialApp(
+          locale: Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: RestoreScreen(),
+        ),
+      ),
+    );
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump();
+    }
+  }
+
+  testWidgets('Android 用默认目录、列表为空时，提示重装后去下载目录里选', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    BackupListing.debugIsAndroidOverride = true;
+    addTearDown(() => BackupListing.debugIsAndroidOverride = null);
+
+    await pumpRestore(tester);
+
+    expect(find.text(loc.restoreEmpty), findsOneWidget);
+    expect(find.text(loc.restoreEmptyReinstallHint), findsOneWidget);
+    expect(find.text(loc.restorePickFile), findsOneWidget);
+  });
+
+  testWidgets('自己选的备份目录是空的时，不提示去下载目录', (tester) async {
+    BackupListing.debugIsAndroidOverride = true;
+    addTearDown(() => BackupListing.debugIsAndroidOverride = null);
+
+    await pumpRestore(tester);
+
+    expect(find.text(loc.restoreEmpty), findsOneWidget);
+    expect(find.text(loc.restoreEmptyReinstallHint), findsNothing);
+  });
+
+  testWidgets('不是 Android 时列表为空也不提示', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+
+    await pumpRestore(tester);
+
+    expect(find.text(loc.restoreEmptyReinstallHint), findsNothing);
   });
 }

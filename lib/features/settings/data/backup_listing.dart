@@ -65,16 +65,28 @@ class BackupListing {
     );
   }
 
-  /// 新的在前；没有时间的放最后。
-  static List<BackupListEntry> _sorted(List<BackupListEntry> entries) => entries
-    ..sort((a, b) {
-      final ta = a.time;
-      final tb = b.time;
-      if (ta == null && tb == null) return b.name.compareTo(a.name);
-      if (ta == null) return 1;
-      if (tb == null) return -1;
-      return tb.compareTo(ta);
-    });
+  /// 新的在前；没有时间的放最后。排的是副本：目录不存在时传进来的是 const 空列表，
+  /// 原地排序会抛异常，恢复页就显示成“读取失败”而不是“没有找到备份”。
+  static List<BackupListEntry> _sorted(List<BackupListEntry> entries) =>
+      [...entries]..sort((a, b) {
+          final ta = a.time;
+          final tb = b.time;
+          if (ta == null && tb == null) return b.name.compareTo(a.name);
+          if (ta == null) return 1;
+          if (tb == null) return -1;
+          return tb.compareTo(ta);
+        });
+
+  @visibleForTesting
+  static bool? debugIsAndroidOverride;
+
+  /// 本机列表可能漏掉重装前的备份：Android 没另选目录时写在公共 Downloads 里，
+  /// 系统只让 App 列出本次安装自己写的文件。卸载重装后以前的备份还在，但列不
+  /// 出来，要用系统文件选择器去选。
+  static Future<bool> localListMayMissEarlierInstalls() async {
+    if (!(debugIsAndroidOverride ?? Platform.isAndroid)) return false;
+    return await AutoBackupService.getBackupDirectory() == null;
+  }
 
   /// 备份目录里的备份。没配置目录（iOS 只开了 iCloud）时返回空列表。
   static Future<List<BackupListEntry>> listLocal() async {
