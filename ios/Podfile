@@ -49,12 +49,20 @@ target 'Runner' do
   end
 end
 
+# 有些 pod 自己声明的最低系统版本低于 15，Xcode 27.2 不再支持，这里抬到和 App 一致。
+# 只抬低于 15.5 的，自己声明得更高的保持不变。
+MIN_IOS_DEPLOYMENT_TARGET = '15.5'
+
 post_install do |installer|
   installer.pods_project.targets.each do |target|
     flutter_additional_ios_build_settings(target)
     target.build_configurations.each do |config|
       config.build_settings['HEADER_SEARCH_PATHS'] ||= '$(inherited)'
       config.build_settings['HEADER_SEARCH_PATHS'] << ' $(PODS_ROOT)/GoogleSignIn'
-        end
+      current = config.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
+      if current.nil? || Gem::Version.new(current) < Gem::Version.new(MIN_IOS_DEPLOYMENT_TARGET)
+        config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = MIN_IOS_DEPLOYMENT_TARGET
+      end
+    end
   end
 end
