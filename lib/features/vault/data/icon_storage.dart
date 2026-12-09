@@ -2,10 +2,11 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:image/image.dart' as img;
 
-/// 管理用户自定义图标文件（存于 app support dir/custom_icons/）
+import '../../../core/storage/vault_data_directory.dart';
+
+/// 管理用户自定义图标文件（存于密码库数据目录/custom_icons/，见 [vaultDataDirectory]）
 class IconStorage {
   static String? _base;
 
@@ -28,10 +29,13 @@ class IconStorage {
     return filename;
   }
 
+  /// 图标目录的完整路径，不存在时创建。
+  static Future<String> baseDirectoryPath() => _getBase();
+
   static Future<String> _getBase() async {
     if (_base != null) return _base!;
-    final dir = await getApplicationSupportDirectory();
-    _base = p.join(dir.path, 'custom_icons');
+    final dir = await vaultDataDirectory();
+    _base = p.join(dir.path, customIconsDirName);
     await Directory(_base!).create(recursive: true);
     return _base!;
   }

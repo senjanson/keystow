@@ -3,10 +3,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 import '../../../../core/theme/app_skin.dart';
 import '../../../../core/theme/screen_adapter.dart';
+import '../../data/icon_storage.dart';
 import '../../domain/vault_item_model.dart';
 
 /// 图标按显示尺寸解码时用的像素宽度：逻辑尺寸 × 实际渲染用的像素比。
@@ -184,8 +184,7 @@ class _CustomIconWidgetState extends State<_CustomIconWidget> {
     // 先尝试已缓存的路径
     var base = widget.ref.read(_customIconBasePath);
     if (base == null) {
-      final dir = await getApplicationSupportDirectory();
-      base = p.join(dir.path, 'custom_icons');
+      base = await IconStorage.baseDirectoryPath();
       if (mounted) widget.ref.read(_customIconBasePath.notifier).state = base;
     }
     final file = File(p.join(base, widget.filename));

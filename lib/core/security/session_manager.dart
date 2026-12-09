@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:cryptography/cryptography.dart';
 // 从 isolate.dart 引入：同一个类，remote.dart 整个库被标成实验性，会报 analyze 警告
 import 'package:drift/isolate.dart' show DriftRemoteException;
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
@@ -13,6 +12,7 @@ import '../crypto/key_derivation.dart';
 import '../database/app_database.dart';
 import '../../features/settings/data/auto_backup_service.dart';
 import '../../features/settings/data/vault_id.dart';
+import 'biometric_key_storage.dart';
 import 'biometric_service.dart';
 
 const _saltKey = 'vault_salt';
@@ -102,11 +102,8 @@ enum VaultStatus {
 ///
 /// 负责：主密码设置/验证、会话 key 生命周期、锁定策略
 class SessionManager {
-  static const _storage = FlutterSecureStorage(
-    aOptions: AndroidOptions(encryptedSharedPreferences: true),
-    iOptions: IOSOptions(
-      accessibility: KeychainAccessibility.first_unlock_this_device,
-    ),
+  static final _storage = BiometricKeyStorage(
+    keys: ['$_bioKeyAlias.field', '$_bioKeyAlias.db'],
   );
 
   /// 测试专用：在修改主密码的各阶段注入失败或挂起，模拟出错和进程被杀。
@@ -379,8 +376,8 @@ class SessionManager {
       final prefs = await SharedPreferences.getInstance();
       await _recoverInterruptedPasswordChange(prefs);
 
-      final savedFieldKey = await _storage.read(key: '$_bioKeyAlias.field');
-      final savedDbKeyHex = await _storage.read(key: '$_bioKeyAlias.db');
+      final savedFieldKey = await _storage.read('$_bioKeyAlias.field');
+      final savedDbKeyHex = await _storage.read('$_bioKeyAlias.db');
 
       if (savedFieldKey == null || savedDbKeyHex == null) return false;
 
@@ -436,7 +433,7 @@ class SessionManager {
 
   /// 检查是否已有生物识别密钥（即用户在设置里启用过生物识别）
   Future<bool> hasBiometricKey() async {
-    final savedFieldKey = await _storage.read(key: '$_bioKeyAlias.field');
+    final savedFieldKey = await _storage.read('$_bioKeyAlias.field');
     return savedFieldKey != null;
   }
 
@@ -450,11 +447,8 @@ class SessionManager {
   }
 
   Future<void> _writeBiometricKeys(Uint8List fieldKey, String dbKeyHex) async {
-    await _storage.write(
-      key: '$_bioKeyAlias.field',
-      value: base64Encode(fieldKey),
-    );
-    await _storage.write(key: '$_bioKeyAlias.db', value: dbKeyHex);
+    await _storage.write('$_bioKeyAlias.field', base64Encode(fieldKey));
+    await _storage.write('$_bioKeyAlias.db', dbKeyHex);
   }
 
   // ── 锁定 ─────────────────────────────────────────────────────
@@ -819,8 +813,8 @@ class SessionManager {
   }
 
   Future<void> _deleteBiometricKeys() async {
-    await _storage.delete(key: '$_bioKeyAlias.field');
-    await _storage.delete(key: '$_bioKeyAlias.db');
+    await _storage.delete('$_bioKeyAlias.field');
+    await _storage.delete('$_bioKeyAlias.db');
   }
 
   /// 用验证块判断 [fieldKey] 是否属于当前密码库。

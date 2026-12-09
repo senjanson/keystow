@@ -1,4 +1,4 @@
-package com.sen.password_vault.autofill
+package com.asen.password.autofill
 
 import android.app.assist.AssistStructure
 import android.os.Build

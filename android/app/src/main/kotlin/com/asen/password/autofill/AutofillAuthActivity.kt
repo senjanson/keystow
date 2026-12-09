@@ -1,4 +1,4 @@
-package com.sen.password_vault.autofill
+package com.asen.password.autofill
 
 import android.app.Activity
 import android.content.Intent
@@ -18,7 +18,7 @@ import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
-import com.sen.password_vault.R
+import com.asen.password.R
 
 private const val TAG = "PV_AutofillAuth"
 

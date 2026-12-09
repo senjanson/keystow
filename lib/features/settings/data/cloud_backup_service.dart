@@ -17,7 +17,7 @@ import 'backup_status.dart';
 const _iCloudEnabledKey = 'cloud_icloud_enabled';
 const _gDriveEnabledKey = 'cloud_gdrive_enabled';
 const _gDriveFolderIdKey = 'cloud_gdrive_folder_id';
-const _iCloudContainerId = 'iCloud.com.sen.passwordVault';
+const _iCloudContainerId = 'iCloud.com.asen.password';
 const _gDriveFolderName = 'PasswordVault';
 // 创建文件夹时打的私有标记，便于识别"我们自己创建的文件夹"，
 // 避免与用户云盘里已有的同名目录混淆
@@ -203,7 +203,7 @@ class CloudBackupService {
   // ═══════════════════════════════════════════════════════════════════
   //
   // 前提：Xcode 中为 iOS / macOS target 启用 iCloud capability，
-  // 并添加容器 iCloud.com.sen.passwordVault。
+  // 并添加容器 iCloud.com.asen.password。
 
   static Future<bool> _uploadToICloud(
     String localFilePath,

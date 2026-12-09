@@ -21,6 +21,8 @@ dependencies:
   sqlcipher_flutter_libs: ^0.6.0
   sqlite3: ^2.4.0
   path_provider: ^2.1.0
+  # iOS 取 App Group 容器路径（getContainerPath），版本跟 path_provider 解析出来的一致
+  path_provider_foundation: ^2.4.1
   path: ^1.9.0
 
   # 加密

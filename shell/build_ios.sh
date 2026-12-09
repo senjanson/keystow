@@ -3,7 +3,7 @@ set -e
 
 # ============================================================
 # iOS 打包导出脚本
-# Bundle ID: com.sen.passwordVault
+# Bundle ID: com.asen.password
 # Team ID:   YOURTEAMID
 # ============================================================
 
@@ -12,7 +12,7 @@ APP_NAME="password_vault"
 SCHEME="Runner"
 WORKSPACE="$PROJECT_ROOT/ios/Runner.xcworkspace"
 TEAM_ID="YOURTEAMID"
-BUNDLE_ID="com.sen.passwordVault"
+BUNDLE_ID="com.asen.password"
 
 # 输出目录
 BUILD_DIR="$PROJECT_ROOT/build/ios_export"

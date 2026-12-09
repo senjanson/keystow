@@ -7,11 +7,11 @@ import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart'
     show debugPrint, kDebugMode, visibleForTesting;
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:sqlcipher_flutter_libs/sqlcipher_flutter_libs.dart';
 import 'package:sqlite3/open.dart';
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
+import '../storage/vault_data_directory.dart';
 import 'tables.dart';
 
 part 'app_database.g.dart';
@@ -220,9 +220,10 @@ class AppDatabase extends _$AppDatabase {
 /// 加密（见 SessionManager.changeMasterPassword）。旧版本存的是明文 JSON 数组。
 const generatorHistorySettingKey = 'generatorHistory';
 
+/// iOS 上在 App Group 容器里，见 [vaultDataDirectory]。
 Future<String> _encryptedDatabasePath() async {
-  final dir = await getApplicationSupportDirectory();
-  return p.join(dir.path, 'vault.db');
+  final dir = await vaultDataDirectory();
+  return p.join(dir.path, vaultDatabaseFileName);
 }
 
 /// 数据库文件还是旧版本留下的明文库，打开时要先转成加密库。
