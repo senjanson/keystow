@@ -3,7 +3,8 @@ import UIKit
 import UniformTypeIdentifiers
 
 @main
-@objc class AppDelegate: FlutterAppDelegate, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate,
+  UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {
   private let bookmarkKey = "pv_backup_dir_bookmark"
   private let displayNameKey = "pv_backup_dir_display_name"
   private var pickResult: FlutterResult?
@@ -12,19 +13,32 @@ import UniformTypeIdentifiers
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    GeneratedPluginRegistrant.register(with: self)
+    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
 
-    let controller = window?.rootViewController as! FlutterViewController
+  // 用 UIScene 生命周期（iOS 27 起不用就启动即终止）后，引擎由 SceneDelegate 的
+  // storyboard 隐式创建，这时 window 还没有，插件和通道要在这里注册。
+  func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
+    GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+
+    let messenger = engineBridge.applicationRegistrar.messenger()
     let channel = FlutterMethodChannel(
       name: "com.sen.password_vault/backup_storage",
-      binaryMessenger: controller.binaryMessenger
+      binaryMessenger: messenger
     )
     channel.setMethodCallHandler { [weak self] call, result in
       self?.handle(call: call, result: result)
     }
-    registerClipboardChannel(binaryMessenger: controller.binaryMessenger)
+    registerClipboardChannel(binaryMessenger: messenger)
+  }
 
-    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  /// 当前前台窗口的根控制器。UIScene 生命周期下 AppDelegate 的 window 是 nil，
+  /// 要从已连接的 window scene 里找。
+  private var activeRootViewController: UIViewController? {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+    let window = scene?.windows.first { $0.isKeyWindow } ?? scene?.windows.first
+    return window?.rootViewController
   }
 
   // MARK: - Method dispatch
@@ -94,7 +108,7 @@ import UniformTypeIdentifiers
       ))
       return
     }
-    guard let rootVC = window?.rootViewController else {
+    guard let rootVC = activeRootViewController else {
       result(nil)
       return
     }
@@ -119,7 +133,7 @@ import UniformTypeIdentifiers
       cb?(nil)
       return
     }
-    // 选择器默认就停在“我的 iPhone › Password Vault”，也就是 App 自己的 Documents。
+    // 选择器默认就停在“我的 iPhone › Keystow”，也就是 App 自己的 Documents。
     // 备份放在那里会随 App 一起被卸载，起不到备份的作用，不能接受。
     if isInsideAppContainer(url) {
       callback(FlutterError(
