@@ -375,10 +375,29 @@ class CloudBackupService {
         scopes: [drive.DriveApi.driveFileScope],
       );
 
+  static Future<void>? _googleSignInRegistration;
+
+  /// iOS 上 Google 登录插件不在启动时注册（注册就会创建原生登录单例和网络会话，
+  /// 而 App 平时不碰网络），第一次用到时由这里通知原生侧注册。其他平台什么都不做。
+  /// 用 [_signIn] 之前都要先等它。
+  static Future<void> _ensureGoogleSignInRegistered() {
+    if (!Platform.isIOS) return Future.value();
+    return _googleSignInRegistration ??= () async {
+      try {
+        await _backupChannel.invokeMethod<bool>(
+          'iosEnsureGoogleSignInRegistered',
+        );
+      } on MissingPluginException {
+        // 旧安装包的原生侧没有这个方法，插件在启动时已经注册了
+      }
+    }();
+  }
+
   /// 登录 Google 账号（设置页开启 Google Drive 时调用）
   static Future<bool> signInGoogle() async {
     if (!isGDriveAvailable) return false;
     try {
+      await _ensureGoogleSignInRegistered();
       final account = await _signIn.signIn();
       return account != null;
     } catch (e, st) {
@@ -390,6 +409,7 @@ class CloudBackupService {
   /// 登出 Google 账号
   static Future<void> signOutGoogle() async {
     try {
+      await _ensureGoogleSignInRegistered();
       await _signIn.signOut();
     } catch (e, st) {
       debugPrint('Google sign-out failed: $e\n$st');
@@ -402,6 +422,7 @@ class CloudBackupService {
 
   /// 检查 Google 是否已登录
   static Future<bool> isGoogleSignedIn() async {
+    await _ensureGoogleSignInRegistered();
     return _signIn.currentUser != null || await _signIn.isSignedIn();
   }
 
@@ -411,6 +432,7 @@ class CloudBackupService {
   /// 或 token 已失效。调用不会弹出登录 UI。
   static Future<bool> verifyGoogleSession() async {
     try {
+      await _ensureGoogleSignInRegistered();
       final account = _signIn.currentUser ?? await _signIn.signInSilently();
       return account != null;
     } catch (e, st) {
@@ -425,6 +447,7 @@ class CloudBackupService {
     String vaultId,
     int generation,
   ) async {
+    await _ensureGoogleSignInRegistered();
     var account = _signIn.currentUser;
     account ??= await _signIn.signInSilently();
     if (account == null || _isStale(generation)) return false;
@@ -483,6 +506,7 @@ class CloudBackupService {
   /// 列出 Google Drive 备份文件夹里的备份。还没有文件夹时返回空列表。
   static Future<List<CloudBackupFile>> listDriveBackups() async {
     if (!isGDriveAvailable) return const [];
+    await _ensureGoogleSignInRegistered();
     final account = _signIn.currentUser ?? await _signIn.signInSilently();
     if (account == null) throw const CloudSignInRequiredException();
     final client = await _signIn.authenticatedClient();
@@ -513,6 +537,7 @@ class CloudBackupService {
 
   /// 下载 Google Drive 里的一个备份（[CloudBackupFile.id] 是文件 id）。
   static Future<Uint8List> downloadDriveBackup(String fileId) async {
+    await _ensureGoogleSignInRegistered();
     final account = _signIn.currentUser ?? await _signIn.signInSilently();
     if (account == null) throw const CloudSignInRequiredException();
     final client = await _signIn.authenticatedClient();

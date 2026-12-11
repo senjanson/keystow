@@ -19,6 +19,8 @@ import UniformTypeIdentifiers
   // 用 UIScene 生命周期（iOS 27 起不用就启动即终止）后，引擎由 SceneDelegate 的
   // storyboard 隐式创建，这时 window 还没有，插件和通道要在这里注册。
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
+    // 要在注册插件之前调用，见 DeferredGoogleSignIn 的说明
+    DeferredGoogleSignIn.install()
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
 
     let messenger = engineBridge.applicationRegistrar.messenger()
@@ -90,6 +92,8 @@ import UniformTypeIdentifiers
                            result: result)
     case "iosCleanupTempFiles":
       cleanupTempFiles(result: result)
+    case "iosEnsureGoogleSignInRegistered":
+      result(DeferredGoogleSignIn.registerNow())
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -456,5 +460,51 @@ private struct BackupRotation {
     }
     keep.insert(justWritten)
     return own.filter { !keep.contains($0) }
+  }
+}
+
+/// Google 登录插件推迟到第一次用到时再注册。
+///
+/// 插件一注册就会创建 `GIDSignIn.sharedInstance`，它在 iOS 14+ 上会连带建好
+/// App Check 的 App Attest 提供方和一个 `NSURLSession`。App 要求平时完全不碰
+/// 网络，只有用 Google Drive 备份时才联网，所以不能让它在启动时发生。
+///
+/// `GeneratedPluginRegistrant` 是自动生成的，没法单独跳过一个插件，这里在它运行
+/// 之前把插件的 `+registerWithRegistrar:` 换成“只记下 registrar”，等 Dart 侧调
+/// `iosEnsureGoogleSignInRegistered` 时再用原来的实现注册。找不到这个类或方法时
+/// 什么都不换，插件照常在启动时注册。
+private enum DeferredGoogleSignIn {
+  private static let className = "FLTGoogleSignInPlugin"
+  private static let selector = NSSelectorFromString("registerWithRegistrar:")
+  private typealias RegisterFunction = @convention(c) (AnyObject, Selector, AnyObject) -> Void
+
+  private static var originalImplementation: IMP?
+  private static var pendingRegistrar: AnyObject?
+  private static var installed = false
+
+  static func install() {
+    guard !installed,
+      let pluginClass = NSClassFromString(className),
+      let method = class_getClassMethod(pluginClass, selector)
+    else { return }
+    let capture: @convention(block) (AnyObject, AnyObject) -> Void = { _, registrar in
+      pendingRegistrar = registrar
+    }
+    originalImplementation = method_setImplementation(method, imp_implementationWithBlock(capture))
+    installed = true
+  }
+
+  /// 返回插件现在是否已注册。只在主线程调用（方法通道的回调就在主线程）。
+  static func registerNow() -> Bool {
+    // 没换成功说明插件已经在启动时照常注册了
+    guard installed else { return true }
+    guard let original = originalImplementation else { return true }
+    guard let pluginClass = NSClassFromString(className), let registrar = pendingRegistrar else {
+      return false
+    }
+    originalImplementation = nil
+    pendingRegistrar = nil
+    unsafeBitCast(original, to: RegisterFunction.self)(pluginClass, selector, registrar)
+    return true
   }
 }
