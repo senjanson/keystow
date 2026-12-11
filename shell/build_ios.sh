@@ -5,6 +5,11 @@ set -e
 # iOS 打包导出脚本
 # Bundle ID: com.asen.password
 # Team ID:   YOURTEAMID
+#
+# 用法：
+#   shell/build_ios.sh                          # development 导出
+#   shell/build_ios.sh app-store-connect        # 导出上架用的 IPA，不上传
+#   shell/build_ios.sh app-store-connect upload # 导出并直接上传到 App Store Connect
 # ============================================================
 
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -20,13 +25,23 @@ ARCHIVE_PATH="$BUILD_DIR/$APP_NAME.xcarchive"
 EXPORT_PATH="$BUILD_DIR/ipa"
 EXPORT_PLIST="$BUILD_DIR/ExportOptions.plist"
 
-# 导出方式: development | ad-hoc | app-store | enterprise
-# 个人账号（Personal Team）只支持 development
+# 导出方式: development | release-testing | app-store-connect | enterprise
+# （旧名 ad-hoc、app-store 新版 Xcode 仍认，但已弃用）
 EXPORT_METHOD="${1:-development}"
+# 第二个参数是 upload 时，导出后直接上传到 App Store Connect（只对 app-store-connect 有效）
+EXPORT_DESTINATION="export"
+if [ "${2:-}" = "upload" ]; then
+  if [ "$EXPORT_METHOD" != "app-store-connect" ]; then
+    echo "❌ 只有 app-store-connect 导出方式可以 upload"
+    exit 1
+  fi
+  EXPORT_DESTINATION="upload"
+fi
 
 echo "=============================="
 echo "  iOS 打包脚本"
 echo "  导出方式: $EXPORT_METHOD"
+echo "  导出去向: $EXPORT_DESTINATION"
 echo "=============================="
 
 # xcodebuild 的完整输出存到日志文件；装了 xcpretty 就美化显示，没装就原样显示。
@@ -61,7 +76,8 @@ mkdir -p "$BUILD_DIR" "$EXPORT_PATH"
 echo ""
 echo "▶ Flutter build ios --release ..."
 cd "$PROJECT_ROOT"
-flutter build ios --release --no-codesign
+# 本工程固定用 fvm 里的 Flutter 3.44.9；插件还走 CocoaPods，要关掉 Swift Package Manager
+FLUTTER_SWIFT_PACKAGE_MANAGER=false fvm flutter build ios --release --no-codesign
 
 # 3. 生成 ExportOptions.plist
 echo ""
@@ -74,6 +90,10 @@ cat > "$EXPORT_PLIST" <<PLIST
 <dict>
     <key>method</key>
     <string>${EXPORT_METHOD}</string>
+    <key>destination</key>
+    <string>${EXPORT_DESTINATION}</string>
+    <key>manageAppVersionAndBuildNumber</key>
+    <false/>
     <key>teamID</key>
     <string>${TEAM_ID}</string>
     <key>bundleID</key>
@@ -120,9 +140,27 @@ EXPORT_LOG="$BUILD_DIR/export.log"
 run_xcodebuild "$EXPORT_LOG" -exportArchive \
   -archivePath "$ARCHIVE_PATH" \
   -exportPath "$EXPORT_PATH" \
-  -exportOptionsPlist "$EXPORT_PLIST" || show_failure "$EXPORT_LOG"
+  -exportOptionsPlist "$EXPORT_PLIST" \
+  -allowProvisioningUpdates || EXPORT_STATUS=$?
 
 # 6. 结果
+if [ "$EXPORT_DESTINATION" = "upload" ]; then
+  if [ -n "${EXPORT_STATUS:-}" ]; then
+    echo "❌ 上传失败"
+    show_failure "$EXPORT_LOG"
+    exit 1
+  fi
+  echo ""
+  echo "=============================="
+  echo "✅ 已上传到 App Store Connect，处理完成后会出现在 TestFlight 的构建列表里"
+  echo "   Archive: $ARCHIVE_PATH"
+  echo "=============================="
+  exit 0
+fi
+if [ -n "${EXPORT_STATUS:-}" ]; then
+  show_failure "$EXPORT_LOG"
+fi
+
 IPA_FILE=$(find "$EXPORT_PATH" -name "*.ipa" | head -1)
 if [ -n "$IPA_FILE" ]; then
   echo ""
@@ -131,7 +169,7 @@ if [ -n "$IPA_FILE" ]; then
   echo "   IPA: $IPA_FILE"
   echo "   Archive: $ARCHIVE_PATH"
   echo "=============================="
-  open "$EXPORT_PATH"
+  if [ -z "${NO_OPEN:-}" ]; then open "$EXPORT_PATH"; fi
 else
   echo ""
   echo "=============================="
@@ -139,5 +177,5 @@ else
   echo "   Archive: $ARCHIVE_PATH"
   echo "   可手动在 Xcode → Organizer 中导出"
   echo "=============================="
-  open "$(dirname "$ARCHIVE_PATH")"
+  if [ -z "${NO_OPEN:-}" ]; then open "$(dirname "$ARCHIVE_PATH")"; fi
 fi
