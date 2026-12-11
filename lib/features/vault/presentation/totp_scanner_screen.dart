@@ -210,7 +210,7 @@ class _TotpScannerScreenState extends State<TotpScannerScreen>
               child: MobileScanner(
                 controller: _scannerCtrl,
                 onDetect: _onDetect,
-                errorBuilder: (context, error, child) => TotpScannerErrorView(
+                errorBuilder: (context, error) => TotpScannerErrorView(
                   error: error,
                   onOpenSettings: _openSettings,
                 ),

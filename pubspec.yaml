@@ -46,7 +46,7 @@ dependencies:
   shared_preferences: ^2.3.0
   otp: ^3.1.4
   url_launcher: ^6.3.0
-  mobile_scanner: ^6.0.0
+  mobile_scanner: ^7.5.0
   image: ^4.5.0
   image_picker: ^1.1.2
   # 10.x 带 uCrop 2.2.11：targetSdk 35+ 强制全屏后，旧版裁剪页的工具栏被状态栏盖住，点不到确认
