@@ -376,7 +376,7 @@ class _LockScreenState extends ConsumerState<LockScreen>
 
                 // 标题（品牌名，不翻译）
                 Text(
-                  'Password Vault',
+                  'Keystow',
                   style: TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.w700,

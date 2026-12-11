@@ -1,5 +1,5 @@
 /* 主屏幕上的 App 名称 */
-"CFBundleDisplayName" = "密码库";
+"CFBundleDisplayName" = "Keystow";
 /* 面容 ID 权限 */
 "NSFaceIDUsageDescription" = "使用面容 ID 解锁密码库";
 /* 相册权限 */

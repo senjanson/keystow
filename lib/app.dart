@@ -281,7 +281,7 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     return PlatformMenuBar(
       menus: [
         PlatformMenu(
-          label: 'Password Vault',
+          label: 'Keystow',
           menus: [
             const PlatformProvidedMenuItem(
               type: PlatformProvidedMenuItemType.about,
@@ -343,7 +343,7 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     final themeMode = ref.watch(themeModeProvider);
 
     Widget app = MaterialApp.router(
-      title: 'Password Vault',
+      title: 'Keystow',
       theme: AppTheme.fromSkin(skinId.light),
       // 只有深色的皮肤（深夜保险库）两个都是深色，明暗选项对它无效
       darkTheme: AppTheme.fromSkin(skinId.dark),

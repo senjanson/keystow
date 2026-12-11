@@ -1095,7 +1095,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsExportCsvConfirm => '继续导出';
 
   @override
-  String get settingsExportSubject => '密码库 CSV 导出';
+  String get settingsExportSubject => 'Keystow CSV 导出';
 
   @override
   String get settingsExportJson => '导出明文 JSON';
@@ -1112,7 +1112,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '废纸篓中的条目和自定义图标不会导出。要完整搬到新设备，请用加密备份。';
 
   @override
-  String get settingsExportJsonSubject => '密码库 JSON 导出';
+  String get settingsExportJsonSubject => 'Keystow JSON 导出';
 
   @override
   String settingsExportFailed(String error) {
@@ -1283,7 +1283,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get authLockBiometricReason => '验证身份以解锁密码库';
 
   @override
-  String get settingsExportShareSubject => '密码库备份';
+  String get settingsExportShareSubject => 'Keystow 备份';
 
   @override
   String get vaultDetailOpenUrlFailed => '无法打开此链接';

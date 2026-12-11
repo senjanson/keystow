@@ -482,12 +482,12 @@
   "settingsExportCsvTitle": "Export plaintext CSV",
   "settingsExportCsvContent": "The CSV file will contain all plaintext passwords (including username, password, and TOTP secret).\n\nOnly do this in a secure environment. Delete the file promptly after export and do not transmit it over insecure channels.",
   "settingsExportCsvConfirm": "Export",
-  "settingsExportSubject": "Password Vault CSV Export",
+  "settingsExportSubject": "Keystow CSV Export",
   "settingsExportJson": "Export as JSON",
   "settingsExportJsonSubtitle": "Includes cards and identities; can be imported back",
   "settingsExportJsonContent": "The JSON file will contain every item in plaintext: usernames, passwords, TOTP secrets, card numbers and security codes, identities and notes.\n\nOnly do this in a secure environment. Delete the file promptly after export and do not transmit it over insecure channels.",
   "settingsExportJsonNotIncluded": "Items in the trash and custom icons are not included. To move everything to a new device, use an encrypted backup.",
-  "settingsExportJsonSubject": "Password Vault JSON Export",
+  "settingsExportJsonSubject": "Keystow JSON Export",
   "settingsExportFailed": "Export failed: {error}",
   "@settingsExportFailed": {
     "placeholders": {"error": {"type": "String"}}
@@ -583,7 +583,7 @@
 
   "authLockBiometricReason": "Verify your identity to unlock the vault",
 
-  "settingsExportShareSubject": "Password Vault Backup",
+  "settingsExportShareSubject": "Keystow Backup",
 
   "vaultDetailOpenUrlFailed": "Couldn't open this link",
   "vaultEditLabelUrl": "URL",

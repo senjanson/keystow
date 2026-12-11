@@ -1129,7 +1129,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsExportCsvConfirm => 'Export';
 
   @override
-  String get settingsExportSubject => 'Password Vault CSV Export';
+  String get settingsExportSubject => 'Keystow CSV Export';
 
   @override
   String get settingsExportJson => 'Export as JSON';
@@ -1147,7 +1147,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Items in the trash and custom icons are not included. To move everything to a new device, use an encrypted backup.';
 
   @override
-  String get settingsExportJsonSubject => 'Password Vault JSON Export';
+  String get settingsExportJsonSubject => 'Keystow JSON Export';
 
   @override
   String settingsExportFailed(String error) {
@@ -1345,7 +1345,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Verify your identity to unlock the vault';
 
   @override
-  String get settingsExportShareSubject => 'Password Vault Backup';
+  String get settingsExportShareSubject => 'Keystow Backup';
 
   @override
   String get vaultDetailOpenUrlFailed => 'Couldn\'t open this link';

@@ -1,5 +1,5 @@
 /* App name on the home screen */
-"CFBundleDisplayName" = "Password Vault";
+"CFBundleDisplayName" = "Keystow";
 /* Face ID permission */
 "NSFaceIDUsageDescription" = "Use Face ID to unlock your vault";
 /* Photo library permission */

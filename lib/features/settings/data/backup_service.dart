@@ -210,7 +210,7 @@ class BackupService {
 
   /// 导出加密备份并通过系统分享
   ///
-  /// [shareSubjectPrefix] 是分享对话框 subject 的本地化前缀（如 "Password Vault Backup"），
+  /// [shareSubjectPrefix] 是分享对话框 subject 的本地化前缀（如 "Keystow Backup"），
   /// 调用方从 `AppLocalizations` 取，service 内部把时间戳拼到后面。
   /// [sharePositionOrigin] 是 iPad 分享弹窗的锚点，iPad 上不传会直接报错。
   static Future<void> export(

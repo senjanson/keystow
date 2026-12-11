@@ -21,7 +21,7 @@ import java.util.UUID
 private const val TAG = "PV_AutofillService"
 
 /**
- * Password Vault AutofillService
+ * Keystow AutofillService
  *
  * 1. 用 StructureParser 识别用户名 / 密码输入框
  * 2. 用 DbHelper 找出网址和请求方对得上的登录条目（不启动 Flutter Engine）。只有签名对得上的

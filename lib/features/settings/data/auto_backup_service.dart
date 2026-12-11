@@ -66,7 +66,7 @@ class AutoBackupService {
   ///   通过原生 MediaStore 写入公共存储，已生成的备份文件不会随 APP 卸载被清理。
   /// - **iOS**：`getApplicationDocumentsDirectory()/PasswordVault Backups`
   ///   由于 Info.plist 设置了 `UIFileSharingEnabled` + `LSSupportsOpeningDocumentsInPlace`，
-  ///   该目录在"文件"App 下的"我的 iPhone / Password Vault"可见，可手动导出。
+  ///   该目录在"文件"App 下的"我的 iPhone / Keystow"可见，可手动导出。
   ///   卸载同样会清理；iCloud 云备份是更安全的长期保险。
   /// - **macOS（sandbox）**：`~/Library/Containers/<bundle>/Data/Documents/PasswordVault Backups`
   ///   在 Finder 里通过"前往 > 前往文件夹"可访问，也在设置里可替换为任意外部目录。

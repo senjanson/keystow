@@ -2081,7 +2081,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsExportSubject.
   ///
   /// In en, this message translates to:
-  /// **'Password Vault CSV Export'**
+  /// **'Keystow CSV Export'**
   String get settingsExportSubject;
 
   /// No description provided for @settingsExportJson.
@@ -2111,7 +2111,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsExportJsonSubject.
   ///
   /// In en, this message translates to:
-  /// **'Password Vault JSON Export'**
+  /// **'Keystow JSON Export'**
   String get settingsExportJsonSubject;
 
   /// No description provided for @settingsExportFailed.
@@ -2401,7 +2401,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsExportShareSubject.
   ///
   /// In en, this message translates to:
-  /// **'Password Vault Backup'**
+  /// **'Keystow Backup'**
   String get settingsExportShareSubject;
 
   /// No description provided for @vaultDetailOpenUrlFailed.
