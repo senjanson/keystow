@@ -1,15 +1,17 @@
 /// 反馈方式和隐私政策（A8）。
 ///
-/// 还没有提供，先留空；设置页对空值显示“即将提供”。填上以后设置页会直接打开，
-/// 不需要改别的地方。不要在这里写猜测的网址或邮箱。
+/// 网页在公开仓库 senjanson/keystow-support 的 GitHub Pages 上（页面顶部可切中英文），
+/// 反馈走这个仓库的 Issues。留空的项设置页显示“即将提供”。
 class AppLinks {
   AppLinks._();
 
   /// 隐私政策网页，例如 https://…/privacy。
-  static const String privacyPolicyUrl = '';
+  static const String privacyPolicyUrl =
+      'https://senjanson.github.io/keystow-support/privacy.html';
 
   /// 反馈网页（例如问题追踪页面）。和 [feedbackEmail] 都填时优先用网页。
-  static const String feedbackUrl = '';
+  static const String feedbackUrl =
+      'https://github.com/senjanson/keystow-support/issues';
 
   /// 反馈邮箱。
   static const String feedbackEmail = '';

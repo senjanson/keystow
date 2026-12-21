@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:password_vault/features/settings/data/app_links.dart';
 import 'package:password_vault/core/crypto/key_derivation.dart';
 import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/platform/autofill_status_service.dart';
@@ -698,12 +699,14 @@ void main() {
     expect(find.text(loc.settingsSectionAbout), findsOneWidget);
   });
 
-  testWidgets('关于：反馈和隐私政策未提供时显示“即将提供”，可以打开开源许可', (tester) async {
+  testWidgets('关于：反馈和隐私政策已提供，不显示“即将提供”，可以打开开源许可', (tester) async {
     await pumpSettings(tester);
 
     expect(find.text(loc.settingsFeedback), findsOneWidget);
     expect(find.text(loc.settingsPrivacyPolicy), findsOneWidget);
-    expect(find.text(loc.settingsComingSoon), findsNWidgets(2));
+    expect(find.text(loc.settingsComingSoon), findsNothing);
+    expect(AppLinks.privacyPolicyUri?.host, 'senjanson.github.io');
+    expect(AppLinks.feedbackUri?.path, '/senjanson/keystow-support/issues');
 
     await tester.tap(find.text(loc.settingsLicenses));
     await tester.pumpAndSettle();

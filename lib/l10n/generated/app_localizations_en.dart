@@ -339,7 +339,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vaultListIosBackupContent =>
-      'To prevent data loss if the app crashes or is deleted, it is strongly recommended to enable auto backup now.\n\niOS requires one of the following:\n1. Choose an external folder via the Files app (iCloud Drive or a third-party cloud folder recommended)\n2. Enable iCloud Drive backup\n\nYou can change this later in Settings.';
+      'To prevent data loss if the app crashes or is deleted, it is strongly recommended to enable auto backup now: choose a folder in the Files app (a folder in iCloud Drive or a third-party cloud service is recommended), and encrypted backups will be written there automatically.\n\nYou can change this later in Settings.';
 
   @override
   String get vaultListIosBackupLater => 'Later';
@@ -1039,6 +1039,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsIosAutoBackupSetupChooseFolder => 'Choose folder';
 
   @override
+  String get iosBackupWirelessDataNote =>
+      'After you choose a folder, iOS may ask whether to allow wireless data. The system shows this when the folder is accessed; the backup is only written to the folder you chose, and this step doesn\'t need a network connection.';
+
+  @override
   String get settingsBannerIosNotConfigured =>
       'iOS auto-backup is not enabled. You must first select a folder outside the app sandbox or enable iCloud Drive backup.';
 
@@ -1684,6 +1688,18 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsAutofillRequirements =>
       'Before it works:\n1. Turn on biometric unlock here in Settings — you\'ll confirm with it before anything is filled.\n2. For an app (not a website), add its address to the item as androidapp://package name, for example androidapp://com.example.app.\n3. In Chrome, open Settings › Autofill services and choose “Autofill using another service”.';
+
+  @override
+  String get settingsAutofillStatusOnIos =>
+      'Keystow is turned on in AutoFill & Passwords.';
+
+  @override
+  String get settingsAutofillStatusOffIos =>
+      'Not turned on yet. Go to Settings › General › AutoFill & Passwords and turn on Keystow.';
+
+  @override
+  String get settingsAutofillRequirementsIos =>
+      'How to use it: in a sign-in form in Safari or another app, tap the suggestion above the keyboard, or tap Passwords and choose Keystow, then unlock with Face ID or your master password.\nAdd the website address to a login so it shows up as a suggestion for that site.';
 
   @override
   String get settingsAutofillOpenSettings => 'Open system settings';

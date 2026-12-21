@@ -176,13 +176,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
 
   Future<void> _showAutofillDialog() async {
     final loc = AppLocalizations.of(context);
-    final status = _autofillEnabled == true
-        ? loc.settingsAutofillStatusOn
-        : loc.settingsAutofillStatusOff;
+    final ios = Platform.isIOS;
+    final enabled = _autofillEnabled == true;
+    final status = ios
+        ? (enabled
+            ? loc.settingsAutofillStatusOnIos
+            : loc.settingsAutofillStatusOffIos)
+        : (enabled
+            ? loc.settingsAutofillStatusOn
+            : loc.settingsAutofillStatusOff);
+    final requirements = ios
+        ? loc.settingsAutofillRequirementsIos
+        : loc.settingsAutofillRequirements;
     final open = await showGlassConfirm(
       context: context,
       title: loc.settingsAutofillDialogTitle,
-      content: '$status\n\n${loc.settingsAutofillRequirements}',
+      content: '$status\n\n$requirements',
       cancelLabel: loc.commonCancel,
       confirmLabel: loc.settingsAutofillOpenSettings,
     );
@@ -437,7 +446,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         body: Padding(
           padding: const EdgeInsets.fromLTRB(0, 4, 0, 14),
           child: Text(
-            loc.settingsIosAutoBackupSetupContent,
+            '${loc.settingsIosAutoBackupSetupContent}\n\n'
+            '${loc.iosBackupWirelessDataNote}',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13,
@@ -1155,7 +1165,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
 
   String? _autoBackupBanner(AppLocalizations loc) {
     if (Platform.isIOS && !_autoBackupConfigured) {
-      return loc.settingsBannerIosNotConfigured;
+      // 直接点“备份文件夹”不经过说明弹窗，提示条里也带上这句
+      return '${loc.settingsBannerIosNotConfigured}\n'
+          '${loc.iosBackupWirelessDataNote}';
     }
     if (_lastBackupFailed) {
       return loc.settingsBannerLastBackupFailed;

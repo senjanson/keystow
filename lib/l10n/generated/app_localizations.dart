@@ -665,7 +665,7 @@ abstract class AppLocalizations {
   /// No description provided for @vaultListIosBackupContent.
   ///
   /// In en, this message translates to:
-  /// **'To prevent data loss if the app crashes or is deleted, it is strongly recommended to enable auto backup now.\n\niOS requires one of the following:\n1. Choose an external folder via the Files app (iCloud Drive or a third-party cloud folder recommended)\n2. Enable iCloud Drive backup\n\nYou can change this later in Settings.'**
+  /// **'To prevent data loss if the app crashes or is deleted, it is strongly recommended to enable auto backup now: choose a folder in the Files app (a folder in iCloud Drive or a third-party cloud service is recommended), and encrypted backups will be written there automatically.\n\nYou can change this later in Settings.'**
   String get vaultListIosBackupContent;
 
   /// No description provided for @vaultListIosBackupLater.
@@ -1916,6 +1916,12 @@ abstract class AppLocalizations {
   /// **'Choose folder'**
   String get settingsIosAutoBackupSetupChooseFolder;
 
+  /// No description provided for @iosBackupWirelessDataNote.
+  ///
+  /// In en, this message translates to:
+  /// **'After you choose a folder, iOS may ask whether to allow wireless data. The system shows this when the folder is accessed; the backup is only written to the folder you chose, and this step doesn\'t need a network connection.'**
+  String get iosBackupWirelessDataNote;
+
   /// No description provided for @settingsBannerIosNotConfigured.
   ///
   /// In en, this message translates to:
@@ -2991,6 +2997,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Before it works:\n1. Turn on biometric unlock here in Settings — you\'ll confirm with it before anything is filled.\n2. For an app (not a website), add its address to the item as androidapp://package name, for example androidapp://com.example.app.\n3. In Chrome, open Settings › Autofill services and choose “Autofill using another service”.'**
   String get settingsAutofillRequirements;
+
+  /// No description provided for @settingsAutofillStatusOnIos.
+  ///
+  /// In en, this message translates to:
+  /// **'Keystow is turned on in AutoFill & Passwords.'**
+  String get settingsAutofillStatusOnIos;
+
+  /// No description provided for @settingsAutofillStatusOffIos.
+  ///
+  /// In en, this message translates to:
+  /// **'Not turned on yet. Go to Settings › General › AutoFill & Passwords and turn on Keystow.'**
+  String get settingsAutofillStatusOffIos;
+
+  /// No description provided for @settingsAutofillRequirementsIos.
+  ///
+  /// In en, this message translates to:
+  /// **'How to use it: in a sign-in form in Safari or another app, tap the suggestion above the keyboard, or tap Passwords and choose Keystow, then unlock with Face ID or your master password.\nAdd the website address to a login so it shows up as a suggestion for that site.'**
+  String get settingsAutofillRequirementsIos;
 
   /// No description provided for @settingsAutofillOpenSettings.
   ///

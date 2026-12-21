@@ -322,7 +322,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get vaultListIosBackupContent =>
-      '为了避免 APP 异常或被卸载时密码丢失，强烈建议你现在就启用自动备份。\n\niOS 上必须满足以下任一条件才能启用：\n1. 通过「文件」App 选择一个外部目录（推荐 iCloud Drive 或第三方云盘文件夹）\n2. 开启 iCloud Drive 云备份\n\n你可以稍后在设置页随时更改。';
+      '为了避免 APP 异常或被卸载时密码丢失，强烈建议你现在就启用自动备份：通过「文件」App 选择一个目录（推荐 iCloud 云盘或第三方云盘里的文件夹），之后加密备份会自动写到那里。\n\n你可以稍后在设置页随时更改。';
 
   @override
   String get vaultListIosBackupLater => '稍后再说';
@@ -1006,6 +1006,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsIosAutoBackupSetupChooseFolder => '选择目录';
 
   @override
+  String get iosBackupWirelessDataNote =>
+      '选好目录后，iOS 可能会询问是否允许使用无线数据。这是系统访问该目录时弹出的；备份文件只写入你选的目录，这一步不需要联网。';
+
+  @override
   String get settingsBannerIosNotConfigured =>
       'iOS 自动备份尚未启用。首次启用必须先选择 APP 沙盒外目录或开启 iCloud Drive 备份，否则不会执行。';
 
@@ -1603,6 +1607,17 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get settingsAutofillRequirements =>
       '使用前请确认：\n1. 先在本页开启生物识别解锁，填充前要用它验证。\n2. 原生 App（不是网站）的网址要填 androidapp://包名，例如 androidapp://com.example.app。\n3. Chrome 里要在 设置 › 自动填充服务 中打开「使用其他服务自动填充」。';
+
+  @override
+  String get settingsAutofillStatusOnIos => 'Keystow 已在系统的「自动填充与密码」里打开。';
+
+  @override
+  String get settingsAutofillStatusOffIos =>
+      '还没打开。请到 设置 › 通用 › 自动填充与密码，打开 Keystow。';
+
+  @override
+  String get settingsAutofillRequirementsIos =>
+      '使用方法：在 Safari 或其他 App 的登录框，点键盘上方的建议，或点「密码」后选 Keystow，用面容 ID 或主密码解锁后填入。\n条目里要填网址，键盘上方才会给出对应网站的建议。';
 
   @override
   String get settingsAutofillOpenSettings => '打开系统设置';
