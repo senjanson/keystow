@@ -1,0 +1,156 @@
+import UIKit
+import XCTest
+
+/// 列表界面：分组标题、行内容、搜索、空状态，以及浅色、深色、超大字号截图（结果包附件）。
+final class AutofillListScreenTests: XCTestCase {
+  private let host = ScreenHost()
+
+  override func tearDown() {
+    host.tearDown()
+    super.tearDown()
+  }
+
+  private func entry(
+    _ id: String, _ title: String, _ username: String, _ url: String, _ updatedAt: Int64
+  ) -> LoginEntry {
+    LoginEntry(
+      id: id, title: title, username: username, urls: [url], updatedAt: updatedAt,
+      encryptedData: "")
+  }
+
+  private var sampleEntries: [LoginEntry] {
+    [
+      entry("1", "Example", "user@example.com", "example.com", 90),
+      entry("2", "Example (work)", "me@company.com", "https://login.example.com", 80),
+      entry("3", "My Bank", "alice", "bank.com", 70),
+      entry("4", "Forum", "carol", "forum.dev", 60),
+      entry("5", "", "no-title@mail.com", "mail.com", 50),
+      entry("6", "Shop", "", "shop.com", 40),
+    ]
+  }
+
+  private func show(
+    _ entries: [LoginEntry], domains: [String] = ["login.example.com"],
+    style: UIUserInterfaceStyle = .light, size: UIContentSizeCategory = .large
+  ) throws -> CredentialListViewController {
+    let list = CredentialListViewController(
+      list: LoginList(entries: entries, domains: domains), domains: domains)
+    try host.show(UINavigationController(rootViewController: list), style: style, size: size)
+    return list
+  }
+
+  private func search(_ list: CredentialListViewController, _ query: String) {
+    list.navigationItem.searchController?.searchBar.text = query
+    list.applySearch(query)
+    spin(0.2)
+  }
+
+  private func cellTexts(_ list: CredentialListViewController) -> [[String?]] {
+    list.tableView.layoutIfNeeded()
+    return (0..<list.tableView.numberOfSections).map { section in
+      (0..<list.tableView.numberOfRows(inSection: section)).map { row in
+        let cell = list.tableView(list.tableView, cellForRowAt: IndexPath(row: row, section: section))
+        let content = cell.contentConfiguration as? UIListContentConfiguration
+        return [content?.text, content?.secondaryText].compactMap { $0 }.joined(separator: " / ")
+      }
+    }
+  }
+
+  private var emptyText: (CredentialListViewController) -> String? = { list in
+    list.tableView.backgroundView.flatMap { allSubviews(of: UILabel.self, in: $0).first?.text }
+  }
+
+  /// 空状态文字必须在导航栏下面，不能和标题叠在一起（超大字号时尤其容易压上去）。
+  private func assertEmptyLabelBelowNavigationBar(
+    _ list: CredentialListViewController, file: StaticString = #filePath, line: UInt = #line
+  ) throws {
+    let window = try XCTUnwrap(host.window, file: file, line: line)
+    window.layoutIfNeeded()
+    let background = try XCTUnwrap(list.tableView.backgroundView, file: file, line: line)
+    background.layoutIfNeeded()
+    let label = try XCTUnwrap(allSubviews(of: UILabel.self, in: background).first, file: file, line: line)
+    let navigationBar = try XCTUnwrap(list.navigationController?.navigationBar, file: file, line: line)
+    let labelFrame = label.convert(label.bounds, to: window)
+    let barFrame = navigationBar.convert(navigationBar.bounds, to: window)
+    XCTAssertGreaterThanOrEqual(labelFrame.minY, barFrame.maxY, "空状态文字压在导航栏上", file: file, line: line)
+  }
+
+  func testSectionsRowsAndSelection() throws {
+    let list = try show(sampleEntries)
+    XCTAssertEqual(list.tableView.numberOfSections, 2)
+    XCTAssertEqual(
+      list.tableView(list.tableView, titleForHeaderInSection: 0),
+      AutofillStrings.suggestedSection(for: "login.example.com"))
+    XCTAssertEqual(
+      list.tableView(list.tableView, titleForHeaderInSection: 1), AutofillStrings.otherSection)
+    XCTAssertEqual(
+      cellTexts(list),
+      [
+        ["Example / user@example.com", "Example (work) / me@company.com"],
+        ["My Bank / alice", "Forum / carol", "no-title@mail.com", "Shop"],
+      ])
+    XCTAssertNil(emptyText(list))
+
+    var selected: [String] = []
+    list.onSelect = { selected.append($0.id) }
+    list.tableView(list.tableView, didSelectRowAt: IndexPath(row: 0, section: 1))
+    XCTAssertEqual(selected, ["3"])
+    host.screenshot("list-light", in: self)
+  }
+
+  func testNoMatchShowsAllLogins() throws {
+    let list = try show(sampleEntries, domains: ["nothing.org"])
+    XCTAssertEqual(list.tableView.numberOfSections, 1)
+    XCTAssertEqual(
+      list.tableView(list.tableView, titleForHeaderInSection: 0), AutofillStrings.allSection)
+  }
+
+  func testSearchAndNoResults() throws {
+    let list = try show(sampleEntries, style: .dark)
+    search(list, "BANK")
+    XCTAssertEqual(cellTexts(list), [["My Bank / alice"]])
+    XCTAssertEqual(list.tableView(list.tableView, titleForHeaderInSection: 0), AutofillStrings.allSection)
+    host.screenshot("list-dark-search", in: self)
+
+    search(list, "zzz")
+    XCTAssertEqual(list.tableView.numberOfSections, 0)
+    XCTAssertEqual(emptyText(list), AutofillStrings.noResults("zzz"))
+    try assertEmptyLabelBelowNavigationBar(list)
+    host.screenshot("list-dark-no-results", in: self)
+
+    search(list, "")
+    XCTAssertEqual(list.tableView.numberOfSections, 2)
+    XCTAssertNil(emptyText(list))
+  }
+
+  func testEmptyVault() throws {
+    let list = try show([])
+    XCTAssertEqual(list.tableView.numberOfSections, 0)
+    XCTAssertEqual(emptyText(list), AutofillStrings.noLogins)
+    try assertEmptyLabelBelowNavigationBar(list)
+    host.screenshot("list-light-empty", in: self)
+  }
+
+  func testLargestText() throws {
+    let list = try show(sampleEntries, style: .dark, size: .accessibilityExtraExtraExtraLarge)
+    let cell = try XCTUnwrap(list.tableView.visibleCells.first)
+    XCTAssertGreaterThan(cell.bounds.height, 80, "超大字号时行高跟着变高")
+    host.screenshot("list-dark-ax-xxxl", in: self)
+    search(list, "zzz")
+    try assertEmptyLabelBelowNavigationBar(list)
+    host.screenshot("list-dark-ax-xxxl-no-results", in: self)
+  }
+
+  func testLargestTextLight() throws {
+    _ = try show(sampleEntries, style: .light, size: .accessibilityExtraExtraExtraLarge)
+    host.screenshot("list-light-ax-xxxl", in: self)
+  }
+
+  func testVoiceOverReadsTitleAndUsername() throws {
+    let list = try show(sampleEntries)
+    let cell = try XCTUnwrap(list.tableView.visibleCells.first)
+    let label = cell.accessibilityLabel ?? ""
+    XCTAssertTrue(label.contains("Example") && label.contains("user@example.com"), label)
+    XCTAssertTrue(cell.accessibilityTraits.contains(.button))
+  }
+}

@@ -252,7 +252,8 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
         body: Padding(
           padding: const EdgeInsets.fromLTRB(0, 4, 0, 14),
           child: Text(
-            loc.vaultListIosBackupContent,
+            '${loc.vaultListIosBackupContent}\n\n'
+            '${loc.iosBackupWirelessDataNote}',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13,
@@ -411,6 +412,8 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
 
     // 建索引：解锁后列表页一显示就开始，搜的时候不用再等
     ref.watch(vaultSearchIndexProvider);
+    // iOS 键盘上方的密码建议，跟着条目变化同步给系统
+    ref.watch(credentialIdentitySyncProvider);
 
     final sortOrder = ref.watch(vaultSortOrderProvider);
     final searching = ref.watch(vaultSearchQueryProvider) != null;

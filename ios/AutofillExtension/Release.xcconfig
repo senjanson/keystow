@@ -1,0 +1,3 @@
+// 版本号来自 Flutter 生成的配置，扩展必须和主 App 一致，否则不能上架
+#include? "../Pods/Target Support Files/Pods-AutofillExtension/Pods-AutofillExtension.release.xcconfig"
+#include "../Flutter/Generated.xcconfig"

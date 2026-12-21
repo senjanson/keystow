@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/platform/credential_identity_sync.dart';
 
 import '../../auth/providers/auth_provider.dart';
 import '../../categories/providers/category_provider.dart';
@@ -197,6 +198,50 @@ final vaultSearchIndexProvider = Provider<VaultSearchIndexController?>((ref) {
     (_, next) {
       final items = next.valueOrNull;
       if (items != null) controller.sync(items);
+    },
+    fireImmediately: true,
+  );
+  return controller;
+});
+
+/// iOS 键盘上方的密码建议（`ASCredentialIdentityStore`）：解锁期间跟着条目变化，
+/// 把登录条目的域名和用户名（不含密码）整体同步给系统。锁定后不清空，系统里
+/// 仍显示建议，点了以后扩展先解锁再填。只在 iOS 上做事。
+final credentialIdentitySyncProvider =
+    Provider<CredentialIdentitySyncController?>((ref) {
+  if (!CredentialIdentityChannel.isSupported) return null;
+  final repo = ref.watch(vaultRepositoryProvider);
+  if (repo == null) return null;
+  var latest = const <VaultItemModel>[];
+  Future<List<VaultItemDetail>> load() async {
+    try {
+      return await repo.getAllDetails();
+    } catch (e) {
+      // 有一条解不开整批就失败，退回一条条读，解不开的跳过
+      debugPrint('Credential identity bulk load failed: ${e.runtimeType}');
+      final details = <VaultItemDetail>[];
+      for (final item in latest) {
+        if (item.type != VaultItemType.login) continue;
+        try {
+          final detail = await repo.getDetail(item.id);
+          if (detail != null) details.add(detail);
+        } catch (e) {
+          debugPrint('Credential identity skipped an item: ${e.runtimeType}');
+        }
+      }
+      return details;
+    }
+  }
+
+  final controller = CredentialIdentitySyncController(load);
+  ref.onDispose(controller.dispose);
+  ref.listen<AsyncValue<List<VaultItemModel>>>(
+    vaultListProvider,
+    (_, next) {
+      final items = next.valueOrNull;
+      if (items == null) return;
+      latest = items;
+      controller.sync();
     },
     fireImmediately: true,
   );

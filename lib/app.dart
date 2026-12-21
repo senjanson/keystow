@@ -181,6 +181,8 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
         ClipboardService.onAppResumed();
         _inForeground = true;
         _checkAutoLock();
+        // 可能刚在系统设置里打开了自动填充：重推一次键盘建议（锁定时是 null）
+        ref.read(credentialIdentitySyncProvider)?.resync();
         // 回到前台算一次操作，重新开始计无操作时间
         _idleElapsed = Duration.zero;
         _scheduleIdleTick(Duration.zero);

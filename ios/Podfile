@@ -49,6 +49,14 @@ target 'Runner' do
   end
 end
 
+# 自动填充扩展只用 SQLCipher。版本跟着 sqlcipher_flutter_libs 走；动态 framework 由
+# CocoaPods 放进主 App 的 Frameworks 目录，两边共用一份，扩展靠 rpath 找到它。
+target 'AutofillExtension' do
+  use_frameworks! :linkage => :static
+
+  pod 'SQLCipher', '~> 4.10.0'
+end
+
 # 有些 pod 自己声明的最低系统版本低于 15，Xcode 27.2 不再支持，这里抬到和 App 一致。
 # 只抬低于 15.5 的，自己声明得更高的保持不变。
 MIN_IOS_DEPLOYMENT_TARGET = '15.5'

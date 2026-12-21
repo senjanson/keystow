@@ -1,0 +1,14 @@
+{
+  "password": "Autofill-向量-🔑 1",
+  "salt": "AAECAwQFBgcICQoLDA0ODw==",
+  "dbKeyHex": "50129931e09ea37dc35341a1ad130abf42d79d873da100eb1fea237d4caf9e44",
+  "fieldKeyHex": "7ed3517f162b7709d451505c1da56038612e0d9b4afdc2b21be66fd06b30caf2",
+  "verify": {
+    "plaintext": "vault_ok",
+    "encrypted": "sMeOV1vss5xZNxirTXwzXe4MWtdRJai4ebmGqcywGV9+/qaW"
+  },
+  "login": {
+    "plaintext": "{\"urls\":[\"https://example.com/login\",\"accounts.example.org\"],\"username\":\"user@example.com\",\"password\":\"p@ss\\\"\\\\词🔑\",\"totp\":null,\"notes\":\"第一行\\n第二行\",\"customFields\":[]}",
+    "encrypted": "l6mforF4+3zyptK9MRmwkLDZCY3WicfjiLxLAyff8d/jKpaAc5aPyW/JJosRJtgsvieZ8I204ee39JG5fHHuH+Pm3F43aYkr9DeCpuTYYAlGOl8tyC6ITgSG9DfwaumlfYPL1sQXkoC5npgsdX/T2D2SXkvf3YetBY+1c1gkIntIyIwZHPNhFdke1mHnaNKQJWIs7TWXs02Wj98hBHkaH9+RG9FBav8OyG1jmAbl3rdPb/sBz9DH1uOxPaVfjCdK5kIZsVUbJdHCae1YUp4atFs="
+  }
+}
