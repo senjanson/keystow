@@ -14,17 +14,15 @@ import '../../features/settings/data/auto_backup_service.dart';
 import '../../features/settings/data/vault_id.dart';
 import 'biometric_key_storage.dart';
 import 'biometric_service.dart';
+import 'unlock_throttle_store.dart';
 
 const _saltKey = 'vault_salt';
 const _verifyKey = 'vault_verify';
 const _bioKeyAlias = 'vault_master_key';
 const _knownPlaintext = 'vault_ok';
 
-/// 连续输错主密码的次数和下次允许尝试的时间（毫秒时间戳）。存盘，杀掉 App 不清零。
-const _unlockFailuresKey = 'vault_unlock_failures';
-const _unlockBlockedUntilKey = 'vault_unlock_blocked_until';
-
-/// 前几次输错不限制，之后每次失败要等的时间逐级加长
+/// 前几次输错不限制，之后每次失败要等的时间逐级加长。次数和截止时间存盘，杀掉 App
+/// 不清零，见 unlock_throttle_store.dart
 const _freeUnlockAttempts = 5;
 const _unlockBackoff = [
   Duration(seconds: 30),
@@ -195,6 +193,14 @@ class SessionManager {
       // salt 已不存在，遗留的数据库文件不可能再被解开，而且会让新密钥打不开它
       await deleteEncryptedDatabaseFile();
       await _activateSession(keys, requireCipher: true);
+      // 先写密钥记录：它返回时已落盘，SharedPreferences 没落盘也能靠它补回来
+      await writePasswordChangeRecord(
+        _encodeChangeRecord(
+          pending: false,
+          salt: salt,
+          verify: encryptedVerify,
+        ),
+      );
       await prefs.setString(_saltKey, salt);
       await prefs.setString(_verifyKey, encryptedVerify);
     } catch (e, st) {
@@ -253,22 +259,19 @@ class SessionManager {
   /// 抛 [UnlockThrottledException]，不做密钥派生。
   Future<bool> unlockWithPassword(String password) => _serialUnlock(() async {
         if (_status == VaultStatus.unlocked) return true;
-        final prefs = await SharedPreferences.getInstance();
-        final wait = await _unlockWaitRemainingAsync(prefs);
+        final wait = await unlockWaitRemaining();
         if (wait != null) throw UnlockThrottledException(wait);
 
         final ok = await _unlockWithPassword(password);
-        await _recordUnlockAttempt(prefs, ok);
+        await _recordUnlockAttempt(ok);
         if (ok) await _ensureVaultIdQuietly();
         return ok;
       });
 
   /// 锁屏用：现在还要等多久才能再试，不用等时返回 null。
-  Future<Duration?> unlockWaitRemaining() async =>
-      _unlockWaitRemainingAsync(await SharedPreferences.getInstance());
-
-  Future<Duration?> _unlockWaitRemainingAsync(SharedPreferences prefs) async {
-    final until = prefs.getInt(_unlockBlockedUntilKey);
+  Future<Duration?> unlockWaitRemaining() async {
+    final state = await readUnlockThrottle();
+    final until = state.blockedUntilMs;
     if (until == null) return null;
     final now = DateTime.now().millisecondsSinceEpoch;
     final remaining = until - now;
@@ -279,25 +282,35 @@ class SessionManager {
     }
     // 时间被调回去时剩余时间会大得离谱：截止时间改成从现在起最长一档，
     // 不然提示等 15 分钟，等完了还是解不开
-    await prefs.setInt(_unlockBlockedUntilKey, now + max.inMilliseconds);
+    try {
+      await writeUnlockThrottle(
+        UnlockThrottleState(
+          failures: state.failures,
+          blockedUntilMs: now + max.inMilliseconds,
+        ),
+      );
+    } catch (e) {
+      debugPrint('Clamp unlock wait failed: ${e.runtimeType}');
+    }
     return max;
   }
 
-  Future<void> _recordUnlockAttempt(SharedPreferences prefs, bool ok) async {
+  Future<void> _recordUnlockAttempt(bool ok) async {
     try {
       if (ok) {
-        await prefs.remove(_unlockFailuresKey);
-        await prefs.remove(_unlockBlockedUntilKey);
+        await clearUnlockThrottle();
         return;
       }
-      final failures = (prefs.getInt(_unlockFailuresKey) ?? 0) + 1;
-      await prefs.setInt(_unlockFailuresKey, failures);
-      if (failures < _freeUnlockAttempts) return;
-      final step = (failures - _freeUnlockAttempts)
-          .clamp(0, _unlockBackoff.length - 1);
-      await prefs.setInt(
-        _unlockBlockedUntilKey,
-        DateTime.now().add(_unlockBackoff[step]).millisecondsSinceEpoch,
+      final failures = (await readUnlockThrottle()).failures + 1;
+      int? blockedUntil;
+      if (failures >= _freeUnlockAttempts) {
+        final step = (failures - _freeUnlockAttempts)
+            .clamp(0, _unlockBackoff.length - 1);
+        blockedUntil =
+            DateTime.now().add(_unlockBackoff[step]).millisecondsSinceEpoch;
+      }
+      await writeUnlockThrottle(
+        UnlockThrottleState(failures: failures, blockedUntilMs: blockedUntil),
       );
     } catch (e) {
       // 记不下来不能影响解锁结果
@@ -345,7 +358,7 @@ class SessionManager {
         final ok = await _unlockWithBiometrics(reason);
         // 本人刷过脸，之前输错的次数清零
         if (ok) {
-          await _recordUnlockAttempt(await SharedPreferences.getInstance(), true);
+          await _recordUnlockAttempt(true);
           await _ensureVaultIdQuietly();
         }
         return ok;
@@ -730,8 +743,9 @@ class SessionManager {
 
   /// 按恢复记录把数据库、salt、验证块恢复到配套的状态。可重复执行。
   ///
-  /// 没有记录说明这个库没改过主密码，或者还没开始写新数据，SharedPreferences 就是
-  /// 准的，残留的快照已无用。
+  /// 没有记录说明这个库是旧版本建的、还没改过主密码，或者修改还没开始写新数据，
+  /// SharedPreferences 就是准的，残留的快照已无用；这时顺手把记录补上
+  /// （见 [_writeKeyRecordIfMissing]）。
   Future<void> _recoverInterruptedPasswordChange(
     SharedPreferences prefs,
   ) async {
@@ -751,6 +765,7 @@ class SessionManager {
         return;
       }
       await _deleteSnapshotQuietly();
+      await _writeKeyRecordIfMissing(prefs);
       return;
     }
     final record = jsonDecode(raw) as Map<String, dynamic>;
@@ -761,6 +776,28 @@ class SessionManager {
     } else {
       await _deleteSnapshotQuietly();
       await _saveKeyInfo(prefs, salt, verify);
+    }
+  }
+
+  /// 旧版本只在修改主密码时才写密钥记录，建库后没改过密码的库没有这个文件。
+  /// 这时 SharedPreferences 就是准的，用它补写一份，自动填充扩展才读得到 salt 和
+  /// 验证块。验证块没落盘时先不写，等主密码解锁把它补回来（见
+  /// [_unlockWithoutVerifyBlock]）。
+  ///
+  /// 写入是原子的，中途被杀下次接着补。失败只记日志：记录补不上不影响主 App 解锁。
+  Future<void> _writeKeyRecordIfMissing(SharedPreferences prefs) async {
+    try {
+      // 正在修改主密码时记录由它负责，这里不能插进去写
+      if (_passwordChangeWrite != null) return;
+      final salt = prefs.getString(_saltKey);
+      final verify = prefs.getString(_verifyKey);
+      if (salt == null || verify == null) return;
+      if (await readPasswordChangeRecord() != null) return;
+      await writePasswordChangeRecord(
+        _encodeChangeRecord(pending: false, salt: salt, verify: verify),
+      );
+    } catch (e) {
+      debugPrint('Write key record failed: ${e.runtimeType}');
     }
   }
 
@@ -848,6 +885,7 @@ class SessionManager {
         keys.fieldKey,
       );
       await prefs.setString(_verifyKey, verify);
+      await _writeKeyRecordIfMissing(prefs);
     } catch (e, st) {
       debugPrint('Restore verify block failed: $e\n$st');
     }

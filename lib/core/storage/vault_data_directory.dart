@@ -16,8 +16,9 @@ const iosAppGroupId = 'group.com.asen.password';
 /// 数据库文件名。附属文件在它后面加后缀，见 [vaultDatabaseFileSuffixes]。
 const vaultDatabaseFileName = 'vault.db';
 
-/// 数据库主文件和所有附属文件的后缀：SQLite 的 WAL/SHM/journal、修改主密码的
-/// 恢复记录和快照、明文库转换的临时文件。搬迁目录时要整组一起搬。
+/// 数据库主文件和所有附属文件的后缀：SQLite 的 WAL/SHM/journal、密钥记录
+/// （salt 和验证块，也是修改主密码的恢复记录）和快照、明文库转换的临时文件、
+/// 解锁失败记录。搬迁目录时要整组一起搬。
 const vaultDatabaseFileSuffixes = [
   '',
   '-wal',
@@ -28,7 +29,12 @@ const vaultDatabaseFileSuffixes = [
   '.enc.tmp',
   '.bak',
   '.bak.tmp',
+  unlockThrottleFileSuffix,
+  '$unlockThrottleFileSuffix.tmp',
 ];
+
+/// 解锁失败记录的后缀（`vault.db.throttle`），读写见 unlock_throttle_store.dart。
+const unlockThrottleFileSuffix = '.throttle';
 
 /// 自定义图标目录名。
 const customIconsDirName = 'custom_icons';

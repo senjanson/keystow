@@ -15,6 +15,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_platfor
 import 'package:password_vault/core/crypto/field_encryptor.dart';
 import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/security/session_manager.dart';
+import 'package:password_vault/core/security/unlock_throttle_store.dart';
 import 'package:password_vault/features/categories/data/category_repository.dart';
 import 'package:password_vault/features/settings/data/auto_backup_service.dart';
 import 'package:password_vault/features/vault/data/vault_repository.dart';
@@ -83,6 +84,11 @@ void main() {
   late Directory dir;
 
   File snapshotFile() => File(p.join(dir.path, 'vault.db.bak'));
+  File recordFile() => File(p.join(dir.path, 'vault.db.change'));
+  File throttleFile() => File(p.join(dir.path, 'vault.db.throttle'));
+
+  Future<Map<String, dynamic>> readJson(File file) async =>
+      jsonDecode(await file.readAsString()) as Map<String, dynamic>;
 
   Future<void> addItem(SessionManager manager) async {
     final encrypted = await FieldEncryptor.encrypt(
@@ -846,10 +852,18 @@ void main() {
       );
       expect(manager.status, VaultStatus.locked);
 
-      // 等待时间到了（这里直接把时间改到过去）
+      // 次数和截止时间记在密码库目录下的文件里，不再写 SharedPreferences
+      final saved = await readJson(throttleFile());
+      expect(saved['failures'], 5);
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt('vault_unlock_blocked_until', 0);
+      expect(prefs.containsKey('vault_unlock_failures'), isFalse);
+      expect(prefs.containsKey('vault_unlock_blocked_until'), isFalse);
+
+      // 等待时间到了（这里直接把时间改到过去）
+      await throttleFile()
+          .writeAsString(jsonEncode({...saved, 'blockedUntil': 0}));
       expect(await manager.unlockWithPassword(_oldPassword), isTrue);
+      expect(await throttleFile().exists(), isFalse);
 
       // 成功后清零：再输错一次不用等
       await manager.lock();
@@ -862,22 +876,80 @@ void main() {
     test('等待时间逐级加长，系统时间调回去也最多等 15 分钟', () async {
       final manager = await newVaultWithItem();
       await manager.lock();
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt('vault_unlock_failures', 6);
+      await writeUnlockThrottle(const UnlockThrottleState(failures: 6));
 
       expect(await manager.unlockWithPassword('wrong'), isFalse);
       final wait = await manager.unlockWaitRemaining();
       expect(wait!.inSeconds, inInclusiveRange(4 * 60 + 55, 5 * 60));
 
-      await prefs.setInt(
-        'vault_unlock_blocked_until',
-        DateTime.now().add(const Duration(days: 365)).millisecondsSinceEpoch,
+      await writeUnlockThrottle(
+        UnlockThrottleState(
+          failures: 7,
+          blockedUntilMs: DateTime.now()
+              .add(const Duration(days: 365))
+              .millisecondsSinceEpoch,
+        ),
       );
       expect(await manager.unlockWaitRemaining(), const Duration(minutes: 15));
       // 截止时间也跟着改了：真等完这 15 分钟就能解锁，不用等到一年后
-      final until = prefs.getInt('vault_unlock_blocked_until')!;
-      final fromNow = until - DateTime.now().millisecondsSinceEpoch;
+      final saved = await readJson(throttleFile());
+      expect(saved['failures'], 7);
+      final fromNow =
+          (saved['blockedUntil'] as int) - DateTime.now().millisecondsSinceEpoch;
       expect(fromNow, inInclusiveRange(14 * 60 * 1000, 15 * 60 * 1000));
+    }, timeout: _slow);
+
+    test('升级前记在 SharedPreferences 里的次数和等待时间搬到文件后接着算', () async {
+      final manager = await newVaultWithItem();
+      await manager.lock();
+      final until =
+          DateTime.now().add(const Duration(minutes: 4)).millisecondsSinceEpoch;
+      SharedPreferences.setMockInitialValues({
+        'vault_salt': (await SharedPreferences.getInstance())
+            .getString('vault_salt')!,
+        'vault_verify': (await SharedPreferences.getInstance())
+            .getString('vault_verify')!,
+        'vault_unlock_failures': 6,
+        'vault_unlock_blocked_until': until,
+      });
+
+      await expectLater(
+        manager.unlockWithPassword(_oldPassword),
+        throwsA(isA<UnlockThrottledException>()),
+      );
+
+      expect(await readJson(throttleFile()), {
+        'failures': 6,
+        'blockedUntil': until,
+      });
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey('vault_unlock_failures'), isFalse);
+      expect(prefs.containsKey('vault_unlock_blocked_until'), isFalse);
+    }, timeout: _slow);
+
+    test('自动填充扩展记下的失败次数主 App 也要认，刷脸成功后清零', () async {
+      messenger.setMockMethodCallHandler(authChannel, (_) async => true);
+      final manager = await newVaultWithItem();
+      await manager.saveMasterKeyForBiometrics();
+      await manager.lock();
+      // 扩展按同样的格式直接写文件
+      await throttleFile().writeAsString(
+        jsonEncode({
+          'failures': 5,
+          'blockedUntil': DateTime.now()
+              .add(const Duration(seconds: 30))
+              .millisecondsSinceEpoch,
+        }),
+      );
+
+      await expectLater(
+        manager.unlockWithPassword(_oldPassword),
+        throwsA(isA<UnlockThrottledException>()),
+      );
+
+      expect(await manager.unlockWithBiometrics(reason: 'test'), isTrue);
+      expect(await throttleFile().exists(), isFalse);
+      await manager.lock();
     }, timeout: _slow);
   });
 
@@ -934,7 +1006,8 @@ void main() {
   });
 
   group('设置主密码', () {
-    test('设置后验证块没落盘：不当成未初始化删库，用主密码解锁后补回验证块', () async {
+    test('旧版本建的库验证块没落盘：不当成未初始化删库，用主密码解锁后补回验证块和密钥记录',
+        () async {
       messenger.setMockMethodCallHandler(authChannel, (_) async => true);
       final manager = await newVaultWithItem();
       await manager.saveMasterKeyForBiometrics();
@@ -942,6 +1015,8 @@ void main() {
           (await SharedPreferences.getInstance()).getString('vault_salt')!;
       await manager.lock();
 
+      // 旧版本建库时不写密钥记录
+      await recordFile().delete();
       SharedPreferences.setMockInitialValues({'vault_salt': salt});
       final restarted = SessionManager();
       await restarted.initialize();
@@ -954,13 +1029,18 @@ void main() {
       // 没有验证块无法核对保存的密钥，先不放行，但也不删
       expect(await restarted.unlockWithBiometrics(reason: 'test'), isFalse);
       expect(await restarted.hasBiometricKey(), isTrue);
+      // 缺验证块时没法补写密钥记录
+      expect(await recordFile().exists(), isFalse);
 
       expect(await restarted.unlockWithPassword(_oldPassword), isTrue);
       expect(await readItem(restarted), _plainJson);
-      expect(
-        (await SharedPreferences.getInstance()).containsKey('vault_verify'),
-        isTrue,
-      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey('vault_verify'), isTrue);
+      expect(await readJson(recordFile()), {
+        'pending': false,
+        'salt': salt,
+        'verify': prefs.getString('vault_verify'),
+      });
       await restarted.lock();
 
       // 验证块补回后走正常校验，生物识别也恢复可用
@@ -976,6 +1056,7 @@ void main() {
           (await SharedPreferences.getInstance()).getString('vault_salt')!;
       await manager.lock();
 
+      await recordFile().delete();
       SharedPreferences.setMockInitialValues({'vault_salt': salt});
       debugAllowPlainSqlite = false;
       final restarted = SessionManager();
@@ -1004,8 +1085,8 @@ void main() {
       await manager.lock();
     }, timeout: _slow);
 
-    test('新建密码库时清掉残留的恢复记录，它对应的是已删除的旧库', () async {
-      final record = File(p.join(dir.path, 'vault.db.change'));
+    test('新建密码库时残留的密钥记录换成新库的，它对应的是已删除的旧库', () async {
+      final record = recordFile();
       await record.writeAsString('not json');
       final manager = SessionManager();
       await manager.initialize();
@@ -1014,9 +1095,161 @@ void main() {
       await manager.setupMasterPassword(_oldPassword);
       await manager.lock();
 
-      expect(await record.exists(), isFalse);
+      final prefs = await SharedPreferences.getInstance();
+      expect(await readJson(record), {
+        'pending': false,
+        'salt': prefs.getString('vault_salt'),
+        'verify': prefs.getString('vault_verify'),
+      });
       expect(await manager.unlockWithPassword(_oldPassword), isTrue);
 
+      await manager.lock();
+    }, timeout: _slow);
+  });
+
+  group('密钥记录（自动填充扩展从这里读 salt 和验证块）', () {
+    Future<Map<String, Object>> prefsSnapshot() async {
+      final prefs = await SharedPreferences.getInstance();
+      return {
+        'vault_salt': prefs.getString('vault_salt')!,
+        'vault_verify': prefs.getString('vault_verify')!,
+      };
+    }
+
+    test('全新安装：建库时就写，内容和 SharedPreferences 一致，不留临时文件', () async {
+      final manager = await newVaultWithItem();
+      final saved = await prefsSnapshot();
+
+      expect(await readJson(recordFile()), {
+        'pending': false,
+        'salt': saved['vault_salt'],
+        'verify': saved['vault_verify'],
+      });
+      expect(await File('${recordFile().path}.tmp').exists(), isFalse);
+
+      await manager.lock();
+    }, timeout: _slow);
+
+    test('建库后 SharedPreferences 一点都没落盘：靠密钥记录找回，不当成新用户', () async {
+      final manager = await newVaultWithItem();
+      final saved = await prefsSnapshot();
+      await manager.lock();
+
+      SharedPreferences.setMockInitialValues({});
+      final restarted = SessionManager();
+      await restarted.initialize();
+
+      expect(restarted.status, VaultStatus.locked);
+      expect(await prefsSnapshot(), saved);
+      expect(await restarted.unlockWithPassword(_oldPassword), isTrue);
+      expect(await readItem(restarted), _plainJson);
+      await restarted.lock();
+    }, timeout: _slow);
+
+    test('旧版本建的库没有密钥记录：启动时用 SharedPreferences 补写，数据和密码不变', () async {
+      final manager = await newVaultWithItem();
+      final saved = await prefsSnapshot();
+      await manager.lock();
+      await recordFile().delete();
+
+      final restarted = SessionManager();
+      await restarted.initialize();
+
+      expect(restarted.status, VaultStatus.locked);
+      expect(await readJson(recordFile()), {
+        'pending': false,
+        'salt': saved['vault_salt'],
+        'verify': saved['vault_verify'],
+      });
+      expect(await prefsSnapshot(), saved);
+      expect(await restarted.unlockWithPassword(_newPassword), isFalse);
+      expect(await restarted.unlockWithPassword(_oldPassword), isTrue);
+      expect(await readItem(restarted), _plainJson);
+      await restarted.lock();
+    }, timeout: _slow);
+
+    test('补写到一半被杀（只留下写了一半的临时文件）：下次启动接着补', () async {
+      final manager = await newVaultWithItem();
+      final saved = await prefsSnapshot();
+      await manager.lock();
+      await recordFile().delete();
+      final tmp = File('${recordFile().path}.tmp');
+      await tmp.writeAsString('{"pending":false,"salt":"');
+
+      final restarted = SessionManager();
+      await restarted.initialize();
+
+      expect(await readJson(recordFile()), {
+        'pending': false,
+        'salt': saved['vault_salt'],
+        'verify': saved['vault_verify'],
+      });
+      expect(await tmp.exists(), isFalse);
+      expect(await restarted.unlockWithPassword(_oldPassword), isTrue);
+      expect(await readItem(restarted), _plainJson);
+      await restarted.lock();
+    }, timeout: _slow);
+
+    test('补写失败不影响解锁，下次能写时再补上', () async {
+      final manager = await newVaultWithItem();
+      final saved = await prefsSnapshot();
+      await manager.lock();
+      await recordFile().delete();
+      // 记录的位置被一个目录占着，rename 会失败
+      final blocker = Directory(recordFile().path);
+      await blocker.create();
+
+      final restarted = SessionManager();
+      await restarted.initialize();
+      expect(restarted.status, VaultStatus.locked);
+      expect(await restarted.unlockWithPassword(_oldPassword), isTrue);
+      expect(await readItem(restarted), _plainJson);
+      await restarted.lock();
+      expect(await recordFile().exists(), isFalse);
+
+      await blocker.delete();
+      expect(await restarted.unlockWithPassword(_oldPassword), isTrue);
+      expect(await readJson(recordFile()), {
+        'pending': false,
+        'salt': saved['vault_salt'],
+        'verify': saved['vault_verify'],
+      });
+      await restarted.lock();
+    }, timeout: _slow);
+
+    test('已有密钥记录时不拿 SharedPreferences 覆盖它', () async {
+      final manager = await newVaultWithItem();
+      final saved = await prefsSnapshot();
+      await manager.lock();
+      final before = await recordFile().readAsString();
+
+      // SharedPreferences 里是别的值（比如没落盘、读到了旧内容）
+      SharedPreferences.setMockInitialValues({
+        'vault_salt': 'c3RhbGUtc2FsdC1zdGFsZQ==',
+        'vault_verify': 'stale-verify',
+      });
+      final restarted = SessionManager();
+      await restarted.initialize();
+
+      expect(await recordFile().readAsString(), before);
+      expect(await prefsSnapshot(), saved);
+      expect(await restarted.unlockWithPassword(_oldPassword), isTrue);
+      await restarted.lock();
+    }, timeout: _slow);
+
+    test('修改主密码后记录换成新的 salt 和验证块', () async {
+      final manager = await newVaultWithItem();
+      final before = await prefsSnapshot();
+
+      await manager.changeMasterPassword(_oldPassword, _newPassword);
+
+      final after = await prefsSnapshot();
+      expect(after['vault_salt'], isNot(before['vault_salt']));
+      expect(await readJson(recordFile()), {
+        'pending': false,
+        'salt': after['vault_salt'],
+        'verify': after['vault_verify'],
+      });
       await manager.lock();
     }, timeout: _slow);
   });

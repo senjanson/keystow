@@ -304,7 +304,15 @@ Future<void> deleteEncryptedDatabaseSnapshot() async {
   }
 }
 
-/// 原子地写入修改主密码的恢复记录（`vault.db.change`）。
+/// 原子地写入密钥记录（`vault.db.change`）。
+///
+/// 内容是 JSON：`{"pending": bool, "salt": base64, "verify": base64}`。建库时就写，
+/// 之后每次修改主密码更新；`pending` 为 true 表示修改主密码还没走到提交点，数据库
+/// 可能写了一半，这时 salt 和验证块要等恢复快照后才和数据库配套。
+///
+/// 它和数据库在同一个目录，iOS 上就是 App Group 容器：自动填充扩展读不到主 App 的
+/// UserDefaults，靠这个文件拿 salt 和验证块；`pending` 为 true 或文件不存在时扩展
+/// 不能解锁，要让用户先打开主 App。
 ///
 /// 记录必须放文件：写临时文件、fsync、再 rename，返回时已落盘，崩溃后要么是旧内容
 /// 要么是新内容。iOS/macOS 的 UserDefaults 不保证写入在 Future 完成前落盘。
@@ -316,7 +324,7 @@ Future<void> writePasswordChangeRecord(String contents) async {
   await tmp.rename(path);
 }
 
-/// 读取修改主密码的恢复记录，没有时返回 null。
+/// 读取密钥记录，没有时返回 null（旧版本建的库在改主密码之前没有这个文件）。
 Future<String?> readPasswordChangeRecord() async {
   final file = File('${await _encryptedDatabasePath()}.change');
   return await file.exists() ? file.readAsString() : null;
