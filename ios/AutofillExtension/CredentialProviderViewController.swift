@@ -48,13 +48,21 @@ class CredentialProviderViewController: ASCredentialProviderViewController,
     flow.serviceIdentifiers = serviceIdentifiers
   }
 
-  /// 同上，光标在验证码输入框里。
+  /// 同上，光标在验证码输入框里。iOS 18 走这里；iOS 27 的 Safari 改走下面的“插入文字”。
   @available(iOS 18.0, *)
   override func prepareOneTimeCodeCredentialList(
     for serviceIdentifiers: [ASCredentialServiceIdentifier]
   ) {
     flow.kind = .oneTimeCode
     flow.serviceIdentifiers = serviceIdentifiers
+  }
+
+  /// 用户要插入一段文字：iOS 27 的 Safari 里点验证码框的钥匙键，或长按任意输入框选“自动填充”。
+  /// 系统不说是哪个网站，也不说是什么框，所以只列验证码，不列密码，免得把密码填错地方。
+  @available(iOS 18.0, *)
+  override func prepareInterfaceForUserChoosingTextToInsert() {
+    flow.kind = .oneTimeCode
+    flow.insertsText = true
   }
 
   /// 用户点了键盘上方的建议，上一步要求了界面：解锁后直接填这一条。iOS 17 起密码和验证码
@@ -99,6 +107,11 @@ class CredentialProviderViewController: ASCredentialProviderViewController,
     guard #available(iOS 18.0, *) else { return cancelRequest(with: .failed) }
     extensionContext.completeOneTimeCodeRequest(
       using: ASOneTimeCodeCredential(code: code), completionHandler: nil)
+  }
+
+  func completeRequest(withText text: String) {
+    guard #available(iOS 18.0, *) else { return cancelRequest(with: .failed) }
+    extensionContext.completeRequest(withTextToInsert: text, completionHandler: nil)
   }
 
   func cancelRequest(with code: ASExtensionError.Code) {

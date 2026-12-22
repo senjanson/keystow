@@ -6,6 +6,7 @@ import UIKit
 protocol AutofillRequestHandling: AnyObject {
   func completeRequest(with credential: LoginCredential)
   func completeRequest(withOneTimeCode code: String)
+  func completeRequest(withText text: String)
   func cancelRequest(with code: ASExtensionError.Code)
 }
 
@@ -20,6 +21,8 @@ final class AutofillFlowController {
   weak var handler: AutofillRequestHandling?
   /// 系统这次要的是密码还是验证码。
   var kind: CredentialKind = .password
+  /// 系统要的是“插入一段文字”，不是填某种凭据：验证码要当成普通文字交回去。
+  var insertsText = false
   var serviceIdentifiers: [ASCredentialServiceIdentifier] = []
   /// 用户点了键盘上方的某条建议：解锁后直接填这一条（找不到或解不开时退回列表）。
   var requestedRecordId: String?
@@ -201,7 +204,11 @@ final class AutofillFlowController {
       // 点下这一刻重新算，不用列表上显示的
       let code = totp.code(atMilliseconds: Date.nowMilliseconds)
       end()
-      handler?.completeRequest(withOneTimeCode: code)
+      if insertsText {
+        handler?.completeRequest(withText: code)
+      } else {
+        handler?.completeRequest(withOneTimeCode: code)
+      }
       return
     }
     let credential: LoginCredential

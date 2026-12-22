@@ -8,9 +8,11 @@ final class AutofillFlowTests: AutofillTestCase {
   private final class FakeHandler: AutofillRequestHandling {
     var completed: [LoginCredential] = []
     var codes: [String] = []
+    var texts: [String] = []
     var cancelled: [ASExtensionError.Code] = []
     func completeRequest(with credential: LoginCredential) { completed.append(credential) }
     func completeRequest(withOneTimeCode code: String) { codes.append(code) }
+    func completeRequest(withText text: String) { texts.append(text) }
     func cancelRequest(with code: ASExtensionError.Code) { cancelled.append(code) }
   }
 
@@ -177,11 +179,50 @@ final class AutofillFlowTests: AutofillTestCase {
     XCTAssertEqual(handler.codes.count, 1)
     try assertCurrentCode(handler.codes.first, since: start)
     XCTAssertTrue(handler.completed.isEmpty, "不会把密码交出去")
+    XCTAssertTrue(handler.texts.isEmpty)
     XCTAssertTrue(vault.isLocked)
     let wiped = try XCTUnwrap(list.shown.suggested[0].totp)
     XCTAssertEqual(
       wiped.code(atMilliseconds: 59_000),
       TotpConfig("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")?.code(atMilliseconds: 59_000), "密钥已清零")
+  }
+
+  /// iOS 27 的 Safari 点验证码框的钥匙键走“插入文字”，系统不给网站。
+  func testTextInsertionListsAllCodesAndReturnsText() throws {
+    let flow = makeFlow()
+    flow.serviceIdentifiers = []
+    flow.kind = .oneTimeCode
+    flow.insertsText = true
+    flow.start()
+    let vault = try vectors.unlockedVault(at: files.database)
+    flow.didUnlock(vault)
+    let list = try waitForList()
+    XCTAssertTrue(list.shown.suggested.isEmpty)
+    XCTAssertEqual(list.shown.other.map(\.id), ["other", "code"], "只列有验证码的，不列只有密码的")
+    list.applySearch("bob")
+    XCTAssertEqual(list.shown.other.map(\.id), ["code"], "没有网站时靠搜索找")
+
+    let start = Date.nowMilliseconds
+    flow.select(list.shown.other[0])
+    XCTAssertEqual(handler.texts.count, 1)
+    try assertCurrentCode(handler.texts.first, since: start)
+    XCTAssertTrue(handler.codes.isEmpty)
+    XCTAssertTrue(handler.completed.isEmpty, "不会把密码交出去")
+    XCTAssertTrue(vault.isLocked)
+  }
+
+  /// 系统只把声明过的能力列进菜单，漏一项就进不了对应的入口。
+  func testExtensionDeclaresEveryEntryPoint() throws {
+    let plugIns = try XCTUnwrap(Bundle.main.builtInPlugInsURL)
+    let bundle = try XCTUnwrap(
+      Bundle(url: plugIns.appendingPathComponent("AutofillExtension.appex")))
+    let info = try XCTUnwrap(bundle.infoDictionary?["NSExtension"] as? [String: Any])
+    let attributes = try XCTUnwrap(info["NSExtensionAttributes"] as? [String: Any])
+    let capabilities = try XCTUnwrap(
+      attributes["ASCredentialProviderExtensionCapabilities"] as? [String: Bool])
+    XCTAssertEqual(
+      capabilities,
+      ["ProvidesPasswords": true, "ProvidesOneTimeCodes": true, "ProvidesTextToInsert": true])
   }
 
   /// 选中 [id] 填密码，返回这次复制的内容。
