@@ -600,7 +600,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultTrashTitle => 'Trash';
 
   @override
-  String get vaultTrashNavBack => 'Vault';
+  String get vaultTrashNavBack => 'Back';
 
   @override
   String get vaultTrashEmpty => 'Empty';
@@ -1628,7 +1628,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String settingsBackupAfterSetup(String setting, String result) {
-    return '$setting $result';
+    return '$setting. $result';
   }
 
   @override

@@ -211,7 +211,7 @@
   "vaultDetailMoreTooltip": "更多",
 
   "vaultTrashTitle": "废纸篓",
-  "vaultTrashNavBack": "密码库",
+  "vaultTrashNavBack": "返回",
   "vaultTrashEmpty": "清空",
   "vaultTrashBannerText": "30 天后自动清除。",
   "vaultTrashEmptyTitle": "废纸篓为空",
@@ -557,7 +557,7 @@
   "settingsBackupInProgress": "正在备份…",
   "settingsGDriveSessionExpired": "登录已失效，点按重新登录",
   "settingsGDriveChecking": "正在检查…",
-  "settingsBackupAfterSetup": "{setting}{result}",
+  "settingsBackupAfterSetup": "{setting}。{result}",
   "restoreBackupInfo": "备份时间：{time}\n共 {count} 条",
   "restoreBackupInfoTrash": "（其中废纸篓 {n} 条）",
   "restoreBackupTimeUnknown": "未知",

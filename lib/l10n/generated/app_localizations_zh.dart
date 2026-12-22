@@ -580,7 +580,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultTrashTitle => '废纸篓';
 
   @override
-  String get vaultTrashNavBack => '密码库';
+  String get vaultTrashNavBack => '返回';
 
   @override
   String get vaultTrashEmpty => '清空';
@@ -1544,7 +1544,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String settingsBackupAfterSetup(String setting, String result) {
-    return '$setting$result';
+    return '$setting。$result';
   }
 
   @override

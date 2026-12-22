@@ -1163,7 +1163,7 @@ abstract class AppLocalizations {
   /// No description provided for @vaultTrashNavBack.
   ///
   /// In en, this message translates to:
-  /// **'Vault'**
+  /// **'Back'**
   String get vaultTrashNavBack;
 
   /// No description provided for @vaultTrashEmpty.
@@ -2887,7 +2887,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsBackupAfterSetup.
   ///
   /// In en, this message translates to:
-  /// **'{setting} {result}'**
+  /// **'{setting}. {result}'**
   String settingsBackupAfterSetup(String setting, String result);
 
   /// No description provided for @restoreBackupInfo.

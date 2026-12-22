@@ -162,10 +162,27 @@ class _SetupMasterPasswordScreenState
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // 盾牌图标 + 标题
-                          const Padding(
-                            padding: EdgeInsets.fromLTRB(20, 0, 20, 0),
-                            child: _ShieldHeader(),
+                          // 盾牌图标 + 标题。恢复入口放在右上角：放到列表末尾时，
+                          // 第一屏看不到，换手机的人容易错过
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                            child: _ShieldHeader(
+                              trailing: TextButton(
+                                key: const ValueKey('setup-restore-link'),
+                                onPressed: _loading
+                                    ? null
+                                    : () => context.push('/restore'),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: context.skin.textSecondary,
+                                  padding: EdgeInsets.zero,
+                                  textStyle: const TextStyle(fontSize: 13),
+                                ),
+                                child: Text(
+                                  loc.setupHaveBackup,
+                                  textAlign: TextAlign.end,
+                                ),
+                              ),
+                            ),
                           ),
                           const SizedBox(height: 22),
 
@@ -233,20 +250,6 @@ class _SetupMasterPasswordScreenState
                               ),
                             ),
                           ],
-
-                          const SizedBox(height: 8),
-                          Center(
-                            child: TextButton(
-                              key: const ValueKey('setup-restore-link'),
-                              onPressed:
-                                  _loading ? null : () => context.push('/restore'),
-                              style: TextButton.styleFrom(
-                                foregroundColor: context.skin.textSecondary,
-                                textStyle: const TextStyle(fontSize: 13),
-                              ),
-                              child: Text(loc.setupHaveBackup),
-                            ),
-                          ),
                         ],
                       ),
                     ),
@@ -272,10 +275,12 @@ class _SetupMasterPasswordScreenState
   }
 }
 
-// ── 头部：玻璃盾牌图标 + 单语标题 ────────────────────────────────────
+// ── 头部：玻璃盾牌图标（右侧放 trailing）+ 单语标题 ──────────────────
 
 class _ShieldHeader extends StatelessWidget {
-  const _ShieldHeader();
+  final Widget trailing;
+
+  const _ShieldHeader({required this.trailing});
 
   @override
   Widget build(BuildContext context) {
@@ -284,27 +289,38 @@ class _ShieldHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 盾牌图标：材质跟卡片一致（玻璃皮肤模糊背后，实色皮肤不模糊）
-        ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: glassSurfaceBlur(
-            skin,
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: skin.surface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: skin.surfaceBorder, width: 0.5),
-              ),
-              alignment: Alignment.center,
-              child: Icon(
-                Icons.shield_outlined,
-                size: 28,
-                color: skin.textPrimary,
+        Row(
+          children: [
+            // 盾牌图标：材质跟卡片一致（玻璃皮肤模糊背后，实色皮肤不模糊）
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: glassSurfaceBlur(
+                skin,
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: skin.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: skin.surfaceBorder, width: 0.5),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    Icons.shield_outlined,
+                    size: 28,
+                    color: skin.textPrimary,
+                  ),
+                ),
               ),
             ),
-          ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: trailing,
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 18),
         Text(

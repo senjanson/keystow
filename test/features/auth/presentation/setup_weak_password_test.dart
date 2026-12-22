@@ -110,10 +110,25 @@ void main() {
     await pumpSetup(tester);
 
     final link = find.byKey(const ValueKey('setup-restore-link'));
-    await tester.ensureVisible(link);
     await tester.tap(link);
     await tester.pumpAndSettle();
 
+    expect(find.text('restore page'), findsOneWidget);
+  });
+
+  testWidgets('大字号下不用滑动就能点到「已有备份？去恢复」', (tester) async {
+    tester.view.physicalSize = const Size(375, 667);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpSetup(tester);
+
+    expect(tester.takeException(), isNull);
+    final link = find.byKey(const ValueKey('setup-restore-link'));
+    expect(link.hitTestable(), findsOneWidget);
+    await tester.tap(link);
+    await tester.pumpAndSettle();
     expect(find.text('restore page'), findsOneWidget);
   });
 

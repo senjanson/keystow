@@ -131,6 +131,21 @@ void main() {
       expect(deleted.toSet(), newer.take(2).toSet());
     });
 
+    test('列表里还没有刚写入的那份时，加上它也只留 3 份', () {
+      final older = [
+        for (var i = 0; i < 4; i++)
+          _name(_me, DateTime.utc(2026, 12, 22, 10, i), i),
+      ];
+
+      final deleted = selectBackupsToDelete(
+        older,
+        vaultId: _me,
+        justWritten: _name(_me, DateTime.utc(2026, 12, 22, 10, 9), 9),
+      );
+
+      expect(deleted.toSet(), older.take(2).toSet());
+    });
+
     test('库 ID 不合法时什么都不删', () {
       final names = [
         for (var i = 0; i < 10; i++)

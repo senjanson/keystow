@@ -256,7 +256,7 @@
   "vaultDetailMoreTooltip": "More",
 
   "vaultTrashTitle": "Trash",
-  "vaultTrashNavBack": "Vault",
+  "vaultTrashNavBack": "Back",
   "vaultTrashEmpty": "Empty",
   "vaultTrashBannerText": "Items auto-delete after 30 days.",
   "vaultTrashEmptyTitle": "Trash is empty",
@@ -684,7 +684,7 @@
   "settingsBackupInProgress": "Backing up…",
   "settingsGDriveSessionExpired": "Signed out. Tap to sign in again",
   "settingsGDriveChecking": "Checking…",
-  "settingsBackupAfterSetup": "{setting} {result}",
+  "settingsBackupAfterSetup": "{setting}. {result}",
   "@settingsBackupAfterSetup": {
     "placeholders": {"setting": {"type": "String"}, "result": {"type": "String"}}
   },

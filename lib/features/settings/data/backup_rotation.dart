@@ -95,14 +95,17 @@ bool isOwnAutoBackup(String name, String vaultId) {
 /// 按保留规则挑出要删除的文件名。
 ///
 /// 只考虑 [vaultId] 这个库按新命名写的文件，其他文件原样保留；[justWritten]
-/// （刚写入的那一份）永远不删。[vaultId] 不合法时什么都不删。
+/// （刚写入的那一份）永远不删；云端列表有延迟、[names] 里还没有它时，也算进保留
+/// 份数。[vaultId] 不合法时什么都不删。
 List<String> selectBackupsToDelete(
   Iterable<String> names, {
   required String vaultId,
   String? justWritten,
 }) {
   if (!vaultIdPattern.hasMatch(vaultId)) return const [];
-  final own = names.where((n) => isOwnAutoBackup(n, vaultId)).toSet().toList()
+  final own = {...names, if (justWritten != null) justWritten}
+      .where((n) => isOwnAutoBackup(n, vaultId))
+      .toList()
     // 时间戳定长，文件名排序就是时间顺序；最新的在前
     ..sort((a, b) => b.compareTo(a));
 
