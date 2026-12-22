@@ -104,8 +104,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // 自动备份在后台跑完时，Google Drive 那一行也要跟着更新
+    // 自动备份在后台跑完时，两个云端那一行都要跟着更新
     BackupStatusStore.revision.addListener(_refreshGDriveIssue);
+    BackupStatusStore.revision.addListener(_refreshICloudUpload);
     BiometricService.isAvailable().then(
       (v) => mounted ? setState(() => _biometricAvailable = v) : null,
     );
@@ -127,6 +128,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     BackupStatusStore.revision.removeListener(_refreshGDriveIssue);
+    BackupStatusStore.revision.removeListener(_refreshICloudUpload);
     _iCloudUploadTimer?.cancel();
     super.dispose();
   }

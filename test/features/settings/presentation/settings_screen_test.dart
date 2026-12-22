@@ -537,6 +537,56 @@ void main() {
     expect(find.text(loc.settingsICloudUploaded), findsOneWidget);
   });
 
+  testWidgets('停在设置页时自动备份写了新的 iCloud 备份，不再说已在 iCloud', (tester) async {
+    const channel = MethodChannel('com.sen.password_vault/backup_storage');
+    SharedPreferences.setMockInitialValues({
+      'app_locale': 'zh',
+      'cloud_icloud_enabled': true,
+      'cloud_icloud_last_file': 'old.pvbak',
+    });
+    // 旧的那份传完了，新的还在等
+    messenger.setMockMethodCallHandler(
+      channel,
+      (call) async => call.method == 'iosICloudUploadState'
+          ? ((call.arguments as Map)['fileName'] == 'old.pvbak'
+              ? 'uploaded'
+              : 'uploading')
+          : null,
+    );
+    CloudBackupService.debugNativeICloudOverride = true;
+    CloudBackupService.debugICloudUsableOverride = () async => true;
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(channel, null);
+      CloudBackupService.debugNativeICloudOverride = null;
+      CloudBackupService.debugICloudUsableOverride = null;
+    });
+
+    Future<void> settle() async {
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump();
+      }
+    }
+
+    await pumpSettings(tester);
+    await settle();
+    expect(find.text(loc.settingsICloudUploaded), findsOneWidget);
+
+    await tester.runAsync(() async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('cloud_icloud_last_file', 'new.pvbak');
+      await BackupStatusStore.record(
+        BackupTarget.iCloud,
+        BackupTargetOutcome.success,
+      );
+    });
+    await settle();
+    expect(find.text(loc.settingsICloudUploaded), findsNothing);
+    expect(find.text(loc.settingsICloudUploading), findsOneWidget);
+  });
+
   /// 跑真实的异步（文件、isolate 里的密钥派生），直到 [finder] 出现。
   Future<void> waitFor(WidgetTester tester, Finder finder) async {
     for (var i = 0; i < 300; i++) {
