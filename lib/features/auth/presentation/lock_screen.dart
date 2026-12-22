@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -576,10 +577,9 @@ class _LockIconPainter extends CustomPainter {
     // 锁环
     final shackleRect = Rect.fromLTWH(cx - 9.5, cy - 13, 19, 16);
     final shacklePath = Path()
-      ..moveTo(cx - 9.5, cy - 5)
-      ..lineTo(cx - 9.5, cy - 6)
-      ..arcTo(shackleRect, 3.14, -3.14, false)
-      ..lineTo(cx + 9.5, cy - 5);
+      ..moveTo(cx - 9.5, cy - 2)
+      ..arcTo(shackleRect, math.pi, math.pi, false)
+      ..lineTo(cx + 9.5, cy - 2);
     canvas.drawPath(shacklePath, paint);
 
     // 中心小圆点

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:password_vault/core/theme/app_theme.dart';
@@ -61,6 +62,38 @@ void main() {
 
     await pumpDialog(tester, keyboard: 0);
     expect(find.byIcon(Icons.lock_outline_rounded), findsOneWidget);
+  });
+
+  testWidgets('两个按钮并排时，长文案折行显示，不溢出也不截断', (tester) async {
+    // 测试字体每个字母宽 15，这个长度单行放不下、两行放得下，
+    // 相当于真机上的 “Open system settings”
+    const label = 'Open it settings';
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GlassDialog(
+          maxWidth: 290,
+          headerIcon: const Icon(Icons.info_outline_rounded),
+          headerIconBg: Colors.black12,
+          title: 'title',
+          body: const SizedBox(height: 40),
+          actions: [
+            GlassDialogAction(label: 'Cancel', onPressed: () {}),
+            GlassDialogAction(label: label, emphasized: true, onPressed: () {}),
+          ],
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    final paragraph = tester.renderObject<RenderParagraph>(find.text(label));
+    expect(paragraph.didExceedMaxLines, isFalse);
+    final button = tester.getRect(find.ancestor(
+      of: find.text(label),
+      matching: find.byType(GlassDialogAction),
+    ));
+    final text = tester.getRect(find.text(label));
+    expect(button.contains(text.topLeft), isTrue);
+    expect(button.contains(text.bottomRight), isTrue);
   });
 
   for (final (name, skin) in [

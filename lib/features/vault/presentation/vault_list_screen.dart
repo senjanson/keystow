@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/crypto/totp.dart';
 import '../../../core/locale/user_error.dart';
+import '../../../core/security/auto_lock_hold.dart';
 import '../../../core/security/clipboard_service.dart';
 import '../../../core/security/post_unlock_notice.dart';
 import '../../../core/theme/glass.dart';
@@ -293,7 +294,7 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
         _showSnack(loc.vaultListIosIcloudUnavailable);
         return;
       }
-      final ok = await CloudBackupService.verifyICloudAvailable();
+      final ok = await CloudBackupService.isICloudUsable();
       if (!ok) {
         if (mounted) _showSnack(loc.vaultListIosIcloudSignIn);
         return;
@@ -306,7 +307,9 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
 
     final String? displayName;
     try {
-      displayName = await AutoBackupService.iosPickBackupDirectory();
+      displayName = await AutoLockHold.during(
+        AutoBackupService.iosPickBackupDirectory,
+      );
     } on BackupDirInsideAppException {
       if (mounted) _showSnack(loc.settingsBackupDirInsideApp);
       return;
