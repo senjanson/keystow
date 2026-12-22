@@ -7,6 +7,7 @@ VaultItemDetail _login(
   List<String> urls = const [],
   String? username,
   String? password = 'pw',
+  String? totp,
   int? deletedAt,
   VaultItemType type = VaultItemType.login,
 }) {
@@ -24,7 +25,8 @@ VaultItemDetail _login(
   return VaultItemDetail(
     item: item,
     loginData: type == VaultItemType.login
-        ? LoginData(urls: urls, username: username, password: password)
+        ? LoginData(
+            urls: urls, username: username, password: password, totp: totp)
         : null,
   );
 }
@@ -72,6 +74,51 @@ void main() {
       ]);
       // 不含密码
       expect(result.first.toMap().keys, unorderedEquals(['domain', 'user', 'recordId']));
+    });
+  });
+
+  group('验证码的建议', () {
+    const secret = 'GEZDGNBVGY3TQOJQ';
+
+    test('有密码也有验证码时两种都给，只有验证码的也给', () {
+      final result = buildCredentialIdentities([
+        _login('both', urls: ['a.com'], username: 'alice', totp: secret),
+        _login('codeonly',
+            urls: ['b.com'], username: '', password: null, totp: secret),
+      ]);
+      expect(result, const [
+        CredentialIdentity(domain: 'a.com', user: 'alice', recordId: 'both'),
+        CredentialIdentity(
+            domain: 'a.com',
+            user: 'alice',
+            recordId: 'both',
+            oneTimeCode: true),
+        // 没有用户名时显示标题
+        CredentialIdentity(
+            domain: 'b.com',
+            user: 'codeonly',
+            recordId: 'codeonly',
+            oneTimeCode: true),
+      ]);
+      expect(result[1].toMap(), {
+        'domain': 'a.com',
+        'user': 'alice',
+        'recordId': 'both',
+        'oneTimeCode': true,
+      });
+      expect(result.map((i) => i.toMap().toString()).join(),
+          isNot(contains(secret)));
+    });
+
+    test('密钥不合法、在废纸篓里的不给', () {
+      expect(
+        buildCredentialIdentities([
+          _login('bad', urls: ['a.com'], password: null, totp: 'not a key!'),
+          _login('trash',
+              urls: ['b.com'], password: null, totp: secret, deletedAt: 1),
+        ]),
+        isEmpty,
+      );
     });
   });
 

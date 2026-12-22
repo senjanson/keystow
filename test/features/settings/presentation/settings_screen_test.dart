@@ -464,6 +464,7 @@ void main() {
 
       expect(find.text(loc.settingsAllowScreenshots), findsNothing);
       expect(find.text(loc.settingsAutofill), findsNothing);
+      expect(find.text(loc.settingsAutofillCopyCode), findsNothing);
     });
 
     testWidgets('“允许截屏”开关读写设置', (tester) async {
@@ -490,6 +491,45 @@ void main() {
         await tester.runAsync(() => db.getSetting('allowScreenshots')),
         'true',
       );
+    });
+
+    testWidgets('“同时复制验证码”默认关闭，打开后写进选项文件', (tester) async {
+      SettingsScreen.autofillSupported = () => true;
+      final dir = Directory.systemTemp.createTempSync('pv_settings_autofill');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      const pathChannel = MethodChannel('plugins.flutter.io/path_provider');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(pathChannel, (_) async => dir.path);
+      addTearDown(() => messenger.setMockMethodCallHandler(pathChannel, null));
+      final file = File('${dir.path}/vault.db.autofill');
+      await pumpSettings(tester);
+
+      final toggle = find.descendant(
+        of: find.ancestor(
+          of: find.text(loc.settingsAutofillCopyCode),
+          matching: find.byType(GlassRow),
+        ),
+        matching: find.byType(GlassSwitch),
+      );
+      GlassSwitch current() => tester.widget<GlassSwitch>(toggle);
+      Future<void> waitUntil(bool Function() done) async {
+        for (var i = 0; i < 100 && !done(); i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump();
+        }
+      }
+
+      await waitUntil(() => current().onChanged != null);
+      expect(current().value, isFalse);
+
+      await tester.ensureVisible(toggle);
+      await tester.pump();
+      await tester.tap(toggle);
+      await waitUntil(file.existsSync);
+      expect(current().value, isTrue);
+      expect(file.readAsStringSync(), '{"copyOneTimeCode":true}');
     });
 
     testWidgets('自动填充入口显示状态并列出前提', (tester) async {

@@ -7,16 +7,20 @@ import XCTest
 final class AutofillFlowTests: AutofillTestCase {
   private final class FakeHandler: AutofillRequestHandling {
     var completed: [LoginCredential] = []
+    var codes: [String] = []
     var cancelled: [ASExtensionError.Code] = []
     func completeRequest(with credential: LoginCredential) { completed.append(credential) }
+    func completeRequest(withOneTimeCode code: String) { codes.append(code) }
     func cancelRequest(with code: ASExtensionError.Code) { cancelled.append(code) }
   }
 
+  private let codeSecret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
   private var vectors: CryptoVectors!
   private var handler: FakeHandler!
   private var keychain: FakeKeychain!
   private var authenticator: FakeAuthenticator!
   private var navigation: UINavigationController!
+  private var copied: [String] = []
 
   override func setUpWithError() throws {
     try super.setUpWithError()
@@ -33,8 +37,13 @@ final class AutofillFlowTests: AutofillTestCase {
               encryptedData: vectors.loginEncrypted, updatedAt: 10),
         .init(id: "other", title: "Bank",
               encryptedData: try vectors.encryptLogin(
-                ["username": "alice", "password": "bank-pw", "urls": ["bank.com"]]),
+                ["username": "alice", "password": "bank-pw", "urls": ["bank.com"],
+                 "totp": codeSecret]),
               updatedAt: 20),
+        .init(id: "code", title: "Example code",
+              encryptedData: try vectors.encryptLogin(
+                ["username": "bob", "totp": codeSecret, "urls": ["example.com"]]),
+              updatedAt: 5),
       ])
   }
 
@@ -52,7 +61,8 @@ final class AutofillFlowTests: AutofillTestCase {
         VaultUnlocker(
           files: files, keychain: self.keychain, authenticator: self.authenticator,
           deriveKeys: deriveKeys)
-      })
+      },
+      copyCode: { [unowned self] in copied.append($0) })
     flow.handler = handler
     flow.serviceIdentifiers = [
       ASCredentialServiceIdentifier(identifier: "https://login.example.com/signin", type: .URL)
@@ -139,6 +149,122 @@ final class AutofillFlowTests: AutofillTestCase {
     let list = try waitForList()
     XCTAssertEqual(list.shown.suggested.map(\.id), ["match"])
     XCTAssertTrue(handler.completed.isEmpty)
+  }
+
+  // MARK: - 验证码
+
+  /// 前后各算一次，免得正好跨过 30 秒。
+  private func assertCurrentCode(
+    _ code: String?, since start: Int64, file: StaticString = #filePath, line: UInt = #line
+  ) throws {
+    let config = try XCTUnwrap(TotpConfig(codeSecret))
+    let valid = [start, Date.nowMilliseconds].map { config.code(atMilliseconds: $0) }
+    XCTAssertTrue(valid.contains(code ?? ""), "\(code ?? "nil") 不在 \(valid) 里", file: file, line: line)
+  }
+
+  func testOneTimeCodeListAndSelect() throws {
+    let flow = makeFlow()
+    flow.kind = .oneTimeCode
+    flow.start()
+    let vault = try vectors.unlockedVault(at: files.database)
+    flow.didUnlock(vault)
+    let list = try waitForList()
+    XCTAssertEqual(list.shown.suggested.map(\.id), ["code"], "只列有验证码的，没有密码也列")
+    XCTAssertEqual(list.shown.other.map(\.id), ["other"])
+
+    let start = Date.nowMilliseconds
+    flow.select(list.shown.suggested[0])
+    XCTAssertEqual(handler.codes.count, 1)
+    try assertCurrentCode(handler.codes.first, since: start)
+    XCTAssertTrue(handler.completed.isEmpty, "不会把密码交出去")
+    XCTAssertTrue(vault.isLocked)
+    let wiped = try XCTUnwrap(list.shown.suggested[0].totp)
+    XCTAssertEqual(
+      wiped.code(atMilliseconds: 59_000),
+      TotpConfig("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")?.code(atMilliseconds: 59_000), "密钥已清零")
+  }
+
+  /// 选中 [id] 填密码，返回这次复制的内容。
+  private func copiedAfterFillingPassword(id: String, options: String?) throws -> [String] {
+    try? FileManager.default.removeItem(at: files.autofillOptions)
+    if let options = options { try Data(options.utf8).write(to: files.autofillOptions) }
+    copied = []
+    handler.completed = []
+    let flow = makeFlow()
+    flow.start()
+    flow.didUnlock(try vectors.unlockedVault(at: files.database))
+    let list = try waitForList()
+    flow.select(try XCTUnwrap((list.shown.suggested + list.shown.other).first { $0.id == id }))
+    XCTAssertEqual(handler.completed.count, 1, "不管复不复制，密码都要填")
+    return copied
+  }
+
+  func testCopiesCodeOnlyWhenTurnedOn() throws {
+    for off in [nil, "", "[]", "{}", #"{"copyOneTimeCode":false}"#, #"{"copyOneTimeCode":1}"#] {
+      XCTAssertEqual(
+        try copiedAfterFillingPassword(id: "other", options: off), [], off ?? "没有文件")
+    }
+    let on = #"{"copyOneTimeCode":true}"#
+    let start = Date.nowMilliseconds
+    let codes = try copiedAfterFillingPassword(id: "other", options: on)
+    XCTAssertEqual(codes.count, 1)
+    try assertCurrentCode(codes.first, since: start)
+    XCTAssertEqual(
+      try copiedAfterFillingPassword(id: "match", options: on), [], "没有验证码的条目不碰剪贴板")
+  }
+
+  func testClipboardIsReplacedByCode() {
+    OneTimeCodeClipboard.copy("123456")
+    XCTAssertEqual(UIPasteboard.general.string, "123456")
+    UIPasteboard.general.items = []
+  }
+
+  func testCancelFromCodeListWipesCodeKeys() throws {
+    let flow = makeFlow()
+    flow.kind = .oneTimeCode
+    flow.start()
+    flow.didUnlock(try vectors.unlockedVault(at: files.database))
+    let list = try waitForList()
+    list.onCancel?()
+    XCTAssertEqual(handler.cancelled, [.userCanceled])
+    XCTAssertEqual(
+      list.shown.suggested[0].totp?.code(atMilliseconds: 59_000),
+      TotpConfig("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")?.code(atMilliseconds: 59_000))
+  }
+
+  @available(iOS 18.0, *)
+  func testOneTimeCodeSuggestionFillsDirectly() throws {
+    let flow = makeFlow()
+    let service = ASCredentialServiceIdentifier(identifier: "example.com", type: .domain)
+    XCTAssertTrue(
+      flow.prepare(
+        for: ASOneTimeCodeCredentialRequest(
+          credentialIdentity: ASOneTimeCodeCredentialIdentity(
+            serviceIdentifier: service, label: "bob", recordIdentifier: "code"))))
+    XCTAssertEqual(flow.kind, .oneTimeCode)
+    flow.start()
+    let start = Date.nowMilliseconds
+    flow.didUnlock(try vectors.unlockedVault(at: files.database))
+    XCTAssertTrue(spinUntil { !self.handler.codes.isEmpty }, "解锁后直接返回验证码")
+    try assertCurrentCode(handler.codes.first, since: start)
+    XCTAssertFalse(navigation.viewControllers.contains { $0 is CredentialListViewController })
+  }
+
+  @available(iOS 17.0, *)
+  func testPasswordSuggestionRequestStillFillsPassword() throws {
+    let flow = makeFlow()
+    let service = ASCredentialServiceIdentifier(identifier: "bank.com", type: .domain)
+    XCTAssertTrue(
+      flow.prepare(
+        for: ASPasswordCredentialRequest(
+          credentialIdentity: ASPasswordCredentialIdentity(
+            serviceIdentifier: service, user: "alice", recordIdentifier: "other"))))
+    XCTAssertEqual(flow.kind, .password)
+    flow.start()
+    flow.didUnlock(try vectors.unlockedVault(at: files.database))
+    XCTAssertTrue(spinUntil { !self.handler.completed.isEmpty })
+    XCTAssertEqual(handler.completed, [LoginCredential(username: "alice", password: "bank-pw")])
+    XCTAssertTrue(handler.codes.isEmpty)
   }
 
   func testCancelFromListWipesKeys() throws {

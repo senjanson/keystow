@@ -5,32 +5,42 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../features/vault/domain/vault_item_model.dart';
+import '../crypto/totp.dart';
 
-/// 交给 iOS 系统的一条键盘建议：网站域名 + 用户名 + 条目 id，不含密码。
+/// 交给 iOS 系统的一条键盘建议：网站域名 + 用户名 + 条目 id，不含密码、验证码和密钥。
 @immutable
 class CredentialIdentity {
   final String domain;
   final String user;
   final String recordId;
 
+  /// 是验证码的建议（iOS 18 起），不是账号密码的。
+  final bool oneTimeCode;
+
   const CredentialIdentity({
     required this.domain,
     required this.user,
     required this.recordId,
+    this.oneTimeCode = false,
   });
 
-  Map<String, String> toMap() =>
-      {'domain': domain, 'user': user, 'recordId': recordId};
+  Map<String, Object> toMap() => {
+        'domain': domain,
+        'user': user,
+        'recordId': recordId,
+        if (oneTimeCode) 'oneTimeCode': true,
+      };
 
   @override
   bool operator ==(Object other) =>
       other is CredentialIdentity &&
       other.domain == domain &&
       other.user == user &&
-      other.recordId == recordId;
+      other.recordId == recordId &&
+      other.oneTimeCode == oneTimeCode;
 
   @override
-  int get hashCode => Object.hash(domain, user, recordId);
+  int get hashCode => Object.hash(domain, user, recordId, oneTimeCode);
 }
 
 /// 保存的网址里给自动填充用的主机名。规则和扩展的 `LoginMatcher.savedHost`
@@ -71,8 +81,8 @@ String? _normalizeHost(String host) {
   return h.contains('.') ? h : null;
 }
 
-/// 从解密后的条目算出要交给系统的建议：只要登录类、有密码的条目，每个不同的
-/// 主机名一条。顺序按传入顺序，去重。
+/// 从解密后的条目算出要交给系统的建议：只要登录类条目，每个不同的主机名一条；有密码的
+/// 给账号密码的建议，验证码密钥合法的再给验证码的建议。顺序按传入顺序，去重。
 List<CredentialIdentity> buildCredentialIdentities(
   Iterable<VaultItemDetail> details,
 ) {
@@ -82,17 +92,32 @@ List<CredentialIdentity> buildCredentialIdentities(
     final login = detail.loginData;
     if (detail.item.type != VaultItemType.login || login == null) continue;
     if (detail.item.deletedAt != null) continue;
-    if ((login.password ?? '').trim().isEmpty) continue;
+    final hasPassword = (login.password ?? '').trim().isNotEmpty;
+    final hasCode = TotpConfig.tryParse(login.totp ?? '') != null;
+    if (!hasPassword && !hasCode) continue;
     final user = login.username ?? detail.item.subtitle ?? '';
+    // 验证码的建议只显示这一个名字，没有用户名时用标题
+    final codeLabel = user.trim().isEmpty ? detail.item.title : user;
     for (final url in login.urls) {
       final host = autofillHost(url);
       if (host == null) continue;
-      final identity = CredentialIdentity(
-        domain: host,
-        user: user,
-        recordId: detail.item.id,
-      );
-      if (seen.add(identity)) result.add(identity);
+      for (final identity in [
+        if (hasPassword)
+          CredentialIdentity(
+            domain: host,
+            user: user,
+            recordId: detail.item.id,
+          ),
+        if (hasCode)
+          CredentialIdentity(
+            domain: host,
+            user: codeLabel,
+            recordId: detail.item.id,
+            oneTimeCode: true,
+          ),
+      ]) {
+        if (seen.add(identity)) result.add(identity);
+      }
     }
   }
   return result;

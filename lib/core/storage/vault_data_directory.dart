@@ -18,7 +18,7 @@ const vaultDatabaseFileName = 'vault.db';
 
 /// 数据库主文件和所有附属文件的后缀：SQLite 的 WAL/SHM/journal、密钥记录
 /// （salt 和验证块，也是修改主密码的恢复记录）和快照、明文库转换的临时文件、
-/// 解锁失败记录。搬迁目录时要整组一起搬。
+/// 解锁失败记录、自动填充选项。搬迁目录时要整组一起搬。
 const vaultDatabaseFileSuffixes = [
   '',
   '-wal',
@@ -31,10 +31,15 @@ const vaultDatabaseFileSuffixes = [
   '.bak.tmp',
   unlockThrottleFileSuffix,
   '$unlockThrottleFileSuffix.tmp',
+  autofillOptionsFileSuffix,
+  '$autofillOptionsFileSuffix.tmp',
 ];
 
 /// 解锁失败记录的后缀（`vault.db.throttle`），读写见 unlock_throttle_store.dart。
 const unlockThrottleFileSuffix = '.throttle';
+
+/// 自动填充选项的后缀（`vault.db.autofill`），读写见 autofill_options_store.dart。
+const autofillOptionsFileSuffix = '.autofill';
 
 /// 自定义图标目录名。
 const customIconsDirName = 'custom_icons';

@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">Keystow</string>
     <string name="autofill_auth_title">填充密码</string>
+    <string name="autofill_auth_title_code">填充验证码</string>
     <string name="autofill_auth_requester">请求方：%1$s</string>
     <string name="autofill_auth_website">网站：%1$s</string>
     <string name="autofill_needs_biometric">请先在系统设置中录入指纹或面容，才能使用自动填充</string>

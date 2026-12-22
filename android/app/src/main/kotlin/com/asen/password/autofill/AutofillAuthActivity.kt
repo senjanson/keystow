@@ -1,9 +1,13 @@
 package com.asen.password.autofill
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.PersistableBundle
 import android.service.autofill.Dataset
 import android.util.Log
 import android.view.WindowManager
@@ -23,7 +27,7 @@ import com.asen.password.R
 private const val TAG = "PV_AutofillAuth"
 
 /**
- * 自动填充选中一条后的认证页：过了生物识别才解密密码，作为 Dataset 交回系统填入。
+ * 自动填充选中一条后的认证页：过了生物识别才解密密码或算出验证码，作为 Dataset 交回系统填入。
  *
  * 和 App 内的生物识别解锁一样不接受锁屏密码：知道锁屏密码的人不能借此拿到保存的密码。
  * 弹窗上写明请求方 App 和网站，用户能看出是谁在要这条密码。
@@ -57,7 +61,15 @@ class AutofillAuthActivity : FragmentActivity() {
         }
 
         val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(getString(R.string.autofill_auth_title))
+            .setTitle(
+                getString(
+                    if (oneTimeCodeId() != null) {
+                        R.string.autofill_auth_title_code
+                    } else {
+                        R.string.autofill_auth_title
+                    },
+                ),
+            )
             .setSubtitle(intent.getStringExtra(EXTRA_ITEM_TITLE) ?: "")
             .setDescription(requesterDescription())
             .setAllowedAuthenticators(AUTHENTICATORS)
@@ -118,21 +130,32 @@ class AutofillAuthActivity : FragmentActivity() {
         val webDomain = trustedWebDomain(packageName)
         val usernameId = autofillIdExtra(EXTRA_USERNAME_ID)
         val passwordId = autofillIdExtra(EXTRA_PASSWORD_ID)
+        val oneTimeCodeId = oneTimeCodeId()
+        val kind = if (oneTimeCodeId != null) FillKind.ONE_TIME_CODE else FillKind.PASSWORD
 
         // 解密几毫秒到几十毫秒，放到后台线程，免得卡住提示框收起的动画
         Thread {
             val credential = try {
-                DbHelper(applicationContext).loadCredential(itemId, packageName, webDomain)
+                DbHelper(applicationContext)
+                    .loadCredential(itemId, packageName, webDomain, kind)
             } catch (e: Throwable) {
                 Log.w(TAG, "loadCredential failed: ${e.javaClass.simpleName}")
                 null
             }
+            val copyCode = kind == FillKind.PASSWORD && AutofillOptions.read(filesDir).copyOneTimeCode
             runOnUiThread {
                 if (credential == null) {
                     Toast.makeText(this, R.string.autofill_load_failed, Toast.LENGTH_SHORT).show()
                 } else {
-                    val dataset = buildDataset(credential, usernameId, passwordId)
+                    val dataset = if (oneTimeCodeId != null) {
+                        buildCodeDataset(credential, oneTimeCodeId)
+                    } else {
+                        buildDataset(credential, usernameId, passwordId)
+                    }
                     if (dataset != null) {
+                        if (copyCode) {
+                            credential.totp?.let { copyCode(it.code(System.currentTimeMillis())) }
+                        }
                         setResult(
                             Activity.RESULT_OK,
                             Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset),
@@ -151,18 +174,55 @@ class AutofillAuthActivity : FragmentActivity() {
         passwordId: AutofillId?,
     ): Dataset? {
         if (usernameId == null && passwordId == null) return null
-        // 认证后系统用这条替换下拉里锁着的那条，本次会话里再聚焦还会显示，要有文字
-        val presentation = RemoteViews(packageName, android.R.layout.simple_list_item_1)
-        presentation.setTextViewText(
-            android.R.id.text1,
-            intent.getStringExtra(EXTRA_ITEM_LABEL)
-                ?: datasetLabel(intent.getStringExtra(EXTRA_ITEM_TITLE) ?: "", credential.username),
-        )
-        val dataset = Dataset.Builder(presentation)
+        val dataset = Dataset.Builder(presentation(credential))
         usernameId?.let { dataset.setValue(it, AutofillValue.forText(credential.username)) }
         passwordId?.let { dataset.setValue(it, AutofillValue.forText(credential.password)) }
         return dataset.build()
     }
+
+    /** 这一刻的验证码；[credential] 是按验证码取的，一定有配置 */
+    @Suppress("DEPRECATION") // 兼容到 26
+    private fun buildCodeDataset(credential: Credential, oneTimeCodeId: AutofillId): Dataset? {
+        val code = credential.totp?.code(System.currentTimeMillis()) ?: return null
+        return Dataset.Builder(presentation(credential))
+            .setValue(oneTimeCodeId, AutofillValue.forText(code))
+            .build()
+    }
+
+    /** 认证后系统用这条替换下拉里锁着的那条，本次会话里再聚焦还会显示，要有文字 */
+    private fun presentation(credential: Credential): RemoteViews =
+        RemoteViews(packageName, android.R.layout.simple_list_item_1).also {
+            it.setTextViewText(
+                android.R.id.text1,
+                intent.getStringExtra(EXTRA_ITEM_LABEL) ?: datasetLabel(
+                    intent.getStringExtra(EXTRA_ITEM_TITLE) ?: "",
+                    credential.username,
+                ),
+            )
+        }
+
+    /**
+     * 填密码时顺便复制验证码（设置里打开了才会走到）。和主 App 的复制一样标成敏感内容，
+     * 系统的剪贴板预览不显示明文。这个页面马上就关，没法定时清除，靠系统自己过期
+     */
+    private fun copyCode(code: String) {
+        val clip = ClipData.newPlainText("", code)
+        val sensitiveKey =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                ClipDescription.EXTRA_IS_SENSITIVE
+            } else {
+                "android.content.extra.IS_SENSITIVE"
+            }
+        clip.description.extras = PersistableBundle().apply { putBoolean(sensitiveKey, true) }
+        try {
+            getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+        } catch (e: Exception) {
+            // 复制不了也不影响填密码
+            Log.w(TAG, "copyCode failed: ${e.javaClass.simpleName}")
+        }
+    }
+
+    private fun oneTimeCodeId(): AutofillId? = autofillIdExtra(EXTRA_ONE_TIME_CODE_ID)
 
     @Suppress("DEPRECATION")
     private fun autofillIdExtra(name: String): AutofillId? =
@@ -183,5 +243,6 @@ class AutofillAuthActivity : FragmentActivity() {
         const val EXTRA_WEB_DOMAIN = "web_domain"
         const val EXTRA_USERNAME_ID = "username_id"
         const val EXTRA_PASSWORD_ID = "password_id"
+        const val EXTRA_ONE_TIME_CODE_ID = "one_time_code_id"
     }
 }

@@ -34,6 +34,9 @@ struct VaultFiles {
   /// 解锁失败记录，主 App 和扩展都读写。
   var unlockThrottle: URL { file(suffix: ".throttle") }
 
+  /// 自动填充选项，主 App 写，扩展只读。
+  var autofillOptions: URL { file(suffix: ".autofill") }
+
   private func file(suffix: String) -> URL {
     directory.appendingPathComponent(Self.databaseFileName + suffix, isDirectory: false)
   }

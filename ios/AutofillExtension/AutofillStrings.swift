@@ -10,7 +10,7 @@ enum AutofillStrings {
 
   static var unlockMessage: String {
     NSLocalizedString(
-      "autofill.unlock.message", value: "Enter your master password to fill a password.",
+      "autofill.unlock.message", value: "Enter your master password to use AutoFill.",
       comment: "Explanation under the AutoFill unlock title")
   }
 
@@ -40,7 +40,7 @@ enum AutofillStrings {
 
   static var biometricReason: String {
     NSLocalizedString(
-      "autofill.unlock.biometricReason", value: "Unlock Keystow to fill a password",
+      "autofill.unlock.biometricReason", value: "Unlock Keystow to use AutoFill",
       comment: "Reason shown in the system Face ID / Touch ID prompt")
   }
 
@@ -185,6 +185,29 @@ enum AutofillStrings {
     NSLocalizedString(
       "autofill.list.loading", value: "Loading…",
       comment: "Shown while the vault is being read")
+  }
+
+  // MARK: - 验证码列表
+
+  static var codeListTitle: String {
+    NSLocalizedString(
+      "autofill.codes.title", value: "Verification Codes",
+      comment: "Title of the list of logins with one-time verification codes")
+  }
+
+  static var noCodes: String {
+    NSLocalizedString(
+      "autofill.codes.empty", value: "No saved logins with verification codes.",
+      comment: "Empty state when no login has a valid one-time code key")
+  }
+
+  /// %lld 是剩余秒数。
+  static func secondsLeft(_ seconds: Int64) -> String {
+    String(
+      format: NSLocalizedString(
+        "autofill.codes.secondsLeft", value: "%lld s",
+        comment: "Seconds until the verification code changes; keep it very short"),
+      seconds)
   }
 
   static var credentialUnavailable: String {

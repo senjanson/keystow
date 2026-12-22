@@ -17,6 +17,9 @@ import javax.crypto.spec.SecretKeySpec
 
 private const val TAG = "PV_DbHelper"
 
+/** 要填的是密码还是一次性验证码 */
+enum class FillKind { PASSWORD, ONE_TIME_CODE }
+
 /** 下拉列表里的候选项：只有标题和用户名，不含密码 */
 data class Candidate(
     val id: String,
@@ -27,7 +30,10 @@ data class Candidate(
 /** 认证通过后才取出的凭据 */
 data class Credential(
     val username: String,
+    /** 只有验证码的条目没有密码，是空串 */
     val password: String,
+    /** 条目的验证码配置，没有或密钥不合法时为 null */
+    val totp: TotpConfig?,
 )
 
 /**
@@ -108,6 +114,7 @@ class DbHelper(private val context: Context) {
         val title: String,
         val username: String,
         val password: String,
+        val totp: TotpConfig?,
         val urls: List<String>,
     )
 
@@ -115,18 +122,32 @@ class DbHelper(private val context: Context) {
      * 只把网址和请求方对得上的登录条目列出来：网页按域名（含子域名），App 按
      * `androidapp://包名`。对不上就什么都不给，不能把全部密码列给任意 App。
      */
-    fun findCandidates(packageName: String, webDomain: String?): List<Candidate> =
-        readMatching(packageName, webDomain, null)
+    fun findCandidates(
+        packageName: String,
+        webDomain: String?,
+        kind: FillKind,
+    ): List<Candidate> =
+        readMatching(packageName, webDomain, kind, null)
             .map { Candidate(it.id, it.title, it.username) }
             .take(MAX_CANDIDATES)
 
     /** 认证通过后取凭据，再核对一次条目确实和请求方匹配。 */
-    fun loadCredential(id: String, packageName: String, webDomain: String?): Credential? =
-        readMatching(packageName, webDomain, id)
+    fun loadCredential(
+        id: String,
+        packageName: String,
+        webDomain: String?,
+        kind: FillKind,
+    ): Credential? =
+        readMatching(packageName, webDomain, kind, id)
             .firstOrNull()
-            ?.let { Credential(it.username, it.password) }
+            ?.let { Credential(it.username, it.password, it.totp) }
 
-    private fun readMatching(packageName: String, webDomain: String?, onlyId: String?): List<Row> {
+    private fun readMatching(
+        packageName: String,
+        webDomain: String?,
+        kind: FillKind,
+        onlyId: String?,
+    ): List<Row> {
         val keys = readKeys() ?: return emptyList()
         val dbFile = File(context.filesDir, "vault.db")
         if (!dbFile.exists()) return emptyList()
@@ -161,6 +182,7 @@ class DbHelper(private val context: Context) {
                             subtitle = cursor.getString(2) ?: "",
                             encData = cursor.getString(3) ?: continue,
                             fieldKey = keys.fieldKey,
+                            kind = kind,
                         ) ?: continue
                         if (UrlMatcher.matches(row.urls, packageName, webDomain)) rows.add(row)
                     }
@@ -181,21 +203,16 @@ class DbHelper(private val context: Context) {
         subtitle: String,
         encData: String,
         fieldKey: ByteArray,
+        kind: FillKind,
     ): Row? {
         return try {
-            val json = JSONObject(decryptField(encData, fieldKey))
-            val password = json.optString("password", "")
-            if (password.isBlank()) return null
-            val urlsJson = json.optJSONArray("urls")
-            val urls = buildList {
-                if (urlsJson != null) {
-                    for (i in 0 until urlsJson.length()) {
-                        val u = urlsJson.optString(i)
-                        if (u.isNotBlank()) add(u)
-                    }
-                }
+            val login = LoginFields.parse(decryptField(encData, fieldKey))
+            when (kind) {
+                FillKind.PASSWORD -> if (login.password.isBlank()) return null
+                // 没有密码、只有验证码的条目也能用；密钥不合法的不能用
+                FillKind.ONE_TIME_CODE -> if (login.totp == null) return null
             }
-            Row(id, title, json.optString("username", subtitle), password, urls)
+            Row(id, title, login.username ?: subtitle, login.password, login.totp, login.urls)
         } catch (e: Exception) {
             Log.w(TAG, "Failed to decrypt an item: ${e.javaClass.simpleName}")
             null
@@ -207,6 +224,34 @@ class DbHelper(private val context: Context) {
         const val SECURE_KEY_PREFIX =
             "VGhpcyBpcyB0aGUgcHJlZml4IGZvciBhIHNlY3VyZSBzdG9yYWdlCg"
         const val MAX_CANDIDATES = 20
+    }
+}
+
+/** 登录条目解密后的 JSON 里自动填充要用的字段 */
+internal class LoginFields(
+    val username: String?,
+    /** 没有密码时是空串 */
+    val password: String,
+    /** 没有验证码或密钥不合法时为 null */
+    val totp: TotpConfig?,
+    val urls: List<String>,
+) {
+    companion object {
+        fun parse(plainJson: String): LoginFields {
+            val json = JSONObject(plainJson)
+            // 主 App 把没填的字段存成 JSON 的 null。不能用 optString：它会读成字符串 "null"，
+            // 既会当成密码填出去，又恰好是合法的 Base32 密钥，能算出假的验证码
+            fun text(name: String) = json.opt(name) as? String
+            val urls = json.optJSONArray("urls")
+            return LoginFields(
+                username = text("username"),
+                password = text("password").orEmpty(),
+                totp = text("totp")?.let { TotpConfig.parse(it) },
+                urls = List(urls?.length() ?: 0) { urls?.opt(it) as? String }
+                    .filterNotNull()
+                    .filter { it.isNotBlank() },
+            )
+        }
     }
 }
 

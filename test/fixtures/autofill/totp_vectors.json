@@ -1,0 +1,1866 @@
+{
+  "valid": [
+    {
+      "name": "纯密钥",
+      "raw": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+      "algorithm": "SHA1",
+      "digits": 6,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "755224",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "755224",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "287082",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "287082",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "081804",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "050471",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "005924",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "279037",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "353130",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "纯密钥带空格、小写和连字符",
+      "raw": " gezd gnbv-gy3t qojq GEZD GNBV GY3T QOJQ ",
+      "algorithm": "SHA1",
+      "digits": 6,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "755224",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "755224",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "287082",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "287082",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "081804",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "050471",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "005924",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "279037",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "353130",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "纯密钥带不换行空格",
+      "raw": "GEZD GNBV GY3T QOJQ",
+      "algorithm": "SHA1",
+      "digits": 6,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "891490",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "891490",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "263420",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "263420",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "343526",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "624539",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "919219",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "068722",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "112572",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "纯密钥带补位",
+      "raw": "MZXW6===",
+      "algorithm": "SHA1",
+      "digits": 6,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "937425",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "937425",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "398408",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "398408",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "352179",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "255070",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "252675",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "215058",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "426436",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "纯密钥不带补位",
+      "raw": "MZXW6",
+      "algorithm": "SHA1",
+      "digits": 6,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "937425",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "937425",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "398408",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "398408",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "352179",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "255070",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "252675",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "215058",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "426436",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "密钥长度余 2",
+      "raw": "GE",
+      "algorithm": "SHA1",
+      "digits": 6,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "517846",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "517846",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "711154",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "711154",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "510319",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "912604",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "569325",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "809197",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "137093",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "密钥长度余 4",
+      "raw": "GEZA",
+      "algorithm": "SHA1",
+      "digits": 6,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "594270",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "594270",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "096091",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "096091",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "852063",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "168545",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "992288",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "779881",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "136481",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "密钥长度余 7",
+      "raw": "GEZDGNA",
+      "algorithm": "SHA1",
+      "digits": 6,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "110366",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "110366",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "336582",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "336582",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "132959",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "240027",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "820946",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "170396",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "725031",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "默认参数的 URI",
+      "raw": "otpauth://totp/Example:me@example.com?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Example",
+      "algorithm": "SHA1",
+      "digits": 6,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "755224",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "755224",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "287082",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "287082",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "081804",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "050471",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "005924",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "279037",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "353130",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "SHA1 八位",
+      "raw": "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&digits=8",
+      "algorithm": "SHA1",
+      "digits": 8,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "84755224",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "84755224",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "94287082",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "94287082",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "07081804",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "14050471",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "89005924",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "69279037",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "65353130",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "SHA256 八位",
+      "raw": "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA&algorithm=SHA256&digits=8",
+      "algorithm": "SHA256",
+      "digits": 8,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "18920136",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "18920136",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "46119246",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "46119246",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "68084774",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "67062674",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "91819424",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "90698825",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "77737706",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "SHA512 八位",
+      "raw": "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNA&algorithm=SHA512&digits=8",
+      "algorithm": "SHA512",
+      "digits": 8,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "53550594",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "53550594",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "90693936",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "90693936",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "25091201",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "99943326",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "93441116",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "38618901",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "47863826",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "算法名小写",
+      "raw": "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA&algorithm=sha256",
+      "algorithm": "SHA256",
+      "digits": 6,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "920136",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "920136",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "119246",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "119246",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "084774",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "062674",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "819424",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "698825",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "737706",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "六十秒周期",
+      "raw": "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&period=60",
+      "algorithm": "SHA1",
+      "digits": 6,
+      "period": 60,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "755224",
+          "secondsLeft": 60
+        },
+        {
+          "timeMs": 29999,
+          "code": "755224",
+          "secondsLeft": 31
+        },
+        {
+          "timeMs": 30000,
+          "code": "755224",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "755224",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "360094",
+          "secondsLeft": 31
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "360094",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "713351",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "864010",
+          "secondsLeft": 40
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "948864",
+          "secondsLeft": 40
+        }
+      ]
+    },
+    {
+      "name": "一位",
+      "raw": "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&digits=1",
+      "algorithm": "SHA1",
+      "digits": 1,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "4",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "4",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "2",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "2",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "4",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "1",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "4",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "7",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "0",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "十位，前面补零",
+      "raw": "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&digits=10",
+      "algorithm": "SHA1",
+      "digits": 10,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "1284755224",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "1284755224",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "1094287082",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "1094287082",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "0907081804",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "0414050471",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "0689005924",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "2069279037",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "1465353130",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "协议和类型大写",
+      "raw": "OTPAUTH://TOTP/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+      "algorithm": "SHA1",
+      "digits": 6,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "755224",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "755224",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "287082",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "287082",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "081804",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "050471",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "005924",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "279037",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "353130",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "首尾有空白",
+      "raw": "  otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ\n",
+      "algorithm": "SHA1",
+      "digits": 6,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "755224",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "755224",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "287082",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "287082",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "081804",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "050471",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "005924",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "279037",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "353130",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "没有标签",
+      "raw": "otpauth://totp?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+      "algorithm": "SHA1",
+      "digits": 6,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "755224",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "755224",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "287082",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "287082",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "081804",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "050471",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "005924",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "279037",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "353130",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "标签带空格和中文",
+      "raw": "otpauth://totp/我的 网站:me?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+      "algorithm": "SHA1",
+      "digits": 6,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "755224",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "755224",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "287082",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "287082",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "081804",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "050471",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "005924",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "279037",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "353130",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "标签不是合法 UTF-8",
+      "raw": "otpauth://totp/%D5%C5%C8%FD?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+      "algorithm": "SHA1",
+      "digits": 6,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "755224",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "755224",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "287082",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "287082",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "081804",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "050471",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "005924",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "279037",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "353130",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "密钥里用加号和 %20 表示空格",
+      "raw": "otpauth://totp/x?secret=GEZD+GNBV%20GY3T-QOJQ",
+      "algorithm": "SHA1",
+      "digits": 6,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "891490",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "891490",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "263420",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "263420",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "343526",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "624539",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "919219",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "068722",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "112572",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "密钥带编码后的补位",
+      "raw": "otpauth://totp/x?secret=MZXW6%3D%3D%3D",
+      "algorithm": "SHA1",
+      "digits": 6,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "937425",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "937425",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "398408",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "398408",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "352179",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "255070",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "252675",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "215058",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "426436",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "重复的参数取最后一个",
+      "raw": "otpauth://totp/x?secret=MZXW6&secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+      "algorithm": "SHA1",
+      "digits": 6,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "755224",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "755224",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "287082",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "287082",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "081804",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "050471",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "005924",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "279037",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "353130",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "补位的个数不对",
+      "raw": "MZXW6=",
+      "algorithm": "SHA1",
+      "digits": 6,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "937425",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "937425",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "398408",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "398408",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "352179",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "255070",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "252675",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "215058",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "426436",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "密钥全是零字节",
+      "raw": "AAAAAAAA",
+      "algorithm": "SHA1",
+      "digits": 6,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "328482",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "328482",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "812658",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "812658",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "743009",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "762433",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "712049",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "543824",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "373122",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "参数名带百分号编码",
+      "raw": "otpauth://totp/x?s%65cret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+      "algorithm": "SHA1",
+      "digits": 6,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "755224",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "755224",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "287082",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "287082",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "081804",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "050471",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "005924",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "279037",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "353130",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "多余的 & 和空参数名",
+      "raw": "otpauth://totp/x?&secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&=a&",
+      "algorithm": "SHA1",
+      "digits": 6,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "755224",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "755224",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "287082",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "287082",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "081804",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "050471",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "005924",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "279037",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "353130",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "参数后面有 #",
+      "raw": "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ#frag",
+      "algorithm": "SHA1",
+      "digits": 6,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "755224",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "755224",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "287082",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "287082",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "081804",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "050471",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "005924",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "279037",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "353130",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "参数值里有没编码的中文",
+      "raw": "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=公司",
+      "algorithm": "SHA1",
+      "digits": 6,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "755224",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "755224",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "287082",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "287082",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "081804",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "050471",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "005924",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "279037",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "353130",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "参数值里有落单的百分号",
+      "raw": "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=50%",
+      "algorithm": "SHA1",
+      "digits": 6,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "755224",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "755224",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "287082",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "287082",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "081804",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "050471",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "005924",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "279037",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "353130",
+          "secondsLeft": 10
+        }
+      ]
+    },
+    {
+      "name": "不认识的参数忽略",
+      "raw": "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&image=https%3A%2F%2Fexample.com&foo",
+      "algorithm": "SHA1",
+      "digits": 6,
+      "period": 30,
+      "codes": [
+        {
+          "timeMs": 0,
+          "code": "755224",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 29999,
+          "code": "755224",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 30000,
+          "code": "287082",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 59000,
+          "code": "287082",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111109000,
+          "code": "081804",
+          "secondsLeft": 1
+        },
+        {
+          "timeMs": 1111111111000,
+          "code": "050471",
+          "secondsLeft": 29
+        },
+        {
+          "timeMs": 1234567890000,
+          "code": "005924",
+          "secondsLeft": 30
+        },
+        {
+          "timeMs": 2000000000000,
+          "code": "279037",
+          "secondsLeft": 10
+        },
+        {
+          "timeMs": 20000000000000,
+          "code": "353130",
+          "secondsLeft": 10
+        }
+      ]
+    }
+  ],
+  "invalid": [
+    {
+      "name": "空",
+      "raw": ""
+    },
+    {
+      "name": "只有空白",
+      "raw": "   "
+    },
+    {
+      "name": "不是 Base32",
+      "raw": "not base32 !!!"
+    },
+    {
+      "name": "含 0、1、8、9",
+      "raw": "GEZD0189"
+    },
+    {
+      "name": "普通网址",
+      "raw": "https://example.com"
+    },
+    {
+      "name": "Steam",
+      "raw": "steam://GEZDGNBVGY3TQOJQ"
+    },
+    {
+      "name": "HOTP",
+      "raw": "otpauth://hotp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&counter=1"
+    },
+    {
+      "name": "Google 迁移码",
+      "raw": "otpauth-migration://offline?data=abc"
+    },
+    {
+      "name": "没有密钥",
+      "raw": "otpauth://totp/x"
+    },
+    {
+      "name": "密钥为空",
+      "raw": "otpauth://totp/x?secret="
+    },
+    {
+      "name": "参数名大小写不对",
+      "raw": "otpauth://totp/x?SECRET=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+    },
+    {
+      "name": "标签里的 # 截断了参数",
+      "raw": "otpauth://totp/a#b?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+    },
+    {
+      "name": "不支持的算法",
+      "raw": "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&algorithm=MD5"
+    },
+    {
+      "name": "算法为空",
+      "raw": "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&algorithm="
+    },
+    {
+      "name": "零位",
+      "raw": "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&digits=0"
+    },
+    {
+      "name": "十一位",
+      "raw": "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&digits=11"
+    },
+    {
+      "name": "位数不是数字",
+      "raw": "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&digits=six"
+    },
+    {
+      "name": "周期为零",
+      "raw": "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&period=0"
+    },
+    {
+      "name": "周期为负",
+      "raw": "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&period=-30"
+    },
+    {
+      "name": "规范化后为空",
+      "raw": "---"
+    },
+    {
+      "name": "只有补位",
+      "raw": "="
+    },
+    {
+      "name": "URI 密钥规范化后为空",
+      "raw": "otpauth://totp/x?secret=--"
+    },
+    {
+      "name": "纯密钥中间夹着补位",
+      "raw": "GEZD=GNBV"
+    },
+    {
+      "name": "纯密钥开头是补位",
+      "raw": "=GEZDGNBV"
+    },
+    {
+      "name": "URI 密钥中间夹着补位",
+      "raw": "otpauth://totp/x?secret=GEZDGNBV%3DGY3TQOJQ"
+    },
+    {
+      "name": "没有双斜杠",
+      "raw": "otpauth:totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+    },
+    {
+      "name": "第二个问号之后不算新参数",
+      "raw": "otpauth://totp/x?a=b?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+    },
+    {
+      "name": "参数值不是合法 UTF-8",
+      "raw": "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=%D5%C5"
+    },
+    {
+      "name": "位数为空",
+      "raw": "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&digits="
+    },
+    {
+      "name": "周期超出范围",
+      "raw": "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&period=99999999999999999999"
+    },
+    {
+      "name": "密钥长度余 1",
+      "raw": "GEZDGNBVG"
+    },
+    {
+      "name": "密钥长度余 3",
+      "raw": "ABC"
+    },
+    {
+      "name": "密钥长度余 6",
+      "raw": "ABCDEF"
+    }
+  ]
+}

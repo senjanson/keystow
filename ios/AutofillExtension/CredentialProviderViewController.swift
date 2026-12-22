@@ -44,10 +44,34 @@ class CredentialProviderViewController: ASCredentialProviderViewController,
 
   /// 用户从键盘上方打开扩展，要求列出可以填的条目。
   override func prepareCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier]) {
+    flow.kind = .password
     flow.serviceIdentifiers = serviceIdentifiers
   }
 
-  /// 用户点了键盘上方的建议，上一步要求了界面：解锁后直接填这一条。
+  /// 同上，光标在验证码输入框里。
+  @available(iOS 18.0, *)
+  override func prepareOneTimeCodeCredentialList(
+    for serviceIdentifiers: [ASCredentialServiceIdentifier]
+  ) {
+    flow.kind = .oneTimeCode
+    flow.serviceIdentifiers = serviceIdentifiers
+  }
+
+  /// 用户点了键盘上方的建议，上一步要求了界面：解锁后直接填这一条。iOS 17 起密码和验证码
+  /// 都走这里。
+  @available(iOS 17.0, *)
+  override func prepareInterfaceToProvideCredential(for credentialRequest: ASCredentialRequest) {
+    if !flow.prepare(for: credentialRequest) { cancelRequest(with: .failed) }
+  }
+
+  @available(iOS 17.0, *)
+  override func provideCredentialWithoutUserInteraction(
+    for credentialRequest: ASCredentialRequest
+  ) {
+    cancelRequest(with: .userInteractionRequired)
+  }
+
+  /// iOS 16 及更早的系统只有密码，走下面两个。
   override func prepareInterfaceToProvideCredential(
     for credentialIdentity: ASPasswordCredentialIdentity
   ) {
@@ -69,6 +93,12 @@ class CredentialProviderViewController: ASCredentialProviderViewController,
       withSelectedCredential: ASPasswordCredential(
         user: credential.username, password: credential.password),
       completionHandler: nil)
+  }
+
+  func completeRequest(withOneTimeCode code: String) {
+    guard #available(iOS 18.0, *) else { return cancelRequest(with: .failed) }
+    extensionContext.completeOneTimeCodeRequest(
+      using: ASOneTimeCodeCredential(code: code), completionHandler: nil)
   }
 
   func cancelRequest(with code: ASExtensionError.Code) {

@@ -80,6 +80,41 @@ final class AutofillDatabaseTests: AutofillTestCase {
     XCTAssertEqual(try vault.credential(for: entries[0]).password, "pw2")
   }
 
+  func testReadsLoginsWithValidOneTimeCodes() throws {
+    let secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+    try TestVaultDatabase.create(
+      at: files.database, keyHex: vectors.dbKeyHex,
+      items: [
+        .init(id: "both", title: "Both",
+              encryptedData: try login(
+                ["username": "a", "password": "p", "totp": secret, "urls": ["a.com"]]),
+              updatedAt: 50),
+        .init(id: "code-only", title: "Code only", subtitle: "sub",
+              encryptedData: try login(["totp": secret]), updatedAt: 60),
+        .init(id: "invalid", title: "Invalid",
+              encryptedData: try login(["password": "p", "totp": "GEZD=GNBV"]), updatedAt: 70),
+        .init(id: "blank", title: "Blank",
+              encryptedData: try login(["password": "p", "totp": "  "]), updatedAt: 80),
+        .init(id: "no-code", title: "No code",
+              encryptedData: try login(["password": "p"]), updatedAt: 90),
+        .init(id: "trashed", title: "Trashed",
+              encryptedData: try login(["password": "p", "totp": secret]), updatedAt: 100,
+              deletedAt: 101),
+      ])
+    let vault = try vectors.unlockedVault(at: files.database)
+
+    let codes = try VaultDatabase.readLogins(from: vault, kind: .oneTimeCode)
+    XCTAssertEqual(codes.map(\.id), ["code-only", "both"])
+    XCTAssertEqual(codes[0].username, "sub")
+    XCTAssertEqual(codes[1].urls, ["a.com"])
+    // RFC 6238 附录 B，取 6 位
+    XCTAssertEqual(codes[0].totp?.code(atMilliseconds: 59_000), "287082")
+
+    let passwords = try VaultDatabase.readLogins(from: vault)
+    XCTAssertEqual(passwords.map(\.id), ["no-code", "blank", "invalid", "both"], "密码列表不变")
+    XCTAssertTrue(passwords.allSatisfy { $0.totp == nil }, "填密码时不留验证码密钥")
+  }
+
   func testCredentialAfterLockFails() throws {
     try makeStandardDatabase()
     let vault = try vectors.unlockedVault(at: files.database)

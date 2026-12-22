@@ -5,6 +5,7 @@ import UIKit
 /// 测试里换成假的。
 protocol AutofillRequestHandling: AnyObject {
   func completeRequest(with credential: LoginCredential)
+  func completeRequest(withOneTimeCode code: String)
   func cancelRequest(with code: ASExtensionError.Code)
 }
 
@@ -13,10 +14,12 @@ protocol AutofillRequestHandling: AnyObject {
 /// 密钥只在这里持有（`vault`）：选中返回、取消、扩展消失时都清零。结束之后才完成的解锁
 /// （比如派生途中点了取消）直接清零，不再进列表。
 final class AutofillFlowController {
-  typealias LoginReader = (UnlockedVault) throws -> [LoginEntry]
+  typealias LoginReader = (UnlockedVault, CredentialKind) throws -> [LoginEntry]
 
   let navigation: UINavigationController
   weak var handler: AutofillRequestHandling?
+  /// 系统这次要的是密码还是验证码。
+  var kind: CredentialKind = .password
   var serviceIdentifiers: [ASCredentialServiceIdentifier] = []
   /// 用户点了键盘上方的某条建议：解锁后直接填这一条（找不到或解不开时退回列表）。
   var requestedRecordId: String?
@@ -25,6 +28,7 @@ final class AutofillFlowController {
   private let cipherAvailable: Bool
   private let makeUnlocker: (VaultFiles) -> VaultUnlocker
   private let readLogins: LoginReader
+  private let copyCode: (String) -> Void
 
   private(set) var vault: UnlockedVault?
   private(set) var isFinished = false
@@ -34,23 +38,43 @@ final class AutofillFlowController {
     files: VaultFiles?,
     cipherAvailable: Bool,
     makeUnlocker: @escaping (VaultFiles) -> VaultUnlocker = { VaultUnlocker(files: $0) },
-    readLogins: @escaping LoginReader = VaultDatabase.readLogins
+    readLogins: @escaping LoginReader = { try VaultDatabase.readLogins(from: $0, kind: $1) },
+    copyCode: @escaping (String) -> Void = OneTimeCodeClipboard.copy
   ) {
     self.navigation = navigation
     self.files = files
     self.cipherAvailable = cipherAvailable
     self.makeUnlocker = makeUnlocker
     self.readLogins = readLogins
+    self.copyCode = copyCode
   }
 
   func start() {
     navigation.setViewControllers([makeUnlockScreen()], animated: false)
   }
 
-  /// 扩展消失或被系统收回：清零密钥，之后到来的结果都丢掉。
+  /// 用户点了键盘上方的某条建议（iOS 17 起系统用这种请求）。认不出的类型返回 false。
+  @available(iOS 17.0, *)
+  func prepare(for request: ASCredentialRequest) -> Bool {
+    if request.type == .password {
+      kind = .password
+    } else if #available(iOS 18.0, *), request.type == .oneTimeCode {
+      kind = .oneTimeCode
+    } else {
+      return false
+    }
+    requestedRecordId = request.credentialIdentity.recordIdentifier
+    serviceIdentifiers = [request.credentialIdentity.serviceIdentifier]
+    return true
+  }
+
+  /// 扩展消失或被系统收回：清零密钥（包括列表里的验证码密钥），之后到来的结果都丢掉。
   func end() {
     isFinished = true
     lockVault()
+    for case let list as CredentialListViewController in navigation.viewControllers {
+      list.stop()
+    }
   }
 
   func cancel() {
@@ -104,9 +128,10 @@ final class AutofillFlowController {
       animated: true)
 
     let read = readLogins
+    let kind = self.kind
     Task { @MainActor [weak self] in
       let result = await Task.detached(priority: .userInitiated) {
-        Result { try read(vault) }
+        Result { try read(vault, kind) }
       }.value
       // 等待期间取消了、扩展消失了，或者已经换了一把密钥
       guard let self = self, !self.isFinished, self.vault === vault else { return }
@@ -115,7 +140,7 @@ final class AutofillFlowController {
         if let id = self.requestedRecordId {
           self.requestedRecordId = nil
           if let entry = entries.first(where: { $0.id == id }),
-            (try? vault.credential(for: entry)) != nil
+            entry.totp != nil || (try? vault.credential(for: entry)) != nil
           {
             self.select(entry)
             return
@@ -164,7 +189,7 @@ final class AutofillFlowController {
   private func showList(_ entries: [LoginEntry]) {
     let domains = LoginMatcher.requestedDomains(serviceIdentifiers)
     let list = CredentialListViewController(
-      list: LoginList(entries: entries, domains: domains), domains: domains)
+      list: LoginList(entries: entries, domains: domains), domains: domains, kind: kind)
     list.onSelect = { [weak self] entry in self?.select(entry) }
     list.onCancel = { [weak self] in self?.cancel() }
     navigation.setViewControllers([list], animated: true)
@@ -172,6 +197,13 @@ final class AutofillFlowController {
 
   func select(_ entry: LoginEntry) {
     guard !isFinished, let vault = vault else { return }
+    if kind == .oneTimeCode, let totp = entry.totp {
+      // 点下这一刻重新算，不用列表上显示的
+      let code = totp.code(atMilliseconds: Date.nowMilliseconds)
+      end()
+      handler?.completeRequest(withOneTimeCode: code)
+      return
+    }
     let credential: LoginCredential
     do {
       credential = try vault.credential(for: entry)
@@ -181,6 +213,11 @@ final class AutofillFlowController {
       alert.addAction(UIAlertAction(title: AutofillStrings.ok, style: .default))
       navigation.topViewController?.present(alert, animated: true)
       return
+    }
+    if let files = files, AutofillOptions.read(from: files).copyOneTimeCode,
+      let code = vault.currentOneTimeCode(for: entry)
+    {
+      copyCode(code)
     }
     end()
     handler?.completeRequest(with: credential)

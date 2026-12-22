@@ -13,6 +13,7 @@
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
 		16F6B47EA6041EF24DE9DDC3 /* UnlockViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30E4C2F0A3C409B5516DA8FE /* UnlockViewController.swift */; };
 		17CA3DF8D326E78CA9C4FD5F /* VaultCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = C92D8D875DAA794DC901911A /* VaultCrypto.swift */; };
+		1D1C69DA3F62CF5849E0621D /* AutofillTotpTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40E9F33A554595D8E28342E7 /* AutofillTotpTests.swift */; };
 		1D8572F6E0FA12257967321A /* Pods_AutofillExtension.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C5D55BD5FA99CFBD3715CD11 /* Pods_AutofillExtension.framework */; };
 		1DCC10A62852AC550F459269 /* AutofillThrottleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2581F49553EC1F539D7E4C10 /* AutofillThrottleTests.swift */; };
 		28014BE26181C134F16AC36E /* CredentialProviderViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61116845C051979CD672E761 /* CredentialProviderViewController.swift */; };
@@ -39,18 +40,23 @@
 		85A5E65D76AEAD47944A5597 /* VaultKeyRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66AF9FC6F273EABE4F853C14 /* VaultKeyRecord.swift */; };
 		8A52C824A6EDE5250CEAC4E7 /* AutofillKeyRecordTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE04B273AC86AAE5B9D62AA8 /* AutofillKeyRecordTests.swift */; };
 		9182FF80A5E675FF46D92F53 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 88B15EF74363024A1999762B /* Localizable.strings */; };
+		93660D7AB026A10D96576C6C /* Totp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB9A8E7B5A57CF811DC7B53C /* Totp.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		9EA9C9EEB7F71EA7E0B08F6E /* VaultCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = C92D8D875DAA794DC901911A /* VaultCrypto.swift */; };
 		A1B2C3D4E5F60718293A4B5C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5D /* PrivacyInfo.xcprivacy */; };
 		A1B2C3D4E5F60718293A4B5E /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5F /* SceneDelegate.swift */; };
+		A4291798AB53A1B3D907C79E /* totp_vectors.json in Resources */ = {isa = PBXBuildFile; fileRef = 48D308E63703648E9528A4D5 /* totp_vectors.json */; };
 		A6FBAE3B7F57509C3D6EBB41 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 5F6161685992B9834569B17F /* InfoPlist.strings */; };
 		B1ECE4C85074E3A67AA26A48 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 653BC86CE641FAF182B95616 /* Pods_Runner.framework */; };
 		B36FC396F7AD519F84C8FC52 /* UnlockViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30E4C2F0A3C409B5516DA8FE /* UnlockViewController.swift */; };
 		B38EF6DFD16F6F4333442B19 /* VaultFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF5604624FA1DC17CA9454FC /* VaultFiles.swift */; };
+		B7ABF923B75B7AF5D2E2EB73 /* Totp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB9A8E7B5A57CF811DC7B53C /* Totp.swift */; };
 		B81A73BB8904C7B2AE1CD21A /* VaultUnlocker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7E2BC7B9282983F1B94DDBE /* VaultUnlocker.swift */; };
 		B92028CC353F0A88D7FD9D25 /* CredentialListViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 369648ED423DF8A245653C7B /* CredentialListViewController.swift */; };
+		BF65F1ACB20CAF175298A3B6 /* AutofillOptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA101E5B0D9294BEE63B7EBD /* AutofillOptions.swift */; };
+		C5A1A746F104FBAD89C891B3 /* AutofillOptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA101E5B0D9294BEE63B7EBD /* AutofillOptions.swift */; };
 		CC4133576EFA6298D1AA8FCB /* UnlockThrottle.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBC2A6B77EEE565ACB248BFA /* UnlockThrottle.swift */; };
 		CCD38D4ED601E874B400D638 /* AutofillStrings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1ADCB0C9483AFF48D0687C3 /* AutofillStrings.swift */; };
 		CDD71E03C8A908ECFFCAC546 /* AutofillMatchingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9790580CC09CEC861D9851A7 /* AutofillMatchingTests.swift */; };
@@ -124,10 +130,12 @@
 		3910FC4ABB9327AE844747EB /* crypto_vectors.json */ = {isa = PBXFileReference; includeInIndex = 1; name = crypto_vectors.json; path = ../../test/fixtures/autofill/crypto_vectors.json; sourceTree = "<group>"; };
 		3AD54C6B20C8A70F057D9CE1 /* Pods-AutofillExtension.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-AutofillExtension.profile.xcconfig"; path = "Target Support Files/Pods-AutofillExtension/Pods-AutofillExtension.profile.xcconfig"; sourceTree = "<group>"; };
 		3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = AppFrameworkInfo.plist; path = Flutter/AppFrameworkInfo.plist; sourceTree = "<group>"; };
+		40E9F33A554595D8E28342E7 /* AutofillTotpTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillTotpTests.swift; sourceTree = "<group>"; };
 		42AA94440D3DED03A3175D1A /* Pods-RunnerTests.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.profile.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.profile.xcconfig"; sourceTree = "<group>"; };
 		43ED5B39716036A822ABDCC2 /* SQLCipherLibrary.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SQLCipherLibrary.swift; sourceTree = "<group>"; };
 		440633EF037E13A491A63B3E /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
 		448B3F98585CB32D651C1AB7 /* AutofillTestSupport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillTestSupport.swift; sourceTree = "<group>"; };
+		48D308E63703648E9528A4D5 /* totp_vectors.json */ = {isa = PBXFileReference; includeInIndex = 1; name = totp_vectors.json; path = ../../test/fixtures/autofill/totp_vectors.json; sourceTree = "<group>"; };
 		5409EEB0460D8BF5D981B081 /* Pods-RunnerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.release.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.release.xcconfig"; sourceTree = "<group>"; };
 		55DE9F972AA69AF645D15A4A /* Pods-AutofillExtension.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-AutofillExtension.debug.xcconfig"; path = "Target Support Files/Pods-AutofillExtension/Pods-AutofillExtension.debug.xcconfig"; sourceTree = "<group>"; };
 		5650D2510D1E4081119AB0BE /* CredentialIdentitySync.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CredentialIdentitySync.swift; sourceTree = "<group>"; };
@@ -161,6 +169,7 @@
 		A69FFD962F88DCBC003BE7F2 /* Runner.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Runner.entitlements; sourceTree = "<group>"; };
 		A7E2BC7B9282983F1B94DDBE /* VaultUnlocker.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VaultUnlocker.swift; sourceTree = "<group>"; };
 		B3F37F33F75A783E9ACD4CDD /* VaultDatabase.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VaultDatabase.swift; sourceTree = "<group>"; };
+		BA101E5B0D9294BEE63B7EBD /* AutofillOptions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillOptions.swift; sourceTree = "<group>"; };
 		BE04B273AC86AAE5B9D62AA8 /* AutofillKeyRecordTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillKeyRecordTests.swift; sourceTree = "<group>"; };
 		C5D55BD5FA99CFBD3715CD11 /* Pods_AutofillExtension.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_AutofillExtension.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		C92D8D875DAA794DC901911A /* VaultCrypto.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VaultCrypto.swift; sourceTree = "<group>"; };
@@ -170,6 +179,7 @@
 		E0A6869F6614D13C1A58C0D0 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		E4F9ADC95FBB830CF7533A6B /* AutofillCryptoTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillCryptoTests.swift; sourceTree = "<group>"; };
 		EAA4E8F338B9DC4F776A59D4 /* Release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
+		EB9A8E7B5A57CF811DC7B53C /* Totp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Totp.swift; sourceTree = "<group>"; };
 		F1ADCB0C9483AFF48D0687C3 /* AutofillStrings.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillStrings.swift; sourceTree = "<group>"; };
 		FB9FDD1B4B76BC05D7762384 /* Debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		FFF18BD5604472FA05EDF877 /* Pods_RunnerTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_RunnerTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -226,6 +236,8 @@
 				896C795A7A1E1A62ED2EAD9E /* AutofillFlowController.swift */,
 				88B15EF74363024A1999762B /* Localizable.strings */,
 				5F6161685992B9834569B17F /* InfoPlist.strings */,
+				EB9A8E7B5A57CF811DC7B53C /* Totp.swift */,
+				BA101E5B0D9294BEE63B7EBD /* AutofillOptions.swift */,
 			);
 			name = AutofillExtension;
 			path = AutofillExtension;
@@ -246,6 +258,8 @@
 				9790580CC09CEC861D9851A7 /* AutofillMatchingTests.swift */,
 				0B98144C343F5EF8894D5716 /* AutofillFlowTests.swift */,
 				12C31363806142A61E13C684 /* AutofillListScreenTests.swift */,
+				40E9F33A554595D8E28342E7 /* AutofillTotpTests.swift */,
+				48D308E63703648E9528A4D5 /* totp_vectors.json */,
 			);
 			path = RunnerTests;
 			sourceTree = "<group>";
@@ -444,6 +458,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				623C265054FEA45D14E405A1 /* crypto_vectors.json in Resources */,
+				A4291798AB53A1B3D907C79E /* totp_vectors.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -634,6 +649,9 @@
 				CDD71E03C8A908ECFFCAC546 /* AutofillMatchingTests.swift in Sources */,
 				2A05ACA4E3D46D828227EA8F /* AutofillFlowTests.swift in Sources */,
 				DE42D4D1BCE7B59F632704AA /* AutofillListScreenTests.swift in Sources */,
+				B7ABF923B75B7AF5D2E2EB73 /* Totp.swift in Sources */,
+				1D1C69DA3F62CF5849E0621D /* AutofillTotpTests.swift in Sources */,
+				C5A1A746F104FBAD89C891B3 /* AutofillOptions.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -655,6 +673,8 @@
 				D2700EC52C1A6C202D33E90C /* LoginMatching.swift in Sources */,
 				B92028CC353F0A88D7FD9D25 /* CredentialListViewController.swift in Sources */,
 				62437DBFE52D0AEA8F4E01C3 /* AutofillFlowController.swift in Sources */,
+				93660D7AB026A10D96576C6C /* Totp.swift in Sources */,
+				BF65F1ACB20CAF175298A3B6 /* AutofillOptions.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

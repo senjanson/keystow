@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">Keystow</string>
     <string name="autofill_auth_title">Fill password</string>
+    <string name="autofill_auth_title_code">Fill verification code</string>
     <string name="autofill_auth_requester">Requested by: %1$s</string>
     <string name="autofill_auth_website">Website: %1$s</string>
     <string name="autofill_needs_biometric">Add a fingerprint or face in system settings to use autofill</string>

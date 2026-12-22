@@ -19,6 +19,12 @@ enum VaultReadError: Error, Equatable {
   case failed(Int32)
 }
 
+/// 这次要填什么：账号密码，还是一次性验证码。
+enum CredentialKind {
+  case password
+  case oneTimeCode
+}
+
 /// 一条可以填的登录条目。列表阶段只留标题、用户名、网址；密码还在密文里，选中时才解密。
 struct LoginEntry: Equatable {
   let id: String
@@ -29,6 +35,8 @@ struct LoginEntry: Equatable {
   let updatedAt: Int64
   /// 原样留着的加密 JSON，选中时用 `UnlockedVault.credential(for:)` 解出密码。
   let encryptedData: String
+  /// 填验证码时才有：列表上要实时显示验证码。
+  var totp: TotpConfig? = nil
 }
 
 /// 选中后交给系统的用户名和密码。
@@ -56,10 +64,13 @@ enum VaultDatabase {
     ORDER BY updated_at DESC
     """
 
-  /// 读出所有能填的登录条目（已按 `updated_at` 倒序）。解不开、没有密码的条目跳过。
-  static func readLogins(from vault: UnlockedVault) throws -> [LoginEntry] {
+  /// 读出所有能填的登录条目（已按 `updated_at` 倒序）。解不开的跳过；填密码时跳过没有密码的，
+  /// 填验证码时跳过没有验证码密钥或密钥不合法的（没有密码的照样列出）。
+  static func readLogins(from vault: UnlockedVault, kind: CredentialKind = .password) throws
+    -> [LoginEntry]
+  {
     let rows = try readRows(from: vault)
-    return rows.compactMap { row in parse(row, vault: vault) }
+    return rows.compactMap { row in parse(row, vault: vault, kind: kind) }
   }
 
   struct Row {
@@ -123,21 +134,29 @@ enum VaultDatabase {
     return rows
   }
 
-  /// 照 Android 的 `parseRow`：解密 JSON，没有密码（空或只有空白）的不要；用户名取 JSON 里的
+  /// 照 Android 的 `parseRow`：解密 JSON，没有要填的内容的不要；用户名取 JSON 里的
   /// `username`，没有时用明文摘要 `subtitle`；网址取 `urls` 里非空的字符串。
-  static func parse(_ row: Row, vault: UnlockedVault) -> LoginEntry? {
-    guard let json = try? decryptJSON(row.encryptedData, vault: vault),
-      let password = json["password"] as? String,
-      !password.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    else {
-      return nil
+  static func parse(_ row: Row, vault: UnlockedVault, kind: CredentialKind) -> LoginEntry? {
+    guard let json = try? decryptJSON(row.encryptedData, vault: vault) else { return nil }
+    var totp: TotpConfig?
+    switch kind {
+    case .password:
+      guard let password = json["password"] as? String,
+        !password.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      else {
+        return nil
+      }
+    case .oneTimeCode:
+      totp = (json["totp"] as? String).flatMap { TotpConfig($0) }
+      if totp == nil { return nil }
     }
     let urls = (json["urls"] as? [Any] ?? []).compactMap { $0 as? String }
       .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     return LoginEntry(
       id: row.id, title: row.title,
       username: json["username"] as? String ?? row.subtitle ?? "",
-      urls: urls, updatedAt: row.updatedAt, encryptedData: row.encryptedData)
+      urls: urls, updatedAt: row.updatedAt, encryptedData: row.encryptedData,
+      totp: totp)
   }
 
   static func decryptJSON(_ encrypted: String, vault: UnlockedVault) throws -> [String: Any] {
@@ -189,5 +208,15 @@ extension UnlockedVault {
     }
     return LoginCredential(
       username: json["username"] as? String ?? entry.username, password: password)
+  }
+
+  /// 条目当前的验证码；没有或密钥不合法时返回 nil。
+  func currentOneTimeCode(for entry: LoginEntry) -> String? {
+    guard let json = try? VaultDatabase.decryptJSON(entry.encryptedData, vault: self),
+      let totp = (json["totp"] as? String).flatMap({ TotpConfig($0) })
+    else {
+      return nil
+    }
+    return totp.code(atMilliseconds: Date.nowMilliseconds)
   }
 }

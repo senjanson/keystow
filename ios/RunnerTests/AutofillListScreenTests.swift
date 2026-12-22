@@ -141,6 +141,69 @@ final class AutofillListScreenTests: XCTestCase {
     host.screenshot("list-dark-ax-xxxl-no-results", in: self)
   }
 
+  // MARK: - 验证码
+
+  private func showCodes(
+    style: UIUserInterfaceStyle = .light, size: UIContentSizeCategory = .large
+  ) throws -> CredentialListViewController {
+    var entries = sampleEntries
+    let uris = [
+      "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+      "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQ&digits=8&period=60",
+      "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQ&digits=10",
+    ]
+    for index in entries.indices { entries[index].totp = TotpConfig(uris[index % uris.count]) }
+    let list = CredentialListViewController(
+      list: LoginList(entries: entries, domains: ["login.example.com"]),
+      domains: ["login.example.com"], kind: .oneTimeCode)
+    try host.show(UINavigationController(rootViewController: list), style: style, size: size)
+    return list
+  }
+
+  func testCodesShowAndRefresh() throws {
+    let list = try showCodes()
+    XCTAssertEqual(list.title, AutofillStrings.codeListTitle)
+    let cell = try XCTUnwrap(list.tableView.visibleCells.first as? OneTimeCodeCell)
+    let config = try XCTUnwrap(list.shown.suggested[0].totp)
+
+    cell.refresh(atMilliseconds: 59_000)
+    XCTAssertEqual(cell.codeLabel.text, "287 082")
+    XCTAssertEqual(cell.secondsLabel.text, AutofillStrings.secondsLeft(1))
+    XCTAssertEqual(cell.secondsLabel.textColor, .systemRed)
+    XCTAssertEqual(cell.accessibilityValue, "2 8 7 0 8 2")
+    XCTAssertEqual(cell.accessibilityLabel, "Example, user@example.com")
+
+    // 定时器会把上面的旧时刻换成当前时刻
+    XCTAssertTrue(
+      spinUntil(timeout: 3) {
+        cell.codeLabel.text
+          == OneTimeCodeCell.grouped(config.code(atMilliseconds: Date.nowMilliseconds))
+      }, "每秒刷新")
+    host.screenshot("codes-light", in: self)
+
+    list.stop()
+    let shown = cell.codeLabel.text
+    spin(1.3)
+    XCTAssertEqual(cell.codeLabel.text, shown, "结束后不再用清零的密钥算")
+  }
+
+  func testCodesDarkAndLargestText() throws {
+    _ = try showCodes(style: .dark)
+    host.screenshot("codes-dark", in: self)
+    host.tearDown()
+    let list = try showCodes(size: .accessibilityExtraExtraExtraLarge)
+    let cell = try XCTUnwrap(list.tableView.visibleCells.first as? OneTimeCodeCell)
+    XCTAssertLessThanOrEqual(cell.codeLabel.bounds.width, cell.contentView.bounds.width)
+    host.screenshot("codes-light-ax-xxxl", in: self)
+  }
+
+  func testNoCodes() throws {
+    let list = CredentialListViewController(
+      list: LoginList(entries: [], domains: []), domains: [], kind: .oneTimeCode)
+    try host.show(UINavigationController(rootViewController: list))
+    XCTAssertEqual(emptyText(list), AutofillStrings.noCodes)
+  }
+
   func testLargestTextLight() throws {
     _ = try show(sampleEntries, style: .light, size: .accessibilityExtraExtraExtraLarge)
     host.screenshot("list-light-ax-xxxl", in: self)

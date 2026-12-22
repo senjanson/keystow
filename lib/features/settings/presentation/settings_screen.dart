@@ -15,6 +15,7 @@ import '../../../core/locale/locale_provider.dart';
 import '../../../core/locale/user_error.dart';
 import '../../../core/locale/vault_error_translator.dart';
 import '../../../core/platform/autofill_status_service.dart';
+import '../../../core/storage/autofill_options_store.dart';
 import '../../../core/platform/screen_security_service.dart';
 import '../../../core/security/auto_lock_hold.dart';
 import '../../../core/security/lock_timeout.dart';
@@ -73,6 +74,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   bool _allowScreenshots = false;
   bool? _autofillEnabled;
 
+  /// 填密码时顺便复制验证码。null 表示还在读。
+  bool? _autofillCopyCode;
+
   /// iCloud 现在能不能用；不能用时不显示 iCloud 入口（A6）。
   bool _iCloudUsable = false;
 
@@ -102,6 +106,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     _loadBiometricEnabled();
     _loadScreenshotSetting();
     _loadAutofillStatus();
+    _loadAutofillCopyCode();
     PackageInfo.fromPlatform().then(
       (info) => mounted
           ? setState(() => _appVersion = '${info.version}+${info.buildNumber}')
@@ -171,6 +176,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       if (mounted) setState(() => _autofillEnabled = enabled);
     } catch (e) {
       debugPrint('Read autofill state failed: ${e.runtimeType}');
+    }
+  }
+
+  Future<void> _loadAutofillCopyCode() async {
+    if (!SettingsScreen.autofillSupported()) return;
+    final copy = await readAutofillCopyOneTimeCode();
+    if (mounted) setState(() => _autofillCopyCode = copy);
+  }
+
+  Future<void> _setAutofillCopyCode(bool value) async {
+    setState(() => _autofillCopyCode = value);
+    try {
+      await writeAutofillCopyOneTimeCode(value);
+    } catch (e, st) {
+      if (!mounted) return;
+      setState(() => _autofillCopyCode = !value);
+      _showSnack(userErrorMessage(
+          AppLocalizations.of(context), e, st, 'autofill copy code'));
     }
   }
 
@@ -1390,6 +1413,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                               showChevron: true,
                               isLast: last,
                               onTap: _showAutofillDialog,
+                            ),
+                      if (SettingsScreen.autofillSupported())
+                        (last) => GlassRow(
+                              icon: Icons.timer_outlined,
+                              label: loc.settingsAutofillCopyCode,
+                              subtitle: loc.settingsAutofillCopyCodeDetail,
+                              isLast: last,
+                              trailing: GlassSwitch(
+                                value: _autofillCopyCode ?? false,
+                                onChanged: _autofillCopyCode == null
+                                    ? null
+                                    : _setAutofillCopyCode,
+                              ),
                             ),
                     ]),
                   ),

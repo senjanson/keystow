@@ -23,11 +23,11 @@ private const val TAG = "PV_AutofillService"
 /**
  * Keystow AutofillService
  *
- * 1. 用 StructureParser 识别用户名 / 密码输入框
+ * 1. 用 StructureParser 识别用户名 / 密码输入框，或者用户点的验证码框
  * 2. 用 DbHelper 找出网址和请求方对得上的登录条目（不启动 Flutter Engine）。只有签名对得上的
  *    受信浏览器（[TrustedBrowsers]）上报的网页域名才算数，其他 App 只按 `androidapp://包名` 匹配
  * 3. 下拉列表只显示标题和用户名；用户选中一条后，先在 [AutofillAuthActivity] 里过生物识别，
- *    通过了才解密密码并填入
+ *    通过了才解密密码或算出验证码并填入。验证码不在下拉列表里显示，否则等于不用认证就能看
  *
  * 前提：用户在主 App 里开了生物识别解锁（密钥才会存进 EncryptedSharedPreferences）。
  * 没开或没有对得上的条目时不给任何建议。
@@ -58,7 +58,11 @@ class VaultAutofillService : AutofillService() {
         // Android 10 起系统直接告诉我们用户点的是哪个框，比自己从结构里找聚焦节点可靠
         val focusedId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) context.focusedId else null
         val parsed = StructureParser(context.structure, focusedId).parse()
-        if (parsed.usernameId == null && parsed.passwordId == null) return null
+        val kind =
+            if (parsed.oneTimeCodeId != null) FillKind.ONE_TIME_CODE else FillKind.PASSWORD
+        if (kind == FillKind.PASSWORD && parsed.usernameId == null && parsed.passwordId == null) {
+            return null
+        }
         // 自己的界面不填
         if (parsed.packageName == packageName) return null
 
@@ -69,7 +73,8 @@ class VaultAutofillService : AutofillService() {
         val target = parsed.copy(webDomain = webDomain)
 
         val candidates = try {
-            DbHelper(applicationContext).findCandidates(target.packageName, target.webDomain)
+            DbHelper(applicationContext)
+                .findCandidates(target.packageName, target.webDomain, kind)
         } catch (e: Throwable) {
             Log.w(TAG, "findCandidates failed: ${e.javaClass.simpleName}")
             emptyList()
@@ -116,6 +121,7 @@ class VaultAutofillService : AutofillService() {
             putExtra(AutofillAuthActivity.EXTRA_WEB_DOMAIN, parsed.webDomain)
             putExtra(AutofillAuthActivity.EXTRA_USERNAME_ID, parsed.usernameId)
             putExtra(AutofillAuthActivity.EXTRA_PASSWORD_ID, parsed.passwordId)
+            putExtra(AutofillAuthActivity.EXTRA_ONE_TIME_CODE_ID, parsed.oneTimeCodeId)
         }
         // 系统启动认证页时要往 Intent 里补数据，必须是 MUTABLE
         val pendingIntent = PendingIntent.getActivity(
@@ -135,6 +141,7 @@ class VaultAutofillService : AutofillService() {
             )
         }
         parsed.passwordId?.let { dataset.setValue(it, null) }
+        parsed.oneTimeCodeId?.let { dataset.setValue(it, null) }
         dataset.setAuthentication(pendingIntent.intentSender)
         return dataset.build()
     }

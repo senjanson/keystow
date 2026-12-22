@@ -59,6 +59,10 @@ void main() {
         'ABCDEF',
         'GEZDGNBVG',
         'otpauth://totp/x?secret=A',
+        // 补位夹在中间：密钥库只解到第一个 =，会算出假验证码
+        'GEZD=GNBV',
+        '=GEZDGNBV',
+        'otpauth://totp/x?secret=GEZDGNBV%3DGY3TQOJQ',
       ]) {
         expect(TotpConfig.tryParse(raw), isNull, reason: raw);
       }

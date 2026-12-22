@@ -6,7 +6,8 @@ import UIKit
 /// `AutofillStatusService` 和 `CredentialIdentityChannel`）：
 /// - `isEnabled`：系统「自动填充与密码」里是否打开了 Keystow；
 /// - `openSettings`：iOS 17 起直接打开「自动填充与密码」，更早的系统打开本 App 的设置页；
-/// - `replaceCredentialIdentities`：整体替换键盘上方的建议（域名 + 用户名 + 条目 id，不含密码）。
+/// - `replaceCredentialIdentities`：整体替换键盘上方的建议（域名 + 用户名 + 条目 id，不含密码、
+///   验证码和密钥）。
 ///   没打开 Keystow 时系统不接受写入，直接忽略。
 enum CredentialIdentitySync {
   static func register(binaryMessenger: FlutterBinaryMessenger) {
@@ -32,9 +33,10 @@ enum CredentialIdentitySync {
     }
   }
 
-  /// `[{"domain": "...", "user": "...", "recordId": "..."}]` → 系统的凭据标识。
-  /// 缺字段的跳过。
-  static func parse(_ json: String) -> [ASPasswordCredentialIdentity]? {
+  /// `[{"domain": "...", "user": "...", "recordId": "...", "oneTimeCode": true}]` → 系统的
+  /// 凭据标识。`oneTimeCode` 只有验证码的建议才带，iOS 18 以下没有这种建议，跳过。缺字段的跳过。
+  /// 返回类型用 `NSObject`：两种标识共同的协议 `ASCredentialIdentity` 要 iOS 17。
+  static func parse(_ json: String) -> [NSObject]? {
     guard let data = json.data(using: .utf8),
       let array = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
     else {
@@ -46,15 +48,20 @@ enum CredentialIdentitySync {
       else {
         return nil
       }
+      let service = ASCredentialServiceIdentifier(identifier: domain, type: .domain)
+      let user = entry["user"] as? String ?? ""
+      if entry["oneTimeCode"] as? Bool == true {
+        guard #available(iOS 18.0, *) else { return nil }
+        return ASOneTimeCodeCredentialIdentity(
+          serviceIdentifier: service, label: user, recordIdentifier: recordId)
+      }
       return ASPasswordCredentialIdentity(
-        serviceIdentifier: ASCredentialServiceIdentifier(identifier: domain, type: .domain),
-        user: entry["user"] as? String ?? "",
-        recordIdentifier: recordId)
+        serviceIdentifier: service, user: user, recordIdentifier: recordId)
     }
   }
 
   private static func replace(
-    with identities: [ASPasswordCredentialIdentity], result: @escaping FlutterResult
+    with identities: [NSObject], result: @escaping FlutterResult
   ) {
     let store = ASCredentialIdentityStore.shared
     store.getState { state in
@@ -62,14 +69,19 @@ enum CredentialIdentitySync {
         DispatchQueue.main.async { result(false) }
         return
       }
-      let done: (Bool, Error?) -> Void = { success, _ in
-        // 错误里可能带着用户名，不往 Dart 传
+      let done: (Bool, Error?) -> Void = { success, error in
+        // 错误描述里可能带着用户名，只记错误域和代码，不往 Dart 传
+        if let error = error as NSError? {
+          NSLog("Replace credential identities failed: \(error.domain) \(error.code)")
+        }
         DispatchQueue.main.async { result(success) }
       }
       if #available(iOS 17.0, *) {
-        store.replaceCredentialIdentities(identities, completion: done)
+        store.replaceCredentialIdentities(
+          identities.compactMap { $0 as? ASCredentialIdentity }, completion: done)
       } else {
-        store.replaceCredentialIdentities(with: identities, completion: done)
+        store.replaceCredentialIdentities(
+          with: identities.compactMap { $0 as? ASPasswordCredentialIdentity }, completion: done)
       }
     }
   }

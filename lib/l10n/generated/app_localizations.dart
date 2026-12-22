@@ -2974,6 +2974,18 @@ abstract class AppLocalizations {
   /// **'Off'**
   String get settingsAutofillOff;
 
+  /// No description provided for @settingsAutofillCopyCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy verification code'**
+  String get settingsAutofillCopyCode;
+
+  /// No description provided for @settingsAutofillCopyCodeDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Copies the login\'s current code when autofill fills its password'**
+  String get settingsAutofillCopyCodeDetail;
+
   /// No description provided for @settingsAutofillDialogTitle.
   ///
   /// In en, this message translates to:
@@ -2995,7 +3007,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAutofillRequirements.
   ///
   /// In en, this message translates to:
-  /// **'Before it works:\n1. Turn on biometric unlock here in Settings — you\'ll confirm with it before anything is filled.\n2. For an app (not a website), add its address to the item as androidapp://package name, for example androidapp://com.example.app.\n3. In Chrome, open Settings › Autofill services and choose “Autofill using another service”.'**
+  /// **'Before it works:\n1. Turn on biometric unlock here in Settings — you\'ll confirm with it before anything is filled.\n2. For an app (not a website), add its address to the item as androidapp://package name, for example androidapp://com.example.app.\n3. In Chrome, open Settings › Autofill services and choose “Autofill using another service”.\n\nWhen a page marks its verification code field, Keystow can fill the code too.'**
   String get settingsAutofillRequirements;
 
   /// No description provided for @settingsAutofillStatusOnIos.
@@ -3013,7 +3025,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAutofillRequirementsIos.
   ///
   /// In en, this message translates to:
-  /// **'How to use it: in a sign-in form in Safari or another app, tap the suggestion above the keyboard, or tap Passwords and choose Keystow, then unlock with Face ID or your master password.\nAdd the website address to a login so it shows up as a suggestion for that site.'**
+  /// **'How to use it: in a sign-in form in Safari or another app, tap the suggestion above the keyboard, or tap Passwords and choose Keystow, then unlock with Face ID or your master password.\nAdd the website address to a login so it shows up as a suggestion for that site.\nOn iOS 18 or later, Keystow can also fill verification codes for logins that have one.'**
   String get settingsAutofillRequirementsIos;
 
   /// No description provided for @settingsAutofillOpenSettings.

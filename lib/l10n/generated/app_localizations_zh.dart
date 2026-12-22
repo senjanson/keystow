@@ -1596,6 +1596,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsAutofillOff => '未启用';
 
   @override
+  String get settingsAutofillCopyCode => '同时复制验证码';
+
+  @override
+  String get settingsAutofillCopyCodeDetail => '自动填充密码时，把这个登录当前的验证码复制到剪贴板';
+
+  @override
   String get settingsAutofillDialogTitle => '自动填充密码';
 
   @override
@@ -1606,7 +1612,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsAutofillRequirements =>
-      '使用前请确认：\n1. 先在本页开启生物识别解锁，填充前要用它验证。\n2. 原生 App（不是网站）的网址要填 androidapp://包名，例如 androidapp://com.example.app。\n3. Chrome 里要在 设置 › 自动填充服务 中打开「使用其他服务自动填充」。';
+      '使用前请确认：\n1. 先在本页开启生物识别解锁，填充前要用它验证。\n2. 原生 App（不是网站）的网址要填 androidapp://包名，例如 androidapp://com.example.app。\n3. Chrome 里要在 设置 › 自动填充服务 中打开「使用其他服务自动填充」。\n\n网页标明了验证码输入框时，也能直接填验证码。';
 
   @override
   String get settingsAutofillStatusOnIos => 'Keystow 已在系统的「自动填充与密码」里打开。';
@@ -1617,7 +1623,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsAutofillRequirementsIos =>
-      '使用方法：在 Safari 或其他 App 的登录框，点键盘上方的建议，或点「密码」后选 Keystow，用面容 ID 或主密码解锁后填入。\n条目里要填网址，键盘上方才会给出对应网站的建议。';
+      '使用方法：在 Safari 或其他 App 的登录框，点键盘上方的建议，或点「密码」后选 Keystow，用面容 ID 或主密码解锁后填入。\n条目里要填网址，键盘上方才会给出对应网站的建议。\niOS 18 起，条目里存了验证码的，还能直接填验证码输入框。';
 
   @override
   String get settingsAutofillOpenSettings => '打开系统设置';

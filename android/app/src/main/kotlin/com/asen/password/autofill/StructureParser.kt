@@ -17,10 +17,12 @@ data class ParsedStructure(
     val usernameId: AutofillId?,
     /** 密码字段的 AutofillId */
     val passwordId: AutofillId?,
+    /** 验证码字段的 AutofillId。只在用户点的就是验证码框时有值，这时前两个都是 null */
+    val oneTimeCodeId: AutofillId? = null,
 )
 
 /**
- * 从 AssistStructure 中识别用户名和密码输入框。
+ * 从 AssistStructure 中识别用户名、密码和验证码输入框。
  *
  * 先把所有可见的输入框按出现顺序收集起来（记下所属网页的域名），再挑：
  * 1. 密码框：用户点的框本身能当登录密码时就用它；否则优先明确标了密码 / 当前密码的；
@@ -33,7 +35,10 @@ data class ParsedStructure(
  * WebView 里也分得开）。同一网页里的多个表单目前不区分
  * （AssistStructure 没有可靠的表单边界；Chrome 一般只交出当前表单）。
  *
- * 标成新密码（new-password）或一次性验证码（one-time-code）的框一律不用，看不见的框也不用。
+ * 标成新密码（new-password）的框一律不用，看不见的框也不用。
+ *
+ * 标成一次性验证码（one-time-code / smsOTPCode）的框不会当成用户名或密码；用户点的就是它时
+ * 改填验证码。只认明确标注的，不按名称猜；拆成一格一个数字的填不了，跳过。
  */
 @RequiresApi(Build.VERSION_CODES.O)
 class StructureParser(
@@ -70,6 +75,9 @@ class StructureParser(
     )
 
     private val fields = mutableListOf<Field>()
+
+    /** 能填完整验证码的验证码框，按出现顺序 */
+    private val oneTimeCodeFields = mutableListOf<Pair<AutofillId, Scope>>()
     private var nextScopeId = 1
 
     /** 每个文档里第一个新密码框出现时的位置（文档 id → 当时已收集的字段数） */
@@ -88,6 +96,16 @@ class StructureParser(
             ?: windowNode.title.toString().substringBefore("/")
 
         traverseNode(windowNode.rootViewNode, Scope(0, null), parentVisible = true)
+
+        oneTimeCodeFields.firstOrNull { it.first == focusedFieldId }?.let { (id, scope) ->
+            return ParsedStructure(
+                packageName = packageName,
+                webDomain = scope.domain,
+                usernameId = null,
+                passwordId = null,
+                oneTimeCodeId = id,
+            )
+        }
 
         // 一个界面里有多个网页时，只在用户正在操作的那个网页里挑，
         // 不然可能挑中别的网页的框，用户点的地方反而没有建议
@@ -191,7 +209,13 @@ class StructureParser(
             firstNewPasswordOrder.putIfAbsent(scope.id, fields.size)
             return
         }
-        if (keys.any { it in otpKeys }) return
+        if (keys.any { it in otpKeys }) {
+            val maxLength = htmlAttribute(node, "maxlength")?.toIntOrNull() ?: node.maxTextLength
+            if ((isEditText || htmlInput || masked) && maxLength != 1) {
+                oneTimeCodeFields += id to scope
+            }
+            return
+        }
 
         val role = when {
             "password" in keys || "currentpassword" in keys -> Role.EXPLICIT_PASSWORD

@@ -83,4 +83,8 @@ dependencies {
 
     // 自动填充认证页的 BiometricPrompt，和 local_auth_android 用的版本一致
     implementation("androidx.biometric:biometric:1.1.0")
+
+    testImplementation("junit:junit:4.13.2")
+    // Android SDK 里的 org.json 在本地单元测试中只有空壳
+    testImplementation("org.json:json:20240303")
 }
