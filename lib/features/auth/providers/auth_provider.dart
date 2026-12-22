@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/security/edit_draft_store.dart';
@@ -23,7 +27,8 @@ final editDraftStoreProvider = Provider<EditDraftStore>((ref) {
 final sessionRevisionProvider = StateProvider<int>((ref) => 0);
 
 /// Vault 状态 provider
-final vaultStatusProvider = StateNotifierProvider<VaultStatusNotifier, VaultStatus>((ref) {
+final vaultStatusProvider =
+    StateNotifierProvider<VaultStatusNotifier, VaultStatus>((ref) {
   final manager = ref.watch(sessionManagerProvider);
   return VaultStatusNotifier(ref, manager);
 });
@@ -62,8 +67,44 @@ class VaultStatusNotifier extends StateNotifier<VaultStatus> {
   /// [reason] 是系统弹出生物识别对话框时显示的本地化提示文案，由调用方传入。
   Future<bool> unlockWithBiometrics({required String reason}) async {
     final ok = await _manager.unlockWithBiometrics(reason: reason);
-    if (ok) state = VaultStatus.unlocked;
-    return ok;
+    if (!ok) return false;
+    // 认证结果回来时弹窗可能还在收起，iOS 仍是 inactive。这时就进列表的话，隐私遮罩
+    // 会盖上来，浅色皮肤下像白屏闪一下。所以等回到前台再切页面
+    if (!await _waitUntilForeground()) {
+      // 弹窗没收完就切走了 App：重新锁上，不能等下次回来直接打开
+      await lock(auto: true);
+      return false;
+    }
+    if (_manager.status != VaultStatus.unlocked) return false;
+    state = VaultStatus.unlocked;
+    return true;
+  }
+
+  /// 等 App 回到前台。返回 false 表示没回来，而是进了后台。只有 iOS 要等，
+  /// 因为隐私遮罩只在 iOS 上盖（见 privacy_shield.dart）。
+  Future<bool> _waitUntilForeground() async {
+    bool? foreground(AppLifecycleState? state) => switch (state) {
+          AppLifecycleState.inactive => null,
+          AppLifecycleState.hidden || AppLifecycleState.paused => false,
+          _ => true,
+        };
+
+    if (defaultTargetPlatform != TargetPlatform.iOS) return true;
+    final now = foreground(WidgetsBinding.instance.lifecycleState);
+    if (now != null) return now;
+
+    final done = Completer<bool>();
+    final listener = AppLifecycleListener(
+      onStateChange: (state) {
+        final result = foreground(state);
+        if (result != null && !done.isCompleted) done.complete(result);
+      },
+    );
+    try {
+      return await done.future;
+    } finally {
+      listener.dispose();
+    }
   }
 
   /// 检查是否已有生物识别密钥（用户是否在设置里启用过）
@@ -83,7 +124,8 @@ class VaultStatusNotifier extends StateNotifier<VaultStatus> {
   /// 修改主密码后刷新依赖当前 session key 的 provider。
   ///
   /// 失败回滚时数据库连接也会被重开，所以无论成败都要刷新。
-  Future<void> changeMasterPassword(String oldPassword, String newPassword) async {
+  Future<void> changeMasterPassword(
+      String oldPassword, String newPassword) async {
     try {
       await _manager.changeMasterPassword(oldPassword, newPassword);
     } finally {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -80,6 +81,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   /// iCloud 现在能不能用；不能用时不显示 iCloud 入口（A6）。
   bool _iCloudUsable = false;
 
+  /// 探测过一次了。还没探测完时不说“不能用”。
+  bool _iCloudChecked = false;
+
   String _selectedTimeout = '$kDefaultLockTimeoutSeconds';
   String? _autoBackupDir;
   bool _iCloudEnabled = false;
@@ -100,6 +104,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // 自动备份在后台跑完时，Google Drive 那一行也要跟着更新
+    BackupStatusStore.revision.addListener(_refreshGDriveIssue);
     BiometricService.isAvailable().then(
       (v) => mounted ? setState(() => _biometricAvailable = v) : null,
     );
@@ -120,13 +126,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    BackupStatusStore.revision.removeListener(_refreshGDriveIssue);
+    _iCloudUploadTimer?.cancel();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // 从系统设置回来时刷新自动填充状态
-    if (state == AppLifecycleState.resumed) _loadAutofillStatus();
+    // 从系统设置回来时刷新自动填充和 iCloud 的状态
+    if (state == AppLifecycleState.resumed) {
+      _loadAutofillStatus();
+      if (CloudBackupService.isICloudAvailable) _checkICloudUsable();
+      _refreshICloudUpload();
+    }
   }
 
   // ── 业务逻辑（保持不变） ──────────────────────────────────────────
@@ -242,39 +254,85 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       });
     }
     if (CloudBackupService.isICloudAvailable) {
-      final usable = await CloudBackupService.isICloudUsable();
-      if (mounted) setState(() => _iCloudUsable = usable);
+      await _checkICloudUsable();
+      await _refreshICloudUpload();
     }
-    if (gDrive && CloudBackupService.isGDriveAvailable) {
-      // 用户可能在系统设置或网页上退出了登录、token 也可能过期：静默查一次，
-      // 掉了登录就不能再显示“已连接”
-      final valid = await CloudBackupService.verifyGoogleSession();
-      if (mounted) setState(() => _gDriveSessionValid = valid);
+    await _refreshGDriveIssue();
+  }
+
+  Future<void> _checkICloudUsable() async {
+    final usable = await CloudBackupService.isICloudUsable();
+    if (!mounted) return;
+    setState(() {
+      _iCloudUsable = usable;
+      _iCloudChecked = true;
+    });
+  }
+
+  /// 用户可能在系统设置或网页上退出了登录、token 也可能过期：静默查一次，用不了
+  /// 就不能再显示“已连接”。
+  Future<void> _refreshGDriveIssue() async {
+    if (!_gDriveEnabled) return;
+    final issue = await CloudBackupService.gDriveIssue();
+    if (!mounted) return;
+    setState(() {
+      _gDriveChecked = true;
+      _gDriveIssue = issue;
+    });
+  }
+
+  /// 上次写进 iCloud 的备份有没有传到云端；null 表示没有可显示的。
+  ICloudUploadState? _iCloudUpload;
+  Timer? _iCloudUploadTimer;
+
+  /// 查一次上传状态。还在排队时过几秒再查，最多查 [retries] 次：没网时会一直排队，
+  /// 不能一直查下去，回到前台或再备份一次时会重新开始。
+  Future<void> _refreshICloudUpload({int retries = 24}) async {
+    _iCloudUploadTimer?.cancel();
+    final state = await CloudBackupService.iCloudUploadState();
+    if (!mounted) return;
+    if (state != _iCloudUpload) setState(() => _iCloudUpload = state);
+    _iCloudUploadTimer?.cancel();
+    if (state == ICloudUploadState.uploading && retries > 0) {
+      _iCloudUploadTimer = Timer(
+        const Duration(seconds: 5),
+        () => _refreshICloudUpload(retries: retries - 1),
+      );
     }
   }
 
-  /// Google 登录态：null 表示还在检查。
-  bool? _gDriveSessionValid;
+  String? _iCloudUploadText(AppLocalizations loc) => switch (_iCloudUpload) {
+        null => null,
+        ICloudUploadState.uploaded => loc.settingsICloudUploaded,
+        ICloudUploadState.uploading => loc.settingsICloudUploading,
+        ICloudUploadState.quotaExceeded => loc.settingsICloudQuotaExceeded,
+        ICloudUploadState.failed => loc.settingsICloudUploadFailed,
+        ICloudUploadState.missing => loc.settingsICloudBackupMissing,
+      };
+
+  /// 查过一次 Google Drive 的状态了，之前显示“正在检查”。
+  bool _gDriveChecked = false;
+  GDriveIssue? _gDriveIssue;
 
   /// “立即备份”（或开启备份后的首次备份）正在进行。
   bool _backupBusy = false;
 
   Future<void> _reSignInGoogle() async {
     final loc = AppLocalizations.of(context);
-    final ok = await CloudBackupService.signInGoogle();
+    final outcome = await CloudBackupService.signInGoogle();
     if (!mounted) return;
-    setState(() => _gDriveSessionValid = ok);
-    if (!ok) {
-      _showSnack(loc.settingsGDriveSignInFailed);
+    if (outcome != GoogleSignInOutcome.success) {
+      _showSnack(googleSignInMessage(loc, outcome));
       return;
     }
+    setState(() => _gDriveIssue = null);
     await _runBackupNow(setupMessage: loc.settingsGDriveEnabled);
   }
 
   Future<void> _toggleICloud(bool value) async {
     final loc = AppLocalizations.of(context);
     if (value) {
-      final ok = await CloudBackupService.verifyICloudAvailable();
+      final ok = await CloudBackupService.isICloudUsable();
       if (!ok) {
         if (mounted) {
           _showSnack(loc.settingsICloudUnavailable);
@@ -287,6 +345,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     if (mounted) {
       setState(() {
         _iCloudEnabled = value;
+        if (!value) _iCloudUpload = null;
         _autoBackupConfigured = configured;
       });
       if (value) {
@@ -305,25 +364,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   Future<void> _toggleGDrive(bool value) async {
     final loc = AppLocalizations.of(context);
     if (value) {
-      final ok = await CloudBackupService.signInGoogle();
-      if (!ok) {
-        if (mounted) _showSnack(loc.settingsGDriveSignInFailed);
+      final outcome = await CloudBackupService.signInGoogle();
+      if (outcome != GoogleSignInOutcome.success) {
+        if (mounted) _showSnack(googleSignInMessage(loc, outcome));
         return;
       }
     } else {
       await CloudBackupService.signOutGoogle();
     }
     await CloudBackupService.setGDriveEnabled(value);
+    final configured = await AutoBackupService.isAutoBackupConfigured();
     if (mounted) {
       setState(() {
         _gDriveEnabled = value;
-        _gDriveSessionValid = value ? true : null;
+        _gDriveChecked = value;
+        _gDriveIssue = null;
+        _autoBackupConfigured = configured;
       });
       if (value) {
         await _runBackupNow(setupMessage: loc.settingsGDriveEnabled);
         return;
       }
-      _showSnack(loc.settingsGDriveDisabled);
+      _showSnack(
+        Platform.isIOS && !configured
+            ? loc.settingsGDriveDisabledIosWarning
+            : loc.settingsGDriveDisabled,
+      );
     }
   }
 
@@ -535,6 +601,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     } finally {
       if (mounted) setState(() => _backupBusy = false);
     }
+    unawaited(_refreshICloudUpload());
+    unawaited(_refreshGDriveIssue());
     if (!mounted) return;
     final message = _backupResultMessage(loc, result);
     _showSnack(
@@ -546,13 +614,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   }
 
   String _backupResultMessage(AppLocalizations loc, BackupRunResult r) {
-    final localFailed = r.local == BackupTargetOutcome.failed;
-    final cloudFailed = r.cloud == BackupTargetOutcome.failed;
-    if (r.nothingConfigured || (localFailed && cloudFailed)) {
+    final failed = r.failed;
+    if (r.nothingConfigured ||
+        (failed.length > 1 && failed.length == r.configured.length)) {
       return loc.settingsBackupFailed;
     }
-    if (localFailed) return loc.settingsBackupLocalFailed;
-    if (cloudFailed) return loc.settingsBackupCloudFailed;
+    if (failed.isNotEmpty) {
+      return [
+        for (final target in failed)
+          switch (target) {
+            BackupTarget.local => loc.settingsBackupLocalFailed,
+            BackupTarget.iCloud => loc.settingsBackupICloudFailed,
+            BackupTarget.googleDrive => loc.settingsBackupGDriveFailed,
+          },
+      ].join('\n');
+    }
     if (r.upToDate) return loc.settingsBackupUpToDate;
     return loc.settingsBackupSuccess;
   }
@@ -1175,11 +1251,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         .$2;
   }
 
-  bool get _lastBackupFailed {
-    final status = ref.watch(backupStatusProvider).valueOrNull;
-    return status != null &&
-        (status.local.lastFailed || status.cloud.lastFailed);
-  }
+  /// 上次备份失败的目标。
+  List<BackupTarget> get _failingTargets =>
+      ref.watch(backupStatusProvider).valueOrNull?.failing ?? const [];
 
   String _lastSuccessDetail(AppLocalizations loc, DateTime? time) =>
       time == null
@@ -1192,8 +1266,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       return '${loc.settingsBannerIosNotConfigured}\n'
           '${loc.iosBackupWirelessDataNote}';
     }
-    if (_lastBackupFailed) {
-      return loc.settingsBannerLastBackupFailed;
+    final failing = _failingTargets;
+    if (failing.isNotEmpty) {
+      return loc.settingsBannerLastBackupFailed([
+        for (final target in failing)
+          switch (target) {
+            BackupTarget.local => loc.settingsBackupTargetLocal,
+            BackupTarget.iCloud => 'iCloud',
+            BackupTarget.googleDrive => 'Google Drive',
+          },
+      ].join(loc.settingsBackupTargetSeparator));
     }
     if (_autoBackupDir == null) {
       if (Platform.isAndroid) {
@@ -1210,14 +1292,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     return null;
   }
 
-  String _gDriveDetail(AppLocalizations loc) {
+  String? _gDriveDetail(AppLocalizations loc) {
     if (!_gDriveEnabled) return loc.settingsGDriveSignInRequired;
-    return switch (_gDriveSessionValid) {
-      null => loc.settingsGDriveChecking,
-      true => loc.settingsGDriveConnected,
-      false => loc.settingsGDriveSessionExpired,
-    };
+    if (!_gDriveChecked) return loc.settingsGDriveChecking;
+    return _gDriveIssue == null ? loc.settingsGDriveConnected : null;
   }
+
+  String? _gDriveIssueText(AppLocalizations loc) => switch (_gDriveIssue) {
+        null => null,
+        GDriveIssue.signInRequired => loc.settingsGDriveSessionExpired,
+        GDriveIssue.permissionMissing => loc.settingsGDrivePermissionMissing,
+        GDriveIssue.quotaExceeded => loc.settingsGDriveQuotaExceeded,
+        GDriveIssue.offline => loc.settingsGDriveOffline,
+        GDriveIssue.other => loc.settingsGDriveUploadFailed,
+      };
 
   /// 卡片里的行：最后一行不画分割线。条件行用 `if` 加进列表，不再用占位的
   /// SizedBox（那样前一行仍然以为自己不是最后一行，多出一条线）。
@@ -1227,18 +1315,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         ],
       );
 
-  /// 云备份卡片的行。iCloud 不能用（没登录、安装包没开通）时不显示开关，
-  /// 除非之前已经开着（要能关掉）（A6）。一行都没有时整个分组不显示。
+  /// 云备份卡片的行。一行都没有时整个分组不显示。
   List<GlassRow Function(bool isLast)> _cloudRows(
     AppLocalizations loc,
     BackupStatus? backupStatus,
   ) =>
       [
-        if (CloudBackupService.isICloudAvailable &&
-            (_iCloudUsable || _iCloudEnabled))
+        // 不能用时也显示并写明原因：直接藏掉，用户不知道是手机设置的问题
+        if (CloudBackupService.isICloudAvailable)
           (last) => GlassRow(
                 icon: Icons.cloud_outlined,
                 label: loc.settingsICloudBackup,
+                subtitle: _iCloudEnabled
+                    ? _iCloudUploadText(loc)
+                    : _iCloudChecked && !_iCloudUsable
+                        ? loc.settingsICloudUnavailableHint
+                        : null,
                 isLast: last,
                 trailing: GlassSwitch(
                   value: _iCloudEnabled,
@@ -1249,9 +1341,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           (last) => GlassRow(
                 icon: Icons.add_to_drive_outlined,
                 label: loc.settingsGDriveBackup,
-                detail: _gDriveDetail(loc),
+                subtitle: _gDriveIssueText(loc) ?? _gDriveDetail(loc),
                 isLast: last,
-                onTap: _gDriveEnabled && _gDriveSessionValid == false
+                onTap: _gDriveEnabled && (_gDriveIssue?.needsSignIn ?? false)
                     ? _reSignInGoogle
                     : null,
                 trailing: GlassSwitch(
@@ -1259,13 +1351,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                   onChanged: _toggleGDrive,
                 ),
               ),
-        if (_iCloudEnabled || _gDriveEnabled)
+        if (_iCloudEnabled)
           (last) => GlassRow(
                 icon: Icons.history_rounded,
-                label: loc.settingsLastBackupCloud,
-                detail: _lastSuccessDetail(
+                label: loc.settingsLastBackupICloud,
+                subtitle: _lastSuccessDetail(
                   loc,
-                  backupStatus?.cloud.lastSuccessAt,
+                  backupStatus?.iCloud.lastSuccessAt,
+                ),
+                isLast: last,
+              ),
+        if (_gDriveEnabled)
+          (last) => GlassRow(
+                icon: Icons.history_rounded,
+                label: loc.settingsLastBackupGDrive,
+                subtitle: _lastSuccessDetail(
+                  loc,
+                  backupStatus?.googleDrive.lastSuccessAt,
                 ),
                 isLast: last,
               ),
@@ -1273,7 +1375,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
 
   bool get _autoBackupBannerIsWarning =>
       (Platform.isIOS && !_autoBackupConfigured) ||
-      _lastBackupFailed ||
+      _failingTargets.isNotEmpty ||
       (_autoBackupDir != null && _autoBackupDirInsideSandbox);
 
   String _backupDirDetail(AppLocalizations loc) {
@@ -1518,7 +1620,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                         (last) => GlassRow(
                               icon: Icons.history_rounded,
                               label: loc.settingsLastBackupLocal,
-                              detail: _lastSuccessDetail(
+                              subtitle: _lastSuccessDetail(
                                 loc,
                                 backupStatus?.local.lastSuccessAt,
                               ),

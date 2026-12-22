@@ -201,17 +201,14 @@ class AutoBackupService {
   /// iOS 上是否已完成自动备份的安全配置
   ///
   /// 满足以下任一条件即视为已配置：
-  /// - 开启 iCloud 备份
+  /// - 开启 iCloud 或 Google Drive 备份
   /// - 通过系统目录选择器选了一个外部目录（原生侧已持久化 bookmark）
   ///
   /// Android/macOS/Windows/Linux 默认返回 true。
   static Future<bool> isAutoBackupConfigured() async {
     if (!Platform.isIOS) return true;
-    if (CloudBackupService.isICloudAvailable &&
-        await CloudBackupService.isICloudEnabled()) {
-      return true;
-    }
-    return _iosHasBookmark();
+    return (await CloudBackupService.enabledTargets()).isNotEmpty ||
+        await _iosHasBookmark();
   }
 
   /// 设置备份目录路径（传 null 清除配置）
@@ -269,8 +266,7 @@ class AutoBackupService {
   /// 最近一次备份是否失败（本地或云端）。自动备份在后台跑，失败了用户看不到，
   /// 设置页据此提示。
   static Future<bool> lastBackupFailed() async {
-    final status = await BackupStatusStore.read();
-    return status.local.lastFailed || status.cloud.lastFailed;
+    return (await BackupStatusStore.read()).failing.isNotEmpty;
   }
 
   /// 上次有改动还没备份成功（包括 App 在备份前被杀）。解锁后据此补做一次。
@@ -500,7 +496,7 @@ class AutoBackupService {
         return BackupRunResult.notConfigured;
       }
       final savedDir = await getBackupDirectory();
-      final hasCloud = await _hasCloudEnabled();
+      final cloudTargets = await CloudBackupService.enabledTargets();
       // iOS 下没有"默认备份目录"，dir 只给非 iOS 分支使用
       final dir = savedDir ?? (await getDefaultBackupDirectory() ?? '');
       // iOS 只开了 iCloud、没选文件夹时没有本地目标
@@ -515,18 +511,22 @@ class AutoBackupService {
           (await BackupStatusStore.fingerprint(BackupTarget.local) !=
                   prepared.fingerprint ||
               await _lastLocalBackupMissing());
-      final needCloud = hasCloud &&
-          await BackupStatusStore.fingerprint(BackupTarget.cloud) !=
-              prepared.fingerprint;
-      BackupTargetOutcome skipped(bool enabled) => enabled
-          ? BackupTargetOutcome.upToDate
-          : BackupTargetOutcome.notConfigured;
-      if (!needLocal && !needCloud) {
-        return BackupRunResult(
-          local: skipped(hasLocal),
-          cloud: skipped(hasCloud),
-        );
-      }
+      final needCloud = {
+        for (final target in cloudTargets)
+          if (await BackupStatusStore.fingerprint(target) !=
+                  prepared.fingerprint ||
+              // iCloud 里的备份用户能在“文件”App 里看到，也就可能删掉
+              (target == BackupTarget.iCloud &&
+                  await CloudBackupService.iCloudUploadState() ==
+                      ICloudUploadState.missing))
+            target,
+      };
+      // 先都当作不用写，下面写了哪个再改哪个
+      final outcomes = {
+        if (hasLocal) BackupTarget.local: BackupTargetOutcome.upToDate,
+        for (final target in cloudTargets) target: BackupTargetOutcome.upToDate,
+      };
+      if (!needLocal && needCloud.isEmpty) return BackupRunResult(outcomes);
 
       final zipBytes = await BackupService.encodeBackup(prepared, fieldKey);
       final vaultId = prepared.vaultId;
@@ -534,13 +534,13 @@ class AutoBackupService {
       // 备份前先在内存中验证 zip 可解析（防止写入损坏内容覆盖已有备份）
       if (!_verifyZipBytes(zipBytes)) {
         debugPrint('[AutoBackup] 生成的 zip 字节校验失败，放弃写入');
-        return _record(
-          BackupRunResult(
-            local: needLocal ? BackupTargetOutcome.failed : skipped(hasLocal),
-            cloud: needCloud ? BackupTargetOutcome.failed : skipped(hasCloud),
-          ),
-          prepared.fingerprint,
-        );
+        if (needLocal) {
+          outcomes[BackupTarget.local] = BackupTargetOutcome.failed;
+        }
+        for (final target in needCloud) {
+          outcomes[target] = BackupTargetOutcome.failed;
+        }
+        return _record(BackupRunResult(outcomes), prepared.fingerprint);
       }
 
       // 毫秒 + 自增序号，确保同一毫秒内多次调用也不冲突。
@@ -558,7 +558,6 @@ class AutoBackupService {
       //   security-scoped 目录，原子写 + 读回校验 + 轮转全部在 Swift 侧完成。
       // - Android 默认目录：走原生 MediaStore，写入公共 Downloads，卸载后文件仍保留。
       // - 其他平台或用户自定义目录：继续走 .tmp -> flush -> rename 的原子写入。
-      var local = skipped(hasLocal);
       if (needLocal) {
         var localOk = false;
         try {
@@ -596,32 +595,33 @@ class AutoBackupService {
         } catch (e, st) {
           debugPrint('[AutoBackup] 本地写入失败: $e\n$st');
         }
-        local =
+        outcomes[BackupTarget.local] =
             localOk ? BackupTargetOutcome.success : BackupTargetOutcome.failed;
       }
 
       // 云备份
-      var cloud = skipped(hasCloud);
-      if (needCloud) {
-        var cloudOk = false;
+      if (needCloud.isNotEmpty) {
+        var succeeded = const <BackupTarget>{};
         try {
-          cloudOk = await CloudBackupService.uploadIfEnabled(
+          succeeded = await CloudBackupService.upload(
             zipBytes,
             fileName,
             vaultId: vaultId,
+            targets: needCloud,
           );
-          if (!cloudOk) {
-            debugPrint('[AutoBackup] 云上传失败: $fileName');
-          }
         } catch (e, st) {
           debugPrint('[AutoBackup] 云上传异常: $e\n$st');
         }
-        cloud =
-            cloudOk ? BackupTargetOutcome.success : BackupTargetOutcome.failed;
+        for (final target in needCloud) {
+          final ok = succeeded.contains(target);
+          if (!ok) debugPrint('[AutoBackup] ${target.name} 上传失败: $fileName');
+          outcomes[target] =
+              ok ? BackupTargetOutcome.success : BackupTargetOutcome.failed;
+        }
       }
 
       return _record(
-        BackupRunResult(local: local, cloud: cloud),
+        BackupRunResult(outcomes),
         prepared.fingerprint,
         localFileName: fileName,
       );
@@ -629,15 +629,14 @@ class AutoBackupService {
       debugPrint('[AutoBackup] 备份失败: $e\n$st');
       // 备份途中会话被锁定（密钥已清零）导致的失败不算：设置页会一直提示“上次
       // 备份失败”，其实只是没来得及。“有改动没备份”的标记还在，解锁后会补做
-      if (fieldKey.every((b) => b == 0)) return BackupRunResult.failedBoth;
-      final hasCloud = await _hasCloudEnabled().catchError((_) => false);
+      if (fieldKey.every((b) => b == 0)) return BackupRunResult.failedAll;
+      final cloudTargets = await CloudBackupService.enabledTargets()
+          .catchError((_) => <BackupTarget>{});
       return _record(
-        BackupRunResult(
-          local: BackupTargetOutcome.failed,
-          cloud: hasCloud
-              ? BackupTargetOutcome.failed
-              : BackupTargetOutcome.notConfigured,
-        ),
+        BackupRunResult({
+          BackupTarget.local: BackupTargetOutcome.failed,
+          for (final target in cloudTargets) target: BackupTargetOutcome.failed,
+        }),
         null,
       );
     }
@@ -648,17 +647,15 @@ class AutoBackupService {
     String? fingerprint, {
     String? localFileName,
   }) async {
-    await BackupStatusStore.record(
-      BackupTarget.local,
-      result.local,
-      fingerprint: fingerprint,
-      fileName: localFileName,
-    );
-    await BackupStatusStore.record(
-      BackupTarget.cloud,
-      result.cloud,
-      fingerprint: fingerprint,
-    );
+    for (final MapEntry(key: target, value: outcome)
+        in result.outcomes.entries) {
+      await BackupStatusStore.record(
+        target,
+        outcome,
+        fingerprint: fingerprint,
+        fileName: target == BackupTarget.local ? localFileName : null,
+      );
+    }
     return result;
   }
 
@@ -860,14 +857,6 @@ class AutoBackupService {
       debugPrint('[AutoBackup] Android 公共目录写入失败: $e\n$st');
       return false;
     }
-  }
-
-  static Future<bool> _hasCloudEnabled() async {
-    if (CloudBackupService.isICloudAvailable &&
-        await CloudBackupService.isICloudEnabled()) {
-      return true;
-    }
-    return CloudBackupService.isGDriveEnabled();
   }
 
   /// 原生轮转的参数。规则和 [selectBackupsToDelete] 一致，原生侧照着实现：

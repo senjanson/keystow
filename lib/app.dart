@@ -377,7 +377,12 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
             // 状态栏 / 导航栏图标颜色跟当前皮肤的明暗走
             child: AnnotatedRegion<SystemUiOverlayStyle>(
               value: AppTheme.overlayStyleFor(context.skin),
-              child: PrivacyShield(child: child ?? const SizedBox.shrink()),
+              // 页面都是透明底，键盘弹出时内容缩到键盘上方。垫一层底色，否则键盘
+              // 收起的途中，它原来的位置会露出黑底
+              child: ColoredBox(
+                color: context.skin.bgBottom,
+                child: PrivacyShield(child: child ?? const SizedBox.shrink()),
+              ),
             ),
           ),
         );

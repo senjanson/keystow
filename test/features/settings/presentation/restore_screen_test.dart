@@ -5,17 +5,54 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
 import 'package:password_vault/features/settings/data/backup_listing.dart';
+import 'package:password_vault/features/settings/data/cloud_backup_service.dart';
 import 'package:password_vault/features/settings/data/vault_id.dart';
 import 'package:password_vault/features/settings/presentation/restore_screen.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
 
 const _pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+const _googleSignIn = MethodChannel('plugins.flutter.io/google_sign_in');
+const _iCloudPlugin = MethodChannel('icloud_storage');
+
+/// 云盘里有一个备份文件夹，里面有一个备份。
+class _FakeDriveApi extends Fake implements drive.DriveApi {
+  @override
+  final drive.FilesResource files = _FakeFiles();
+}
+
+class _FakeFiles extends Fake implements drive.FilesResource {
+  @override
+  Future<drive.FileList> list(
+          {String? corpora,
+          String? corpus,
+          String? driveId,
+          bool? includeItemsFromAllDrives,
+          String? includeLabels,
+          String? includePermissionsForView,
+          bool? includeTeamDriveItems,
+          String? orderBy,
+          int? pageSize,
+          String? pageToken,
+          String? q,
+          String? spaces,
+          bool? supportsAllDrives,
+          bool? supportsTeamDrives,
+          String? teamDriveId,
+          String? $fields}) async =>
+      drive.FileList()
+        ..files = [
+          drive.File()
+            ..id = '1'
+            ..name = 'from-drive.pvbak',
+        ];
+}
 
 class _UnlockedManager extends SessionManager {
   final AppDatabase db;
@@ -157,5 +194,83 @@ void main() {
     await pumpRestore(tester);
 
     expect(find.text(loc.restoreEmptyReinstallHint), findsNothing);
+  });
+
+  testWidgets('没开 iCloud 备份，iCloud 能用时也列出里面的备份', (tester) async {
+    CloudBackupService.debugICloudUsableOverride = () async => true;
+    messenger.setMockMethodCallHandler(
+      _iCloudPlugin,
+      (_) async => [
+        {
+          'relativePath': 'Documents/backups/from-icloud.pvbak',
+          'sizeInBytes': 3,
+          'creationDate': 1.0,
+          'contentChangeDate': 1.0,
+          'isDownloading': false,
+          'downloadStatus': 'NSMetadataUbiquitousItemDownloadingStatusCurrent',
+          'isUploading': false,
+          'isUploaded': true,
+          'hasUnresolvedConflicts': false,
+        },
+      ],
+    );
+    addTearDown(() {
+      CloudBackupService.debugICloudUsableOverride = null;
+      messenger.setMockMethodCallHandler(_iCloudPlugin, null);
+    });
+
+    await pumpRestore(tester);
+
+    expect(find.text('ICLOUD DRIVE'), findsOneWidget);
+    expect(find.textContaining('from-icloud.pvbak'), findsWidgets);
+  });
+
+  testWidgets('没开 Google 备份：点登录前不联系 Google，登录后列出备份，离开时登出', (tester) async {
+    final calls = <String>[];
+    Object? signedIn;
+    messenger.setMockMethodCallHandler(_googleSignIn, (call) async {
+      calls.add(call.method);
+      return switch (call.method) {
+        'signIn' => signedIn,
+        'requestScopes' => true,
+        'getTokens' => {'accessToken': 't'},
+        _ => null,
+      };
+    });
+    CloudBackupService.debugGDriveAvailableOverride = true;
+    CloudBackupService.debugDriveApiOverride = _FakeDriveApi();
+    CloudBackupService.debugResetGoogleSignIn();
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(_googleSignIn, null);
+      CloudBackupService.debugGDriveAvailableOverride = null;
+      CloudBackupService.debugDriveApiOverride = null;
+      CloudBackupService.debugResetGoogleSignIn();
+    });
+    Future<void> settle() async {
+      for (var i = 0; i < 8; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 30)),
+        );
+        await tester.pump();
+      }
+    }
+
+    await pumpRestore(tester);
+    expect(calls, isEmpty);
+
+    // 关掉登录页：说一声，还能再点
+    await tester.tap(find.text(loc.restoreGoogleSignIn));
+    await settle();
+    expect(find.text(loc.settingsGDriveSignInCanceled), findsOneWidget);
+
+    signedIn = {'email': 'a@example.com', 'id': '1'};
+    await tester.tap(find.text(loc.restoreGoogleSignIn));
+    await settle();
+    expect(find.textContaining('from-drive.pvbak'), findsWidgets);
+    expect(calls, isNot(contains('signOut')));
+
+    await tester.pumpWidget(const SizedBox());
+    await settle();
+    expect(calls, contains('signOut'));
   });
 }

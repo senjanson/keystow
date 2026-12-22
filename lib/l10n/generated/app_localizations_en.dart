@@ -1044,7 +1044,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsBannerIosNotConfigured =>
-      'iOS auto-backup is not enabled. You must first select a folder outside the app sandbox or enable iCloud Drive backup.';
+      'iOS auto-backup is not enabled. You must first select a folder outside the app sandbox or enable cloud backup.';
 
   @override
   String get settingsBannerAndroidDefault =>
@@ -1075,7 +1075,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsBackupDirDetailLoading => 'Loading…';
 
   @override
+  String get settingsICloudUploaded => 'Latest backup is in iCloud';
+
+  @override
+  String get settingsICloudUploading =>
+      'Saved on this device, waiting to upload';
+
+  @override
+  String get settingsICloudQuotaExceeded =>
+      'iCloud is full. Latest backup not uploaded';
+
+  @override
+  String get settingsICloudUploadFailed =>
+      'Latest backup could not be uploaded';
+
+  @override
+  String get settingsICloudBackupMissing =>
+      'Latest backup is missing. Back up now';
+
+  @override
   String get settingsICloudBackup => 'iCloud Drive backup';
+
+  @override
+  String get settingsICloudUnavailableHint =>
+      'Not available. Turn on iCloud Drive in iOS Settings, then come back';
 
   @override
   String get settingsICloudUnavailable =>
@@ -1090,6 +1113,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsICloudDisabled => 'iCloud Drive backup disabled';
+
+  @override
+  String get settingsGDriveSignInCanceled => 'Google sign-in was not completed';
+
+  @override
+  String get settingsGDrivePermissionNeeded =>
+      'Drive access was not granted. Try again and tick the Google Drive box on Google\'s page';
+
+  @override
+  String get settingsGDrivePermissionMissing =>
+      'No Drive access. Tap to allow it again';
+
+  @override
+  String get settingsGDriveQuotaExceeded =>
+      'Google Drive is full. Latest backup not uploaded';
+
+  @override
+  String get settingsGDriveOffline => 'Can\'t reach Google. Check your network';
+
+  @override
+  String get settingsGDriveUploadFailed =>
+      'Last Google Drive request failed. Tap Back up now to retry';
+
+  @override
+  String get settingsGDriveDisabledIosWarning =>
+      'Google Drive backup disabled. iOS auto-backup is now paused';
 
   @override
   String get settingsGDriveBackup => 'Google Drive backup';
@@ -1379,8 +1428,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsBannerLastBackupFailed =>
-      '⚠ The last backup failed, so recent changes may not be backed up. Check the backup folder permission or cloud connection, then tap \"Back up now\" to retry.';
+  String settingsBannerLastBackupFailed(String targets) {
+    return '⚠ The last backup failed ($targets), so recent changes may not be backed up. Check the backup folder permission or cloud connection, then tap \"Back up now\" to retry.';
+  }
 
   @override
   String get settingsExportCsvNotIncluded =>
@@ -1537,7 +1587,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsLastBackupLocal => 'Last local backup';
 
   @override
-  String get settingsLastBackupCloud => 'Last cloud backup';
+  String get settingsLastBackupICloud => 'Last iCloud backup';
+
+  @override
+  String get settingsLastBackupGDrive => 'Last Google Drive backup';
 
   @override
   String get settingsLastBackupNever => 'Never';
@@ -1547,8 +1600,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Local backup failed. Check the backup folder\'s permissions.';
 
   @override
-  String get settingsBackupCloudFailed =>
-      'Cloud backup failed. Check your network or cloud sign-in.';
+  String get settingsBackupICloudFailed =>
+      'iCloud backup failed. Check your iCloud sign-in and storage.';
+
+  @override
+  String get settingsBackupGDriveFailed =>
+      'Google Drive backup failed. See the Google Drive row in Settings for the reason.';
+
+  @override
+  String get settingsBackupTargetLocal => 'local';
+
+  @override
+  String get settingsBackupTargetSeparator => ', ';
 
   @override
   String get settingsBackupUpToDate =>
@@ -1631,6 +1694,19 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get restoreSignInRequired =>
       'Sign in to Google Drive again to see backups';
+
+  @override
+  String get restoreGoogleSignIn => 'Sign in to Google to see backups in Drive';
+
+  @override
+  String get restoreTapToSignIn => 'Tap to sign in';
+
+  @override
+  String get restoreTapToRetry => 'Tap to try again';
+
+  @override
+  String get restoreICloudEmptyHint =>
+      'On a new or reset phone, iCloud may take a while to show them. Tap to check again';
 
   @override
   String get restoreThisVault => 'This vault';

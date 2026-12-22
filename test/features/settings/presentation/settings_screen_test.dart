@@ -26,6 +26,7 @@ import 'package:password_vault/features/auth/providers/auth_provider.dart';
 import 'package:password_vault/features/categories/data/category_repository.dart';
 import 'package:password_vault/features/settings/data/auto_backup_service.dart';
 import 'package:password_vault/features/settings/data/backup_service.dart';
+import 'package:password_vault/features/settings/data/backup_status.dart';
 import 'package:password_vault/features/settings/data/cloud_backup_service.dart';
 import 'package:password_vault/features/vault/data/vault_repository.dart';
 import 'package:password_vault/features/vault/domain/vault_item_model.dart';
@@ -140,6 +141,7 @@ void main() {
     messenger.setMockMethodCallHandler(_packageInfo, null);
     messenger.setMockMethodCallHandler(_googleSignIn, null);
     CloudBackupService.debugGDriveAvailableOverride = null;
+    CloudBackupService.debugResetGoogleSignIn();
     await db.close();
     tmp.deleteSync(recursive: true);
   });
@@ -258,13 +260,49 @@ void main() {
 
     await pumpSettings(tester);
 
-    expect(find.text(loc.settingsBannerLastBackupFailed), findsOneWidget);
+    expect(find.text(loc.settingsBannerLastBackupFailed('本地')), findsOneWidget);
   });
 
   testWidgets('备份正常时不显示失败警告', (tester) async {
     await pumpSettings(tester);
 
-    expect(find.text(loc.settingsBannerLastBackupFailed), findsNothing);
+    expect(find.textContaining('最近一次备份失败'), findsNothing);
+  });
+
+  testWidgets('一个云成功一个失败：提示里只有失败的那个，成功时间各显示各的', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'app_locale': 'zh',
+      'cloud_icloud_enabled': true,
+      'cloud_gdrive_enabled': true,
+      'cloud_gdrive_issue': 'quotaExceeded',
+      'backup_local_last_success': 1000,
+      'backup_cloud_last_success': 1000,
+      'backup_gdrive_fail_count': 1,
+    });
+    messenger.setMockMethodCallHandler(
+      _googleSignIn,
+      (call) async => call.method == 'signInSilently'
+          ? {'email': 'a@example.com', 'id': '1'}
+          : null,
+    );
+    CloudBackupService.debugGDriveAvailableOverride = true;
+
+    await pumpSettings(tester);
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
+
+    expect(
+      find.text(loc.settingsBannerLastBackupFailed('Google Drive')),
+      findsOneWidget,
+    );
+    expect(find.text(loc.settingsGDriveQuotaExceeded), findsOneWidget);
+    expect(find.text(loc.settingsLastBackupICloud), findsOneWidget);
+    expect(find.text(loc.settingsLastBackupGDrive), findsOneWidget);
+    expect(find.text(loc.settingsLastBackupNever), findsOneWidget);
   });
 
   testWidgets('立即备份执行中禁用并显示加载态，完成后显示上次成功时间', (tester) async {
@@ -322,6 +360,181 @@ void main() {
 
     expect(find.text(loc.settingsGDriveConnected), findsNothing);
     expect(find.text(loc.settingsGDriveSessionExpired), findsOneWidget);
+  });
+
+  testWidgets('连不上 Google 时提示检查网络，不说登录失效', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'app_locale': 'zh',
+      'cloud_gdrive_enabled': true,
+    });
+    messenger.setMockMethodCallHandler(
+      _googleSignIn,
+      (call) async => call.method == 'signInSilently'
+          ? throw PlatformException(code: 'network_error')
+          : null,
+    );
+    CloudBackupService.debugGDriveAvailableOverride = true;
+
+    await pumpSettings(tester);
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
+
+    expect(find.text(loc.settingsGDriveOffline), findsOneWidget);
+    expect(find.text(loc.settingsGDriveSessionExpired), findsNothing);
+    expect(find.text(loc.settingsGDriveConnected), findsNothing);
+  });
+
+  testWidgets('停在设置页时自动备份有了结果，Google 那一行跟着更新', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'app_locale': 'zh',
+      'cloud_gdrive_enabled': true,
+      'cloud_gdrive_issue': 'offline',
+    });
+    messenger.setMockMethodCallHandler(
+      _googleSignIn,
+      (call) async => call.method == 'signInSilently'
+          ? {'email': 'a@example.com', 'id': '1'}
+          : null,
+    );
+    CloudBackupService.debugGDriveAvailableOverride = true;
+
+    Future<void> settle() async {
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump();
+      }
+    }
+
+    await pumpSettings(tester);
+    await settle();
+    expect(find.text(loc.settingsGDriveOffline), findsOneWidget);
+
+    // 恢复联网后，自动备份在后台上传成功
+    await tester.runAsync(() async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('cloud_gdrive_issue');
+      await BackupStatusStore.record(
+        BackupTarget.googleDrive,
+        BackupTargetOutcome.success,
+      );
+    });
+    await settle();
+    expect(find.text(loc.settingsGDriveOffline), findsNothing);
+    expect(find.text(loc.settingsGDriveConnected), findsOneWidget);
+
+    // 反过来也一样：自动备份失败后不能还写着“已连接”
+    await tester.runAsync(() async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('cloud_gdrive_issue', 'offline');
+      await BackupStatusStore.record(
+        BackupTarget.googleDrive,
+        BackupTargetOutcome.failed,
+      );
+    });
+    await settle();
+    expect(find.text(loc.settingsGDriveOffline), findsOneWidget);
+    expect(find.text(loc.settingsGDriveConnected), findsNothing);
+  });
+
+  testWidgets('有说明文字的行，箭头和开关也靠右对齐', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'app_locale': 'zh',
+      'cloud_gdrive_enabled': true,
+    });
+    messenger.setMockMethodCallHandler(
+      _googleSignIn,
+      (call) async => call.method == 'signInSilently'
+          ? {'email': 'a@example.com', 'id': '1'}
+          : null,
+    );
+    CloudBackupService.debugGDriveAvailableOverride = true;
+    CloudBackupService.debugICloudUsableOverride = () async => true;
+    addTearDown(() => CloudBackupService.debugICloudUsableOverride = null);
+
+    await pumpSettings(tester);
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
+
+    expect(find.text(loc.settingsGDriveConnected), findsOneWidget);
+    for (final type in [GlassSwitch, Icon]) {
+      final rights = <double>{
+        for (final e in find.byType(type).evaluate())
+          if (type == GlassSwitch ||
+              (e.widget as Icon).icon == Icons.chevron_right_rounded)
+            tester.getTopRight(find.byWidget(e.widget)).dx.roundToDouble(),
+      };
+      expect(rights, hasLength(1), reason: '$type 的右边缘：$rights');
+    }
+  });
+
+  testWidgets('iCloud 不能用时也显示这一行并说明原因，回到 App 后重新检查', (tester) async {
+    var usable = false;
+    CloudBackupService.debugICloudUsableOverride = () async => usable;
+    addTearDown(() => CloudBackupService.debugICloudUsableOverride = null);
+
+    await pumpSettings(tester);
+    await tester.pumpAndSettle();
+    expect(find.text(loc.settingsICloudBackup), findsOneWidget);
+    expect(find.text(loc.settingsICloudUnavailableHint), findsOneWidget);
+
+    usable = true;
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+    expect(find.text(loc.settingsICloudBackup), findsOneWidget);
+    expect(find.text(loc.settingsICloudUnavailableHint), findsNothing);
+  });
+
+  testWidgets('iCloud 备份还没传上去时说明在等待，传完后自动更新', (tester) async {
+    const channel = MethodChannel('com.sen.password_vault/backup_storage');
+    SharedPreferences.setMockInitialValues({
+      'app_locale': 'zh',
+      'cloud_icloud_enabled': true,
+      'cloud_icloud_last_file': 'a.pvbak',
+    });
+    var state = 'uploading';
+    messenger.setMockMethodCallHandler(
+      channel,
+      (call) async => call.method == 'iosICloudUploadState' ? state : null,
+    );
+    CloudBackupService.debugNativeICloudOverride = true;
+    CloudBackupService.debugICloudUsableOverride = () async => true;
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(channel, null);
+      CloudBackupService.debugNativeICloudOverride = null;
+      CloudBackupService.debugICloudUsableOverride = null;
+    });
+
+    await pumpSettings(tester);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+    expect(find.text(loc.settingsICloudUploading), findsOneWidget);
+    expect(find.text(loc.settingsICloudUploaded), findsNothing);
+
+    state = 'uploaded';
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+    expect(find.text(loc.settingsICloudUploaded), findsOneWidget);
   });
 
   /// 跑真实的异步（文件、isolate 里的密钥派生），直到 [finder] 出现。

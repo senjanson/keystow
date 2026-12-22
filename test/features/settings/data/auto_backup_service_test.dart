@@ -57,6 +57,8 @@ void main() {
       backupDir.listSync().map((e) => e.uri.pathSegments.last).toList();
 
   setUp(() async {
+    // 测试跑在 macOS 上，那里不提供 Google Drive
+    CloudBackupService.debugGDriveAvailableOverride = true;
     root = await Directory.systemTemp.createTemp('auto_backup_test');
     backupDir = await Directory('${root.path}/backups').create();
     cacheDir = await Directory('${root.path}/cache').create();
@@ -74,6 +76,7 @@ void main() {
   });
 
   tearDown(() async {
+    CloudBackupService.debugGDriveAvailableOverride = null;
     messenger.setMockMethodCallHandler(_pathProvider, null);
     messenger.setMockMethodCallHandler(_googleSignIn, null);
     await db.close();
@@ -162,7 +165,7 @@ void main() {
 
     expect(result.ok, isFalse);
     expect(result.local, BackupTargetOutcome.success);
-    expect(result.cloud, BackupTargetOutcome.failed);
+    expect(result.googleDrive, BackupTargetOutcome.failed);
     expect(backupNames(), hasLength(1), reason: '本地备份不受云上传影响');
 
     hung.complete(null);
@@ -333,15 +336,15 @@ void main() {
     final status = await BackupStatusStore.read();
     expect(status.local.consecutiveFailures, 0);
     expect(status.local.lastSuccessAt!.isBefore(before), isFalse);
-    expect(status.cloud.consecutiveFailures, 3);
-    expect(status.cloud.lastSuccessAt, isNull);
+    expect(status.googleDrive.consecutiveFailures, 3);
+    expect(status.googleDrive.lastSuccessAt, isNull);
     expect(await AutoBackupService.lastBackupFailed(), isTrue);
     expect(await AutoBackupService.hasUnbackedChanges(), isTrue,
         reason: '云端还没备份上，解锁后要再试');
 
     // 关掉云备份后不再算失败
     await CloudBackupService.setGDriveEnabled(false);
-    expect((await BackupStatusStore.read()).cloud.consecutiveFailures, 0);
+    expect((await BackupStatusStore.read()).googleDrive.consecutiveFailures, 0);
     expect(await AutoBackupService.lastBackupFailed(), isFalse);
   });
 

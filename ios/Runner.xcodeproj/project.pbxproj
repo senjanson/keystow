@@ -41,6 +41,7 @@
 		8A52C824A6EDE5250CEAC4E7 /* AutofillKeyRecordTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE04B273AC86AAE5B9D62AA8 /* AutofillKeyRecordTests.swift */; };
 		9182FF80A5E675FF46D92F53 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 88B15EF74363024A1999762B /* Localizable.strings */; };
 		93660D7AB026A10D96576C6C /* Totp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB9A8E7B5A57CF811DC7B53C /* Totp.swift */; };
+		9616CF4E887013F4C25C4AF5 /* ICloudBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91F0B8DAE7B136B68B90A113 /* ICloudBackup.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
@@ -67,6 +68,7 @@
 		DE42D4D1BCE7B59F632704AA /* AutofillListScreenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12C31363806142A61E13C684 /* AutofillListScreenTests.swift */; };
 		E60494D07D8583FFC5696941 /* AutofillTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 448B3F98585CB32D651C1AB7 /* AutofillTestSupport.swift */; };
 		F18786C7F162454E30C8AF87 /* VaultKeyRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66AF9FC6F273EABE4F853C14 /* VaultKeyRecord.swift */; };
+		F4F4E7208079C6044CAD0B5E /* ICloudBackupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0848D77ACB6E1B4EBAB012EC /* ICloudBackupTests.swift */; };
 		F7A4CC54AA1341A71BDFC1AC /* AutofillFlowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 896C795A7A1E1A62ED2EAD9E /* AutofillFlowController.swift */; };
 /* End PBXBuildFile section */
 
@@ -112,6 +114,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		0848D77ACB6E1B4EBAB012EC /* ICloudBackupTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ICloudBackupTests.swift; sourceTree = "<group>"; };
 		0B98144C343F5EF8894D5716 /* AutofillFlowTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillFlowTests.swift; sourceTree = "<group>"; };
 		12C31363806142A61E13C684 /* AutofillListScreenTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillListScreenTests.swift; sourceTree = "<group>"; };
 		1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GeneratedPluginRegistrant.h; sourceTree = "<group>"; };
@@ -155,6 +158,7 @@
 		896C795A7A1E1A62ED2EAD9E /* AutofillFlowController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillFlowController.swift; sourceTree = "<group>"; };
 		8CE34BC941D6B6EE94FA9250 /* zh-Hans */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		8D6292F25587D42A695640A6 /* AutofillDatabaseTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillDatabaseTests.swift; sourceTree = "<group>"; };
+		91F0B8DAE7B136B68B90A113 /* ICloudBackup.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ICloudBackup.swift; sourceTree = "<group>"; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Debug.xcconfig; path = Flutter/Debug.xcconfig; sourceTree = "<group>"; };
 		9740EEB31CF90195004384FC /* Generated.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Generated.xcconfig; path = Flutter/Generated.xcconfig; sourceTree = "<group>"; };
 		9790580CC09CEC861D9851A7 /* AutofillMatchingTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillMatchingTests.swift; sourceTree = "<group>"; };
@@ -260,6 +264,7 @@
 				12C31363806142A61E13C684 /* AutofillListScreenTests.swift */,
 				40E9F33A554595D8E28342E7 /* AutofillTotpTests.swift */,
 				48D308E63703648E9528A4D5 /* totp_vectors.json */,
+				0848D77ACB6E1B4EBAB012EC /* ICloudBackupTests.swift */,
 			);
 			path = RunnerTests;
 			sourceTree = "<group>";
@@ -341,6 +346,7 @@
 				A1B2C3D4E5F60718293A4B5F /* SceneDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 				5650D2510D1E4081119AB0BE /* CredentialIdentitySync.swift */,
+				91F0B8DAE7B136B68B90A113 /* ICloudBackup.swift */,
 			);
 			path = Runner;
 			sourceTree = "<group>";
@@ -652,6 +658,7 @@
 				B7ABF923B75B7AF5D2E2EB73 /* Totp.swift in Sources */,
 				1D1C69DA3F62CF5849E0621D /* AutofillTotpTests.swift in Sources */,
 				C5A1A746F104FBAD89C891B3 /* AutofillOptions.swift in Sources */,
+				F4F4E7208079C6044CAD0B5E /* ICloudBackupTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -686,6 +693,7 @@
 				A1B2C3D4E5F60718293A4B5E /* SceneDelegate.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				10638B6DD5BD18AF359E3095 /* CredentialIdentitySync.swift in Sources */,
+				9616CF4E887013F4C25C4AF5 /* ICloudBackup.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

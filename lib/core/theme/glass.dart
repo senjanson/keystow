@@ -715,10 +715,12 @@ class GlassRow extends StatelessWidget {
             ),
             if (detail != null) ...[
               const SizedBox(width: 8),
-              // 分类名之类的值可能很长，不能把左边的标签挤没或撑出屏幕
-              Flexible(
+              // 分类名之类的值可能很长，不能把左边的标签挤没或撑出屏幕。要占满右半边
+              // 并靠右，否则文字短时后面的箭头和开关跟着左移，各行对不齐
+              Expanded(
                 child: Text(
                   detail!,
+                  textAlign: TextAlign.end,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(

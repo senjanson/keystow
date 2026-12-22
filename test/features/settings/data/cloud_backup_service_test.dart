@@ -1,14 +1,118 @@
 import 'dart:async';
 import 'dart:io';
 
+// googleapis 没有导出错误详情的类型，只在测试里构造时要用
+// ignore: depend_on_referenced_packages
+import 'package:_discoveryapis_commons/_discoveryapis_commons.dart'
+    show ApiRequestErrorDetail;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:googleapis/drive/v3.dart' as drive;
+import 'package:googleapis_auth/googleapis_auth.dart'
+    show AccessDeniedException;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:password_vault/features/settings/data/backup_status.dart';
 import 'package:password_vault/features/settings/data/cloud_backup_service.dart';
 
 const _pathProvider = MethodChannel('plugins.flutter.io/path_provider');
 const _googleSignIn = MethodChannel('plugins.flutter.io/google_sign_in');
+const _iCloudPlugin = MethodChannel('icloud_storage');
+const _backupStorage = MethodChannel('com.sen.password_vault/backup_storage');
+
+/// 传到所有开了的云端，全部成功才返回 true。
+Future<bool> uploadEnabled(
+  Uint8List bytes,
+  String fileName, {
+  required String vaultId,
+}) async {
+  final targets = await CloudBackupService.enabledTargets();
+  final ok = await CloudBackupService.upload(
+    bytes,
+    fileName,
+    vaultId: vaultId,
+    targets: targets,
+  );
+  return ok.containsAll(targets);
+}
+
+class _FakeDriveApi extends Fake implements drive.DriveApi {
+  _FakeDriveApi(this.files);
+
+  @override
+  final _FakeFiles files;
+}
+
+/// 每个方法先记下调用，再按 [failures] 抛错（用一次少一个），没有错误时返回正常结果。
+class _FakeFiles extends Fake implements drive.FilesResource {
+  final calls = <String>[];
+  final failures = <String, List<Object>>{};
+  List<drive.File> folders = [];
+  List<drive.File> backups = [];
+
+  void _call(String name) {
+    calls.add(name);
+    final pending = failures[name];
+    if (pending != null && pending.isNotEmpty) throw pending.removeAt(0);
+  }
+
+  @override
+  Future<Object> get(String fileId,
+      {bool? acknowledgeAbuse,
+      String? includeLabels,
+      String? includePermissionsForView,
+      bool? supportsAllDrives,
+      bool? supportsTeamDrives,
+      String? $fields,
+      drive.DownloadOptions downloadOptions =
+          drive.DownloadOptions.metadata}) async {
+    _call('get');
+    return drive.File()
+      ..id = fileId
+      ..mimeType = 'application/vnd.google-apps.folder';
+  }
+
+  @override
+  Future<drive.FileList> list(
+      {String? corpora,
+      String? corpus,
+      String? driveId,
+      bool? includeItemsFromAllDrives,
+      String? includeLabels,
+      String? includePermissionsForView,
+      bool? includeTeamDriveItems,
+      String? orderBy,
+      int? pageSize,
+      String? pageToken,
+      String? q,
+      String? spaces,
+      bool? supportsAllDrives,
+      bool? supportsTeamDrives,
+      String? teamDriveId,
+      String? $fields}) async {
+    final marker = q!.contains('appProperties');
+    _call(marker ? 'findFolder' : 'list');
+    return drive.FileList()..files = marker ? folders : backups;
+  }
+
+  @override
+  Future<drive.File> create(drive.File request,
+      {bool? enforceSingleParent,
+      bool? ignoreDefaultVisibility,
+      String? includeLabels,
+      String? includePermissionsForView,
+      bool? keepRevisionForever,
+      String? ocrLanguage,
+      bool? supportsAllDrives,
+      bool? supportsTeamDrives,
+      bool? useContentAsIndexableText,
+      String? $fields,
+      drive.UploadOptions uploadOptions = drive.UploadOptions.defaultOptions,
+      drive.Media? uploadMedia}) async {
+    _call(uploadMedia == null ? 'createFolder' : 'upload');
+    return drive.File()..id = 'new';
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -28,6 +132,7 @@ void main() {
     hungSignIns = [];
     SharedPreferences.setMockInitialValues({'cloud_gdrive_enabled': true});
     CloudBackupService.uploadTimeout = const Duration(milliseconds: 50);
+    CloudBackupService.debugGDriveAvailableOverride = true;
 
     messenger.setMockMethodCallHandler(_pathProvider, (_) async => tmp.path);
     messenger.setMockMethodCallHandler(_googleSignIn, (call) {
@@ -41,6 +146,7 @@ void main() {
   tearDown(() async {
     messenger.setMockMethodCallHandler(_pathProvider, null);
     messenger.setMockMethodCallHandler(_googleSignIn, null);
+    CloudBackupService.debugGDriveAvailableOverride = null;
     await tmp.delete(recursive: true);
   });
 
@@ -57,8 +163,7 @@ void main() {
   }
 
   test('超时后返回失败，临时文件留到上传真正结束才删', () async {
-    final ok = await CloudBackupService.uploadIfEnabled(bytes, 'a.pvbak',
-        vaultId: 'aaaaaaaaaaaa');
+    final ok = await uploadEnabled(bytes, 'a.pvbak', vaultId: 'aaaaaaaaaaaa');
 
     expect(ok, isFalse);
     expect(tempFiles(), hasLength(1));
@@ -69,15 +174,14 @@ void main() {
 
   test('上一批没结束时不发起新上传，结束后可以继续', () async {
     expect(
-      await CloudBackupService.uploadIfEnabled(bytes, 'a.pvbak',
-          vaultId: 'aaaaaaaaaaaa'),
+      await uploadEnabled(bytes, 'a.pvbak', vaultId: 'aaaaaaaaaaaa'),
       isFalse,
     );
     await Future<void>.delayed(const Duration(milliseconds: 20));
     final signInsBefore = hungSignIns.length;
 
-    final second = await CloudBackupService.uploadIfEnabled(bytes, 'b.pvbak',
-        vaultId: 'aaaaaaaaaaaa');
+    final second =
+        await uploadEnabled(bytes, 'b.pvbak', vaultId: 'aaaaaaaaaaaa');
 
     expect(second, isFalse);
     // 没有第二个临时文件，也没有再发起登录
@@ -88,8 +192,8 @@ void main() {
     await finishHungUpload();
 
     // 账号没登录，这一批很快结束并返回失败，但确实发起了
-    final third = await CloudBackupService.uploadIfEnabled(bytes, 'c.pvbak',
-        vaultId: 'aaaaaaaaaaaa');
+    final third =
+        await uploadEnabled(bytes, 'c.pvbak', vaultId: 'aaaaaaaaaaaa');
     await finishHungUpload();
     expect(third, isFalse);
     expect(hungSignIns.length, greaterThan(signInsBefore));
@@ -98,23 +202,20 @@ void main() {
 
   test('上一批一直卡着、超过 5 个超时后放弃它，新一批照常发起', () async {
     expect(
-      await CloudBackupService.uploadIfEnabled(bytes, 'a.pvbak',
-          vaultId: 'aaaaaaaaaaaa'),
+      await uploadEnabled(bytes, 'a.pvbak', vaultId: 'aaaaaaaaaaaa'),
       isFalse,
     );
     expect(tempFiles(), hasLength(1));
 
     // 还没到放弃的时间：跳过，不写新的临时文件
     expect(
-      await CloudBackupService.uploadIfEnabled(bytes, 'b.pvbak',
-          vaultId: 'aaaaaaaaaaaa'),
+      await uploadEnabled(bytes, 'b.pvbak', vaultId: 'aaaaaaaaaaaa'),
       isFalse,
     );
     expect(tempFiles(), hasLength(1));
 
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    final third = CloudBackupService.uploadIfEnabled(bytes, 'c.pvbak',
-        vaultId: 'aaaaaaaaaaaa');
+    final third = uploadEnabled(bytes, 'c.pvbak', vaultId: 'aaaaaaaaaaaa');
     await Future<void>.delayed(const Duration(milliseconds: 20));
     // 第一批的文件还在（它还没结束），第三批写了自己的
     expect(tempFiles(), hasLength(2));
@@ -126,10 +227,8 @@ void main() {
   });
 
   test('同时发起两批时第二批直接失败', () async {
-    final first = CloudBackupService.uploadIfEnabled(bytes, 'a.pvbak',
-        vaultId: 'aaaaaaaaaaaa');
-    final second = CloudBackupService.uploadIfEnabled(bytes, 'b.pvbak',
-        vaultId: 'aaaaaaaaaaaa');
+    final first = uploadEnabled(bytes, 'a.pvbak', vaultId: 'aaaaaaaaaaaa');
+    final second = uploadEnabled(bytes, 'b.pvbak', vaultId: 'aaaaaaaaaaaa');
 
     expect(await second, isFalse);
     expect(await first, isFalse);
@@ -141,9 +240,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
 
     expect(
-        await CloudBackupService.uploadIfEnabled(bytes, 'a.pvbak',
-            vaultId: 'aaaaaaaaaaaa'),
-        isTrue);
+        await uploadEnabled(bytes, 'a.pvbak', vaultId: 'aaaaaaaaaaaa'), isTrue);
     expect(tempFiles(), isEmpty);
   });
   group('isICloudUsable（A6）', () {
@@ -157,5 +254,340 @@ void main() {
       CloudBackupService.debugICloudUsableOverride = () async => true;
       expect(await CloudBackupService.isICloudUsable(), isTrue);
     });
+  });
+
+  group('iCloud 存放位置和上传状态', () {
+    const vaultId = 'aaaaaaaaaaaa';
+    String auto(String time) => 'pv_auto_u${time}_$vaultId.pvbak';
+    final justWritten = auto('2026-12-22T10-00-00-000-0001');
+    late List<MethodCall> native;
+    late List<MethodCall> plugin;
+    late List<String> cloudPaths;
+    late Object? writeResult;
+    late Object? stateResult;
+
+    setUp(() {
+      native = [];
+      plugin = [];
+      cloudPaths = [];
+      writeResult = true;
+      stateResult = 'uploading';
+      SharedPreferences.setMockInitialValues({'cloud_icloud_enabled': true});
+      CloudBackupService.uploadTimeout = const Duration(seconds: 5);
+      CloudBackupService.debugNativeICloudOverride = true;
+      messenger.setMockMethodCallHandler(_backupStorage, (call) async {
+        native.add(call);
+        return switch (call.method) {
+          'iosICloudWriteBackup' => writeResult,
+          'iosICloudUploadState' => stateResult,
+          _ => null,
+        };
+      });
+      messenger.setMockMethodCallHandler(_iCloudPlugin, (call) async {
+        plugin.add(call);
+        if (call.method != 'gather') return null;
+        return [
+          for (final path in cloudPaths)
+            {
+              'relativePath': path,
+              'sizeInBytes': 3,
+              'creationDate': 1.0,
+              'contentChangeDate': 1.0,
+              'isDownloading': false,
+              'downloadStatus':
+                  'NSMetadataUbiquitousItemDownloadingStatusCurrent',
+              'isUploading': false,
+              'isUploaded': true,
+              'hasUnresolvedConflicts': false,
+            },
+        ];
+      });
+    });
+
+    tearDown(() {
+      CloudBackupService.debugNativeICloudOverride = null;
+      messenger.setMockMethodCallHandler(_backupStorage, null);
+      messenger.setMockMethodCallHandler(_iCloudPlugin, null);
+    });
+
+    Future<bool> upload() => uploadEnabled(
+          bytes,
+          justWritten,
+          vaultId: vaultId,
+        );
+
+    test('只列出 Documents/backups/ 下的备份', () async {
+      cloudPaths = [
+        'Documents/backups/a.pvbak',
+        'backups/old.pvbak',
+        'Documents/b.pvbak',
+        'Documents/backups/sub/c.pvbak',
+        'Documents/backups/note.txt',
+      ];
+      final files = await CloudBackupService.listICloudBackups();
+      expect(files.map((f) => f.id), ['a.pvbak']);
+    });
+
+    test('轮转只删本库的旧备份，不碰别的库和用户的文件', () async {
+      final own = [
+        for (var i = 1; i <= 6; i++) auto('2026-12-22T09-00-00-000-000$i'),
+      ];
+      cloudPaths = [
+        for (final name in [...own, justWritten]) 'Documents/backups/$name',
+        'Documents/backups/pv_auto_u2020-01-01T00-00-00-000-0001_bbbbbbbbbbbb.pvbak',
+        'Documents/backups/mine.pvbak',
+        'Documents/${own.first}',
+      ];
+      expect(await upload(), isTrue);
+      final deleted = [
+        for (final c in plugin)
+          if (c.method == 'delete')
+            (c.arguments as Map)['cloudFileName'] as String,
+      ];
+      expect(deleted, isNotEmpty);
+      expect(
+        deleted.toSet().difference(
+          {for (final name in own) 'Documents/backups/$name'},
+        ),
+        isEmpty,
+      );
+    });
+
+    test('写入走原生通道，之后能查到这份备份的上传状态', () async {
+      expect(await CloudBackupService.iCloudUploadState(), isNull);
+      expect(await upload(), isTrue);
+      expect(plugin.where((c) => c.method == 'upload'), isEmpty);
+      for (final state in ICloudUploadState.values) {
+        stateResult = state.name;
+        expect(await CloudBackupService.iCloudUploadState(), state);
+      }
+      expect((native.last.arguments as Map)['fileName'], justWritten);
+      stateResult = null;
+      expect(await CloudBackupService.iCloudUploadState(), isNull);
+    });
+
+    test('写入失败时返回失败，不记文件名，也不轮转', () async {
+      writeResult = false;
+      expect(await upload(), isFalse);
+      expect(plugin, isEmpty);
+      expect(await CloudBackupService.iCloudUploadState(), isNull);
+    });
+
+    test('关掉再打开后，不再显示之前那份的状态', () async {
+      await upload();
+      await CloudBackupService.setICloudEnabled(false);
+      await CloudBackupService.setICloudEnabled(true);
+      expect(await CloudBackupService.iCloudUploadState(), isNull);
+    });
+  });
+
+  group('Google Drive 失败时说清原因', () {
+    const vaultId = 'aaaaaaaaaaaa';
+    const user = {'email': 'a@example.com', 'id': '1'};
+    late _FakeFiles files;
+    late List<String> signInCalls;
+    late Map<String, Object? Function()> signIn;
+
+    PlatformException error(String code, [String? message]) =>
+        PlatformException(code: code, message: message);
+
+    drive.DetailedApiRequestError api(int status, [String? reason]) =>
+        drive.DetailedApiRequestError(status, 'x', errors: [
+          ApiRequestErrorDetail(reason: reason),
+        ]);
+
+    setUp(() async {
+      files = _FakeFiles();
+      signInCalls = [];
+      signIn = {
+        'signInSilently': () => user,
+        'signIn': () => user,
+        'requestScopes': () => true,
+        'getTokens': () => {'accessToken': 't'},
+      };
+      CloudBackupService.uploadTimeout = const Duration(seconds: 5);
+      CloudBackupService.debugDriveApiOverride = _FakeDriveApi(files);
+      messenger.setMockMethodCallHandler(_googleSignIn, (call) async {
+        signInCalls.add(call.method);
+        return signIn[call.method]?.call();
+      });
+      CloudBackupService.debugResetGoogleSignIn();
+    });
+
+    tearDown(() => CloudBackupService.debugDriveApiOverride = null);
+
+    Future<bool> upload() => uploadEnabled(
+          bytes,
+          'a.pvbak',
+          vaultId: vaultId,
+        );
+
+    Future<String?> cachedFolder() async =>
+        (await SharedPreferences.getInstance())
+            .getString('cloud_gdrive_folder_id');
+
+    test('第一次上传会建文件夹，成功后没有问题', () async {
+      expect(await upload(), isTrue);
+      expect(files.calls, ['findFolder', 'createFolder', 'upload', 'list']);
+      expect(await cachedFolder(), 'new');
+      expect(await CloudBackupService.gDriveIssue(), isNull);
+    });
+
+    test('上传时的各种错误', () async {
+      final cases = <Object, GDriveIssue>{
+        api(403, 'storageQuotaExceeded'): GDriveIssue.quotaExceeded,
+        api(403, 'insufficientPermissions'): GDriveIssue.permissionMissing,
+        api(403, 'accessNotConfigured'): GDriveIssue.other,
+        api(401): GDriveIssue.signInRequired,
+        api(500): GDriveIssue.other,
+        const SocketException('x'): GDriveIssue.offline,
+        TimeoutException('x'): GDriveIssue.offline,
+      };
+      for (final MapEntry(key: thrown, value: issue) in cases.entries) {
+        files.failures['upload'] = [thrown];
+        expect(await upload(), isFalse, reason: '$thrown');
+        expect(await CloudBackupService.gDriveIssue(), issue,
+            reason: '$thrown');
+      }
+      expect(await upload(), isTrue);
+      expect(await CloudBackupService.gDriveIssue(), isNull, reason: '成功后清掉');
+    });
+
+    test('令牌被拒：清掉缓存再试一次，还不行才算登录失效', () async {
+      files.failures['findFolder'] = [AccessDeniedException('invalid_token')];
+      expect(await upload(), isTrue);
+      expect(signInCalls.where((c) => c == 'clearAuthCache'), hasLength(1));
+      expect(await CloudBackupService.gDriveIssue(), isNull);
+
+      files.failures['get'] = [
+        AccessDeniedException('invalid_token'),
+        AccessDeniedException('invalid_token'),
+      ];
+      expect(await upload(), isFalse);
+      expect(
+        await CloudBackupService.gDriveIssue(),
+        GDriveIssue.signInRequired,
+        reason: '插件还记着账号，也不能显示已连接',
+      );
+    });
+
+    test('没网时不丢文件夹缓存，也不新建文件夹', () async {
+      expect(await upload(), isTrue);
+      files.calls.clear();
+      files.failures['get'] = [const SocketException('x')];
+      expect(await upload(), isFalse);
+      expect(files.calls, ['get']);
+      expect(await cachedFolder(), 'new');
+    });
+
+    test('查找文件夹失败时不当成没有备份，也不新建', () async {
+      files.failures['findFolder'] = [api(500), api(500)];
+      expect(await upload(), isFalse);
+      expect(files.calls, ['findFolder']);
+      await expectLater(
+        CloudBackupService.listDriveBackups(),
+        throwsA(isA<GDriveException>()),
+      );
+    });
+
+    test('文件夹被删掉（404）后重建', () async {
+      expect(await upload(), isTrue);
+      files.calls.clear();
+      files.failures['get'] = [api(404)];
+      expect(await upload(), isTrue);
+      expect(files.calls, contains('createFolder'));
+    });
+
+    test('静默登录：断网不算登录失效', () async {
+      final cases = <PlatformException, GDriveIssue>{
+        // iOS 断网时插件报的就是“取消”
+        error('sign_in_canceled', 'org.openid.appauth.general'):
+            GDriveIssue.offline,
+        error('network_error'): GDriveIssue.offline,
+        error('exception', 'NetworkError'): GDriveIssue.offline,
+        error('sign_in_required', 'com.google.GIDSignIn'):
+            GDriveIssue.signInRequired,
+        error('sign_in_failed', 'org.openid.appauth.oauth_token'):
+            GDriveIssue.signInRequired,
+      };
+      for (final MapEntry(key: thrown, value: issue) in cases.entries) {
+        signIn['signInSilently'] = () => throw thrown;
+        expect(await CloudBackupService.gDriveIssue(), issue,
+            reason: '$thrown');
+      }
+    });
+
+    test('登录结果', () async {
+      signIn['signIn'] = () => null;
+      expect(await CloudBackupService.signInGoogle(),
+          GoogleSignInOutcome.canceled);
+      signIn['signIn'] = () => throw error('network_error');
+      expect(
+          await CloudBackupService.signInGoogle(), GoogleSignInOutcome.offline);
+      signIn['signIn'] = () => throw error('sign_in_failed');
+      expect(
+          await CloudBackupService.signInGoogle(), GoogleSignInOutcome.failed);
+      signIn['signIn'] = () => user;
+      signIn['requestScopes'] = () => false;
+      expect(await CloudBackupService.signInGoogle(),
+          GoogleSignInOutcome.permissionDenied);
+      signIn['requestScopes'] = () => true;
+      expect(
+          await CloudBackupService.signInGoogle(), GoogleSignInOutcome.success);
+    });
+
+    test('授权被撤销后重新登录会真的弹出登录，而不是沿用旧账号', () async {
+      files.failures['upload'] = [api(401)];
+      expect(await upload(), isFalse);
+      signInCalls.clear();
+      expect(
+          await CloudBackupService.signInGoogle(), GoogleSignInOutcome.success);
+      expect(
+        signInCalls.where((c) => c == 'signOut' || c == 'signIn'),
+        ['signOut', 'signIn'],
+      );
+      expect(await CloudBackupService.gDriveIssue(), isNull);
+    });
+  });
+
+  test('Google 卡住时 iCloud 照样成功，下一次也不受影响', () async {
+    SharedPreferences.setMockInitialValues({
+      'cloud_gdrive_enabled': true,
+      'cloud_icloud_enabled': true,
+    });
+    CloudBackupService.debugNativeICloudOverride = true;
+    messenger.setMockMethodCallHandler(_backupStorage, (_) async => true);
+    messenger.setMockMethodCallHandler(_iCloudPlugin, (_) async => []);
+    addTearDown(() {
+      CloudBackupService.debugNativeICloudOverride = null;
+      messenger.setMockMethodCallHandler(_backupStorage, null);
+      messenger.setMockMethodCallHandler(_iCloudPlugin, null);
+    });
+    CloudBackupService.debugResetGoogleSignIn();
+
+    for (final name in ['a.pvbak', 'b.pvbak']) {
+      expect(
+        await CloudBackupService.upload(
+          bytes,
+          name,
+          vaultId: 'aaaaaaaaaaaa',
+          targets: {BackupTarget.iCloud, BackupTarget.googleDrive},
+        ),
+        {BackupTarget.iCloud},
+      );
+    }
+    await finishHungUpload();
+    expect(tempFiles(), isEmpty);
+  });
+
+  test('关掉一个云备份，不清掉另一个的失败记录', () async {
+    for (final target in [BackupTarget.iCloud, BackupTarget.googleDrive]) {
+      await BackupStatusStore.record(target, BackupTargetOutcome.failed);
+    }
+    await CloudBackupService.setICloudEnabled(false);
+    expect(
+      (await BackupStatusStore.read()).failing,
+      [BackupTarget.googleDrive],
+    );
   });
 }

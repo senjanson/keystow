@@ -390,8 +390,10 @@ final class AutofillFlowTests: AutofillTestCase {
     flow.didUnlock(vault)
 
     let first = top
-    XCTAssertTrue(spinUntil { vault.isLocked && self.top is UnlockViewController })
-    XCTAssertFalse(top === first, "换了一个新的解锁页")
+    // 开始时就是解锁页，锁定又比换页面早，所以要等到换了新的
+    XCTAssertTrue(
+      spinUntil { vault.isLocked && self.top !== first && self.top is UnlockViewController },
+      "换了一个新的解锁页")
     let unlock = try XCTUnwrap(top as? UnlockViewController)
     XCTAssertTrue(vault.isLocked, "锁定并清零")
     XCTAssertNil(flow.vault)

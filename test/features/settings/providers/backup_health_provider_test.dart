@@ -37,7 +37,7 @@ void main() {
 
     for (var i = 1; i < kBackupFailureAlertThreshold; i++) {
       await BackupStatusStore.record(
-          BackupTarget.cloud, BackupTargetOutcome.failed);
+          BackupTarget.googleDrive, BackupTargetOutcome.failed);
     }
     var health = await readHealth(container);
     expect(health.consecutiveFailures, kBackupFailureAlertThreshold - 1);
@@ -46,13 +46,13 @@ void main() {
     expect(health.needsAttention, isFalse);
 
     await BackupStatusStore.record(
-        BackupTarget.cloud, BackupTargetOutcome.failed);
+        BackupTarget.googleDrive, BackupTargetOutcome.failed);
     health = await readHealth(container);
     expect(health.needsAttention, isTrue);
 
     final t = DateTime(2026, 11, 19, 8, 30);
     await BackupStatusStore.record(
-      BackupTarget.cloud,
+      BackupTarget.googleDrive,
       BackupTargetOutcome.success,
       now: t,
     );
@@ -79,5 +79,18 @@ void main() {
     final status = await BackupStatusStore.read();
 
     expect(status.local.lastFailed, isTrue);
+  });
+
+  test('升级前记在“云端”下的状态归 iCloud', () async {
+    SharedPreferences.setMockInitialValues({
+      'backup_cloud_fail_count': 2,
+      'backup_cloud_last_success': 1000,
+    });
+
+    final status = await BackupStatusStore.read();
+
+    expect(status.iCloud.consecutiveFailures, 2);
+    expect(status.iCloud.lastSuccessAt!.millisecondsSinceEpoch, 1000);
+    expect(status.failing, [BackupTarget.iCloud]);
   });
 }

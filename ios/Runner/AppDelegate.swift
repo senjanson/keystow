@@ -91,6 +91,10 @@ import UniformTypeIdentifiers
     case "iosICloudAvailable":
       checkICloudAvailable(containerId: (call.arguments as? [String: Any])?["containerId"] as? String,
                            result: result)
+    case "iosICloudWriteBackup":
+      writeICloudBackup(arguments: call.arguments, result: result)
+    case "iosICloudUploadState":
+      queryICloudUploadState(arguments: call.arguments, result: result)
     case "iosCleanupTempFiles":
       cleanupTempFiles(result: result)
     case "iosEnsureGoogleSignInRegistered":
@@ -366,6 +370,47 @@ import UniformTypeIdentifiers
     DispatchQueue.global(qos: .userInitiated).async {
       let url = FileManager.default.url(forUbiquityContainerIdentifier: containerId)
       DispatchQueue.main.async { result(url != nil) }
+    }
+  }
+
+  private func writeICloudBackup(arguments: Any?, result: @escaping FlutterResult) {
+    guard let args = arguments as? [String: Any],
+          let containerId = args["containerId"] as? String,
+          let fileName = args["fileName"] as? String,
+          let sourcePath = args["sourcePath"] as? String else {
+      result(false)
+      return
+    }
+    DispatchQueue.global(qos: .userInitiated).async {
+      var ok = false
+      do {
+        guard let directory = ICloudBackup.directory(containerId: containerId) else {
+          throw ICloudBackup.WriteError.containerUnavailable
+        }
+        let data = try Data(contentsOf: URL(fileURLWithPath: sourcePath))
+        try ICloudBackup.write(data, fileName: fileName, to: directory)
+        ok = true
+      } catch {
+        let e = error as NSError
+        NSLog("[BackupStorage] 写入 iCloud 失败: \(e.domain) \(e.code)")
+      }
+      DispatchQueue.main.async { result(ok) }
+    }
+  }
+
+  /// 拿不到容器（退出了 iCloud 等）时返回 nil。
+  private func queryICloudUploadState(arguments: Any?, result: @escaping FlutterResult) {
+    guard let args = arguments as? [String: Any],
+          let containerId = args["containerId"] as? String,
+          let fileName = args["fileName"] as? String else {
+      result(nil)
+      return
+    }
+    DispatchQueue.global(qos: .userInitiated).async {
+      let state = ICloudBackup.directory(containerId: containerId).map {
+        ICloudBackup.uploadState(fileName: fileName, in: $0).rawValue
+      }
+      DispatchQueue.main.async { result(state) }
     }
   }
 

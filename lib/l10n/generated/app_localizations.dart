@@ -1925,7 +1925,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsBannerIosNotConfigured.
   ///
   /// In en, this message translates to:
-  /// **'iOS auto-backup is not enabled. You must first select a folder outside the app sandbox or enable iCloud Drive backup.'**
+  /// **'iOS auto-backup is not enabled. You must first select a folder outside the app sandbox or enable cloud backup.'**
   String get settingsBannerIosNotConfigured;
 
   /// No description provided for @settingsBannerAndroidDefault.
@@ -1976,11 +1976,47 @@ abstract class AppLocalizations {
   /// **'Loading…'**
   String get settingsBackupDirDetailLoading;
 
+  /// No description provided for @settingsICloudUploaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest backup is in iCloud'**
+  String get settingsICloudUploaded;
+
+  /// No description provided for @settingsICloudUploading.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this device, waiting to upload'**
+  String get settingsICloudUploading;
+
+  /// No description provided for @settingsICloudQuotaExceeded.
+  ///
+  /// In en, this message translates to:
+  /// **'iCloud is full. Latest backup not uploaded'**
+  String get settingsICloudQuotaExceeded;
+
+  /// No description provided for @settingsICloudUploadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest backup could not be uploaded'**
+  String get settingsICloudUploadFailed;
+
+  /// No description provided for @settingsICloudBackupMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest backup is missing. Back up now'**
+  String get settingsICloudBackupMissing;
+
   /// No description provided for @settingsICloudBackup.
   ///
   /// In en, this message translates to:
   /// **'iCloud Drive backup'**
   String get settingsICloudBackup;
+
+  /// No description provided for @settingsICloudUnavailableHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available. Turn on iCloud Drive in iOS Settings, then come back'**
+  String get settingsICloudUnavailableHint;
 
   /// No description provided for @settingsICloudUnavailable.
   ///
@@ -2005,6 +2041,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'iCloud Drive backup disabled'**
   String get settingsICloudDisabled;
+
+  /// No description provided for @settingsGDriveSignInCanceled.
+  ///
+  /// In en, this message translates to:
+  /// **'Google sign-in was not completed'**
+  String get settingsGDriveSignInCanceled;
+
+  /// No description provided for @settingsGDrivePermissionNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Drive access was not granted. Try again and tick the Google Drive box on Google\'s page'**
+  String get settingsGDrivePermissionNeeded;
+
+  /// No description provided for @settingsGDrivePermissionMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'No Drive access. Tap to allow it again'**
+  String get settingsGDrivePermissionMissing;
+
+  /// No description provided for @settingsGDriveQuotaExceeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Drive is full. Latest backup not uploaded'**
+  String get settingsGDriveQuotaExceeded;
+
+  /// No description provided for @settingsGDriveOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach Google. Check your network'**
+  String get settingsGDriveOffline;
+
+  /// No description provided for @settingsGDriveUploadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Last Google Drive request failed. Tap Back up now to retry'**
+  String get settingsGDriveUploadFailed;
+
+  /// No description provided for @settingsGDriveDisabledIosWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Drive backup disabled. iOS auto-backup is now paused'**
+  String get settingsGDriveDisabledIosWarning;
 
   /// No description provided for @settingsGDriveBackup.
   ///
@@ -2461,8 +2539,8 @@ abstract class AppLocalizations {
   /// No description provided for @settingsBannerLastBackupFailed.
   ///
   /// In en, this message translates to:
-  /// **'⚠ The last backup failed, so recent changes may not be backed up. Check the backup folder permission or cloud connection, then tap \"Back up now\" to retry.'**
-  String get settingsBannerLastBackupFailed;
+  /// **'⚠ The last backup failed ({targets}), so recent changes may not be backed up. Check the backup folder permission or cloud connection, then tap \"Back up now\" to retry.'**
+  String settingsBannerLastBackupFailed(String targets);
 
   /// No description provided for @settingsExportCsvNotIncluded.
   ///
@@ -2734,11 +2812,17 @@ abstract class AppLocalizations {
   /// **'Last local backup'**
   String get settingsLastBackupLocal;
 
-  /// No description provided for @settingsLastBackupCloud.
+  /// No description provided for @settingsLastBackupICloud.
   ///
   /// In en, this message translates to:
-  /// **'Last cloud backup'**
-  String get settingsLastBackupCloud;
+  /// **'Last iCloud backup'**
+  String get settingsLastBackupICloud;
+
+  /// No description provided for @settingsLastBackupGDrive.
+  ///
+  /// In en, this message translates to:
+  /// **'Last Google Drive backup'**
+  String get settingsLastBackupGDrive;
 
   /// No description provided for @settingsLastBackupNever.
   ///
@@ -2752,11 +2836,29 @@ abstract class AppLocalizations {
   /// **'Local backup failed. Check the backup folder\'s permissions.'**
   String get settingsBackupLocalFailed;
 
-  /// No description provided for @settingsBackupCloudFailed.
+  /// No description provided for @settingsBackupICloudFailed.
   ///
   /// In en, this message translates to:
-  /// **'Cloud backup failed. Check your network or cloud sign-in.'**
-  String get settingsBackupCloudFailed;
+  /// **'iCloud backup failed. Check your iCloud sign-in and storage.'**
+  String get settingsBackupICloudFailed;
+
+  /// No description provided for @settingsBackupGDriveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Drive backup failed. See the Google Drive row in Settings for the reason.'**
+  String get settingsBackupGDriveFailed;
+
+  /// No description provided for @settingsBackupTargetLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'local'**
+  String get settingsBackupTargetLocal;
+
+  /// No description provided for @settingsBackupTargetSeparator.
+  ///
+  /// In en, this message translates to:
+  /// **', '**
+  String get settingsBackupTargetSeparator;
 
   /// No description provided for @settingsBackupUpToDate.
   ///
@@ -2889,6 +2991,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sign in to Google Drive again to see backups'**
   String get restoreSignInRequired;
+
+  /// No description provided for @restoreGoogleSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to Google to see backups in Drive'**
+  String get restoreGoogleSignIn;
+
+  /// No description provided for @restoreTapToSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to sign in'**
+  String get restoreTapToSignIn;
+
+  /// No description provided for @restoreTapToRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to try again'**
+  String get restoreTapToRetry;
+
+  /// No description provided for @restoreICloudEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'On a new or reset phone, iCloud may take a while to show them. Tap to check again'**
+  String get restoreICloudEmptyHint;
 
   /// No description provided for @restoreThisVault.
   ///

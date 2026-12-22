@@ -122,6 +122,20 @@ void main() {
     }
   }
 
+  /// 图标文件是真实的磁盘读写，机器忙时固定等一会儿不够。等到符合 [done]，最长 5 秒，
+  /// 到时间仍不符合就由后面的断言报错。
+  Future<void> waitForIcons(
+    WidgetTester tester,
+    bool Function(Set<String> names) done,
+  ) async {
+    for (var i = 0; i < 50; i++) {
+      final names = await tester.runAsync(iconFiles);
+      if (names != null && done(names)) break;
+      await settle(tester, rounds: 5);
+    }
+    await settle(tester);
+  }
+
   /// 卸载并走完 drift 取消 stream 的定时器，否则测试结束时会报 Timer 未完成。
   Future<void> disposeAll(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox.shrink());
@@ -195,8 +209,14 @@ void main() {
       await tester.tap(find.text(loc.vaultIconTabUpload));
       await settle(tester);
     }
+    final before = await tester.runAsync(iconFiles) ?? const <String>{};
     await tester.tap(find.text(loc.vaultIconSelectButton));
-    await settle(tester);
+    await waitForIcons(tester, (now) => now.difference(before).isNotEmpty);
+    // 文件刚创建时还没写完，这时点 Done 不会带上新图标。等转圈变回“选择图片”按钮
+    for (var i = 0; i < 50; i++) {
+      if (find.text(loc.vaultIconSelectButton).evaluate().isNotEmpty) break;
+      await settle(tester, rounds: 5);
+    }
     await tester.tap(find.text(loc.commonDone));
     await settle(tester);
   }
@@ -229,7 +249,7 @@ void main() {
       await tester.tap(find.text(loc.vaultEditNavCancel));
       await settle(tester);
       await tester.tap(find.text(loc.vaultEditDiscardConfirm));
-      await settle(tester);
+      await waitForIcons(tester, (now) => now.isEmpty);
 
       await tester.runAsync(() async {
         expect(await iconFiles(), isEmpty);
@@ -485,8 +505,7 @@ void main() {
     await tester.runAsync(db.close);
   });
 
-  testWidgets('隐藏的自定义字段编辑时展开为明文，粘贴多行不丢换行，离开后重新遮挡',
-      (tester) async {
+  testWidgets('隐藏的自定义字段编辑时展开为明文，粘贴多行不丢换行，离开后重新遮挡', (tester) async {
     final db = AppDatabase(NativeDatabase.memory());
     await pumpEdit(
       tester,
@@ -706,8 +725,7 @@ void main() {
           (w) => w is EditableText && w.controller.text == text,
         );
 
-    Future<void> pumpExisting(WidgetTester tester, AppDatabase db) =>
-        pumpEdit(
+    Future<void> pumpExisting(WidgetTester tester, AppDatabase db) => pumpEdit(
           tester,
           db,
           newRepo(db),

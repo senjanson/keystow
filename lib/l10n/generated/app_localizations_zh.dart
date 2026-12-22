@@ -1011,7 +1011,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsBannerIosNotConfigured =>
-      'iOS 自动备份尚未启用。首次启用必须先选择 APP 沙盒外目录或开启 iCloud Drive 备份，否则不会执行。';
+      'iOS 自动备份尚未启用。首次启用必须先选择 APP 沙盒外目录或开启云备份，否则不会执行。';
 
   @override
   String get settingsBannerAndroidDefault =>
@@ -1042,7 +1042,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsBackupDirDetailLoading => '加载中…';
 
   @override
+  String get settingsICloudUploaded => '最近的备份已传到 iCloud';
+
+  @override
+  String get settingsICloudUploading => '已存到本机，等待上传到 iCloud';
+
+  @override
+  String get settingsICloudQuotaExceeded => 'iCloud 空间不足，最近的备份没有传上去';
+
+  @override
+  String get settingsICloudUploadFailed => '最近的备份没能传到 iCloud';
+
+  @override
+  String get settingsICloudBackupMissing => 'iCloud 里找不到最近的备份，请点“立即备份”';
+
+  @override
   String get settingsICloudBackup => 'iCloud Drive 备份';
+
+  @override
+  String get settingsICloudUnavailableHint => '现在不能用。请在系统设置里打开 iCloud 云盘，再回到这里';
 
   @override
   String get settingsICloudUnavailable =>
@@ -1057,6 +1075,29 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsICloudDisabled => 'iCloud Drive 备份已关闭';
+
+  @override
+  String get settingsGDriveSignInCanceled => '没有完成 Google 登录';
+
+  @override
+  String get settingsGDrivePermissionNeeded =>
+      '没有拿到云盘权限。请再试一次，并在 Google 授权页勾选云盘权限';
+
+  @override
+  String get settingsGDrivePermissionMissing => '没有云盘权限，点按重新授权';
+
+  @override
+  String get settingsGDriveQuotaExceeded => 'Google 云盘空间不足，最近的备份没有传上去';
+
+  @override
+  String get settingsGDriveOffline => '连不上 Google，请检查网络';
+
+  @override
+  String get settingsGDriveUploadFailed => '最近一次连接 Google Drive 出错，请点“立即备份”重试';
+
+  @override
+  String get settingsGDriveDisabledIosWarning =>
+      'Google Drive 备份已关闭，iOS 自动备份现已暂停';
 
   @override
   String get settingsGDriveBackup => 'Google Drive 备份';
@@ -1316,8 +1357,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get settingsBannerLastBackupFailed =>
-      '⚠ 最近一次备份失败，新的改动可能没有备份。请检查备份目录权限或云端连接，然后点“立即备份”重试。';
+  String settingsBannerLastBackupFailed(String targets) {
+    return '⚠ 最近一次备份失败（$targets），新的改动可能没有备份。请检查备份目录权限或云端连接，然后点“立即备份”重试。';
+  }
 
   @override
   String get settingsExportCsvNotIncluded =>
@@ -1464,7 +1506,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsLastBackupLocal => '上次本地备份';
 
   @override
-  String get settingsLastBackupCloud => '上次云端备份';
+  String get settingsLastBackupICloud => '上次 iCloud 备份';
+
+  @override
+  String get settingsLastBackupGDrive => '上次 Google Drive 备份';
 
   @override
   String get settingsLastBackupNever => '尚未成功';
@@ -1473,7 +1518,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsBackupLocalFailed => '本地备份失败，请检查备份目录的权限';
 
   @override
-  String get settingsBackupCloudFailed => '云端备份失败，请检查网络或云端登录';
+  String get settingsBackupICloudFailed => 'iCloud 备份失败，请检查 iCloud 登录和剩余空间';
+
+  @override
+  String get settingsBackupGDriveFailed =>
+      'Google Drive 备份失败，原因见设置里的 Google Drive 一行';
+
+  @override
+  String get settingsBackupTargetLocal => '本地';
+
+  @override
+  String get settingsBackupTargetSeparator => '、';
 
   @override
   String get settingsBackupUpToDate => '内容没有变化，上次的备份已是最新';
@@ -1552,6 +1607,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get restoreSignInRequired => '需要重新登录 Google Drive 才能列出备份';
+
+  @override
+  String get restoreGoogleSignIn => '登录 Google，查看云盘里的备份';
+
+  @override
+  String get restoreTapToSignIn => '点按登录';
+
+  @override
+  String get restoreTapToRetry => '点按重试';
+
+  @override
+  String get restoreICloudEmptyHint => '刚换手机或重装时，iCloud 可能要过一会儿才显示。点按重新读取';
 
   @override
   String get restoreThisVault => '当前密码库';

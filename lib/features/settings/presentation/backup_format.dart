@@ -1,6 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
 
+import '../../../l10n/generated/app_localizations.dart';
+import '../data/cloud_backup_service.dart';
+
 /// 备份时间按当前语言显示，例如“2026年11月19日 14:30”/“Nov 19, 2026 14:30”。
 String formatBackupTime(BuildContext context, DateTime time) {
   final local = time.toLocal();
@@ -23,3 +26,14 @@ String formatBackupSize(int bytes) {
   final mb = kb / 1024;
   return '${mb.toStringAsFixed(mb < 10 ? 1 : 0)} MB';
 }
+
+/// 登录 Google 之后提示用户的话。
+String googleSignInMessage(AppLocalizations loc, GoogleSignInOutcome outcome) =>
+    switch (outcome) {
+      GoogleSignInOutcome.success => loc.settingsGDriveEnabled,
+      GoogleSignInOutcome.canceled => loc.settingsGDriveSignInCanceled,
+      GoogleSignInOutcome.permissionDenied =>
+        loc.settingsGDrivePermissionNeeded,
+      GoogleSignInOutcome.offline => loc.settingsGDriveOffline,
+      GoogleSignInOutcome.failed => loc.settingsGDriveSignInFailed,
+    };
