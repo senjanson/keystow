@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -5,7 +6,10 @@ import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../../core/crypto/totp.dart';
+import '../../../core/layout/duo_cover.dart';
+import '../../../core/layout/duo_layout.dart';
 import '../../../core/theme/glass.dart';
+import '../../../core/theme/keys/key_art.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/app_settings_launcher.dart';
 
@@ -94,8 +98,43 @@ class _TotpScannerScreenState extends State<TotpScannerScreen> {
     );
   }
 
+  /// 换形态时画面整个搬过去。重建的话相机会先停再开，画面黑一下
+  final _previewKey = GlobalKey();
+
+  DuoForm? _form;
+  Timer? _reorient;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final form = DuoLayout.of(context).form;
+    if (_form != null && _form != form) {
+      // 等转屏动画走完，系统报的界面方向才是新的
+      _reorient?.cancel();
+      _reorient = Timer(const Duration(milliseconds: 500), _restartCamera);
+    }
+    _form = form;
+  }
+
+  /// 插件只在“设备方向”变化时更新画面方向，而折叠、展开时手机可能根本没转，
+  /// 画面会横着或拉变形。重开一次相机，让它按现在的界面方向来。
+  Future<void> _restartCamera() async {
+    if (!mounted || _detected || !_scannerCtrl.value.isRunning) return;
+    final torch = _scannerCtrl.value.torchState == TorchState.on;
+    try {
+      await _scannerCtrl.stop();
+      if (!mounted) return;
+      await _scannerCtrl.start();
+      if (torch && mounted) await _scannerCtrl.toggleTorch();
+    } on MobileScannerException catch (e) {
+      // 打不开时状态里有错误，页面会显示说明
+      debugPrint('Restart scanner failed: ${e.errorCode}');
+    }
+  }
+
   @override
   void dispose() {
+    _reorient?.cancel();
     _scannerCtrl.dispose();
     super.dispose();
   }
@@ -205,7 +244,15 @@ class _TotpScannerScreenState extends State<TotpScannerScreen> {
         body: MediaQuery.withClampedTextScaling(
           // 字再大就会把取景框挤没
           maxScaleFactor: 1.3,
-          child: LayoutBuilder(builder: _buildBody),
+          child: Builder(
+            builder: (context) {
+              final duo = DuoLayout.of(context);
+              if (duo.isBook) return _buildBook(context);
+              if (duo.isLaptop) return _buildLaptop(context);
+              if (duo.form == DuoForm.closedWide) return _buildWide(context);
+              return LayoutBuilder(builder: _buildBody);
+            },
+          ),
         ),
       ),
     );
@@ -220,8 +267,305 @@ class _TotpScannerScreenState extends State<TotpScannerScreen> {
     color: _ScanColors.foregroundMuted,
   );
 
+  /// 摄像头画面
+  Widget _preview({EdgeInsetsGeometry? errorPadding}) => MobileScanner(
+        key: _previewKey,
+        controller: _scannerCtrl,
+        onDetect: _onDetect,
+        errorBuilder: (context, error) => TotpScannerErrorView(
+          error: error,
+          onOpenSettings: _openSettings,
+          padding: errorPadding ?? TotpScannerErrorView.defaultPadding,
+        ),
+      );
+
+  /// 相机出错时不显示，免得像是还在扫
+  Widget _hideOnError(Widget child) => ValueListenableBuilder(
+        valueListenable: _scannerCtrl,
+        builder: (context, state, child) =>
+            state.error == null ? child! : const SizedBox.shrink(),
+        child: child,
+      );
+
+  Widget _title(BuildContext context, TextStyle style) => Semantics(
+        container: true,
+        header: true,
+        child: Text(
+          AppLocalizations.of(context).vaultTotpTitle,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: style,
+        ),
+      );
+
+  /// 提示，扫到不支持的码时换成说明
+  Widget _hint(
+    BuildContext context, {
+    Color color = _ScanColors.foregroundMuted,
+    Color rejectedColor = _ScanColors.foreground,
+  }) {
+    final loc = AppLocalizations.of(context);
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: Text(
+        _rejectedRaw == null
+            ? loc.vaultTotpFrameHint
+            : loc.vaultTotpUnsupportedCode,
+        style: _rejectedRaw == null
+            ? _hintStyle.copyWith(color: color)
+            : _hintStyle.copyWith(
+                color: rejectedColor,
+                fontWeight: FontWeight.w700,
+              ),
+      ),
+    );
+  }
+
+  Widget _cancelButton(BuildContext context) => GlassPill(
+        onTap: () => Navigator.pop(context),
+        color: _ScanColors.pillFill,
+        child: Text(
+          AppLocalizations.of(context).vaultTotpNavCancel,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: _ScanColors.foreground,
+          ),
+        ),
+      );
+
+  Widget _torchButton({
+    Color fill = _ScanColors.pillFill,
+    Color color = _ScanColors.foreground,
+  }) =>
+      ValueListenableBuilder<MobileScannerState>(
+        valueListenable: _scannerCtrl,
+        builder: (context, state, child) => GlassIconPill(
+          icon: state.torchState == TorchState.on
+              ? Icons.flash_on
+              : Icons.flash_off,
+          onTap: _toggleTorch,
+          color: fill,
+          iconColor: color,
+        ),
+      );
+
+  Widget _manualButton(BuildContext context) => KeyButton(
+        label: AppLocalizations.of(context).vaultTotpEnterManually,
+        leading: const Icon(Icons.key_rounded),
+        minHeight: _buttonHeight,
+        fill: _ScanColors.buttonFill,
+        foreground: _ScanColors.buttonText,
+        // 表单里有 TOTP 输入框：带上标记返回，表单把焦点放过去
+        onPressed: () => Navigator.pop(
+          context,
+          const TotpScanResult.manualEntry(),
+        ),
+      );
+
+  // ── iPhone Duo ──────────────────────────────────────────────────
+
+  /// 展开：一页是说明和按钮，另一页取景，取景框离折痕远远的
+  Widget _buildBook(BuildContext context) => DuoCoverSpread(
+        ground: _ScanColors.accent,
+        contentColor: _ScanColors.background,
+        cover: _cover(context),
+        content: _viewfinder(),
+      );
+
+  /// 半开立着：上半屏对准，下半屏放在桌上操作
+  Widget _buildLaptop(BuildContext context) => LaptopPages(
+        top: _viewfinder(),
+        bottom: ColoredBox(
+          color: _ScanColors.accent,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // 半页高，钥匙放在标题旁边才够大
+              LayoutBuilder(
+                builder: (context, c) => KeyArt(
+                  shape: _coverKey,
+                  palette: KeyPalette.violet,
+                  pose: KeyPose(c.maxWidth - 150, 158, 62, 1.25),
+                  size: Size.infinite,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: _cover(context, art: const SizedBox.shrink()),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  Widget _cover(BuildContext context, {Widget? art}) => DuoCover(
+        ink: _ScanColors.onAccent,
+        title: AppLocalizations.of(context).vaultTotpTitle,
+        onBack: () => Navigator.pop(context),
+        actions: [
+          _torchButton(
+            fill: tileButtonFill(_ScanColors.onAccent),
+            color: _ScanColors.onAccent,
+          ),
+        ],
+        summary: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: _hideOnError(
+            _hint(
+              context,
+              color: _ScanColors.onAccent,
+              rejectedColor: _ScanColors.onAccent,
+            ),
+          ),
+        ),
+        art: art ??
+            DuoCoverArt.single(shape: _coverKey, palette: KeyPalette.violet),
+        footer: _manualButton(context),
+      );
+
+  static final _coverKey = KeyShape.build(KeyBow.square, 'totp-scan');
+
+  /// 一整页画面，取景框在这一页让开状态条以后的正中间。
+  Widget _viewfinder() => LayoutBuilder(
+        builder: (context, c) {
+          final safe = MediaQuery.paddingOf(context);
+          final area = Rect.fromLTRB(
+            safe.left,
+            safe.top,
+            c.maxWidth - safe.right,
+            c.maxHeight - safe.bottom,
+          );
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              _preview(
+                errorPadding: safe + const EdgeInsets.all(24),
+              ),
+              _hideOnError(
+                IgnorePointer(
+                  child: CustomPaint(
+                    painter: _FramePainter(_frameIn(area.deflate(28))),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+
+  /// 按设计稿的比例，放在 [area] 正中间
+  static Rect _frameIn(Rect area) {
+    final height =
+        [area.height, area.width * 282 / 268, 330.0].reduce(math.min);
+    return Rect.fromCenter(
+      center: area.center,
+      width: height * 268 / 282,
+      height: height,
+    );
+  }
+
+  /// 合上横放：太矮，文字和按钮在一侧，取景框在另一侧
+  Widget _buildWide(BuildContext context) => LayoutBuilder(
+        builder: (context, c) {
+          final safe = MediaQuery.paddingOf(context);
+          final rtl = Directionality.of(context) == TextDirection.rtl;
+          final area = Rect.fromLTRB(
+            safe.left,
+            safe.top,
+            c.maxWidth - safe.right,
+            c.maxHeight - safe.bottom,
+          );
+          final textWidth = area.width * .46;
+          final frameArea = rtl
+              ? Rect.fromLTRB(
+                  area.left,
+                  area.top,
+                  area.right - textWidth,
+                  area.bottom,
+                )
+              : Rect.fromLTRB(
+                  area.left + textWidth,
+                  area.top,
+                  area.right,
+                  area.bottom,
+                );
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              _preview(
+                errorPadding: EdgeInsets.fromLTRB(
+                  frameArea.left + 16,
+                  frameArea.top,
+                  c.maxWidth - frameArea.right + 16,
+                  c.maxHeight - frameArea.bottom,
+                ),
+              ),
+              _hideOnError(
+                IgnorePointer(
+                  child: CustomPaint(
+                    painter: _FramePainter(_frameIn(frameArea.deflate(20))),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: rtl ? area.right - textWidth : area.left,
+                width: textWidth,
+                top: area.top,
+                bottom: c.maxHeight - area.bottom,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: kHPadding),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          _cancelButton(context),
+                          const Spacer(),
+                          _torchButton(),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      Expanded(
+                        child: _hideOnError(
+                          SingleChildScrollView(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _title(
+                                  context,
+                                  context.appTitle(
+                                    40,
+                                    color: _ScanColors.foreground,
+                                    height: 46 / 40,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                _hint(context),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      _manualButton(context),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+
   Widget _buildBody(BuildContext context, BoxConstraints c) {
     final loc = AppLocalizations.of(context);
+    final duo = DuoLayout.of(context);
+    // 合上时状态条占着一侧，内容在剩下的地方居中
+    final safe = duo.isDuo ? duo.safe : EdgeInsets.zero;
+    final contentWidth = c.maxWidth - safe.horizontal;
+    final side = duo.isTall ? 28.0 : _side;
     final padding = MediaQuery.paddingOf(context);
     final top = math.max(padding.top, 10.0);
     final titleStyle = context.appTitle(
@@ -229,7 +573,7 @@ class _TotpScannerScreenState extends State<TotpScannerScreen> {
       color: _ScanColors.foreground,
       height: 46 / 40,
     );
-    final textWidth = c.maxWidth - _side * 2;
+    final textWidth = contentWidth - side * 2;
 
     double textHeight(String text, TextStyle style, {int? maxLines}) {
       final painter = TextPainter(
@@ -263,15 +607,17 @@ class _TotpScannerScreenState extends State<TotpScannerScreen> {
     final buttonTop = c.maxHeight - bottomGap - _buttonHeight;
 
     // 设计稿 268×282、中心在 46% 高处；矮屏或文字多时缩小、下移
-    final frameHeight =
-        math.min(282.0, buttonTop - 16 - headerBottom).clamp(120.0, 282.0);
-    final frameWidth = math.min(268.0, frameHeight * 268 / 282);
+    final maxFrame = duo.isTall ? 420.0 : 282.0;
+    final frameHeight = math
+        .min(maxFrame, buttonTop - 16 - headerBottom)
+        .clamp(120.0, maxFrame);
+    final frameWidth = frameHeight * 268 / 282;
     final centerY = math.max(
       c.maxHeight * .461,
       headerBottom + frameHeight / 2,
     );
     final frame = Rect.fromCenter(
-      center: Offset(c.maxWidth / 2, centerY),
+      center: Offset(safe.left + contentWidth / 2, centerY),
       width: frameWidth,
       height: frameHeight,
     );
@@ -280,61 +626,37 @@ class _TotpScannerScreenState extends State<TotpScannerScreen> {
       children: [
         // 摄像头画面
         Positioned.fill(
-          child: MobileScanner(
-            controller: _scannerCtrl,
-            onDetect: _onDetect,
-            errorBuilder: (context, error) => TotpScannerErrorView(
-              error: error,
-              onOpenSettings: _openSettings,
-            ),
+          child: _preview(
+            errorPadding: duo.isDuo
+                ? EdgeInsets.fromLTRB(
+                    safe.left + 32,
+                    top + kMinTapTarget + 16,
+                    safe.right + 32,
+                    bottomGap + _buttonHeight + 16,
+                  )
+                : null,
           ),
         ),
 
-        // 遮罩、取景框和提示（相机出错时不显示，免得像是还在扫）
+        // 遮罩、取景框和提示
         Positioned.fill(
-          child: ValueListenableBuilder<MobileScannerState>(
-            valueListenable: _scannerCtrl,
-            builder: (context, state, child) =>
-                state.error == null ? child! : const SizedBox.shrink(),
-            child: IgnorePointer(
+          child: _hideOnError(
+            IgnorePointer(
               child: Stack(
                 children: [
                   Positioned.fill(
                     child: CustomPaint(painter: _FramePainter(frame)),
                   ),
-                  PositionedDirectional(
-                    start: _side,
-                    end: _side,
+                  Positioned(
+                    left: safe.left + side,
+                    right: safe.right + side,
                     top: top + kMinTapTarget + 24,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Semantics(
-                          container: true,
-                          header: true,
-                          child: Text(
-                            loc.vaultTotpTitle,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: titleStyle,
-                          ),
-                        ),
+                        _title(context, titleStyle),
                         const SizedBox(height: 6),
-                        Semantics(
-                          container: true,
-                          liveRegion: true,
-                          child: Text(
-                            _rejectedRaw == null
-                                ? loc.vaultTotpFrameHint
-                                : loc.vaultTotpUnsupportedCode,
-                            style: _rejectedRaw == null
-                                ? _hintStyle
-                                : _hintStyle.copyWith(
-                                    color: _ScanColors.foreground,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                          ),
-                        ),
+                        _hint(context),
                       ],
                     ),
                   ),
@@ -345,53 +667,32 @@ class _TotpScannerScreenState extends State<TotpScannerScreen> {
         ),
 
         Positioned(
-          left: kHPadding,
-          right: kHPadding,
+          left: safe.left + (duo.isTall ? side : kHPadding),
+          right: safe.right + (duo.isTall ? side : kHPadding),
           top: top,
           child: Row(
             children: [
-              GlassPill(
-                onTap: () => Navigator.pop(context),
-                color: _ScanColors.pillFill,
-                child: Text(
-                  loc.vaultTotpNavCancel,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: _ScanColors.foreground,
-                  ),
-                ),
-              ),
+              _cancelButton(context),
               const Spacer(),
-              ValueListenableBuilder<MobileScannerState>(
-                valueListenable: _scannerCtrl,
-                builder: (context, state, child) => GlassIconPill(
-                  icon: state.torchState == TorchState.on
-                      ? Icons.flash_on
-                      : Icons.flash_off,
-                  onTap: _toggleTorch,
-                  color: _ScanColors.pillFill,
-                  iconColor: _ScanColors.foreground,
-                ),
-              ),
+              _torchButton(),
             ],
           ),
         ),
 
         Positioned(
-          left: _side,
-          right: _side,
+          left: safe.left + side,
+          right: safe.right + side,
           bottom: bottomGap,
-          child: KeyButton(
-            label: loc.vaultTotpEnterManually,
-            leading: const Icon(Icons.key_rounded),
-            minHeight: _buttonHeight,
-            fill: _ScanColors.buttonFill,
-            foreground: _ScanColors.buttonText,
-            // 表单里有 TOTP 输入框：带上标记返回，表单把焦点放过去
-            onPressed: () => Navigator.pop(
-              context,
-              const TotpScanResult.manualEntry(),
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: duo.isTall ? 420 : double.infinity,
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                child: _manualButton(context),
+              ),
             ),
           ),
         ),
@@ -408,11 +709,17 @@ class TotpScannerErrorView extends StatelessWidget {
   final MobileScannerException error;
   final VoidCallback onOpenSettings;
 
+  /// 让开盖在上面的按钮
+  final EdgeInsetsGeometry padding;
+
   const TotpScannerErrorView({
     super.key,
     required this.error,
     required this.onOpenSettings,
+    this.padding = defaultPadding,
   });
+
+  static const defaultPadding = EdgeInsets.fromLTRB(32, 120, 32, 120);
 
   @override
   Widget build(BuildContext context) {
@@ -422,7 +729,7 @@ class TotpScannerErrorView extends StatelessWidget {
       color: _ScanColors.background,
       child: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(32, 120, 32, 120),
+          padding: padding,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/duo_cover.dart';
+import '../../../core/layout/duo_layout.dart';
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/glass_dialog.dart';
 import '../../../core/theme/keys/key_art.dart';
@@ -11,27 +13,132 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../domain/vault_item_model.dart';
 import '../providers/vault_providers.dart';
 
-class TrashScreen extends ConsumerWidget {
+class TrashScreen extends ConsumerStatefulWidget {
   const TrashScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TrashScreen> createState() => _TrashScreenState();
+}
+
+class _TrashScreenState extends ConsumerState<TrashScreen> {
+  final _scroll = RowScrollController();
+
+  /// 折叠、展开时列表换到别的位置，靠它保住滚动位置
+  final _contentKey = GlobalKey();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _back() => context.canPop() ? context.pop() : context.go('/vault');
+
+  @override
+  Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final trashAsync = ref.watch(trashListProvider);
     final skin = context.skin;
     final hasItems = trashAsync.valueOrNull?.isNotEmpty ?? false;
+    final duo = DuoLayout.of(context);
+    final columns = duo.isTall ? 2 : 1;
+    _scroll.arrange(layout: duo.form, columns: columns);
+
+    final content = KeyedSubtree(
+      key: _contentKey,
+      child: trashAsync.when(
+        loading: () => Center(
+          child: CircularProgressIndicator(
+            strokeWidth: 2.5,
+            color: skin.textPrimary,
+          ),
+        ),
+        error: (e, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: kHPadding),
+            child: Text(
+              loc.vaultTrashLoadError(e.toString()),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 15,
+                height: 1.45,
+                color: skin.textSecondary,
+              ),
+            ),
+          ),
+        ),
+        data: (items) => items.isEmpty
+            ? _EmptyState(showKeys: !duo.isBook)
+            : _TrashList(
+                items: items,
+                controller: _scroll,
+                columns: columns,
+                showKeys: !duo.isBook,
+              ),
+      ),
+    );
+
+    if (duo.isBook) {
+      final faded = KeyPalette.faded(skin.brightness);
+      return Scaffold(
+        backgroundColor: skin.bg,
+        body: DuoCoverSpread(
+          ground: faded.ground,
+          cover: DuoCover(
+            ink: faded.ink,
+            title: loc.vaultTrashTitle,
+            subtitle: loc.vaultTrashBannerText,
+            onBack: _back,
+            art: DuoCoverArt(
+              shadowOpacity: .06,
+              keys: [
+                (
+                  shape: _FadedKeys._second,
+                  palette: faded,
+                  pose: const KeyPose(90, 78, -58, 1.3),
+                  opacity: .6,
+                ),
+                (
+                  shape: _FadedKeys._first,
+                  palette: faded,
+                  pose: const KeyPose(322, 78, 58, 1.3),
+                  opacity: 1,
+                ),
+              ],
+            ),
+            footer: hasItems
+                ? KeyButton(
+                    label: loc.vaultTrashEmpty,
+                    minHeight: 58,
+                    fill: skin.bg,
+                    foreground: skin.danger,
+                    onPressed: () => _confirmEmptyTrash(context, ref),
+                  )
+                : null,
+          ),
+          content: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: content,
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: skin.bg,
       body: SafeArea(
         bottom: false,
+        // 展开竖放时边距 28
+        minimum: EdgeInsets.symmetric(horizontal: duo.isTall ? 8 : 0),
         child: Column(
           children: [
-            GlassPageHeader(
+            DuoPageHeader(
               title: loc.vaultTrashTitle,
               subtitle: loc.vaultTrashBannerText,
-              onBack: () =>
-                  context.canPop() ? context.pop() : context.go('/vault'),
+              onBack: _back,
               actions: [
                 if (hasItems)
                   Semantics(
@@ -46,33 +153,7 @@ class TrashScreen extends ConsumerWidget {
                   ),
               ],
             ),
-            Expanded(
-              child: trashAsync.when(
-                loading: () => Center(
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    color: skin.textPrimary,
-                  ),
-                ),
-                error: (e, _) => Center(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: kHPadding),
-                    child: Text(
-                      loc.vaultTrashLoadError(e.toString()),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 15,
-                        height: 1.45,
-                        color: skin.textSecondary,
-                      ),
-                    ),
-                  ),
-                ),
-                data: (items) => items.isEmpty
-                    ? const _EmptyState()
-                    : _TrashList(items: items),
-              ),
-            ),
+            Expanded(child: content),
           ],
         ),
       ),
@@ -109,30 +190,43 @@ class TrashScreen extends ConsumerWidget {
 
 class _TrashList extends StatelessWidget {
   final List<VaultItemModel> items;
-  const _TrashList({required this.items});
+  final ScrollController controller;
+  final int columns;
+
+  /// 底下空着时画两把灰钥匙。展开时封面上已经有了
+  final bool showKeys;
+
+  const _TrashList({
+    required this.items,
+    required this.controller,
+    required this.columns,
+    required this.showKeys,
+  });
 
   @override
   Widget build(BuildContext context) {
     final textScale = math.max(1.0, MediaQuery.textScalerOf(context).scale(1));
+    final rows = (items.length / columns).ceil();
     return LayoutBuilder(
       builder: (context, c) {
         // 列表短、底下空着时才画，不能垫在文字后面
-        final free = c.maxHeight - items.length * 74 * textScale;
+        final free = c.maxHeight - rows * 74 * textScale;
         return Stack(
           children: [
-            if (free >= _FadedKeys.height)
+            if (showKeys && free >= _FadedKeys.height)
               const PositionedDirectional(
                 start: 0,
                 bottom: 0,
                 child: _FadedKeys(),
               ),
             ListView.builder(
+              controller: controller,
               padding: EdgeInsets.only(
                 bottom: MediaQuery.paddingOf(context).bottom + 24,
               ),
-              itemCount: items.length,
+              itemCount: rows,
               itemBuilder: (context, i) => Column(
-                key: ValueKey(items[i].id),
+                key: ValueKey(items[i * columns].id),
                 children: [
                   if (i > 0)
                     Divider(
@@ -142,7 +236,19 @@ class _TrashList extends StatelessWidget {
                       endIndent: kHPadding,
                       color: context.skin.divider,
                     ),
-                  _TrashItem(item: items[i]),
+                  if (columns == 1)
+                    _TrashItem(item: items[i])
+                  else
+                    Row(
+                      children: [
+                        for (var j = i * columns; j < (i + 1) * columns; j++)
+                          Expanded(
+                            child: j < items.length
+                                ? _TrashItem(item: items[j])
+                                : const SizedBox.shrink(),
+                          ),
+                      ],
+                    ),
                 ],
               ),
             ),
@@ -241,7 +347,8 @@ class _DialogArt extends StatelessWidget {
 // ── 空态 ─────────────────────────────────────────────────────────────
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState();
+  final bool showKeys;
+  const _EmptyState({required this.showKeys});
 
   @override
   Widget build(BuildContext context) {
@@ -251,7 +358,8 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const FittedBox(fit: BoxFit.scaleDown, child: _FadedKeys()),
+            if (showKeys)
+              const FittedBox(fit: BoxFit.scaleDown, child: _FadedKeys()),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 32),
               child: Text(

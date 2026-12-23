@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/layout/duo_cover.dart';
 import '../../../core/theme/glass.dart';
 
 /// 设置、恢复相关页面共用的小控件。
 
-/// 放在滚动列表里的 [GlassPageHeader]。
+/// 放在滚动列表里的 [DuoPageHeader]。
 ///
 /// 列表会把一个子项里不冲突的读屏内容合并，返回按钮、标题和说明会读成一项，所以要
 /// 各自分开。
@@ -24,7 +25,7 @@ class ScrollingPageHeader extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
         container: true,
         explicitChildNodes: true,
-        child: GlassPageHeader(
+        child: DuoPageHeader(
           title: title,
           subtitle: subtitle,
           onBack: onBack,

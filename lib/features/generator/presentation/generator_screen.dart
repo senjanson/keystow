@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/crypto/password_generator.dart';
+import '../../../core/layout/duo_layout.dart';
 import '../../../core/security/clipboard_service.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/glass.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../providers/generator_providers.dart';
@@ -106,30 +109,225 @@ class _GeneratorScreenState extends ConsumerState<GeneratorScreen> {
     ref.listen(generatorPassphraseOptionsProvider, (_, __) => _generate());
     ref.listen(generatorPinLengthProvider, (_, __) => _generate());
 
-    // paddingOf：MainShell 已经把底部导航的高度算进 padding.bottom
-    final bottomPad = MediaQuery.paddingOf(context).bottom + 16;
+    final duo = DuoLayout.of(context);
+    final skin = context.skin;
+    final look = switch (mode) {
+      _GenMode.random => GeneratorCardLook.random(opts.length),
+      _GenMode.passphrase => GeneratorCardLook.passphrase(ppOpts.wordCount),
+      _GenMode.pin => GeneratorCardLook.pin(pinLength),
+    };
+    final onCopy = password.isEmpty ? null : () => _copy(password);
+    // 宽而矮的形态里四格排成一行，少占高度
+    final columns = duo.isTall || duo.form == DuoForm.closedWide ? 4 : 2;
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      extendBodyBehindAppBar: true,
-      body: GlassBackground(
-        child: SafeArea(
-          bottom: false,
-          child: CustomScrollView(
-            slivers: [
-              GlassSliverLargeTitle(
-                title: loc.genTitle,
-                actions: [
-                  if (history.isNotEmpty)
-                    GlassIconButton(
-                      icon: _showHistory
-                          ? Icons.history_toggle_off
-                          : Icons.history,
-                      label: loc.genA11yHistory,
-                      onTap: _toggleHistory,
-                    ),
-                ],
+    final title = loc.genTitle;
+    final titleActions = [
+      if (history.isNotEmpty)
+        GlassIconButton(
+          icon: _showHistory ? Icons.history_toggle_off : Icons.history,
+          label: loc.genA11yHistory,
+          onTap: _toggleHistory,
+        ),
+    ];
+    final modeSwitch = KeySegmented<_GenMode>(
+      options: [
+        (_GenMode.random, loc.genModeRandom),
+        (_GenMode.passphrase, loc.genModePassphrase),
+        (_GenMode.pin, loc.genModePin),
+      ],
+      value: mode,
+      onChanged: (m) {
+        ref.read(_modeProvider.notifier).state = m;
+        _generate();
+      },
+    );
+    final slider = switch (mode) {
+      _GenMode.random => GeneratorLengthSlider(
+          label: loc.genLength,
+          value: opts.length,
+          min: generatorMinLength,
+          max: generatorMaxLength,
+          onChanged: (v) => ref.read(generatorOptionsProvider.notifier).state =
+              opts.copyWith(length: v),
+        ),
+      _GenMode.passphrase => GeneratorLengthSlider(
+          label: loc.genWords,
+          value: ppOpts.wordCount,
+          min: generatorMinWords,
+          max: generatorMaxWords,
+          onChanged: (v) => ref
+              .read(generatorPassphraseOptionsProvider.notifier)
+              .state = ppOpts.copyWith(wordCount: v),
+        ),
+      _GenMode.pin => GeneratorLengthSlider(
+          label: loc.genLength,
+          value: pinLength,
+          min: generatorMinPinLength,
+          max: generatorMaxPinLength,
+          onChanged: (v) =>
+              ref.read(generatorPinLengthProvider.notifier).state = v,
+        ),
+    };
+    final grid = switch (mode) {
+      _GenMode.random => GeneratorCharsetGrid(
+          opts: opts,
+          columns: columns,
+          onChanged: (o) =>
+              ref.read(generatorOptionsProvider.notifier).state = o,
+        ),
+      _GenMode.passphrase => GeneratorSeparatorGrid(
+          value: ppOpts.separator,
+          columns: columns,
+          onChanged: (s) => ref
+              .read(generatorPassphraseOptionsProvider.notifier)
+              .state = ppOpts.copyWith(separator: s),
+        ),
+      _GenMode.pin => null,
+    };
+    final historyList = _showHistory && history.isNotEmpty
+        ? _History(
+            key: _historyKey,
+            history: history,
+            onCopy: _copy,
+            onUse: (p) {
+              ref.read(_generatedPasswordProvider.notifier).state = p;
+              setState(() => _showHistory = false);
+            },
+            onClear: () async {
+              await ref.read(generatorHistoryProvider.notifier).clear();
+              if (mounted) setState(() => _showHistory = false);
+            },
+          )
+        : null;
+
+    Widget actions({bool onGround = true}) => GeneratorActions(
+          look: look,
+          onCopy: onCopy,
+          onRefresh: _generate,
+          onGround: onGround,
+          height: 58,
+        );
+
+    final Widget body;
+    if (duo.isBook) {
+      // 左页调选项，右页整页是结果
+      body = BookPages(
+        startColor: skin.bg,
+        endColor: look.groundOf(context),
+        start: Builder(
+          builder: (context) => SafeArea(
+            bottom: false,
+            child: ListView(
+              // 历史记录自带 20 的边距，加起来是 28
+              padding: EdgeInsets.fromLTRB(
+                8,
+                6,
+                8,
+                MediaQuery.paddingOf(context).bottom + 16,
               ),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: kHPadding),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 44),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Semantics(
+                                header: true,
+                                child: FitTitle(
+                                  title,
+                                  style: context.appTitle(
+                                    36,
+                                    color: skin.textPrimary,
+                                    letterSpacing: -.5,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            for (final a in titleActions) ...[
+                              const SizedBox(width: 8),
+                              a,
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      modeSwitch,
+                      const SizedBox(height: 30),
+                      slider,
+                      if (grid != null) ...[const SizedBox(height: 28), grid],
+                    ],
+                  ),
+                ),
+                if (historyList != null) historyList,
+              ],
+            ),
+          ),
+        ),
+        end: GeneratorStage(
+          password: password,
+          look: look,
+          actions: actions(),
+        ),
+      );
+    } else if (duo.isLaptop) {
+      // 上半屏立着看结果，下半屏平放着操作
+      body = LaptopPages(
+        top: ColoredBox(
+          color: look.groundOf(context),
+          child: GeneratorStage(password: password, look: look, title: title),
+        ),
+        bottom: Builder(
+          builder: (context) => ListView(
+            padding: EdgeInsets.fromLTRB(
+              8,
+              18,
+              8,
+              MediaQuery.paddingOf(context).bottom + 16,
+            ),
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: kHPadding),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: actions(onGround: false)),
+                        for (final a in titleActions) ...[
+                          const SizedBox(width: 8),
+                          a,
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    modeSwitch,
+                    const SizedBox(height: 10),
+                    slider,
+                    if (grid != null) ...[const SizedBox(height: 6), grid],
+                  ],
+                ),
+              ),
+              if (historyList != null) historyList,
+            ],
+          ),
+        ),
+      );
+    } else {
+      // paddingOf：MainShell 已经把底部导航的高度算进 padding.bottom
+      final bottomPad = MediaQuery.paddingOf(context).bottom + 16;
+      // 展开竖放的边距是 28，比手机多 8
+      final extra = duo.isTall ? 8.0 : 0.0;
+      body = SafeArea(
+        bottom: false,
+        child: CustomScrollView(
+          slivers: [
+            for (final sliver in <Widget>[
+              GlassSliverLargeTitle(title: title, actions: titleActions),
               SliverPadding(
                 padding: const EdgeInsets.symmetric(horizontal: kHPadding),
                 sliver: SliverToBoxAdapter(
@@ -138,107 +336,54 @@ class _GeneratorScreenState extends ConsumerState<GeneratorScreen> {
                     children: [
                       GeneratorCard(
                         password: password,
-                        look: switch (mode) {
-                          _GenMode.random =>
-                            GeneratorCardLook.random(opts.length),
-                          _GenMode.passphrase =>
-                            GeneratorCardLook.passphrase(ppOpts.wordCount),
-                          _GenMode.pin => GeneratorCardLook.pin(pinLength),
+                        look: look,
+                        artHeight: switch (duo.form) {
+                          DuoForm.closed => 84,
+                          DuoForm.tall => 236,
+                          _ => null,
                         },
-                        onCopy: password.isEmpty ? null : () => _copy(password),
+                        onCopy: onCopy,
                         onRefresh: _generate,
                       ),
                       const SizedBox(height: 12),
-                      KeySegmented<_GenMode>(
-                        options: [
-                          (_GenMode.random, loc.genModeRandom),
-                          (_GenMode.passphrase, loc.genModePassphrase),
-                          (_GenMode.pin, loc.genModePin),
-                        ],
-                        value: mode,
-                        onChanged: (m) {
-                          ref.read(_modeProvider.notifier).state = m;
-                          _generate();
-                        },
-                      ),
+                      modeSwitch,
                       const SizedBox(height: 10),
-                      ...switch (mode) {
-                        _GenMode.random => [
-                            GeneratorLengthSlider(
-                              label: loc.genLength,
-                              value: opts.length,
-                              min: generatorMinLength,
-                              max: generatorMaxLength,
-                              onChanged: (v) => ref
-                                  .read(generatorOptionsProvider.notifier)
-                                  .state = opts.copyWith(length: v),
-                            ),
-                            const SizedBox(height: 6),
-                            GeneratorCharsetGrid(
-                              opts: opts,
-                              onChanged: (o) => ref
-                                  .read(generatorOptionsProvider.notifier)
-                                  .state = o,
-                            ),
-                          ],
-                        _GenMode.passphrase => [
-                            GeneratorLengthSlider(
-                              label: loc.genWords,
-                              value: ppOpts.wordCount,
-                              min: generatorMinWords,
-                              max: generatorMaxWords,
-                              onChanged: (v) => ref
-                                  .read(
-                                    generatorPassphraseOptionsProvider.notifier,
-                                  )
-                                  .state = ppOpts.copyWith(wordCount: v),
-                            ),
-                            const SizedBox(height: 6),
-                            GeneratorSeparatorGrid(
-                              value: ppOpts.separator,
-                              onChanged: (s) => ref
-                                  .read(
-                                    generatorPassphraseOptionsProvider.notifier,
-                                  )
-                                  .state = ppOpts.copyWith(separator: s),
-                            ),
-                          ],
-                        _GenMode.pin => [
-                            GeneratorLengthSlider(
-                              label: loc.genLength,
-                              value: pinLength,
-                              min: generatorMinPinLength,
-                              max: generatorMaxPinLength,
-                              onChanged: (v) => ref
-                                  .read(generatorPinLengthProvider.notifier)
-                                  .state = v,
-                            ),
-                          ],
-                      },
+                      slider,
+                      if (grid != null) ...[const SizedBox(height: 6), grid],
                     ],
                   ),
                 ),
               ),
-              if (_showHistory && history.isNotEmpty)
-                SliverToBoxAdapter(
-                  key: _historyKey,
-                  child: _History(
-                    history: history,
-                    onCopy: _copy,
-                    onUse: (p) {
-                      ref.read(_generatedPasswordProvider.notifier).state = p;
-                      setState(() => _showHistory = false);
-                    },
-                    onClear: () async {
-                      await ref.read(generatorHistoryProvider.notifier).clear();
-                      if (mounted) setState(() => _showHistory = false);
-                    },
-                  ),
-                ),
-              SliverPadding(padding: EdgeInsets.only(bottom: bottomPad)),
-            ],
-          ),
+              if (historyList != null) SliverToBoxAdapter(child: historyList),
+            ])
+              extra > 0
+                  ? SliverPadding(
+                      padding: EdgeInsets.symmetric(horizontal: extra),
+                      sliver: sliver,
+                    )
+                  : sliver,
+            SliverPadding(padding: EdgeInsets.only(bottom: bottomPad)),
+          ],
         ),
+      );
+    }
+
+    final overlay = AppTheme.overlayStyleFor(skin);
+    final onColor = duo.isBook || duo.isLaptop;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // 展开后状态栏压在结果的色块上，图标颜色跟色块深浅走
+      value: onColor
+          ? overlay.copyWith(
+              statusBarIconBrightness:
+                  look.palette.isDark ? Brightness.light : Brightness.dark,
+              statusBarBrightness:
+                  look.palette.isDark ? Brightness.dark : Brightness.light,
+            )
+          : overlay,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        extendBodyBehindAppBar: true,
+        body: GlassBackground(child: body),
       ),
     );
   }
@@ -253,6 +398,7 @@ class _History extends StatelessWidget {
   final VoidCallback onClear;
 
   const _History({
+    super.key,
     required this.history,
     required this.onCopy,
     required this.onUse,

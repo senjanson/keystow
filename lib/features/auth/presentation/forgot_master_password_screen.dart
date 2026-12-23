@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../core/layout/duo_cover.dart';
+import '../../../core/layout/duo_layout.dart';
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/keys/key_art.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -17,84 +19,156 @@ class ForgotMasterPasswordScreen extends StatelessWidget {
     final loc = AppLocalizations.of(context);
     final colors = _ForgotColors.of(context.skin.brightness);
     final padding = MediaQuery.paddingOf(context);
+    final duo = DuoLayout.of(context);
+    if (duo.isBook || duo.form == DuoForm.closedWide) {
+      return _buildSpread(context, duo, colors);
+    }
     return Scaffold(
       backgroundColor: colors.ground,
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: FadeBottom(
-                  color: colors.ground,
-                  child: ListView(
-                    padding: EdgeInsets.only(
-                      top: math.max(padding.top - 2, 8),
-                      bottom: FadeBottom.height,
-                    ),
-                    children: [
-                      _Header(colors: colors),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Semantics(
-                              header: true,
-                              child: FitTitle(
-                                loc.lockForgotTitle,
-                                maxLines: 3,
-                                style: context.appTitle(
-                                  40,
-                                  color: colors.ink,
-                                  height: 46 / 40,
-                                  letterSpacing: -1,
+      body: Padding(
+        // 合上竖放时右边是状态栏那一条，普通手机上是 0
+        padding: EdgeInsets.only(left: padding.left, right: padding.right),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: duo.isTall ? 608 : 480),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: FadeBottom(
+                    color: colors.ground,
+                    child: ListView(
+                      padding: EdgeInsets.only(
+                        top: math.max(padding.top - 2, 8),
+                        bottom: FadeBottom.height,
+                      ),
+                      children: [
+                        _Header(
+                          colors: colors,
+                          height: switch (duo.form) {
+                            DuoForm.closed => 190,
+                            DuoForm.tall => 300,
+                            _ => 246,
+                          },
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Semantics(
+                                header: true,
+                                child: FitTitle(
+                                  loc.lockForgotTitle,
+                                  maxLines: 3,
+                                  style: context.appTitle(
+                                    40,
+                                    color: colors.ink,
+                                    height: 46 / 40,
+                                    letterSpacing: -1,
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(height: 14),
-                            _Section(
-                              colors: colors,
-                              title: loc.lockForgotNoRecoveryTitle,
-                              body: loc.lockForgotNoRecoveryBody,
-                            ),
-                            _Section(
-                              colors: colors,
-                              title: loc.lockForgotRestoreTitle,
-                              body: loc.lockForgotRestoreBody,
-                            ),
-                            _Section(
-                              colors: colors,
-                              title: loc.lockForgotBackupTitle,
-                              body: loc.lockForgotBackupBody,
-                            ),
-                          ],
+                              const SizedBox(height: 14),
+                              ..._sections(loc, colors),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  24,
-                  8,
-                  24,
-                  math.max(16, padding.bottom),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    24,
+                    8,
+                    24,
+                    math.max(16, padding.bottom),
+                  ),
+                  child: _backButton(context, colors),
                 ),
-                child: KeyButton(
-                  label: loc.lockForgotBack,
-                  minHeight: 58,
-                  fill: colors.button,
-                  foreground: colors.onButton,
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
+    );
+  }
+
+  static List<Widget> _sections(
+    AppLocalizations loc,
+    _ForgotColors colors, {
+    double titleSize = 17,
+  }) =>
+      [
+        for (final (title, body) in [
+          (loc.lockForgotNoRecoveryTitle, loc.lockForgotNoRecoveryBody),
+          (loc.lockForgotRestoreTitle, loc.lockForgotRestoreBody),
+          (loc.lockForgotBackupTitle, loc.lockForgotBackupBody),
+        ])
+          _Section(
+            colors: colors,
+            title: title,
+            body: body,
+            titleSize: titleSize,
+          ),
+      ];
+
+  static Widget _backButton(BuildContext context, _ForgotColors colors) =>
+      KeyButton(
+        label: AppLocalizations.of(context).lockForgotBack,
+        minHeight: 58,
+        fill: colors.button,
+        foreground: colors.onButton,
+        onPressed: () => Navigator.of(context).pop(),
+      );
+
+  /// iPhone Duo 横过来：一边是标题和锁孔，另一边是说明
+  Widget _buildSpread(
+    BuildContext context,
+    DuoLayout duo,
+    _ForgotColors colors,
+  ) {
+    final loc = AppLocalizations.of(context);
+    final book = duo.isBook;
+    // 展开后封面是整页色块，深色模式也用亮的那一套
+    final cover = book ? _ForgotColors._light : colors;
+    final start = DuoCover(
+      ink: cover.ink,
+      title: loc.lockForgotTitle,
+      titleSize: book ? 52 : 32,
+      onBack: () => Navigator.of(context).pop(),
+      art: ExcludeSemantics(
+        child: CustomPaint(
+          size: Size.infinite,
+          painter: _HeaderPainter(
+            colors: cover,
+            mirrored: Directionality.of(context) == TextDirection.rtl,
+            fit: true,
+          ),
+        ),
+      ),
+      footer: _backButton(context, cover),
+    );
+    final end = Builder(
+      builder: (context) {
+        final padding = MediaQuery.paddingOf(context);
+        return ListView(
+          padding: EdgeInsets.fromLTRB(
+            padding.left + (book ? 32 : 8),
+            padding.top + (book ? 52 : 4),
+            padding.right + (book ? 20 : 24),
+            padding.bottom + 16,
+          ),
+          children: _sections(loc, colors, titleSize: book ? 20 : 17),
+        );
+      },
+    );
+    return Scaffold(
+      backgroundColor: colors.ground,
+      body: book
+          ? DuoCoverSpread(ground: cover.ground, cover: start, content: end)
+          : DuoSideBySide(start: start, end: end),
     );
   }
 }
@@ -150,12 +224,13 @@ class _ForgotColors {
 /// 返回按钮和头图：一把插不进去的小钥匙和一个大锁孔。
 class _Header extends StatelessWidget {
   final _ForgotColors colors;
-  const _Header({required this.colors});
+  final double height;
+  const _Header({required this.colors, this.height = 246});
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 246,
+      height: height,
       child: Stack(
         children: [
           PositionedDirectional(
@@ -168,6 +243,7 @@ class _Header extends StatelessWidget {
                 painter: _HeaderPainter(
                   colors: colors,
                   mirrored: Directionality.of(context) == TextDirection.rtl,
+                  fit: height != 246,
                 ),
               ),
             ),
@@ -191,7 +267,15 @@ class _Header extends StatelessWidget {
 class _HeaderPainter extends CustomPainter {
   final _ForgotColors colors;
   final bool mirrored;
-  const _HeaderPainter({required this.colors, required this.mirrored});
+
+  /// 按比例缩放到给的高度，锁孔仍靠行尾
+  final bool fit;
+
+  const _HeaderPainter({
+    required this.colors,
+    required this.mirrored,
+    this.fit = false,
+  });
 
   static final _shape = KeyShape.build(KeyBow.heart, 'fg');
 
@@ -201,6 +285,12 @@ class _HeaderPainter extends CustomPainter {
       canvas
         ..translate(size.width, 0)
         ..scale(-1, 1);
+    }
+    if (fit) {
+      final scale = math.min(size.width / 360, size.height / 240);
+      if (size.height < 80) return;
+      canvas.scale(scale);
+      size = size / scale;
     }
     canvas.drawPath(
       keyholePath(size.width - 112, 60, 44),
@@ -225,18 +315,20 @@ class _HeaderPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_HeaderPainter old) =>
-      old.colors != colors || old.mirrored != mirrored;
+      old.colors != colors || old.mirrored != mirrored || old.fit != fit;
 }
 
 class _Section extends StatelessWidget {
   final _ForgotColors colors;
   final String title;
   final String body;
+  final double titleSize;
 
   const _Section({
     required this.colors,
     required this.title,
     required this.body,
+    this.titleSize = 17,
   });
 
   @override
@@ -258,7 +350,11 @@ class _Section extends StatelessWidget {
             header: true,
             child: Text(
               title,
-              style: context.appTitle(17, color: colors.ink, height: 24 / 17),
+              style: context.appTitle(
+                titleSize,
+                color: colors.ink,
+                height: 24 / 17,
+              ),
             ),
           ),
           const SizedBox(height: 3),

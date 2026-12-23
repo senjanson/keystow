@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/duo_cover.dart';
+import '../../../core/layout/duo_layout.dart';
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/keys/key_art.dart';
 import '../../../core/theme/keywall_skin.dart';
 import '../../../core/theme/skin_provider.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import 'settings_duo.dart';
 
 /// 明暗设置的显示名（外观页、设置页「外观」行的当前值）。
 String themeModeLabel(AppLocalizations loc, ThemeMode mode) => switch (mode) {
@@ -35,65 +38,87 @@ class AppearanceScreen extends ConsumerWidget {
     };
     return Scaffold(
       body: GlassBackground(
-        child: SafeArea(
-          bottom: false,
-          child: ListView(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.paddingOf(context).bottom + 16,
-            ),
-            children: [
-              GlassPageHeader(
-                title: loc.appearanceTitle,
-                onBack: () => Navigator.of(context).maybePop(),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final (m, skin) in const [
-                      (ThemeMode.light, keywallLight),
-                      (ThemeMode.dark, keywallDark),
-                    ]) ...[
-                      if (m == ThemeMode.dark) const SizedBox(width: 16),
-                      Expanded(
-                        child: _PreviewCard(
-                          skin: skin,
-                          label: themeModeLabel(loc, m),
-                          selected: dark == (m == ThemeMode.dark),
-                          onTap: () => set(m),
-                        ),
+        child: SettingsSubPage(
+          title: loc.appearanceTitle,
+          subtitle: themeModeLabel(loc, mode),
+          group: SettingsGroup.general,
+          header: DuoPageHeader(
+            title: loc.appearanceTitle,
+            onBack: () => Navigator.of(context).maybePop(),
+          ),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+              child: _PreviewRow(
+                children: [
+                  for (final (m, skin) in const [
+                    (ThemeMode.light, keywallLight),
+                    (ThemeMode.dark, keywallDark),
+                  ]) ...[
+                    if (m == ThemeMode.dark) const SizedBox(width: 16),
+                    Expanded(
+                      child: _PreviewCard(
+                        skin: skin,
+                        label: themeModeLabel(loc, m),
+                        selected: dark == (m == ThemeMode.dark),
+                        onTap: () => set(m),
                       ),
-                    ],
+                    ),
                   ],
-                ),
+                ],
               ),
-              const SizedBox(height: 26),
-              GlassCard(
-                color: context.skin.fillSubtle,
-                child: MergeSemantics(
-                  child: GlassRow(
-                    icon: Icons.brightness_6_outlined,
-                    label: loc.themeModeSystem,
-                    isLast: true,
-                    trailing: Semantics(
-                      toggled: mode == ThemeMode.system,
-                      child: GlassSwitch(value: mode == ThemeMode.system),
-                    ),
-                    // 关掉时停在眼前这个明暗上，画面不跳
-                    onTap: () => set(
-                      mode != ThemeMode.system
-                          ? ThemeMode.system
-                          : systemDark
-                              ? ThemeMode.dark
-                              : ThemeMode.light,
-                    ),
+            ),
+            const SizedBox(height: 26),
+            GlassCard(
+              color: context.skin.fillSubtle,
+              child: MergeSemantics(
+                child: GlassRow(
+                  icon: Icons.brightness_6_outlined,
+                  label: loc.themeModeSystem,
+                  isLast: true,
+                  trailing: Semantics(
+                    toggled: mode == ThemeMode.system,
+                    child: GlassSwitch(value: mode == ThemeMode.system),
+                  ),
+                  // 关掉时停在眼前这个明暗上，画面不跳
+                  onTap: () => set(
+                    mode != ThemeMode.system
+                        ? ThemeMode.system
+                        : systemDark
+                            ? ThemeMode.dark
+                            : ThemeMode.light,
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
+      ),
+    );
+  }
+}
+
+/// 两张预览并排。Duo 上按屏幕高度限宽，不然宽而矮的窗口里一张预览就占满一屏。
+class _PreviewRow extends StatelessWidget {
+  final List<Widget> children;
+  const _PreviewRow({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    final row = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: children,
+    );
+    final duo = DuoLayout.of(context);
+    if (!duo.isDuo) return row;
+    final cardHeight =
+        duo.size.height * (duo.form == DuoForm.closedWide ? .46 : .5);
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: cardHeight * _PreviewCard.aspectRatio * 2 + 16,
+        ),
+        child: row,
       ),
     );
   }
@@ -114,6 +139,7 @@ class _PreviewCard extends StatelessWidget {
   });
 
   static const _radius = 28.0;
+  static const aspectRatio = 175 / 334;
 
   @override
   Widget build(BuildContext context) {
@@ -125,7 +151,7 @@ class _PreviewCard extends StatelessWidget {
       child: Column(
         children: [
           AspectRatio(
-            aspectRatio: 175 / 334,
+            aspectRatio: aspectRatio,
             child: Container(
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(

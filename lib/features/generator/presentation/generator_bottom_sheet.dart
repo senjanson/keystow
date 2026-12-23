@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/crypto/password_generator.dart';
+import '../../../core/layout/duo_layout.dart';
 import '../../../core/security/clipboard_service.dart';
 import '../../../core/theme/glass.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -26,7 +27,8 @@ class GeneratorBottomSheet extends ConsumerStatefulWidget {
     return showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
-      useSafeArea: true,
+      // Duo 上由 KeySheet 让开状态条，这里再让一次弹层会变得很窄
+      useSafeArea: !DuoLayout.of(context).isDuo,
       backgroundColor: Colors.transparent,
       barrierColor: context.skin.scrim,
       elevation: 0,
@@ -129,6 +131,10 @@ class _GeneratorBottomSheetState extends ConsumerState<GeneratorBottomSheet> {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final skin = context.skin;
+    final duo = DuoLayout.of(context);
+    // 合上横放、半开的下半屏里弹层只有四百多高，钥匙和间距让出地方，
+    // 不滚动也看得到结果和类型
+    final short = duo.form == DuoForm.closedWide || duo.isLaptop;
 
     return KeySheet(
       padding: EdgeInsets.zero,
@@ -140,7 +146,7 @@ class _GeneratorBottomSheetState extends ConsumerState<GeneratorBottomSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(22, 18, 22, 10),
+              padding: EdgeInsets.fromLTRB(22, 18, 22, short ? 4 : 10),
               child: Semantics(
                 header: true,
                 child: FitTitle(
@@ -162,11 +168,12 @@ class _GeneratorBottomSheetState extends ConsumerState<GeneratorBottomSheet> {
                       _Mode.pin => GeneratorCardLook.pin(_pinLen),
                     },
                     compact: true,
+                    artHeight: short ? 36 : null,
                     copied: _copied,
                     onRefresh: _refresh,
                     onCopy: _copy,
                   ),
-                  const SizedBox(height: 12),
+                  SizedBox(height: short ? 8 : 12),
                   KeySegmented<_Mode>(
                     options: [
                       (_Mode.password, loc.genModePassword),

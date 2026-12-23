@@ -2,12 +2,15 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart'
+    show RenderSliverMultiBoxAdaptor, SliverMultiBoxAdaptorParentData;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/crypto/totp.dart';
+import '../../../core/layout/duo_layout.dart';
 import '../../../core/security/edit_draft_store.dart';
 import '../../../core/locale/user_error.dart';
 import '../../../core/theme/app_theme.dart';
@@ -188,6 +191,111 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
 
     _draftStore = ref.read(editDraftStoreProvider)..register(_snapshotDraft);
     WidgetsBinding.instance.addPostFrameCallback((_) => _restoreDraft());
+  }
+
+  // ── iPhone Duo 折叠、展开、转屏 ─────────────────────────────────
+
+  /// 表单列表和标题框在不同形态里放的位置不一样，靠这两个 key 整个搬过去，
+  /// 里面的焦点、光标、输入法状态都不丢
+  final _listKey = GlobalKey();
+  final _titleKey = GlobalKey<FormFieldState<String>>();
+
+  DuoForm? _form;
+
+  /// 换形态前屏幕最上面是第几行、这一行滚过去了多少
+  (int, double)? _anchor;
+
+  /// 上次换形态后停在哪。内容短到不用滚时位置会被截成 0，
+  /// 用户没再滚过的话，换回去时还用原来的 [_anchor]
+  double? _landed;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final form = DuoLayout.of(context).form;
+    final changed = _form != null && _form != form;
+    _form = form;
+    if (changed) _keepPlace();
+  }
+
+  Iterable<(int, double, double)> _builtRows() sync* {
+    RenderSliverMultiBoxAdaptor? sliver;
+    void visit(RenderObject o) {
+      if (sliver != null) return;
+      if (o is RenderSliverMultiBoxAdaptor) {
+        sliver = o;
+      } else {
+        o.visitChildren(visit);
+      }
+    }
+
+    final list = _listKey.currentContext?.findRenderObject();
+    if (list == null) return;
+    visit(list);
+    for (var row = sliver?.firstChild;
+        row != null;
+        row = sliver!.childAfter(row)) {
+      final data = row.parentData! as SliverMultiBoxAdaptorParentData;
+      yield (data.index!, data.layoutOffset ?? 0, row.size.height);
+    }
+  }
+
+  /// 这时还没按新尺寸排版，先记下旧位置，排完再滚回同一行。
+  void _keepPlace() {
+    if (_scrollCtrl.hasClients) {
+      final offset = _scrollCtrl.offset;
+      final landed = _landed;
+      if (landed == null || (offset - landed).abs() > 1) {
+        // 停在最顶上就一直停在最顶上。新建时展开后第一行是高度为 0 的空位，
+        // 按“露在最上面的一行”找会跳过它，合上后标题就被滚走了
+        _anchor = offset <= 0 ? (0, 0) : null;
+        for (final (index, top, height) in _builtRows()) {
+          if (_anchor != null) break;
+          if (top + height > offset) {
+            _anchor = (index, math.max(0, offset - top));
+          }
+        }
+      }
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_anchor case (final index, final past) when _scrollCtrl.hasClients) {
+        for (final (i, top, height) in _builtRows()) {
+          if (i != index) continue;
+          _scrollCtrl.jumpTo(
+            (top + math.min(past, height))
+                .clamp(0.0, _scrollCtrl.position.maxScrollExtent),
+          );
+        }
+        _landed = _scrollCtrl.offset;
+      }
+      // 上面那一下滚动要先排完版，才量得准光标在哪
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) => _revealFocused())
+        ..scheduleFrame();
+    });
+  }
+
+  /// 正在输入的框滚到看得见的地方。
+  void _revealFocused() {
+    if (!mounted) return;
+    final field = FocusManager.instance.primaryFocus?.context
+        ?.findAncestorStateOfType<EditableTextState>();
+    if (field == null || !field.mounted) return;
+    final before = _scrollCtrl.hasClients ? _scrollCtrl.offset : 0.0;
+    final editable = field.renderEditable;
+    final caret = field.textEditingValue.selection;
+    editable.showOnScreen(
+      rect: field.widget.scrollPadding.inflateRect(
+        caret.isValid
+            ? editable.getLocalRectForCaret(caret.extent)
+            : Offset.zero & editable.size,
+      ),
+    );
+    // 为了露出输入框而滚的不算用户滚的
+    if (_scrollCtrl.hasClients && _landed == before) {
+      _landed = _scrollCtrl.offset;
+    }
   }
 
   // ── 锁定时暂存草稿 ──────────────────────────────────────────────
@@ -753,6 +861,195 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
         ? Color.alphaBlend(const Color(0x14000000), palette.ground)
         : palette.ground;
     final main = _mainSections(loc, ground, palette.ink);
+    final duo = DuoLayout.of(context);
+    final book = duo.isBook;
+    // 展开后状态栏竖在表单那一页上，其余形态都压在色块上
+    final statusOnPage = book &&
+        duo.stripOnRight == (Directionality.of(context) == TextDirection.ltr);
+    final darkStatus = statusOnPage ? skin.isDark : palette.isDark;
+    final shape = isNew ? _blankKey : KeyShape.forId(widget.existing!.item.id);
+    final look = _HeroLook.of(duo.form);
+    final icon = _iconType == VaultIconType.auto
+        ? null
+        : VaultItemIcon(
+            iconType: _iconType,
+            iconValue: _iconValue,
+            itemType: _type,
+            size: look.iconSize,
+          );
+    void onCancel() {
+      if (_isDirty) {
+        _confirmDiscardAndPop();
+      } else {
+        context.pop();
+      }
+    }
+
+    final onSave = _saving ? null : _save;
+    final navTitle =
+        isNew ? loc.vaultEditNavTitleNew : loc.vaultEditNavTitleEdit;
+
+    // 展开竖放时表单居中，最宽 560。形态之间的层级要一样，否则换形态时行会重建
+    Widget row(Widget child) => duo.isDuo
+        ? Align(
+            key: child.key == null ? null : ValueKey(child.key),
+            alignment: Alignment.topCenter,
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: duo.isTall ? 560 + kHPadding * 2 : double.infinity,
+              ),
+              child: child,
+            ),
+          )
+        : child;
+
+    final list = ListView(
+      key: _listKey,
+      controller: _scrollCtrl,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.paddingOf(context).bottom + 24,
+      ),
+      children: [
+        // 展开后头图搬到左页，这里留一个空位，后面各行的序号不变
+        if (book)
+          isNew ? const SizedBox(height: 0) : row(main[0])
+        else
+          ListenableBuilder(
+            listenable: _scrollCtrl,
+            // 滚到顶栏下面时淡出，不留半截标题
+            builder: (context, child) => _Hero(
+              ground: ground,
+              opacity: (1 - (_scrollOffset - 16) / 60).clamp(0.0, 1.0),
+              panelTop: isNew ? 18 : 0,
+              panel: row(isNew ? _typeSwitch(loc) : main[0]),
+              child: child!,
+            ),
+            child: _HeroContent(
+              shape: shape,
+              palette: palette,
+              look: look,
+              titleCtrl: _titleCtrl,
+              titleKey: _titleKey,
+              icon: icon,
+              onPickIcon: _pickIcon,
+            ),
+          ),
+        for (final child in [
+          ...isNew ? main : main.skip(1),
+          ..._organiseSection(loc),
+          ..._notesSection(loc),
+          ..._customFieldsSection(loc),
+        ])
+          row(child),
+      ],
+    );
+
+    final keyboardBar = defaultTargetPlatform == TargetPlatform.iOS &&
+            MediaQuery.viewInsetsOf(context).bottom > 0 &&
+            _numericFocusNodes.any((n) => n.hasFocus)
+        ? _KeyboardBar(
+            nextLabel: loc.vaultEditKeyboardNext,
+            doneLabel: loc.vaultEditKeyboardDone,
+            onNext: () => FocusScope.of(context).nextFocus(),
+            onDone: () => FocusScope.of(context).unfocus(),
+          )
+        : null;
+
+    final Widget body;
+    if (book) {
+      body = BookPages(
+        startColor: ground,
+        endColor: skin.bg,
+        // 两页各自一组，“下一项”不会从表单跳到左页的按钮上
+        start: FocusTraversalGroup(
+          child: _BookCover(
+            ground: ground,
+            palette: palette,
+            shape: shape,
+            navTitle: navTitle,
+            titleCtrl: _titleCtrl,
+            titleKey: _titleKey,
+            icon: icon,
+            onPickIcon: _pickIcon,
+            typeSwitch: isNew
+                ? _CoverTypes(
+                    options: _typeOptions(loc),
+                    value: _type,
+                    ink: palette.ink,
+                    onChanged: _setType,
+                  )
+                : null,
+            saving: _saving,
+            dirty: _isDirty,
+            onCancel: onCancel,
+            onSave: onSave,
+          ),
+        ),
+        end: FocusTraversalGroup(
+          child: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                Expanded(child: list),
+                if (keyboardBar != null) keyboardBar,
+              ],
+            ),
+          ),
+        ),
+      );
+    } else {
+      final column = Column(
+        children: [
+          _TopBar(
+            ground: ground,
+            ink: palette.ink,
+            title: navTitle,
+            saving: _saving,
+            dirty: _isDirty,
+            side: duo.isTall ? 28 : kHPadding,
+            onCancel: onCancel,
+            onSave: onSave,
+          ),
+          Expanded(
+            child: Stack(
+              children: [
+                // 下拉回弹时顶栏和头图之间会露出缝，用同一个颜色补上
+                ListenableBuilder(
+                  listenable: _scrollCtrl,
+                  builder: (context, _) => SizedBox(
+                    width: double.infinity,
+                    height: math.max(0, 1 - _scrollOffset),
+                    child: ColoredBox(color: ground),
+                  ),
+                ),
+                list,
+              ],
+            ),
+          ),
+          if (keyboardBar != null) keyboardBar,
+        ],
+      );
+      body = duo.isDuo
+          // 状态栏那一条和头图同色，表单像一页纸放在色块上
+          ? ColoredBox(
+              color: ground,
+              child: Padding(
+                padding: EdgeInsets.only(
+                  left: duo.safe.left,
+                  right: duo.safe.right,
+                ),
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeLeft: true,
+                  removeRight: true,
+                  child: ColoredBox(color: skin.bg, child: column),
+                ),
+              ),
+            )
+          : column;
+    }
 
     return PopScope(
       canPop: !_isDirty,
@@ -786,9 +1083,9 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
           // 状态栏压在色块上，图标颜色跟色块深浅走
           value: AppTheme.overlayStyleFor(skin).copyWith(
             statusBarIconBrightness:
-                palette.isDark ? Brightness.light : Brightness.dark,
+                darkStatus ? Brightness.light : Brightness.dark,
             statusBarBrightness:
-                palette.isDark ? Brightness.dark : Brightness.light,
+                darkStatus ? Brightness.dark : Brightness.light,
           ),
           child: Scaffold(
             backgroundColor: Colors.transparent,
@@ -798,99 +1095,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
               enabled: _isDirty && defaultTargetPlatform == TargetPlatform.iOS,
               onSwipe: _confirmDiscardAndPop,
               child: GlassBackground(
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    children: [
-                      _TopBar(
-                        ground: ground,
-                        ink: palette.ink,
-                        title: isNew
-                            ? loc.vaultEditNavTitleNew
-                            : loc.vaultEditNavTitleEdit,
-                        saving: _saving,
-                        dirty: _isDirty,
-                        onCancel: () {
-                          if (_isDirty) {
-                            _confirmDiscardAndPop();
-                          } else {
-                            context.pop();
-                          }
-                        },
-                        onSave: _saving ? null : _save,
-                      ),
-                      Expanded(
-                        child: Stack(
-                          children: [
-                            // 下拉回弹时顶栏和头图之间会露出缝，用同一个颜色补上
-                            ListenableBuilder(
-                              listenable: _scrollCtrl,
-                              builder: (context, _) => SizedBox(
-                                width: double.infinity,
-                                height: math.max(0, 1 - _scrollOffset),
-                                child: ColoredBox(color: ground),
-                              ),
-                            ),
-                            ListView(
-                              controller: _scrollCtrl,
-                              keyboardDismissBehavior:
-                                  ScrollViewKeyboardDismissBehavior.onDrag,
-                              padding: EdgeInsets.only(
-                                bottom:
-                                    MediaQuery.paddingOf(context).bottom + 24,
-                              ),
-                              children: [
-                                ListenableBuilder(
-                                  listenable: _scrollCtrl,
-                                  // 滚到顶栏下面时淡出，不留半截标题
-                                  builder: (context, child) => _Hero(
-                                    ground: ground,
-                                    opacity: (1 - (_scrollOffset - 16) / 60)
-                                        .clamp(0.0, 1.0),
-                                    panelTop: isNew ? 18 : 0,
-                                    panel: isNew ? _typeSwitch(loc) : main[0],
-                                    child: child!,
-                                  ),
-                                  child: _HeroContent(
-                                    shape: isNew
-                                        ? _blankKey
-                                        : KeyShape.forId(
-                                            widget.existing!.item.id,
-                                          ),
-                                    palette: palette,
-                                    titleCtrl: _titleCtrl,
-                                    icon: _iconType == VaultIconType.auto
-                                        ? null
-                                        : VaultItemIcon(
-                                            iconType: _iconType,
-                                            iconValue: _iconValue,
-                                            itemType: _type,
-                                            size: _kIconSize,
-                                          ),
-                                    onPickIcon: _pickIcon,
-                                  ),
-                                ),
-                                ...isNew ? main : main.skip(1),
-                                ..._organiseSection(loc),
-                                ..._notesSection(loc),
-                                ..._customFieldsSection(loc),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (defaultTargetPlatform == TargetPlatform.iOS &&
-                          MediaQuery.viewInsetsOf(context).bottom > 0 &&
-                          _numericFocusNodes.any((n) => n.hasFocus))
-                        _KeyboardBar(
-                          nextLabel: loc.vaultEditKeyboardNext,
-                          doneLabel: loc.vaultEditKeyboardDone,
-                          onNext: () => FocusScope.of(context).nextFocus(),
-                          onDone: () => FocusScope.of(context).unfocus(),
-                        ),
-                    ],
-                  ),
-                ),
+                child: Form(key: _formKey, child: body),
               ),
             ),
           ),
@@ -917,19 +1122,23 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
   Widget _typeSwitch(AppLocalizations loc) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: kHPadding),
         child: KeySegmented<VaultItemType>(
-          options: [
-            (VaultItemType.login, loc.vaultEditTypeLogin),
-            (VaultItemType.card, loc.vaultEditTypeCard),
-            (VaultItemType.identity, loc.vaultEditTypeIdentity),
-            (VaultItemType.secureNote, loc.vaultEditTypeNote),
-          ],
+          options: _typeOptions(loc),
           value: _type,
-          onChanged: (t) => setState(() {
-            if (t != _type) _isDirty = true;
-            _type = t;
-          }),
+          onChanged: _setType,
         ),
       );
+
+  List<(VaultItemType, String)> _typeOptions(AppLocalizations loc) => [
+        (VaultItemType.login, loc.vaultEditTypeLogin),
+        (VaultItemType.card, loc.vaultEditTypeCard),
+        (VaultItemType.identity, loc.vaultEditTypeIdentity),
+        (VaultItemType.secureNote, loc.vaultEditTypeNote),
+      ];
+
+  void _setType(VaultItemType t) => setState(() {
+        if (t != _type) _isDirty = true;
+        _type = t;
+      });
 
   /// 归类：四种条目共用
   List<Widget> _organiseSection(AppLocalizations loc) {
@@ -1250,10 +1459,47 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
 
 /// 输入框下方多留一些：中文键盘的候选栏、数字键盘上方的“完成”栏都会盖住
 /// 紧贴键盘的那一行
-const _kScrollPadding = EdgeInsets.fromLTRB(20, 20, 20, 80);
+///
+/// 合上横放时键盘上方只剩一百来高，留太多反而把输入框自己顶出去
+EdgeInsets _scrollPadding(BuildContext context) =>
+    DuoLayout.of(context).form == DuoForm.closedWide
+        ? const EdgeInsets.fromLTRB(20, 20, 20, 16)
+        : const EdgeInsets.fromLTRB(20, 20, 20, 80);
 
-/// 头图里图标按钮的边长
-const double _kIconSize = 62;
+/// 头图在各种屏幕上的大小
+class _HeroLook {
+  /// 图标按钮的边长
+  final double iconSize;
+  final double titleSize;
+  final double top;
+  final double bottom;
+
+  /// 钥匙放大几倍
+  final double key;
+
+  const _HeroLook({
+    this.iconSize = 62,
+    this.titleSize = 31,
+    this.top = 14,
+    this.bottom = 22,
+    this.key = 1,
+  });
+
+  static _HeroLook of(DuoForm form) => switch (form) {
+        DuoForm.phone => const _HeroLook(),
+        DuoForm.closed => const _HeroLook(iconSize: 58, top: 4, bottom: 16),
+        DuoForm.closedWide =>
+          const _HeroLook(iconSize: 50, titleSize: 28, top: 0, bottom: 12),
+        DuoForm.open => const _HeroLook(iconSize: 72, titleSize: 46),
+        DuoForm.tall => const _HeroLook(
+            iconSize: 84,
+            titleSize: 44,
+            top: 30,
+            bottom: 38,
+            key: 1.75,
+          ),
+      };
+}
 
 /// 内容面板的圆角
 const double _kPanelRadius = 30;
@@ -1269,6 +1515,7 @@ class _TopBar extends StatelessWidget {
   final bool dirty;
   final VoidCallback onCancel;
   final VoidCallback? onSave;
+  final double side;
 
   const _TopBar({
     required this.ground,
@@ -1278,6 +1525,7 @@ class _TopBar extends StatelessWidget {
     required this.dirty,
     required this.onCancel,
     required this.onSave,
+    this.side = kHPadding,
   });
 
   @override
@@ -1291,14 +1539,6 @@ class _TopBar extends StatelessWidget {
             ? ground
             : Colors.white;
 
-    Widget label(String text, TextStyle style) => ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 96),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(text, maxLines: 1, style: style),
-          ),
-        );
-
     return ColoredBox(
       color: ground,
       child: SafeArea(
@@ -1307,13 +1547,13 @@ class _TopBar extends StatelessWidget {
         child: MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.3,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(kHPadding, 0, kHPadding, 8),
+            padding: EdgeInsets.fromLTRB(side, 0, side, 8),
             child: Row(
               children: [
                 GlassPill(
                   onTap: onCancel,
                   color: tileButtonFill(ink),
-                  child: label(
+                  child: _PillLabel(
                     loc.vaultEditNavCancel,
                     TextStyle(
                       fontSize: 15,
@@ -1349,7 +1589,7 @@ class _TopBar extends StatelessWidget {
                             color: saveInk,
                           ),
                         )
-                      : label(
+                      : _PillLabel(
                           loc.vaultEditNavSave,
                           context.appTitle(15, color: saveInk),
                         ),
@@ -1361,6 +1601,22 @@ class _TopBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 药丸里的一行字，太长时缩小。
+class _PillLabel extends StatelessWidget {
+  final String text;
+  final TextStyle style;
+  const _PillLabel(this.text, this.style);
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 96),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(text, maxLines: 1, style: style),
+        ),
+      );
 }
 
 /// 头图的色块，下面接着内容面板的圆角上沿和面板里的第一块内容。
@@ -1411,7 +1667,9 @@ class _Hero extends StatelessWidget {
 class _HeroContent extends StatelessWidget {
   final KeyShape shape;
   final KeyPalette palette;
+  final _HeroLook look;
   final TextEditingController titleCtrl;
+  final Key titleKey;
 
   /// 选好的图标，null 时显示占位的图片标志
   final Widget? icon;
@@ -1420,7 +1678,9 @@ class _HeroContent extends StatelessWidget {
   const _HeroContent({
     required this.shape,
     required this.palette,
+    required this.look,
     required this.titleCtrl,
+    required this.titleKey,
     required this.icon,
     required this.onPickIcon,
   });
@@ -1438,94 +1698,438 @@ class _HeroContent extends StatelessWidget {
 
   Widget _build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final styles = _TitleField.stylesOf(context, palette.ink, look.titleSize);
+
+    return LayoutBuilder(
+      builder: (context, c) {
+        // 展开竖放时和下面居中的表单对齐
+        final side = DuoLayout.of(context).isTall
+            ? math.max(kHPadding, (c.maxWidth - 560) / 2)
+            : kHPadding;
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: ListenableBuilder(
+                listenable: titleCtrl,
+                builder: (context, _) => _HeroKey(
+                  shape: shape,
+                  palette: palette,
+                  size: look.key,
+                  titleStart: side + look.iconSize + _gap,
+                  title: titleCtrl.text.isEmpty
+                      ? TextSpan(
+                          text: loc.vaultEditFieldTitleHint,
+                          style: styles.hint,
+                        )
+                      : TextSpan(text: titleCtrl.text, style: styles.text),
+                ),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(side, look.top, side, look.bottom),
+              child: Row(
+                children: [
+                  _IconButton(
+                    size: look.iconSize,
+                    ink: palette.ink,
+                    icon: icon,
+                    onTap: onPickIcon,
+                  ),
+                  const SizedBox(width: _gap),
+                  Expanded(
+                    child: _TitleField(
+                      fieldKey: titleKey,
+                      controller: titleCtrl,
+                      ink: palette.ink,
+                      size: look.titleSize,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// 头图里的图标按钮。
+class _IconButton extends StatelessWidget {
+  final double size;
+  final Color ink;
+  final Widget? icon;
+  final VoidCallback onTap;
+
+  const _IconButton({
+    required this.size,
+    required this.ink,
+    required this.icon,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      child: GlassTapTarget(
+        label: AppLocalizations.of(context).vaultIconTitle,
+        onTap: onTap,
+        child: icon ??
+            Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                color: tileButtonFill(ink),
+                borderRadius: BorderRadius.circular(size * 20 / 62),
+              ),
+              child: Icon(
+                Icons.image_outlined,
+                size: size * 26 / 62,
+                color: ink,
+              ),
+            ),
+      ),
+    );
+  }
+}
+
+/// 色块上的标题输入框，上面一行小字。
+class _TitleField extends StatelessWidget {
+  /// 换形态时输入框整个搬到另一处，焦点和光标不丢
+  final Key fieldKey;
+  final TextEditingController controller;
+  final Color ink;
+  final double size;
+  final int maxLines;
+
+  const _TitleField({
+    required this.fieldKey,
+    required this.controller,
+    required this.ink,
+    required this.size,
+    this.maxLines = 1,
+  });
+
+  static ({TextStyle text, TextStyle hint}) stylesOf(
+    BuildContext context,
+    Color ink,
+    double size,
+  ) =>
+      (
+        text: context.userTitle(
+          size,
+          color: ink,
+          height: 38 / 31,
+          letterSpacing: size * -.6 / 31,
+        ),
+        hint: context.appTitle(
+          size,
+          color: ink.withValues(alpha: .5),
+          height: 38 / 31,
+          letterSpacing: size * -.6 / 31,
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final styles = stylesOf(context, ink, size);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          loc.vaultEditFieldTitle,
+          style: TextStyle(
+            fontSize: 13,
+            height: 17 / 13,
+            fontWeight: FontWeight.w700,
+            color: ink,
+          ),
+        ),
+        TextFormField(
+          key: fieldKey,
+          controller: controller,
+          scrollPadding: _scrollPadding(context),
+          style: styles.text,
+          minLines: 1,
+          maxLines: maxLines,
+          // 能显示两行时也还是一行内容：回车是“完成”，粘贴进来的换行去掉
+          keyboardType: TextInputType.text,
+          textInputAction: maxLines > 1 ? TextInputAction.done : null,
+          inputFormatters: maxLines > 1
+              ? [FilteringTextInputFormatter.singleLineFormatter]
+              : null,
+          decoration: InputDecoration(
+            hintText: loc.vaultEditFieldTitleHint,
+            hintStyle: styles.hint,
+            // 色块上用红字看不清，跟着色块的文字色
+            errorStyle: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: ink,
+            ),
+          ),
+          validator: (v) => (v?.trim().isEmpty ?? true)
+              ? loc.vaultEditFieldTitleRequired
+              : null,
+        ),
+      ],
+    );
+  }
+}
+
+/// 色块上的类型切换：样子和 [KeySegmented] 一样，槽的颜色跟着色块走，
+/// 否则新条目的灰色色块上看不出槽在哪。
+class _CoverTypes extends StatelessWidget {
+  final List<(VaultItemType, String)> options;
+  final VaultItemType value;
+  final Color ink;
+  final ValueChanged<VaultItemType> onChanged;
+
+  const _CoverTypes({
+    required this.options,
+    required this.value,
+    required this.ink,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final lightInk = ink.computeLuminance() > .5;
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: ink.withValues(alpha: .09),
+        borderRadius: BorderRadius.circular(19),
+      ),
+      child: Row(
+        children: [
+          for (final (v, label) in options)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: v == value,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onChanged(v),
+                  child: AnimatedContainer(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 180),
+                    constraints: const BoxConstraints(minHeight: 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: v != value
+                          ? Colors.transparent
+                          : lightInk
+                              ? ink.withValues(alpha: .2)
+                              : Colors.white,
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: v == value ? ink : ink.withValues(alpha: .72),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 展开后的左页：整页色块，大钥匙在上，图标、标题、类型和保存在下面拇指够得到的地方。
+class _BookCover extends StatelessWidget {
+  final Color ground;
+  final KeyPalette palette;
+  final KeyShape shape;
+  final String navTitle;
+  final TextEditingController titleCtrl;
+  final Key titleKey;
+  final Widget? icon;
+  final VoidCallback onPickIcon;
+
+  /// 只有新建时能换类型
+  final Widget? typeSwitch;
+  final bool saving;
+  final bool dirty;
+  final VoidCallback onCancel;
+  final VoidCallback? onSave;
+
+  const _BookCover({
+    required this.ground,
+    required this.palette,
+    required this.shape,
+    required this.navTitle,
+    required this.titleCtrl,
+    required this.titleKey,
+    required this.icon,
+    required this.onPickIcon,
+    required this.typeSwitch,
+    required this.saving,
+    required this.dirty,
+    required this.onCancel,
+    required this.onSave,
+  });
+
+  static const double _side = 28;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.3,
+        child: SafeArea(
+          bottom: false,
+          child: LayoutBuilder(builder: _build),
+        ),
+      );
+
+  Widget _build(BuildContext context, BoxConstraints c) {
+    final loc = AppLocalizations.of(context);
     final ink = palette.ink;
-    final titleStyle = context.userTitle(
-      31,
-      color: ink,
-      height: 38 / 31,
-      letterSpacing: -.6,
+    // 键盘弹出后只剩一半高：图标和标题并排，钥匙横过来缩小，再矮就收起
+    final short = c.maxHeight < 480;
+    final showKey = c.maxHeight >= (typeSwitch == null ? 350 : 420);
+    final look = _HeroLook.of(short ? DuoForm.closed : DuoForm.open);
+    final solid = dirty || saving;
+
+    final iconButton = _IconButton(
+      size: look.iconSize,
+      ink: ink,
+      icon: icon,
+      onTap: onPickIcon,
     );
-    final hintStyle = context.appTitle(
-      31,
-      color: ink.withValues(alpha: .5),
-      height: 38 / 31,
-      letterSpacing: -.6,
+    final title = _TitleField(
+      fieldKey: titleKey,
+      controller: titleCtrl,
+      ink: ink,
+      size: look.titleSize,
+      maxLines: short ? 1 : 2,
     );
+    // 各种柄宽窄不同，按柄宽折算，画出来差不多大
+    final halfWidth = shape.body.getBounds().width / 2;
+    final keySize =
+        (typeSwitch == null ? 1.32 : 1.16) * (41 / halfWidth).clamp(.8, 1.1);
 
     return Stack(
       children: [
         Positioned.fill(
-          child: ListenableBuilder(
-            listenable: titleCtrl,
-            builder: (context, _) => _HeroKey(
-              shape: shape,
-              palette: palette,
-              titleStart: kHPadding + _kIconSize + _gap,
-              title: titleCtrl.text.isEmpty
-                  ? TextSpan(
-                      text: loc.vaultEditFieldTitleHint,
-                      style: hintStyle,
-                    )
-                  : TextSpan(text: titleCtrl.text, style: titleStyle),
+          child: ClipRect(
+            child: AnimatedOpacity(
+              opacity: showKey ? 1 : 0,
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 160),
+              child: KeyArt(
+                shape: shape,
+                palette: palette,
+                pose: short
+                    ? KeyPose(c.maxWidth - 108, 112, 74, keySize * .78)
+                    : KeyPose(c.maxWidth - 128, 104, 54, keySize),
+                size: Size.infinite,
+              ),
             ),
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(kHPadding, 14, kHPadding, 22),
-          child: Row(
+          padding: const EdgeInsets.fromLTRB(_side, 6, _side, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Semantics(
-                container: true,
-                child: GlassTapTarget(
-                  label: loc.vaultIconTitle,
-                  onTap: onPickIcon,
-                  child: icon ??
-                      Container(
-                        width: _kIconSize,
-                        height: _kIconSize,
-                        decoration: BoxDecoration(
-                          color: tileButtonFill(ink),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Icon(Icons.image_outlined, size: 26, color: ink),
-                      ),
-                ),
-              ),
-              const SizedBox(width: _gap),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      loc.vaultEditFieldTitle,
-                      style: TextStyle(
-                        fontSize: 13,
-                        height: 17 / 13,
+              Row(
+                children: [
+                  GlassPill(
+                    onTap: onCancel,
+                    color: tileButtonFill(ink),
+                    child: _PillLabel(
+                      loc.vaultEditNavCancel,
+                      TextStyle(
+                        fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: ink,
                       ),
                     ),
-                    TextFormField(
-                      controller: titleCtrl,
-                      scrollPadding: _kScrollPadding,
-                      style: titleStyle,
-                      decoration: InputDecoration(
-                        hintText: loc.vaultEditFieldTitleHint,
-                        hintStyle: hintStyle,
-                        // 色块上用红字看不清，跟着色块的文字色
-                        errorStyle: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: ink,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          navTitle,
+                          maxLines: 1,
+                          style: context.appTitle(17, color: ink),
                         ),
                       ),
-                      validator: (v) => (v?.trim().isEmpty ?? true)
-                          ? loc.vaultEditFieldTitleRequired
-                          : null,
                     ),
-                  ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                // 字号调大、键盘又弹出时放不下，可以滚
+                child: Align(
+                  alignment: AlignmentDirectional.bottomStart,
+                  child: SingleChildScrollView(
+                    reverse: true,
+                    child: short
+                        ? Row(
+                            children: [
+                              iconButton,
+                              const SizedBox(width: 14),
+                              Expanded(child: title),
+                            ],
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: iconButton,
+                              ),
+                              const SizedBox(height: 14),
+                              title,
+                            ],
+                          ),
+                  ),
                 ),
+              ),
+              if (typeSwitch != null) ...[
+                SizedBox(height: short ? 10 : 18),
+                typeSwitch!,
+              ],
+              SizedBox(height: short ? 10 : 14),
+              KeyButton(
+                label: loc.vaultEditNavSave,
+                busy: saving,
+                minHeight: short ? 50 : 58,
+                // 没改动时是浅底，提示还没有可保存的内容
+                fill: solid ? ink : tileButtonFill(ink),
+                foreground: !solid
+                    ? ink
+                    : ink.computeLuminance() > .5
+                        ? ground
+                        : Colors.white,
+                onPressed: onSave,
+              ),
+              SizedBox(
+                height: short
+                    ? 12
+                    : math.max(28, MediaQuery.paddingOf(context).bottom),
               ),
             ],
           ),
@@ -1541,6 +2145,9 @@ class _HeroKey extends StatelessWidget {
   final KeyPalette palette;
   final double titleStart;
 
+  /// 整体放大几倍
+  final double size;
+
   /// 只用来量宽度，钥匙的形状和颜色与它无关
   final TextSpan title;
 
@@ -1548,6 +2155,7 @@ class _HeroKey extends StatelessWidget {
     required this.shape,
     required this.palette,
     required this.titleStart,
+    required this.size,
     required this.title,
   });
 
@@ -1571,8 +2179,8 @@ class _HeroKey extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, c) {
-        final x = c.maxWidth - 88;
-        final shift = (textEnd + 14 - (x - 46)).clamp(0.0, 240.0);
+        final x = c.maxWidth - 88 * size;
+        final shift = (textEnd + 14 - (x - 46 * size)).clamp(0.0, 240.0 * size);
         return TweenAnimationBuilder<double>(
           tween: Tween(end: shift),
           duration: MediaQuery.disableAnimationsOf(context)
@@ -1582,7 +2190,7 @@ class _HeroKey extends StatelessWidget {
           builder: (context, dx, _) => KeyArt(
             shape: shape,
             palette: palette,
-            pose: KeyPose(x + dx, 45, 58, scale),
+            pose: KeyPose(x + dx, 45 * size, 58, scale * size),
             size: c.biggest,
           ),
         );
@@ -1698,7 +2306,7 @@ class _LabeledFieldRow extends StatelessWidget {
                   inputFormatters: inputFormatters,
                   obscureText: obscure,
                   keyboardType: keyboard,
-                  scrollPadding: _kScrollPadding,
+                  scrollPadding: _scrollPadding(context),
                   autocorrect: !literal,
                   enableSuggestions: !literal,
                   textDirection: literal ? TextDirection.ltr : null,
@@ -1806,7 +2414,7 @@ class _NoteBox extends StatelessWidget {
         controller: controller,
         minLines: minLines,
         maxLines: maxLines,
-        scrollPadding: _kScrollPadding,
+        scrollPadding: _scrollPadding(context),
         style: TextStyle(
           fontSize: 16,
           height: 25 / 16,
@@ -1961,7 +2569,7 @@ class _CustomFieldRowState extends State<_CustomFieldRow> {
                 TextField(
                   controller: field.name,
                   textInputAction: TextInputAction.next,
-                  scrollPadding: _kScrollPadding,
+                  scrollPadding: _scrollPadding(context),
                   style: TextStyle(
                     fontSize: 13,
                     height: 17 / 13,
@@ -1986,7 +2594,7 @@ class _CustomFieldRowState extends State<_CustomFieldRow> {
                   maxLines: obscure ? 1 : null,
                   autocorrect: false,
                   enableSuggestions: false,
-                  scrollPadding: _kScrollPadding,
+                  scrollPadding: _scrollPadding(context),
                   style: TextStyle(
                     fontSize: 16,
                     height: 22 / 16,

@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
+import '../layout/duo_layout.dart';
 import 'app_skin.dart';
 import 'app_text.dart';
 
@@ -192,18 +195,48 @@ class KeySheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        10,
-        mq.viewPadding.top + 10,
-        10,
-        10 + mq.viewInsets.bottom,
-      ),
-      child: Material(
-        color: context.skin.isDark ? context.skin.surface : context.skin.bg,
-        borderRadius: BorderRadius.circular(34),
-        clipBehavior: Clip.antiAlias,
-        child: Padding(padding: padding, child: child),
+    final duo = DuoLayout.of(context);
+    final sheet = Material(
+      color: context.skin.isDark ? context.skin.surface : context.skin.bg,
+      borderRadius: BorderRadius.circular(34),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(padding: padding, child: child),
+    );
+    if (!duo.isDuo) {
+      return Padding(
+        padding: EdgeInsets.fromLTRB(
+          10,
+          mq.viewPadding.top + 10,
+          10,
+          10 + mq.viewInsets.bottom,
+        ),
+        child: sheet,
+      );
+    }
+    final away = duoOverlayInsets(duo, keyboard: mq.viewInsets.bottom);
+    return GestureDetector(
+      // 弹层只占一页，另一页上的空白也属于这个路由，点了要能关掉
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: () => Navigator.maybePop(context),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          away.left + duo.safe.left + 10,
+          math.max(away.top, mq.viewPadding.top) + 10,
+          away.right + duo.safe.right + 10,
+          math.max(away.bottom, mq.viewInsets.bottom) + 10,
+        ),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: GestureDetector(
+              onTap: () {},
+              excludeFromSemantics: true,
+              child: sheet,
+            ),
+          ),
+        ),
       ),
     );
   }

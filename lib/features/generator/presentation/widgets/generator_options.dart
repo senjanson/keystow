@@ -9,10 +9,14 @@ class GeneratorCharsetGrid extends StatelessWidget {
   final PasswordOptions opts;
   final ValueChanged<PasswordOptions> onChanged;
 
+  /// 一行放几格：宽而矮的屏幕上四格排成一行
+  final int columns;
+
   const GeneratorCharsetGrid({
     super.key,
     required this.opts,
     required this.onChanged,
+    this.columns = 2,
   });
 
   @override
@@ -38,7 +42,8 @@ class GeneratorCharsetGrid extends StatelessWidget {
           // 最后一类不能关掉，不然没有字符可用
           onTap: on && active <= 1 ? null : () => onChanged(next(!on)),
         );
-    return _TwoColumns(
+    return _Columns(
+      count: columns,
       children: [
         tile('A–Z', loc.genUppercase, opts.useUppercase,
             (v) => opts.copyWith(useUppercase: v)),
@@ -57,11 +62,13 @@ class GeneratorCharsetGrid extends StatelessWidget {
 class GeneratorSeparatorGrid extends StatelessWidget {
   final String value;
   final ValueChanged<String> onChanged;
+  final int columns;
 
   const GeneratorSeparatorGrid({
     super.key,
     required this.value,
     required this.onChanged,
+    this.columns = 2,
   });
 
   @override
@@ -71,7 +78,8 @@ class GeneratorSeparatorGrid extends StatelessWidget {
       container: true,
       explicitChildNodes: true,
       label: loc.genSeparatorLabel,
-      child: _TwoColumns(
+      child: _Columns(
+        count: columns,
         children: [
           for (final (sep, label) in [
             ('-', loc.genSepHyphen),
@@ -92,24 +100,26 @@ class GeneratorSeparatorGrid extends StatelessWidget {
   }
 }
 
-class _TwoColumns extends StatelessWidget {
+class _Columns extends StatelessWidget {
+  final int count;
   final List<Widget> children;
-  const _TwoColumns({required this.children});
+  const _Columns({required this.count, required this.children});
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        for (var i = 0; i < children.length; i += 2) ...[
+        for (var i = 0; i < children.length; i += count) ...[
           if (i > 0) const SizedBox(height: 8),
           // 一格文字折行时，同一行的两格一起长高
           IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: children[i]),
-                const SizedBox(width: 8),
-                Expanded(child: children[i + 1]),
+                for (var j = i; j < i + count; j++) ...[
+                  if (j > i) const SizedBox(width: 8),
+                  Expanded(child: children[j]),
+                ],
               ],
             ),
           ),

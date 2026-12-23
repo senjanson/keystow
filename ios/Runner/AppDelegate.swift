@@ -33,6 +33,7 @@ import UniformTypeIdentifiers
     }
     registerClipboardChannel(binaryMessenger: messenger)
     CredentialIdentitySync.register(binaryMessenger: messenger)
+    PostureChannel.register(binaryMessenger: messenger)
   }
 
   /// 当前前台窗口的根控制器。UIScene 生命周期下 AppDelegate 的 window 是 nil，

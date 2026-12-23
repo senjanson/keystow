@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/providers/auth_provider.dart';
+import '../layout/duo_layout.dart';
 import '../theme/app_skin.dart';
 import '../theme/keys/key_shape.dart';
 import 'session_manager.dart';
@@ -12,6 +13,10 @@ import 'session_manager.dart';
 /// 锁屏和后台遮挡共用的底色：浅色朱红，深色深紫。
 Color lockGround(Brightness b) =>
     b == Brightness.dark ? const Color(0xFF15131D) : const Color(0xFFF2482B);
+
+/// iPhone Duo 展开后锁屏右页的底色，两种模式都是深色。
+Color lockPage(Brightness b) =>
+    b == Brightness.dark ? const Color(0xFF211E2C) : const Color(0xFF1E0A06);
 
 /// iOS 离开前台时盖住已解锁的内容，避免密码出现在系统任务切换器的缩略图里。
 ///
@@ -57,6 +62,14 @@ class _PrivacyShieldState extends ConsumerState<PrivacyShield>
   @override
   Widget build(BuildContext context) {
     final unlocked = ref.watch(vaultStatusProvider) == VaultStatus.unlocked;
+    final brightness = context.skin.brightness;
+    final logo = Center(
+      child: CustomPaint(
+        size: const Size.square(132),
+        painter: _LogoPainter(dark: brightness == Brightness.dark),
+      ),
+    );
+    final duo = DuoLayout.of(context);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -65,15 +78,17 @@ class _PrivacyShieldState extends ConsumerState<PrivacyShield>
           // 在 MaterialApp.builder 里，能拿到当前皮肤
           ColoredBox(
             key: const ValueKey('privacy-shield'),
-            color: lockGround(context.skin.brightness),
-            child: Center(
-              child: CustomPaint(
-                size: const Size.square(132),
-                painter: _LogoPainter(
-                  dark: context.skin.brightness == Brightness.dark,
-                ),
-              ),
-            ),
+            color: lockGround(brightness),
+            // 正中间是折痕：展开时和锁屏一样分两页，钥匙放左页；半开立着时放上半屏
+            child: duo.isBook
+                ? BookPages(
+                    start: logo,
+                    end: const SizedBox.expand(),
+                    endColor: lockPage(brightness),
+                  )
+                : duo.isLaptop
+                    ? LaptopPages(top: logo, bottom: const SizedBox.expand())
+                    : logo,
           ),
       ],
     );

@@ -1,6 +1,7 @@
 import 'dart:collection';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -51,10 +52,40 @@ class ScreenAdapter extends WidgetsFlutterBinding {
     return (logicalWidth / designWidth).clamp(minScale, maxScale);
   }
 
+  /// iPhone Duo 的两块屏幕。普通 iPhone 的长边至少是短边的 1.77 倍，
+  /// Duo 内外屏都不到 1.5 倍，所以按形状认，不认机型。
+  static bool isFoldable(Size size) =>
+      !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.iOS &&
+      size.shortestSide >= 440 &&
+      size.longestSide < size.shortestSide * 1.6;
+
+  /// 启动时定方向：普通手机锁竖屏，Duo 跟着手机转。
+  ///
+  /// 整个手机界面按 375 宽的竖屏设计稿写死尺寸，横屏时高度只剩不到 300，锁屏和
+  /// 表单都会溢出。Duo 展开后横着才有左右两页，不能锁。
+  /// 这时窗口大小可能还没报上来，那就先锁上，等第一帧由 `DuoScope` 放开。
+  static Future<void> lockOrientation() {
+    // 只看窗口不看屏幕：在 iPad 上兼容运行时，屏幕的形状也像 Duo
+    final bool foldable = WidgetsBinding.instance.platformDispatcher.views
+        .any((v) => isFoldable(v.physicalSize / v.devicePixelRatio));
+    return foldable
+        ? unlockOrientation()
+        : SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  }
+
+  /// 空列表是不限制，以 Info.plist 里写的为准。
+  static Future<void> unlockOrientation() =>
+      SystemChrome.setPreferredOrientations(const []);
+
+  /// Duo 的屏幕宽是为了多放内容，不跟着放大；其余设备按宽度缩放。
+  static double scaleForSize(Size size) =>
+      isFoldable(size) ? 1.0 : scaleFor(size.width);
+
   /// 渲染和 pointer 事件共用的 dpr，两边必须一致。
   static double _scaledDevicePixelRatio(FlutterView view) {
     final double originalDpr = view.devicePixelRatio;
-    return originalDpr * scaleFor(view.physicalSize.width / originalDpr);
+    return originalDpr * scaleForSize(view.physicalSize / originalDpr);
   }
 
   @override
@@ -226,7 +257,7 @@ class ScreenAdapterMediaQuery extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
-    final s = ScreenAdapter.scaleFor(mq.size.width);
+    final s = ScreenAdapter.scaleForSize(mq.size);
     return MediaQuery(
       data: mq.copyWith(
         size: Size(mq.size.width / s, mq.size.height / s),

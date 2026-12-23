@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -12,6 +13,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../auth/providers/auth_provider.dart';
 import '../../../core/crypto/password_generator.dart';
+import '../../../core/layout/duo_layout.dart';
 import '../../../core/locale/locale_provider.dart';
 import '../../../core/locale/user_error.dart';
 import '../../../core/locale/vault_error_translator.dart';
@@ -45,6 +47,7 @@ import 'appearance_screen.dart';
 import 'backup_format.dart';
 import 'backup_restore_flow.dart';
 import 'import_progress_dialog.dart';
+import 'settings_duo.dart';
 import 'settings_widgets.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -1138,6 +1141,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
 
   void _showLicenses() {
     ThirdPartyLicenses.ensureRegistered();
+    if (DuoLayout.of(context).isDuo) {
+      Navigator.of(context, rootNavigator: true).push(
+        MaterialPageRoute<void>(
+          builder: (_) => SettingsLicensesPage(version: _appVersion),
+        ),
+      );
+      return;
+    }
     showLicensePage(
       context: context,
       applicationVersion: _appVersion,
@@ -1309,253 +1320,439 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     );
   }
 
+  /// 一组设置的全部内容，不含组名。手机的长列表和展开后的右页用同一份。
+  List<Widget> _groupRows(AppLocalizations loc, SettingsGroup group) =>
+      switch (group) {
+        SettingsGroup.general => [
+            SettingsRows(
+              children: [
+                SettingsRow(
+                  icon: Icons.language_rounded,
+                  label: loc.settingsLanguageTitle,
+                  detail: _languageDetail(loc, ref.watch(localeProvider)),
+                  showChevron: true,
+                  onTap: _showLanguagePicker,
+                ),
+                SettingsRow(
+                  icon: Icons.light_mode_outlined,
+                  label: loc.settingsAppearance,
+                  detail: themeModeLabel(loc, ref.watch(themeModeProvider)),
+                  showChevron: true,
+                  onTap: _openAppearance,
+                ),
+              ],
+            ),
+          ],
+        SettingsGroup.security => [
+            SettingsRows(
+              children: [
+                SettingsRow(
+                  icon: Icons.lock_outline_rounded,
+                  label: loc.settingsAutoLock,
+                  detail: _timeoutLabel(loc),
+                  showChevron: true,
+                  onTap: _showTimeoutPicker,
+                ),
+                if (_biometricAvailable || _biometricShowAnyway)
+                  SettingsRow(
+                    icon: Icons.fingerprint_rounded,
+                    label: loc.settingsBiometricUnlock,
+                    switchValue: _biometricEnabled ?? false,
+                    onSwitch: _biometricEnabled == null || _biometricBusy
+                        ? null
+                        : _toggleBiometric,
+                  ),
+                SettingsRow(
+                  icon: Icons.key_rounded,
+                  label: loc.settingsChangeMasterPassword,
+                  showChevron: true,
+                  onTap: _showChangeMasterPasswordDialog,
+                ),
+                if (SettingsScreen.screenSecuritySupported())
+                  SettingsRow(
+                    icon: Icons.screenshot_outlined,
+                    label: loc.settingsAllowScreenshots,
+                    subtitle: loc.settingsAllowScreenshotsDetail,
+                    switchValue: _allowScreenshots,
+                    onSwitch: _setAllowScreenshots,
+                  ),
+                if (SettingsScreen.autofillSupported())
+                  SettingsRow(
+                    icon: Icons.article_outlined,
+                    label: loc.settingsAutofill,
+                    detail: switch (_autofillEnabled) {
+                      null => null,
+                      true => loc.settingsAutofillOn,
+                      false => loc.settingsAutofillOff,
+                    },
+                    showChevron: true,
+                    onTap: _showAutofillDialog,
+                  ),
+                if (SettingsScreen.autofillSupported())
+                  SettingsRow(
+                    icon: Icons.timer_outlined,
+                    label: loc.settingsAutofillCopyCode,
+                    subtitle: loc.settingsAutofillCopyCodeDetail,
+                    switchValue: _autofillCopyCode ?? false,
+                    onSwitch:
+                        _autofillCopyCode == null ? null : _setAutofillCopyCode,
+                  ),
+              ],
+            ),
+          ],
+        SettingsGroup.vault => [
+            SettingsRows(
+              children: [
+                SettingsRow(
+                  icon: Icons.health_and_safety_outlined,
+                  label: loc.settingsHealthReport,
+                  showChevron: true,
+                  onTap: () => context.push('/health'),
+                ),
+                SettingsRow(
+                  icon: Icons.category_outlined,
+                  label: loc.catTitle,
+                  showChevron: true,
+                  onTap: () => context.push('/categories'),
+                ),
+                SettingsRow(
+                  icon: Icons.delete_outline_rounded,
+                  label: loc.vaultTrashTitle,
+                  showChevron: true,
+                  onTap: () => context.push('/trash'),
+                ),
+              ],
+            ),
+          ],
+        SettingsGroup.backup => _backupRows(loc),
+        SettingsGroup.data => [
+            SettingsRow(
+              icon: Icons.swap_vert_rounded,
+              label: loc.settingsDataTransfer,
+              showChevron: true,
+              onTap: _openDataTransfer,
+            ),
+          ],
+        SettingsGroup.about => [
+            SettingsRows(
+              children: [
+                SettingsRow(
+                  icon: Icons.info_outline_rounded,
+                  label: loc.settingsVersionTitle,
+                  detail: _appVersion,
+                ),
+                SettingsRow(
+                  icon: Icons.mail_outline_rounded,
+                  label: loc.settingsFeedback,
+                  detail: AppLinks.feedbackUri == null
+                      ? loc.settingsComingSoon
+                      : null,
+                  showChevron: AppLinks.feedbackUri != null,
+                  onTap: AppLinks.feedbackUri == null
+                      ? null
+                      : () => _openLink(AppLinks.feedbackUri!),
+                ),
+                SettingsRow(
+                  icon: Icons.privacy_tip_outlined,
+                  label: loc.settingsPrivacyPolicy,
+                  detail: AppLinks.privacyPolicyUri == null
+                      ? loc.settingsComingSoon
+                      : null,
+                  showChevron: AppLinks.privacyPolicyUri != null,
+                  onTap: AppLinks.privacyPolicyUri == null
+                      ? null
+                      : () => _openLink(AppLinks.privacyPolicyUri!),
+                ),
+                SettingsRow(
+                  icon: Icons.copyright_rounded,
+                  label: loc.settingsLicenses,
+                  showChevron: true,
+                  onTap: _showLicenses,
+                ),
+              ],
+            ),
+          ],
+      };
+
+  /// 备份与同步：本机、云端两组，下面是从备份恢复
+  List<Widget> _backupRows(AppLocalizations loc) {
+    final banner = _autoBackupBanner(loc);
+    final backupStatus = ref.watch(backupStatusProvider).valueOrNull;
+    final cloudRows = _cloudRows(loc, backupStatus);
+    return [
+      if (banner != null)
+        _BackupBanner(
+          text: banner,
+          warning: _autoBackupBannerIsWarning,
+        ),
+      _SubgroupLabel(label: loc.settingsBackupLocalGroup),
+      SettingsRows(
+        children: [
+          if (Platform.isIOS && !_autoBackupConfigured)
+            SettingsRow(
+              icon: Icons.shield_outlined,
+              label: loc.settingsCompleteIosSetup,
+              showChevron: true,
+              onTap: _showIosAutoBackupSetupDialog,
+            ),
+          SettingsRow(
+            icon: Icons.folder_outlined,
+            label: loc.settingsBackupFolder,
+            detail: _backupDirDetail(loc),
+            detailIsPath: _autoBackupDir != null,
+            showChevron: true,
+            onTap: _pickAutoBackupDir,
+          ),
+          SettingsRow(
+            icon: Icons.file_upload_outlined,
+            label: _backupBusy
+                ? loc.settingsBackupInProgress
+                : loc.settingsBackupNow,
+            showChevron: !_backupBusy,
+            trailing: _backupBusy
+                ? SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: context.skin.textTertiary,
+                    ),
+                  )
+                : null,
+            // 执行中禁用：连点会排一串备份
+            onTap: _backupBusy ? null : _triggerAutoBackupNow,
+          ),
+          if (!Platform.isIOS || _autoBackupDir != null)
+            SettingsRow(
+              icon: Icons.history_rounded,
+              label: loc.settingsLastBackupLocal,
+              subtitle: _lastSuccessDetail(
+                loc,
+                backupStatus?.local.lastSuccessAt,
+              ),
+            ),
+          if (_autoBackupDir != null)
+            SettingsRow(
+              icon: Platform.isIOS
+                  ? Icons.folder_off_outlined
+                  : Icons.restart_alt_rounded,
+              label: Platform.isIOS
+                  ? loc.settingsIosStopLocalBackup
+                  : loc.settingsResetToDefaultFolder,
+              onTap: _clearAutoBackupDir,
+            ),
+        ],
+      ),
+      // 云端：一行都没有时连同小标题都不显示
+      if (cloudRows.isNotEmpty) ...[
+        _SubgroupLabel(label: loc.settingsBackupCloudGroup),
+        SettingsRows(children: cloudRows),
+      ],
+      _RestoreTile(
+        label: loc.settingsRestoreFromBackup,
+        onTap: () => context.push('/restore'),
+      ),
+    ];
+  }
+
+  /// 展开后左页每组名字下面的一行说明，用组里现有的文案拼成。
+  String _groupSummary(AppLocalizations loc, SettingsGroup group) {
+    final parts = switch (group) {
+      SettingsGroup.general => [
+          loc.settingsLanguageTitle,
+          loc.settingsAppearance,
+        ],
+      SettingsGroup.security => [
+          loc.settingsAutoLock,
+          if (_biometricAvailable || _biometricShowAnyway)
+            loc.settingsBiometricUnlock,
+          loc.settingsChangeMasterPassword,
+          if (SettingsScreen.autofillSupported()) loc.settingsAutofill,
+        ],
+      SettingsGroup.vault => [
+          loc.settingsHealthReport,
+          loc.catTitle,
+          loc.vaultTrashTitle,
+        ],
+      // 要用户处理的先说；正常时列出备份到哪几处
+      SettingsGroup.backup when _failingTargets.isNotEmpty => [
+          loc.settingsBackupFailed,
+        ],
+      SettingsGroup.backup when Platform.isIOS && !_autoBackupConfigured => [
+          loc.settingsBackupDirDetailNotConfigured,
+        ],
+      SettingsGroup.backup => [
+          if (!Platform.isIOS || _autoBackupDir != null)
+            loc.settingsBackupLocalGroup,
+          if (_iCloudEnabled) 'iCloud Drive',
+          if (_gDriveEnabled) 'Google Drive',
+        ],
+      SettingsGroup.data => [loc.settingsDataTransfer],
+      SettingsGroup.about => [
+          loc.settingsVersionTitle,
+          loc.settingsFeedback,
+          loc.settingsPrivacyPolicy,
+        ],
+    };
+    return parts.join(loc.settingsBackupTargetSeparator);
+  }
+
+  // ── iPhone Duo ───────────────────────────────────────────────────
+
+  /// 展开时右页显示的组；单列时跟着滚动走，展开就翻到正在看的那一组。
+  SettingsGroup _group = SettingsGroup.general;
+  final _groupTitleKeys = {
+    for (final g in SettingsGroup.values) g: GlobalKey(),
+  };
+
+  /// 上次是不是左右两页，null 表示第一次排版。
+  bool? _book;
+
+  /// 单列列表的滚动位置，和展开那一刻的组：展开期间没换组，合上后就回到原处。
+  double _listOffset = 0;
+  SettingsGroup? _listGroup;
+  bool _restoringList = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final book = DuoLayout.of(context).isBook;
+    if (_book == book) return;
+    final first = _book == null;
+    _book = book;
+    if (first) return;
+    if (book) {
+      _listGroup = _group;
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _restoreList());
+    }
+  }
+
+  /// 标题滚到列表顶上时的滚动位置
+  double _groupOffset(SettingsGroup group) {
+    final title = _groupTitleKeys[group]!.currentContext!.findRenderObject()!;
+    return RenderAbstractViewport.of(title).getOffsetToReveal(title, 0).offset;
+  }
+
+  void _restoreList() {
+    final title = _groupTitleKeys[_group]!.currentContext;
+    if (!mounted || title == null) return;
+    final position = Scrollable.of(title).position;
+    final target = _group == _listGroup
+        ? _listOffset
+        : _group == SettingsGroup.values.first
+            ? 0.0
+            : _groupOffset(_group);
+    // 靠后的组滚不到顶上，不能让滚动通知把选中的组改掉
+    _restoringList = true;
+    position.jumpTo(
+      target.clamp(position.minScrollExtent, position.maxScrollExtent),
+    );
+    _restoringList = false;
+  }
+
+  bool _onListScroll(ScrollUpdateNotification n) {
+    if (n.depth != 0) return false;
+    _listOffset = n.metrics.pixels;
+    if (_restoringList) return false;
+    _group = n.metrics.extentAfter < 1
+        ? SettingsGroup.values.last
+        : SettingsGroup.values.lastWhere(
+            (g) => _groupOffset(g) <= n.metrics.pixels + 60,
+            orElse: () => SettingsGroup.values.first,
+          );
+    return false;
+  }
+
+  /// 展开横放：左页是分组，右页是选中那组的内容。
+  Widget _bookBody(AppLocalizations loc) {
+    final skin = context.skin;
+    final look = SettingsGroupLook.of(_group);
+    return DuoTileStatusBar(
+      ink: look.palette.ink,
+      child: BookPages(
+        startColor: skin.bg,
+        endColor: look.groundOf(skin),
+        start: SettingsGroupList(
+          title: loc.settingsTitle,
+          groups: [
+            for (final g in SettingsGroup.values)
+              (
+                g,
+                g.label(loc),
+                _groupSummary(loc, g),
+                g == SettingsGroup.backup && _autoBackupBannerIsWarning,
+              ),
+          ],
+          current: _group,
+          onSelected: (g) => setState(() => _group = g),
+        ),
+        end: SettingsGroupPage(
+          // 换一组从头看起
+          key: ValueKey(_group),
+          title: _group.label(loc),
+          look: look,
+          children: _groupRows(loc, _group),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // paddingOf：键盘动画不触发重建。MainShell 已经把底部导航的高度算进去了
     final bottomPad = MediaQuery.paddingOf(context).bottom + 16;
     final loc = AppLocalizations.of(context);
-    final currentLocale = ref.watch(localeProvider);
-    final themeMode = ref.watch(themeModeProvider);
-    final banner = _autoBackupBanner(loc);
-    final backupStatus = ref.watch(backupStatusProvider).valueOrNull;
-    final cloudRows = _cloudRows(loc, backupStatus);
+    final duo = DuoLayout.of(context);
+
+    final Widget body;
+    if (duo.isBook) {
+      body = _bookBody(loc);
+    } else {
+      final list = CustomScrollView(
+        slivers: [
+          GlassSliverLargeTitle(title: loc.settingsTitle),
+          if (duo.isDuo)
+            // 一次排好全部分组，才能知道每组在哪、合上时直接回到选中的那组
+            SliverToBoxAdapter(
+              child: SettingsReadingColumn(
+                children: [
+                  for (final g in SettingsGroup.values) ...[
+                    KeyedSubtree(
+                      key: _groupTitleKeys[g],
+                      child: GlassSectionTitle(label: g.label(loc)),
+                    ),
+                    ..._groupRows(loc, g),
+                  ],
+                ],
+              ),
+            )
+          else
+            SliverList.list(
+              children: [
+                for (final g in SettingsGroup.values) ...[
+                  GlassSectionTitle(label: g.label(loc)),
+                  ..._groupRows(loc, g),
+                ],
+              ],
+            ),
+          SliverPadding(padding: EdgeInsets.only(bottom: bottomPad)),
+        ],
+      );
+      body = SafeArea(
+        bottom: false,
+        child: duo.isDuo
+            ? NotificationListener<ScrollUpdateNotification>(
+                onNotification: _onListScroll,
+                child: DuoCentered(child: list),
+              )
+            : list,
+      );
+    }
 
     return Scaffold(
       backgroundColor: Colors.transparent,
       extendBodyBehindAppBar: true,
-      body: GlassBackground(
-        child: SafeArea(
-          bottom: false,
-          child: CustomScrollView(
-            slivers: [
-              GlassSliverLargeTitle(title: loc.settingsTitle),
-              SliverList.list(
-                children: [
-                  GlassSectionTitle(label: loc.settingsSectionGeneral),
-                  SettingsRows(
-                    children: [
-                      SettingsRow(
-                        icon: Icons.language_rounded,
-                        label: loc.settingsLanguageTitle,
-                        detail: _languageDetail(loc, currentLocale),
-                        showChevron: true,
-                        onTap: _showLanguagePicker,
-                      ),
-                      SettingsRow(
-                        icon: Icons.light_mode_outlined,
-                        label: loc.settingsAppearance,
-                        detail: themeModeLabel(loc, themeMode),
-                        showChevron: true,
-                        onTap: _openAppearance,
-                      ),
-                    ],
-                  ),
-                  GlassSectionTitle(label: loc.settingsSectionSecurity),
-                  SettingsRows(
-                    children: [
-                      SettingsRow(
-                        icon: Icons.lock_outline_rounded,
-                        label: loc.settingsAutoLock,
-                        detail: _timeoutLabel(loc),
-                        showChevron: true,
-                        onTap: _showTimeoutPicker,
-                      ),
-                      if (_biometricAvailable || _biometricShowAnyway)
-                        SettingsRow(
-                          icon: Icons.fingerprint_rounded,
-                          label: loc.settingsBiometricUnlock,
-                          switchValue: _biometricEnabled ?? false,
-                          onSwitch: _biometricEnabled == null || _biometricBusy
-                              ? null
-                              : _toggleBiometric,
-                        ),
-                      SettingsRow(
-                        icon: Icons.key_rounded,
-                        label: loc.settingsChangeMasterPassword,
-                        showChevron: true,
-                        onTap: _showChangeMasterPasswordDialog,
-                      ),
-                      if (SettingsScreen.screenSecuritySupported())
-                        SettingsRow(
-                          icon: Icons.screenshot_outlined,
-                          label: loc.settingsAllowScreenshots,
-                          subtitle: loc.settingsAllowScreenshotsDetail,
-                          switchValue: _allowScreenshots,
-                          onSwitch: _setAllowScreenshots,
-                        ),
-                      if (SettingsScreen.autofillSupported())
-                        SettingsRow(
-                          icon: Icons.article_outlined,
-                          label: loc.settingsAutofill,
-                          detail: switch (_autofillEnabled) {
-                            null => null,
-                            true => loc.settingsAutofillOn,
-                            false => loc.settingsAutofillOff,
-                          },
-                          showChevron: true,
-                          onTap: _showAutofillDialog,
-                        ),
-                      if (SettingsScreen.autofillSupported())
-                        SettingsRow(
-                          icon: Icons.timer_outlined,
-                          label: loc.settingsAutofillCopyCode,
-                          subtitle: loc.settingsAutofillCopyCodeDetail,
-                          switchValue: _autofillCopyCode ?? false,
-                          onSwitch: _autofillCopyCode == null
-                              ? null
-                              : _setAutofillCopyCode,
-                        ),
-                    ],
-                  ),
-                  GlassSectionTitle(label: loc.settingsSectionVault),
-                  SettingsRows(
-                    children: [
-                      SettingsRow(
-                        icon: Icons.health_and_safety_outlined,
-                        label: loc.settingsHealthReport,
-                        showChevron: true,
-                        onTap: () => context.push('/health'),
-                      ),
-                      SettingsRow(
-                        icon: Icons.category_outlined,
-                        label: loc.catTitle,
-                        showChevron: true,
-                        onTap: () => context.push('/categories'),
-                      ),
-                      SettingsRow(
-                        icon: Icons.delete_outline_rounded,
-                        label: loc.vaultTrashTitle,
-                        showChevron: true,
-                        onTap: () => context.push('/trash'),
-                      ),
-                    ],
-                  ),
-
-                  // 备份与同步：本机、云端两组，下面是从备份恢复
-                  GlassSectionTitle(label: loc.settingsSectionBackupSync),
-                  if (banner != null)
-                    _BackupBanner(
-                      text: banner,
-                      warning: _autoBackupBannerIsWarning,
-                    ),
-                  _SubgroupLabel(label: loc.settingsBackupLocalGroup),
-                  SettingsRows(
-                    children: [
-                      if (Platform.isIOS && !_autoBackupConfigured)
-                        SettingsRow(
-                          icon: Icons.shield_outlined,
-                          label: loc.settingsCompleteIosSetup,
-                          showChevron: true,
-                          onTap: _showIosAutoBackupSetupDialog,
-                        ),
-                      SettingsRow(
-                        icon: Icons.folder_outlined,
-                        label: loc.settingsBackupFolder,
-                        detail: _backupDirDetail(loc),
-                        detailIsPath: _autoBackupDir != null,
-                        showChevron: true,
-                        onTap: _pickAutoBackupDir,
-                      ),
-                      SettingsRow(
-                        icon: Icons.file_upload_outlined,
-                        label: _backupBusy
-                            ? loc.settingsBackupInProgress
-                            : loc.settingsBackupNow,
-                        showChevron: !_backupBusy,
-                        trailing: _backupBusy
-                            ? SizedBox.square(
-                                dimension: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.5,
-                                  color: context.skin.textTertiary,
-                                ),
-                              )
-                            : null,
-                        // 执行中禁用：连点会排一串备份
-                        onTap: _backupBusy ? null : _triggerAutoBackupNow,
-                      ),
-                      if (!Platform.isIOS || _autoBackupDir != null)
-                        SettingsRow(
-                          icon: Icons.history_rounded,
-                          label: loc.settingsLastBackupLocal,
-                          subtitle: _lastSuccessDetail(
-                            loc,
-                            backupStatus?.local.lastSuccessAt,
-                          ),
-                        ),
-                      if (_autoBackupDir != null)
-                        SettingsRow(
-                          icon: Platform.isIOS
-                              ? Icons.folder_off_outlined
-                              : Icons.restart_alt_rounded,
-                          label: Platform.isIOS
-                              ? loc.settingsIosStopLocalBackup
-                              : loc.settingsResetToDefaultFolder,
-                          onTap: _clearAutoBackupDir,
-                        ),
-                    ],
-                  ),
-                  // 云端：一行都没有时连同小标题都不显示
-                  if (cloudRows.isNotEmpty) ...[
-                    _SubgroupLabel(label: loc.settingsBackupCloudGroup),
-                    SettingsRows(children: cloudRows),
-                  ],
-                  _RestoreTile(
-                    label: loc.settingsRestoreFromBackup,
-                    onTap: () => context.push('/restore'),
-                  ),
-                  GlassSectionTitle(label: loc.settingsSectionData),
-                  SettingsRow(
-                    icon: Icons.swap_vert_rounded,
-                    label: loc.settingsDataTransfer,
-                    showChevron: true,
-                    onTap: _openDataTransfer,
-                  ),
-                  GlassSectionTitle(label: loc.settingsSectionAbout),
-                  SettingsRows(
-                    children: [
-                      SettingsRow(
-                        icon: Icons.info_outline_rounded,
-                        label: loc.settingsVersionTitle,
-                        detail: _appVersion,
-                      ),
-                      SettingsRow(
-                        icon: Icons.mail_outline_rounded,
-                        label: loc.settingsFeedback,
-                        detail: AppLinks.feedbackUri == null
-                            ? loc.settingsComingSoon
-                            : null,
-                        showChevron: AppLinks.feedbackUri != null,
-                        onTap: AppLinks.feedbackUri == null
-                            ? null
-                            : () => _openLink(AppLinks.feedbackUri!),
-                      ),
-                      SettingsRow(
-                        icon: Icons.privacy_tip_outlined,
-                        label: loc.settingsPrivacyPolicy,
-                        detail: AppLinks.privacyPolicyUri == null
-                            ? loc.settingsComingSoon
-                            : null,
-                        showChevron: AppLinks.privacyPolicyUri != null,
-                        onTap: AppLinks.privacyPolicyUri == null
-                            ? null
-                            : () => _openLink(AppLinks.privacyPolicyUri!),
-                      ),
-                      SettingsRow(
-                        icon: Icons.copyright_rounded,
-                        label: loc.settingsLicenses,
-                        showChevron: true,
-                        onTap: _showLicenses,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              SliverPadding(padding: EdgeInsets.only(bottom: bottomPad)),
-            ],
-          ),
-        ),
-      ),
+      body: GlassBackground(child: body),
     );
   }
 }
@@ -1688,65 +1885,95 @@ class _DataTransferPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    // 根导航器上的页面不在 MainShell 里，拿到的是真实安全区
-    final bottomPad = MediaQuery.paddingOf(context).bottom + 16;
+    final form = DuoLayout.of(context).form;
+    // 够宽时两个大色块并排，合上横放时一屏能看到更多
+    final paired = form == DuoForm.closedWide || form == DuoForm.tall;
+    _TransferTile tile(
+      IconData icon,
+      String title,
+      String subtitle,
+      KeyPalette palette,
+      VoidCallback onTap,
+      EdgeInsetsGeometry margin,
+    ) =>
+        _TransferTile(
+          icon: icon,
+          title: title,
+          subtitle: subtitle,
+          fill: palette.ground,
+          ink: palette.ink,
+          onTap: onTap,
+          margin: paired ? margin : _TransferTile.defaultMargin,
+        );
+    final backup = tile(
+      Icons.file_upload_outlined,
+      loc.settingsExportEncryptedBackup,
+      loc.settingsExportBackupHint,
+      KeyPalette.yellow,
+      onExportBackup,
+      const EdgeInsetsDirectional.only(start: kHPadding, end: 5),
+    );
+    final restore = tile(
+      Icons.file_download_outlined,
+      loc.settingsImportBackup,
+      loc.settingsImportBackupHint,
+      KeyPalette.blue,
+      onImportBackup,
+      const EdgeInsetsDirectional.only(start: 5, end: kHPadding),
+    );
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: GlassBackground(
-        child: SafeArea(
-          bottom: false,
-          child: ListView(
-            padding: EdgeInsets.only(bottom: bottomPad),
-            children: [
-              ScrollingPageHeader(
-                title: loc.settingsDataTransfer,
-                // 这一页不是 go_router 的路由，直接退本导航器
-                onBack: () => Navigator.of(context).maybePop(),
-              ),
-              const SizedBox(height: 6),
-              _TransferTile(
-                icon: Icons.file_upload_outlined,
-                title: loc.settingsExportEncryptedBackup,
-                subtitle: loc.settingsExportBackupHint,
-                fill: KeyPalette.yellow.ground,
-                ink: KeyPalette.yellow.ink,
-                onTap: onExportBackup,
-              ),
-              const SizedBox(height: 10),
-              _TransferTile(
-                icon: Icons.file_download_outlined,
-                title: loc.settingsImportBackup,
-                subtitle: loc.settingsImportBackupHint,
-                fill: KeyPalette.blue.ground,
-                ink: KeyPalette.blue.ink,
-                onTap: onImportBackup,
-              ),
-              const SizedBox(height: 10),
-              _TransferTile(
-                title: loc.settingsImportCsv,
-                subtitle: loc.settingsImportCsvSources,
-                onTap: onImportCsv,
-              ),
-              const SizedBox(height: 8),
-              SettingsRows(
-                children: [
-                  SettingsRow(
-                    icon: Icons.table_rows_outlined,
-                    label: loc.settingsExportCsv,
-                    showChevron: true,
-                    onTap: onExportCsv,
-                  ),
-                  SettingsRow(
-                    icon: Icons.data_object_rounded,
-                    label: loc.settingsExportJson,
-                    subtitle: loc.settingsExportJsonSubtitle,
-                    showChevron: true,
-                    onTap: onExportJson,
-                  ),
-                ],
-              ),
-            ],
+        child: SettingsSubPage(
+          title: loc.settingsDataTransfer,
+          group: SettingsGroup.data,
+          header: ScrollingPageHeader(
+            title: loc.settingsDataTransfer,
+            // 这一页不是 go_router 的路由，直接退本导航器
+            onBack: () => Navigator.of(context).maybePop(),
           ),
+          children: [
+            const SizedBox(height: 6),
+            if (paired)
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: backup),
+                    Expanded(child: restore),
+                  ],
+                ),
+              )
+            else ...[
+              backup,
+              const SizedBox(height: 10),
+              restore,
+            ],
+            const SizedBox(height: 10),
+            _TransferTile(
+              title: loc.settingsImportCsv,
+              subtitle: loc.settingsImportCsvSources,
+              onTap: onImportCsv,
+            ),
+            const SizedBox(height: 8),
+            SettingsRows(
+              children: [
+                SettingsRow(
+                  icon: Icons.table_rows_outlined,
+                  label: loc.settingsExportCsv,
+                  showChevron: true,
+                  onTap: onExportCsv,
+                ),
+                SettingsRow(
+                  icon: Icons.data_object_rounded,
+                  label: loc.settingsExportJson,
+                  subtitle: loc.settingsExportJsonSubtitle,
+                  showChevron: true,
+                  onTap: onExportJson,
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
@@ -1761,6 +1988,9 @@ class _TransferTile extends StatelessWidget {
   final Color? fill;
   final Color? ink;
   final VoidCallback onTap;
+  final EdgeInsetsGeometry margin;
+
+  static const defaultMargin = EdgeInsets.symmetric(horizontal: kHPadding);
 
   const _TransferTile({
     this.icon,
@@ -1769,13 +1999,14 @@ class _TransferTile extends StatelessWidget {
     this.fill,
     this.ink,
     required this.onTap,
+    this.margin = defaultMargin,
   });
 
   @override
   Widget build(BuildContext context) {
     final skin = context.skin;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: kHPadding),
+      padding: margin,
       child: Semantics(
         button: true,
         child: Material(

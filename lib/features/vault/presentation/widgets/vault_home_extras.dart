@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/layout/duo_layout.dart';
 import '../../../../core/theme/glass.dart';
 import '../../../../core/theme/keys/key_art.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../settings/providers/backup_health_provider.dart';
 import '../../domain/vault_item_model.dart';
 import '../../providers/password_health_provider.dart';
+import '../../providers/vault_book_provider.dart';
 import '../../providers/vault_providers.dart';
+import 'vault_duo.dart';
 
 /// 首页列表上方的附加块：「最近使用」色板和提醒条（备份失败 / 密码健康）。
 ///
@@ -76,7 +79,7 @@ class VaultAlertCard extends ConsumerWidget {
     final skin = context.skin;
     final loc = AppLocalizations.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(kHPadding, 0, kHPadding, _kGap),
+      padding: VaultHomeMetrics.of(context).insets(bottom: _kGap),
       child: Material(
         color: skin.noticeFill,
         borderRadius: BorderRadius.circular(18),
@@ -192,8 +195,10 @@ class VaultRecentlyUsedRow extends ConsumerWidget {
       explicitChildNodes: true,
       label: AppLocalizations.of(context).vaultListRecentlyUsed,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(kHPadding, 0, kHPadding, _kGap),
+        padding: VaultHomeMetrics.of(context).insets(bottom: _kGap),
         child: LayoutBuilder(builder: (context, c) {
+          final duo = DuoLayout.of(context);
+          if (duo.isDuo) return _duoTiles(shown, c.maxWidth, extra, duo.isTall);
           final half = (c.maxWidth - _kGap) / 2;
           return switch (shown) {
             [final only] => _RecentTile(
@@ -248,15 +253,56 @@ class VaultRecentlyUsedRow extends ConsumerWidget {
       ),
     );
   }
+
+  /// Duo 上并排一行：合上时屏幕矮，只写名字；展开竖放时第一块宽一些。
+  Widget _duoTiles(
+    List<VaultItemModel> shown,
+    double width,
+    double extra,
+    bool tall,
+  ) {
+    final gap = tall ? 12.0 : 8.0;
+    final flex = [
+      for (var i = 0; i < shown.length; i++) tall && i == 0 ? 1.25 : 1.0,
+    ];
+    final unit =
+        (width - gap * (shown.length - 1)) / flex.reduce((a, b) => a + b);
+    return Row(
+      children: [
+        for (final (i, item) in shown.indexed) ...[
+          if (i > 0) SizedBox(width: gap),
+          _RecentTile(
+            item: item,
+            size: Size(unit * flex[i], (tall ? 232 : 124) + extra),
+            designWidth: !tall
+                ? 113
+                : i == 0
+                    ? 236
+                    : 182,
+            pose: !tall
+                ? KeyPose(66, 72 + extra, -38, .55)
+                : i == 0
+                    ? KeyPose(132, 120 + extra, -38, 1)
+                    : KeyPose(100, 126 + extra, -38, .9),
+            titleSize: tall ? 21 : 18,
+            showTime: tall,
+            radius: tall ? 28 : 24,
+          ),
+        ],
+      ],
+    );
+  }
 }
 
 /// 一块色板：左上角名字和一行小字，钥匙伸出边缘的部分被圆角裁掉。
-class _RecentTile extends StatelessWidget {
+class _RecentTile extends ConsumerWidget {
   final VaultItemModel item;
   final Size size;
   final KeyPose pose;
   final double designWidth;
   final double titleSize;
+  final bool showTime;
+  final double radius;
 
   const _RecentTile({
     required this.item,
@@ -264,22 +310,24 @@ class _RecentTile extends StatelessWidget {
     required this.pose,
     this.designWidth = _kTileDesignWidth,
     this.titleSize = 19,
+    this.showTime = true,
+    this.radius = 26,
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final palette = vaultKeyPalette(item);
     final sub = _subtitle(context);
     return GlassTapTarget(
       label: item.title,
-      onTap: () => context.push('/vault/${item.id}'),
+      onTap: () => openVaultItem(context, ref, item.id),
       child: Container(
         width: size.width,
         height: size.height,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: palette.ground,
-          borderRadius: BorderRadius.circular(26),
+          borderRadius: BorderRadius.circular(radius),
         ),
         child: Stack(
           children: [
@@ -308,26 +356,28 @@ class _RecentTile extends StatelessWidget {
                       color: palette.ink,
                     ),
                   ),
-                  const SizedBox(height: 1),
-                  ConstrainedBox(
-                    // 小字只到钥匙柄之前
-                    constraints: BoxConstraints(maxWidth: size.width * .5),
-                    // 时间文字放不下时缩小，不截断
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Text(
-                        sub,
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 13,
-                          height: 1.38,
-                          fontWeight: FontWeight.w600,
-                          color: palette.ink.withValues(alpha: .82),
+                  if (showTime) ...[
+                    const SizedBox(height: 1),
+                    ConstrainedBox(
+                      // 小字只到钥匙柄之前
+                      constraints: BoxConstraints(maxWidth: size.width * .5),
+                      // 时间文字放不下时缩小，不截断
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          sub,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 13,
+                            height: 1.38,
+                            fontWeight: FontWeight.w600,
+                            color: palette.ink.withValues(alpha: .82),
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -342,15 +392,20 @@ class _RecentTile extends StatelessWidget {
     if (item.type == VaultItemType.card && item.subtitle != null) {
       return item.subtitle!;
     }
-    final loc = AppLocalizations.of(context);
-    final used = DateTime.fromMillisecondsSinceEpoch(item.lastUsedAt!);
-    final diff = DateTime.now().difference(used);
-    if (diff.inMinutes < 1) return loc.vaultDetailTimeJustNow;
-    if (diff.inHours < 1) return loc.vaultDetailTimeMinutesAgo(diff.inMinutes);
-    if (diff.inDays < 1) return loc.vaultDetailTimeHoursAgo(diff.inHours);
-    final m = MaterialLocalizations.of(context);
-    return diff.inDays < 365
-        ? m.formatShortMonthDay(used)
-        : m.formatCompactDate(used);
+    return vaultLastUsedText(context, item.lastUsedAt!);
   }
+}
+
+/// 上次使用的时间：一天内说多久以前，再早写日期。
+String vaultLastUsedText(BuildContext context, int lastUsedAt) {
+  final loc = AppLocalizations.of(context);
+  final used = DateTime.fromMillisecondsSinceEpoch(lastUsedAt);
+  final diff = DateTime.now().difference(used);
+  if (diff.inMinutes < 1) return loc.vaultDetailTimeJustNow;
+  if (diff.inHours < 1) return loc.vaultDetailTimeMinutesAgo(diff.inMinutes);
+  if (diff.inDays < 1) return loc.vaultDetailTimeHoursAgo(diff.inHours);
+  final m = MaterialLocalizations.of(context);
+  return diff.inDays < 365
+      ? m.formatShortMonthDay(used)
+      : m.formatCompactDate(used);
 }

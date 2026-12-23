@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 
 import '../providers/auth_provider.dart';
 import '../../../core/crypto/password_generator.dart';
+import '../../../core/layout/duo_cover.dart';
+import '../../../core/layout/duo_layout.dart';
 import '../../../core/locale/user_error.dart';
 import '../../../core/locale/vault_error_translator.dart';
 import '../../../core/security/biometric_service.dart';
@@ -31,6 +33,9 @@ class _SetupMasterPasswordScreenState
   final _confirmCtrl = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   final _confirmFocus = FocusNode();
+
+  /// 折叠、展开时输入区换到别的位置，靠它保住焦点和校验结果
+  final _fieldsKey = GlobalKey();
 
   /// 第一次提交没通过之后改为随输入校验，否则错误会一直挂着，改对了也不消失。
   /// 一开始就随输入校验的话，刚打第一个字就会报“不能少于 8 位”。
@@ -142,6 +147,10 @@ class _SetupMasterPasswordScreenState
   @override
   Widget build(BuildContext context) {
     final colors = _SetupColors.of(context.skin.brightness);
+    final duo = DuoLayout.of(context);
+    if (duo.isBook || duo.isLaptop || duo.form == DuoForm.closedWide) {
+      return _buildSpread(context, duo, colors);
+    }
     // Scaffold 会把键盘高度从 body 的 MediaQuery 里去掉，要在外面取
     final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
     final textScale = MediaQuery.textScalerOf(context).scale(1);
@@ -155,7 +164,7 @@ class _SetupMasterPasswordScreenState
           bottom: false,
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
+              constraints: BoxConstraints(maxWidth: duo.isTall ? 608 : 480),
               child: Form(
                 key: _formKey,
                 autovalidateMode: _autovalidate,
@@ -176,6 +185,7 @@ class _SetupMasterPasswordScreenState
                                 child: _StrengthKey(
                                   strength: _strength,
                                   colors: colors,
+                                  grow: duo.isTall,
                                 ),
                               ),
                               ConstrainedBox(
@@ -208,6 +218,129 @@ class _SetupMasterPasswordScreenState
     );
   }
 
+  /// iPhone Duo 展开时左页封面、右页表单；半开立着时上下分；合上横放时左右分。
+  Widget _buildSpread(
+    BuildContext context,
+    DuoLayout duo,
+    _SetupColors colors,
+  ) {
+    final loc = AppLocalizations.of(context);
+    final book = duo.isBook;
+    final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
+    // 半开立着时键盘盖住下半屏，表单搬到上半屏
+    final typingOnLap = duo.isLaptop && keyboardUp;
+    // 展开后封面是整页黄色，深色模式也用亮的那一套
+    final cover = book ? _SetupColors._light : colors;
+
+    final art = DuoCoverArt(
+      shadowOpacity: cover.shadow,
+      keys: [
+        (
+          shape: _MasterKeyShape.withTeeth(4),
+          palette: _PlainPalette(cover.key, cover.key),
+          pose: _coverPose,
+          opacity: .16,
+        ),
+        (
+          shape: _MasterKeyShape.withTeeth(
+            _MasterKeyShape.teethOf(_strength),
+          ),
+          palette: _PlainPalette(cover.key, cover.keyShade),
+          pose: _coverPose,
+          opacity: 1,
+        ),
+      ],
+    );
+    // 上半屏又宽又矮，钥匙放到标题旁边才够大
+    final artAside = duo.isLaptop && !typingOnLap;
+    final start = DuoCover(
+      ink: cover.ink,
+      title: loc.authSetupTitle,
+      titleSize: book
+          ? 56
+          : artAside
+              ? 44
+              : 32,
+      subtitle: loc.authSetupHelp,
+      art: artAside ? const SizedBox.shrink() : art,
+      footer: keyboardUp && !book ? null : _NoRecoveryWarning(colors: cover),
+    );
+
+    final formColors = book ? _SetupColors.pageOf(context.skin) : colors;
+    final form = DuoAboveKeyboard(
+      child: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 608),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: FadeBottom(
+                    color: formColors.ground,
+                    child: Center(
+                      child: SingleChildScrollView(
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        padding: const EdgeInsets.fromLTRB(
+                          _kSide,
+                          8,
+                          _kSide,
+                          FadeBottom.height,
+                        ),
+                        child: _buildFields(context, formColors),
+                      ),
+                    ),
+                  ),
+                ),
+                _buildActions(context, formColors, keyboardUp: keyboardUp),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final Widget body;
+    if (book) {
+      body = DuoCoverSpread(ground: cover.ground, cover: start, content: form);
+    } else if (typingOnLap) {
+      body = LaptopPages(
+        top: DuoSideBySide(start: start, end: form, startFlex: 4, endFlex: 5),
+        bottom: const SizedBox.expand(),
+      );
+    } else if (duo.isLaptop) {
+      body = LaptopPages(
+        top: DuoSideBySide(
+          start: start,
+          end: SafeArea(child: art),
+          startFlex: 5,
+          endFlex: 4,
+        ),
+        bottom: form,
+      );
+    } else {
+      body = DuoSideBySide(start: start, end: form, startFlex: 4, endFlex: 5);
+    }
+    return Scaffold(
+      backgroundColor: colors.ground,
+      // 封面铺到键盘后面，只有表单往上让
+      resizeToAvoidBottomInset: false,
+      body: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: () => FocusScope.of(context).unfocus(),
+        child: Form(
+          key: _formKey,
+          autovalidateMode: _autovalidate,
+          child: body,
+        ),
+      ),
+    );
+  }
+
+  static const _coverPose = KeyPose(322, 84, 54, 1.42);
+
   /// 没输入时是 null。画钥匙和强度条只用这个等级，不碰密码本身
   PasswordStrength? get _strength => _passwordCtrl.text.isEmpty
       ? null
@@ -220,8 +353,6 @@ class _SetupMasterPasswordScreenState
     required bool dense,
   }) {
     final loc = AppLocalizations.of(context);
-    final confirmed =
-        _confirmCtrl.text.isNotEmpty && _confirmCtrl.text == _passwordCtrl.text;
     // 不用 ListView：它会回收滚出屏幕的输入框，被回收的字段不参与
     // Form.validate，矮屏开着键盘时确认密码就不校验了
     return SingleChildScrollView(
@@ -253,6 +384,24 @@ class _SetupMasterPasswordScreenState
             ),
           ),
           SizedBox(height: dense ? 10 : 18),
+          _buildFields(context, colors),
+          _NoRecoveryWarning(colors: colors),
+        ],
+      ),
+    );
+  }
+
+  /// 两个密码框、强度和生物识别开关
+  Widget _buildFields(BuildContext context, _SetupColors colors) {
+    final loc = AppLocalizations.of(context);
+    final confirmed =
+        _confirmCtrl.text.isNotEmpty && _confirmCtrl.text == _passwordCtrl.text;
+    return KeyedSubtree(
+      key: _fieldsKey,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           _PasswordField(
             label: loc.authSetupMasterPasswordLabel,
             controller: _passwordCtrl,
@@ -299,7 +448,6 @@ class _SetupMasterPasswordScreenState
             )
           else
             const SizedBox(height: 12),
-          _NoRecoveryWarning(colors: colors),
         ],
       ),
     );
@@ -393,6 +541,24 @@ class _SetupColors {
 
   static _SetupColors of(Brightness b) => b == Brightness.dark ? _dark : _light;
 
+  /// 展开后的右页：底色是普通页面，输入框换成浅灰底才看得见
+  static _SetupColors pageOf(AppSkin skin) {
+    final base = of(skin.brightness);
+    return _SetupColors(
+      ground: skin.bg,
+      ink: skin.textPrimary,
+      sub: skin.textSecondary,
+      key: base.key,
+      keyShade: base.keyShade,
+      shadow: base.shadow,
+      field: skin.fillSubtle,
+      button: base.button,
+      onButton: base.onButton,
+      switchOn: base.switchOn,
+      note: base.note,
+    );
+  }
+
   static const _light = _SetupColors(
     ground: Color(0xFFF9CB40),
     ink: Color(0xFF2A1E00),
@@ -431,20 +597,21 @@ class _StrengthKey extends StatelessWidget {
   final PasswordStrength? strength;
   final _SetupColors colors;
 
-  const _StrengthKey({required this.strength, required this.colors});
+  /// 展开竖放时地方大，跟着放大
+  final bool grow;
+
+  const _StrengthKey({
+    required this.strength,
+    required this.colors,
+    this.grow = false,
+  });
 
   /// 设计稿宽 402，钥匙连影子高约 142
   static const _size = Size(402, 160);
 
   @override
   Widget build(BuildContext context) {
-    final teeth = switch (strength) {
-      null => 0,
-      PasswordStrength.weak => 1,
-      PasswordStrength.fair => 2,
-      PasswordStrength.strong => 3,
-      PasswordStrength.veryStrong => 4,
-    };
+    final teeth = _MasterKeyShape.teethOf(strength);
     Widget key(KeyShape shape, KeyPalette palette, double shadow) => KeyArt(
           shape: shape,
           palette: palette,
@@ -459,7 +626,7 @@ class _StrengthKey extends StatelessWidget {
         // 只剩一条缝时画出来是个看不清的小东西
         if (c.maxHeight < 56) return const SizedBox.shrink();
         return FittedBox(
-          fit: BoxFit.scaleDown,
+          fit: grow ? BoxFit.contain : BoxFit.scaleDown,
           alignment: AlignmentDirectional.centerStart,
           child: Transform.flip(
             flipX: true,
@@ -504,6 +671,14 @@ class _MasterKeyShape implements KeyShape {
   static final _cache = [for (var n = 0; n <= 4; n++) _build(n)];
 
   static KeyShape withTeeth(int n) => _cache[n];
+
+  static int teethOf(PasswordStrength? strength) => switch (strength) {
+        null => 0,
+        PasswordStrength.weak => 1,
+        PasswordStrength.fair => 2,
+        PasswordStrength.strong => 3,
+        PasswordStrength.veryStrong => 4,
+      };
 
   static _MasterKeyShape _build(int n) {
     var body = _full.body;

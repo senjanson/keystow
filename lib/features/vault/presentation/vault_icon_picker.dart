@@ -8,6 +8,7 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../core/layout/duo_layout.dart';
 import '../../../core/security/auto_lock_hold.dart';
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/keys/key_palette.dart';
@@ -70,6 +71,9 @@ class _IconPickerSheet extends StatefulWidget {
 class _IconPickerSheetState extends State<_IconPickerSheet> {
   late _Tab _tab;
   final _searchCtrl = TextEditingController();
+
+  /// 键盘弹出时搜索框会换位置，靠它保住焦点
+  final _searchKey = GlobalKey();
   String _query = '';
   bool _uploading = false;
   bool _picking = false;
@@ -242,78 +246,123 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
     final skin = context.skin;
     final keyboardUp = mq.viewInsets.bottom > 0;
 
+    final currentIcon = _CurrentIconCard(
+      type: _pendingType,
+      value: _pendingValue,
+      itemId: widget.itemId,
+      onReset: () => setState(() {
+        _pendingType = VaultIconType.auto;
+        _pendingValue = null;
+      }),
+    );
+    final search = _SearchField(
+      key: _searchKey,
+      controller: _searchCtrl,
+      onChanged: (v) => setState(() => _query = v.trim()),
+    );
+
+    /// [short]：只有四百多高，当前图标跟着列表一起滚
+    Widget content({bool short = false}) => Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(kHPadding, 18, kHPadding, 0),
+              child: _TopBar(
+                onCancel: () => Navigator.pop(context),
+                onDone: _done,
+              ),
+            ),
+
+            // 键盘弹起时收起当前图标，把地方让给搜索结果
+            if (keyboardUp || short)
+              const SizedBox.shrink()
+            else
+              Padding(
+                padding: const EdgeInsets.fromLTRB(kHPadding, 16, kHPadding, 0),
+                child: currentIcon,
+              ),
+
+            Padding(
+              padding: const EdgeInsets.fromLTRB(kHPadding, 12, kHPadding, 0),
+              child: KeySegmented<_Tab>(
+                options: [
+                  (_Tab.brands, loc.vaultIconTabBrands),
+                  (_Tab.upload, loc.vaultIconTabUpload),
+                ],
+                value: _tab,
+                onChanged: (t) => setState(() => _tab = t),
+              ),
+            ),
+
+            // 搜索框（仅品牌页签显示）
+            if (_tab == _Tab.brands)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(kHPadding, 10, kHPadding, 0),
+                child: search,
+              ),
+
+            const SizedBox(height: 6),
+            Expanded(
+              child: _tab == _Tab.brands
+                  ? _buildBrandsTab(loc, short ? currentIcon : null)
+                  : _buildUploadTab(loc, short ? currentIcon : null),
+            ),
+          ],
+        );
+
+    if (DuoLayout.of(context).isDuo) {
+      // 只占一页，键盘弹出时由外壳让开
+      return KeySheet(
+        padding: EdgeInsets.zero,
+        child: SizedBox(
+          height: 734,
+          child: LayoutBuilder(
+            builder: (context, c) =>
+                keyboardUp && c.maxHeight < 420 && _tab == _Tab.brands
+                    // 矮屏又弹出键盘：只留搜索框、完成和结果
+                    ? Column(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                            child: Row(
+                              children: [
+                                Expanded(child: search),
+                                const SizedBox(width: 8),
+                                _DoneButton(onDone: _done),
+                              ],
+                            ),
+                          ),
+                          Expanded(child: _buildBrandsTab(loc, null)),
+                        ],
+                      )
+                    : content(short: c.maxHeight < 480),
+          ),
+        ),
+      );
+    }
+
     return Container(
       height: mq.size.height - math.max(widget.topInset, 20) - 12,
       decoration: BoxDecoration(
         color: skin.bg,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(34)),
       ),
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(kHPadding, 18, kHPadding, 0),
-            child: _TopBar(
-              onCancel: () => Navigator.pop(context),
-              onDone: _done,
-            ),
-          ),
-
-          // 键盘弹起时收起当前图标，把地方让给搜索结果
-          if (keyboardUp)
-            const SizedBox.shrink()
-          else
-            Padding(
-              padding: const EdgeInsets.fromLTRB(kHPadding, 16, kHPadding, 0),
-              child: _CurrentIconCard(
-                type: _pendingType,
-                value: _pendingValue,
-                itemId: widget.itemId,
-                onReset: () => setState(() {
-                  _pendingType = VaultIconType.auto;
-                  _pendingValue = null;
-                }),
-              ),
-            ),
-
-          Padding(
-            padding: const EdgeInsets.fromLTRB(kHPadding, 12, kHPadding, 0),
-            child: KeySegmented<_Tab>(
-              options: [
-                (_Tab.brands, loc.vaultIconTabBrands),
-                (_Tab.upload, loc.vaultIconTabUpload),
-              ],
-              value: _tab,
-              onChanged: (t) => setState(() => _tab = t),
-            ),
-          ),
-
-          // 搜索框（仅品牌页签显示）
-          if (_tab == _Tab.brands)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(kHPadding, 10, kHPadding, 0),
-              child: _SearchField(
-                controller: _searchCtrl,
-                onChanged: (v) => setState(() => _query = v.trim()),
-              ),
-            ),
-
-          const SizedBox(height: 6),
-          Expanded(
-            child: _tab == _Tab.brands
-                ? _buildBrandsTab(loc)
-                : _buildUploadTab(loc),
-          ),
-        ],
-      ),
+      child: content(),
     );
   }
 
-  Widget _buildBrandsTab(AppLocalizations loc) {
+  /// 弹层底下还要让出多少。Duo 上外壳已经让过了
+  double _bottomInset(BuildContext context) {
+    if (DuoLayout.of(context).isDuo) return 0;
+    final mq = MediaQuery.of(context);
+    return math.max(mq.viewInsets.bottom, mq.viewPadding.bottom);
+  }
+
+  /// [header] 跟着列表一起滚
+  Widget _buildBrandsTab(AppLocalizations loc, Widget? header) {
     final filtered = _filteredFor(loc);
     final skin = context.skin;
-    final mq = MediaQuery.of(context);
     // 弹层不会跟着键盘缩短，底部要自己让出键盘的高度
-    final bottom = math.max(mq.viewInsets.bottom, mq.viewPadding.bottom);
+    final bottom = _bottomInset(context);
     final Map<BrandCategory, List<BrandIconInfo>> grouped = {};
     for (final b in filtered) {
       grouped.putIfAbsent(b.category, () => []).add(b);
@@ -347,6 +396,11 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: EdgeInsets.only(bottom: bottom + 24),
       children: [
+        if (header != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(kHPadding, 6, kHPadding, 0),
+            child: header,
+          ),
         for (final cat in orderedCategories) ...[
           GlassSectionTitle(label: _brandCategoryLabel(loc, cat)),
           GridView.builder(
@@ -379,7 +433,7 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
     );
   }
 
-  Widget _buildUploadTab(AppLocalizations loc) {
+  Widget _buildUploadTab(AppLocalizations loc, Widget? header) {
     final skin = context.skin;
     return Center(
       child: SingleChildScrollView(
@@ -387,11 +441,15 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
           kHPadding,
           24,
           kHPadding,
-          MediaQuery.viewPaddingOf(context).bottom + 24,
+          (DuoLayout.of(context).isDuo
+                  ? 0
+                  : MediaQuery.viewPaddingOf(context).bottom) +
+              24,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (header != null) ...[header, const SizedBox(height: 24)],
             Container(
               width: 84,
               height: 84,
@@ -463,26 +521,11 @@ class _TopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final skin = context.skin;
-    Widget label(String text, Color color) => ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 96),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              text,
-              maxLines: 1,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: color,
-              ),
-            ),
-          ),
-        );
     return Row(
       children: [
         GlassPill(
           onTap: onCancel,
-          child: label(loc.commonCancel, skin.textPrimary),
+          child: _PillLabel(loc.commonCancel, skin.textPrimary),
         ),
         const SizedBox(width: 8),
         Expanded(
@@ -499,14 +542,52 @@ class _TopBar extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        GlassPill(
-          onTap: onDone,
-          color: skin.strongFill,
-          child: label(loc.commonDone, skin.onStrongFill),
-        ),
+        _DoneButton(onDone: onDone),
       ],
     );
   }
+}
+
+class _DoneButton extends StatelessWidget {
+  final VoidCallback onDone;
+  const _DoneButton({required this.onDone});
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = context.skin;
+    return GlassPill(
+      onTap: onDone,
+      color: skin.strongFill,
+      child: _PillLabel(
+        AppLocalizations.of(context).commonDone,
+        skin.onStrongFill,
+      ),
+    );
+  }
+}
+
+/// 药丸里的一行字，太长时缩小。
+class _PillLabel extends StatelessWidget {
+  final String text;
+  final Color color;
+  const _PillLabel(this.text, this.color);
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 96),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            text,
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ),
+      );
 }
 
 /// 当前选中的图标，底色就是保存后条目色块的颜色。
@@ -646,7 +727,11 @@ class _CurrentIconCard extends StatelessWidget {
 class _SearchField extends StatelessWidget {
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
-  const _SearchField({required this.controller, required this.onChanged});
+  const _SearchField({
+    super.key,
+    required this.controller,
+    required this.onChanged,
+  });
 
   @override
   Widget build(BuildContext context) {

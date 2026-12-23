@@ -19,7 +19,7 @@ int iconCacheExtent(BuildContext context, double size) {
   final systemDpr = view.devicePixelRatio;
   final dpr = systemDpr <= 0
       ? 1.0
-      : systemDpr * ScreenAdapter.scaleFor(view.physicalSize.width / systemDpr);
+      : systemDpr * ScreenAdapter.scaleForSize(view.physicalSize / systemDpr);
   return (size * dpr).ceil().clamp(1, 1024);
 }
 

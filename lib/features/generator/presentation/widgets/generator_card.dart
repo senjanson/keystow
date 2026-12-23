@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/crypto/password_generator.dart';
+import '../../../../core/layout/duo_layout.dart';
 import '../../../../core/theme/glass.dart';
 import '../../../../core/theme/keys/key_art.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -26,6 +29,11 @@ class GeneratorCardLook {
   // 钥匙轮廓要做布尔运算，拖滑块时不能每帧重算。种类就是各模式的长度档位，不会涨
   static final _shapes = <String, KeyShape>{};
   KeyShape get shape => _shapes[_seed] ??= KeyShape.build(bow, 'gen$_seed');
+
+  /// 色块的颜色，深色皮肤下压暗一点
+  Color groundOf(BuildContext context) => context.skin.isDark
+      ? Color.alphaBlend(const Color(0x14000000), palette.ground)
+      : palette.ground;
 }
 
 /// 生成结果：钥匙、密码、强度、复制和刷新。生成器页签和编辑页的弹窗共用。
@@ -41,6 +49,9 @@ class GeneratorCard extends StatelessWidget {
   /// 弹窗里地方小，钥匙画小一点
   final bool compact;
 
+  /// 钥匙那一块的高度，矮屏幕上用。不传就按 [compact] 取默认值
+  final double? artHeight;
+
   const GeneratorCard({
     super.key,
     required this.password,
@@ -49,19 +60,44 @@ class GeneratorCard extends StatelessWidget {
     required this.onRefresh,
     this.copied = false,
     this.compact = false,
+    this.artHeight,
   });
 
   @override
   Widget build(BuildContext context) {
-    final loc = AppLocalizations.of(context);
     final palette = look.palette;
-    final ink = palette.ink;
-    final ground = context.skin.isDark
-        ? Color.alphaBlend(const Color(0x14000000), palette.ground)
-        : palette.ground;
-    final artHeight = compact ? 108.0 : 158.0;
-    final scale = compact ? .7 : 1.0;
-    final keyY = compact ? 58.0 : 84.0;
+    final ground = look.groundOf(context);
+    final duo = DuoLayout.of(context);
+    final artHeight = this.artHeight ?? (compact ? 108.0 : 158.0);
+    // 指定了高度时按弹窗里的比例缩放
+    final k = artHeight / 108;
+    final pose = this.artHeight != null
+        ? artHeight < 60
+            ? KeyPose(44, artHeight - 25, -90, .36)
+            : KeyPose(64 * k, artHeight - 58 * k, -90, .7 * k)
+        : compact
+            ? KeyPose(64, artHeight - 58, -90, .7)
+            : KeyPose(84, artHeight - 84, -90, 1);
+    final readout = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: GeneratorReadout(
+        password: password,
+        ink: palette.ink,
+        copied: copied,
+        large: duo.isTall && !compact,
+      ),
+    );
+    final actions = Padding(
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+      child: GeneratorActions(
+        look: look,
+        onCopy: onCopy,
+        onRefresh: onRefresh,
+        copied: copied,
+      ),
+    );
+    // 合上横放时屏幕很矮：钥匙放到行首，结果和按钮在它旁边
+    final wide = duo.form == DuoForm.closedWide && !compact;
 
     return Container(
       clipBehavior: Clip.antiAlias,
@@ -69,99 +105,182 @@ class GeneratorCard extends StatelessWidget {
         color: ground,
         borderRadius: BorderRadius.circular(32),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: artHeight,
-            // 横放：柄在行首。上下翻一次，齿才朝下
-            child: Transform.flip(
-              flipY: true,
-              child: KeyArt(
-                shape: look.shape,
-                palette: palette,
-                pose: KeyPose(
-                  compact ? 64 : 84,
-                  artHeight - keyY,
-                  -90,
-                  scale,
+      child: wide
+          ? Stack(
+              children: [
+                Positioned.fill(
+                  child: KeyArt(
+                    shape: look.shape,
+                    palette: palette,
+                    pose: const KeyPose(100, 62, 24, .92),
+                    size: Size.infinite,
+                  ),
                 ),
-                size: Size.infinite,
-                shadowOffset: const Offset(-9, 9),
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 176, top: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [readout, actions],
+                  ),
+                ),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: artHeight,
+                  // 横放：柄在行首。上下翻一次，齿才朝下
+                  child: Transform.flip(
+                    flipY: true,
+                    child: KeyArt(
+                      shape: look.shape,
+                      palette: palette,
+                      pose: pose,
+                      size: Size.infinite,
+                      shadowOffset: const Offset(-9, 9),
+                    ),
+                  ),
+                ),
+                readout,
+                actions,
+              ],
+            ),
+    );
+  }
+}
+
+/// iPhone Duo 展开后，整页（或上半屏）都是结果：大钥匙，密码在下面。
+///
+/// 铺满父组件。[actions] 为 null 时不带按钮，由调用方放在别处。
+class GeneratorStage extends StatelessWidget {
+  final String password;
+  final GeneratorCardLook look;
+  final Widget? actions;
+
+  /// 左上角的标题，只有上下两半的排法需要。有标题时钥匙横放
+  final String? title;
+
+  const GeneratorStage({
+    super.key,
+    required this.password,
+    required this.look,
+    this.actions,
+    this.title,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = look.palette;
+    final safe = MediaQuery.paddingOf(context);
+    final upright = title == null;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ClipRect(
+          child: upright
+              ? KeyArt(
+                  shape: look.shape,
+                  palette: palette,
+                  pose: KeyPose(safe.left + 228, 118, 38, 1.75),
+                  size: Size.infinite,
+                  shadowOpacity: .15,
+                )
+              : LayoutBuilder(
+                  // 横放，整幅再上下翻一次，齿朝下
+                  builder: (context, c) => Transform.flip(
+                    flipY: true,
+                    child: KeyArt(
+                      shape: look.shape,
+                      palette: palette,
+                      pose: KeyPose(150, c.maxHeight - 204, -90, 1.6),
+                      size: Size.infinite,
+                      shadowOpacity: .15,
+                      shadowOffset: const Offset(-9, 9),
+                    ),
+                  ),
+                ),
+        ),
+        if (title case final title?)
+          PositionedDirectional(
+            start: 28,
+            // 右上角是状态栏
+            end: 160,
+            top: 24,
+            child: Semantics(
+              header: true,
+              child: FitTitle(
+                title,
+                style: context.appTitle(36, color: palette.ink),
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Semantics(
-                  container: true,
-                  label: loc.genGeneratedLabel,
-                  child: _PasswordText(password: password, ink: ink),
-                ),
-                const SizedBox(height: 10),
-                _Strength(password: password, ink: ink),
-                const SizedBox(height: 3),
-                Semantics(
-                  liveRegion: copied,
-                  child: Text(
-                    copied ? loc.genCopiedSnack : _info(loc),
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.4,
-                      fontWeight: copied ? FontWeight.w700 : FontWeight.w600,
-                      color: ink,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ),
-              ],
+        Positioned(
+          left: safe.left + (upright ? 24 : 28),
+          right: safe.right + (upright ? 24 : 28),
+          bottom: math.max(safe.bottom, upright ? 34 : 22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              GeneratorReadout(
+                password: password,
+                ink: palette.ink,
+                large: true,
+              ),
+              if (actions != null) ...[const SizedBox(height: 16), actions!],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 密码、强度和一行说明。
+class GeneratorReadout extends StatelessWidget {
+  final String password;
+  final Color ink;
+  final bool copied;
+
+  /// 整页展示时用更大的字
+  final bool large;
+
+  const GeneratorReadout({
+    super.key,
+    required this.password,
+    required this.ink,
+    this.copied = false,
+    this.large = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          container: true,
+          label: loc.genGeneratedLabel,
+          child: _PasswordText(password: password, ink: ink, large: large),
+        ),
+        const SizedBox(height: 10),
+        _Strength(password: password, ink: ink),
+        const SizedBox(height: 3),
+        Semantics(
+          liveRegion: copied,
+          child: Text(
+            copied ? loc.genCopiedSnack : _info(loc),
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.4,
+              fontWeight: copied ? FontWeight.w700 : FontWeight.w600,
+              color: ink,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
-            child: Row(
-              children: [
-                Expanded(
-                  child: KeyButton(
-                    label: loc.commonCopy,
-                    minHeight: 54,
-                    fill: ink,
-                    foreground: ground,
-                    leading: copied ? const Icon(Icons.check_rounded) : null,
-                    onPressed: onCopy,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Semantics(
-                  button: true,
-                  label: loc.vaultA11yRefresh,
-                  excludeSemantics: true,
-                  onTap: onRefresh,
-                  child: Material(
-                    color: tileButtonFill(ink),
-                    borderRadius: BorderRadius.circular(19),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: onRefresh,
-                      child: SizedBox.square(
-                        dimension: 54,
-                        child: Icon(
-                          Icons.refresh_rounded,
-                          size: 24,
-                          color: ink,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -177,6 +296,70 @@ class GeneratorCard extends StatelessWidget {
   }
 }
 
+/// 复制和换一个。默认放在色块上，[onGround] 为 false 时放在页面底色上。
+class GeneratorActions extends StatelessWidget {
+  final GeneratorCardLook look;
+  final VoidCallback? onCopy;
+  final VoidCallback onRefresh;
+  final bool copied;
+  final bool onGround;
+  final double height;
+
+  const GeneratorActions({
+    super.key,
+    required this.look,
+    required this.onCopy,
+    required this.onRefresh,
+    this.copied = false,
+    this.onGround = true,
+    this.height = 54,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final skin = context.skin;
+    final ink = onGround ? look.palette.ink : skin.textPrimary;
+    return Row(
+      children: [
+        Expanded(
+          child: KeyButton(
+            label: loc.commonCopy,
+            minHeight: height,
+            fill: onGround ? ink : skin.strongFill,
+            foreground: onGround ? look.groundOf(context) : skin.onStrongFill,
+            leading: copied ? const Icon(Icons.check_rounded) : null,
+            onPressed: onCopy,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Semantics(
+          button: true,
+          label: loc.vaultA11yRefresh,
+          excludeSemantics: true,
+          onTap: onRefresh,
+          child: Material(
+            color: onGround
+                ? tileButtonFill(ink)
+                : skin.isDark
+                    ? skin.fillStrong
+                    : skin.fillSubtle,
+            borderRadius: BorderRadius.circular(19),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onRefresh,
+              child: SizedBox.square(
+                dimension: height,
+                child: Icon(Icons.refresh_rounded, size: 24, color: ink),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// 密码本身。随机密码用等宽字体，数字蓝、符号红；助记词是单词，用界面字体。
 ///
 /// 至少占两行的高度，长密码缩小字号塞进同样的高度：否则拖长度滑块时
@@ -184,7 +367,12 @@ class GeneratorCard extends StatelessWidget {
 class _PasswordText extends StatelessWidget {
   final String password;
   final Color ink;
-  const _PasswordText({required this.password, required this.ink});
+  final bool large;
+  const _PasswordText({
+    required this.password,
+    required this.ink,
+    required this.large,
+  });
 
   static const _digit = Color(0xFF0B4FC4);
   static const _symbol = Color(0xFFA81A24);
@@ -192,6 +380,18 @@ class _PasswordText extends StatelessWidget {
   /// 字号和行高：28 号两行、22 号三行、18 号四行，高度都是 76 左右
   static const _sizes = [(28.0, 38.0), (22.0, 25.4), (18.0, 19.0)];
   static const _boxHeight = 77.0;
+
+  /// 整页展示时用的几档，高度不超过 97
+  static const _largeSizes = [
+    (36.0, 45.0),
+    (34.0, 44.0),
+    (32.0, 42.0),
+    (30.0, 40.0),
+    (24.0, 30.0),
+    (20.0, 24.0),
+    (17.0, 20.0),
+  ];
+  static const _largeBoxHeight = 97.0;
 
   @override
   Widget build(BuildContext context) {
@@ -210,11 +410,19 @@ class _PasswordText extends StatelessWidget {
           );
     final text = password.isEmpty ? '—' : password;
     final scaler = MediaQuery.textScalerOf(context);
-    final boxHeight = scaler.scale(_boxHeight);
+    final sizes = large ? _largeSizes : _sizes;
+    final boxHeight = scaler.scale(large ? _largeBoxHeight : _boxHeight);
 
     return LayoutBuilder(builder: (context, c) {
-      var style = styleOf(_sizes.last);
-      for (final s in _sizes) {
+      var style = styleOf(sizes.last);
+      // 整页展示时一行放得下就不折行：等宽字体在标点处断开，两行会长短悬殊
+      final candidates = [
+        if (large)
+          for (final s in sizes)
+            if (s.$1 >= 30) (s, true),
+        for (final s in sizes) (s, false),
+      ];
+      for (final (s, single) in candidates) {
         final painter = TextPainter(
           text: TextSpan(
             text: text,
@@ -224,7 +432,8 @@ class _PasswordText extends StatelessWidget {
           textScaler: scaler,
           // 可选中的文字右边给光标留了几个像素
         )..layout(maxWidth: c.maxWidth - 4);
-        final fits = painter.height <= boxHeight;
+        final fits =
+            painter.height <= (single ? scaler.scale(s.$2) * 1.5 : boxHeight);
         painter.dispose();
         if (fits) {
           style = styleOf(s);

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/layout/duo_layout.dart';
 import 'core/locale/locale_matcher.dart';
 import 'core/locale/locale_provider.dart';
 import 'core/platform/screen_security_service.dart';
@@ -381,7 +382,9 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
               // 收起的途中，它原来的位置会露出黑底
               child: ColoredBox(
                 color: context.skin.bg,
-                child: PrivacyShield(child: child ?? const SizedBox.shrink()),
+                child: DuoScope(
+                  child: PrivacyShield(child: child ?? const SizedBox.shrink()),
+                ),
               ),
             ),
           ),

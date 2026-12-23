@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
@@ -21,9 +20,8 @@ Future<void> main() async {
 
   // 状态栏图标颜色不在这里写死：app.dart 的 builder 里按当前皮肤的明暗设置。
 
-  // 整个 UI 按 375 宽的竖屏设计稿写死尺寸，横屏时高度只剩不到 300，
-  // 锁屏和表单都会溢出，输入框还会被键盘挡住。
-  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  // 普通手机锁竖屏，iPhone Duo 可以横过来
+  await ScreenAdapter.lockOrientation();
 
   // 打开数据库前把 sqlite3 的加载方式指到 SQLCipher
   await useSqlCipher();

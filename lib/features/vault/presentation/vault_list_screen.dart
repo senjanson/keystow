@@ -1,17 +1,21 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderSliver;
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/crypto/totp.dart';
+import '../../../core/layout/duo_layout.dart';
 import '../../../core/locale/user_error.dart';
 import '../../../core/security/auto_lock_hold.dart';
 import '../../../core/security/clipboard_service.dart';
 import '../../../core/security/post_unlock_notice.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/glass_dialog.dart';
 import '../../../core/theme/keys/key_art.dart';
@@ -22,23 +26,23 @@ import '../../categories/providers/category_provider.dart';
 import '../../settings/data/auto_backup_service.dart';
 import '../../settings/data/cloud_backup_service.dart';
 import '../domain/vault_item_model.dart';
+import '../providers/vault_book_provider.dart';
 import '../providers/vault_providers.dart';
+import 'vault_item_detail_screen.dart';
+import 'widgets/vault_duo.dart';
 import 'widgets/vault_home_extras.dart';
+import 'widgets/vault_item_duo_hero.dart' show VaultFadedBottom;
 import 'widgets/vault_item_icon.dart';
 
 /// 分类筛选里「收藏」的取值。和分类 id 共用 [vaultCategoryFilterProvider]，
 /// 不改它的类型；分类 id 是 UUID，不会和它撞上。
 const _kFavoritesFilter = '__favorites__';
 
-/// 吸顶区：搜索框 50 高，上 2 下 8
+/// 吸顶区：搜索框 50 高，下面留 8，上面的间距见 [VaultHomeMetrics.searchExtent]
 const double _kSearchBoxHeight = 50;
-const double _kSearchHeaderExtent = _kSearchBoxHeight + 10;
 
 /// 吸顶区：分类标签栏
 const double _kFilterBarExtent = 48;
-
-/// 列表行的最小高度
-const double _kRowHeight = 66;
 
 /// 本次解锁是否已跑过启动检查。
 ///
@@ -76,12 +80,21 @@ class VaultListScreen extends ConsumerStatefulWidget {
   ConsumerState<VaultListScreen> createState() => _VaultListScreenState();
 }
 
-class _VaultListScreenState extends ConsumerState<VaultListScreen> {
+class _VaultListScreenState extends ConsumerState<VaultListScreen>
+    with WidgetsBindingObserver {
   // 搜索词、分类筛选、滚动位置都放在 provider 里：切页签时这个页面会销毁重建
   late final TextEditingController _searchCtrl;
   late final _RememberingScrollController _scrollCtrl;
 
   final _filterBarKey = GlobalKey();
+
+  /// 折叠时外面的布局整个换掉，列表和搜索框靠它原样挪过去
+  final _contentKey = GlobalKey();
+
+  DuoForm? _form;
+
+  /// 折叠前列表最上面的那一条。各形态行高、列数不同，同样的滚动距离对不上同一条
+  String? _anchorId;
 
   bool get _searching => ref.read(vaultSearchQueryProvider) != null;
 
@@ -94,6 +107,7 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _searchCtrl =
         TextEditingController(text: ref.read(vaultSearchQueryProvider) ?? '');
     _scrollCtrl =
@@ -129,9 +143,95 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _searchCtrl.dispose();
     _scrollCtrl.dispose();
     super.dispose();
+  }
+
+  // ── 折叠时的滚动位置 ─────────────────────────────────────────────────
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // 被别的页面盖住时列表不排版，露出来后 TickerMode 会变，再对位置
+    TickerMode.valuesOf(context);
+    _form = DuoLayout.of(context).form;
+    if (_anchorId == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _restoreAnchor());
+  }
+
+  @override
+  void didChangeMetrics() {
+    if (!mounted || _anchorId != null || !_scrollCtrl.hasClients) return;
+    final form = DuoLayout.resolve(
+      MediaQueryData.fromView(View.of(context)),
+      const DuoPosture(),
+    ).form;
+    if (form == _form || _scrollCtrl.offset <= 0) return;
+    final top = _pinnedBottom();
+    if (top == null) return;
+    var best = double.infinity;
+    _visitContent((e) {
+      final widget = e.widget;
+      if (widget is! _VaultItemTile) return true;
+      final box = e.findRenderObject();
+      if (box is RenderBox && box.attached && box.hasSize) {
+        final y = box.localToGlobal(Offset.zero).dy;
+        if (y >= top - 8 && y < best) {
+          best = y;
+          _anchorId = widget.item.id;
+        }
+      }
+      return false;
+    });
+  }
+
+  void _restoreAnchor() {
+    final id = _anchorId;
+    if (!mounted || id == null || !_scrollCtrl.hasClients) return;
+    // 还被盖着，没有排版过，等露出来
+    if (!TickerMode.valuesOf(context).enabled) return;
+    _anchorId = null;
+    _visitContent((e) {
+      final widget = e.widget;
+      if (widget is! _ItemSliver) return true;
+      final index = widget.items.indexWhere((i) => i.id == id);
+      if (index < 0) return false;
+      final sliver = e.findRenderObject();
+      final extent = sliver is RenderSliver ? sliver.geometry : null;
+      if (sliver is! RenderSliver || extent == null) return false;
+      final metrics = VaultHomeMetrics.of(context);
+      final rows = (widget.items.length / metrics.columns).ceil();
+      final target = sliver.constraints.precedingScrollExtent +
+          extent.scrollExtent / rows * (index ~/ metrics.columns) -
+          _pinnedExtent(metrics);
+      _scrollCtrl.jumpTo(
+        target.clamp(0.0, _scrollCtrl.position.maxScrollExtent),
+      );
+      return false;
+    });
+  }
+
+  /// 钉在列表顶上的几条一共多高
+  double _pinnedExtent(VaultHomeMetrics metrics) =>
+      metrics.titleExtent +
+      metrics.searchExtent +
+      (_filterBarKey.currentContext == null ? 0 : _kFilterBarExtent);
+
+  double? _pinnedBottom() {
+    final box = _contentKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero).dy +
+        _pinnedExtent(VaultHomeMetrics.of(context));
+  }
+
+  /// 往下走遍列表里的部件，[visit] 返回 false 时不再往里走
+  void _visitContent(bool Function(Element e) visit) {
+    void walk(Element e) {
+      if (visit(e)) e.visitChildren(walk);
+    }
+
+    (_contentKey.currentContext as Element?)?.visitChildren(walk);
   }
 
   // ── 启动检查（每次解锁一次，按顺序执行） ─────────────────────────────
@@ -358,9 +458,10 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
   void _scrollToListStart() {
     final bar = _filterBarKey.currentContext?.findRenderObject();
     if (!_scrollCtrl.hasClients || bar is! RenderSliver) return;
+    final metrics = VaultHomeMetrics.of(context);
     final pinnedAt = bar.constraints.precedingScrollExtent -
-        GlassSliverLargeTitle.collapsedHeight -
-        _kSearchHeaderExtent;
+        metrics.titleExtent -
+        metrics.searchExtent;
     if (_scrollCtrl.offset > pinnedAt) _scrollCtrl.jumpTo(pinnedAt);
   }
 
@@ -443,6 +544,14 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
       });
     }
 
+    final duo = DuoLayout.of(context);
+    final content = KeyedSubtree(
+      key: _contentKey,
+      child: searching
+          ? _buildSearchingBody()
+          : _buildNormalBody(sortOrder, filterCategoryId, listAsync),
+    );
+
     // Android 返回键：搜索中先退出搜索，不直接退出 App
     return PopScope(
       canPop: !searching,
@@ -452,14 +561,116 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         extendBodyBehindAppBar: true,
-        body: GlassBackground(
-          child: SafeArea(
-            bottom: false,
-            child: searching
-                ? _buildSearchingBody()
-                : _buildNormalBody(sortOrder, filterCategoryId, listAsync),
+        // 展开时键盘只挤左页的搜索结果，右页不跟着变
+        resizeToAvoidBottomInset: !duo.isBook,
+        body: switch (duo.form) {
+          DuoForm.phone => GlassBackground(
+              child: SafeArea(bottom: false, child: content),
+            ),
+          DuoForm.open =>
+            _buildBook(content, sortOrder, filterCategoryId, listAsync),
+          _ => GlassBackground(
+              child: Padding(
+                padding: _duoPadding(duo, searching: searching),
+                child: content,
+              ),
+            ),
+        },
+      ),
+    );
+  }
+
+  /// 让开状态条。那一侧离导航已经有空，少让 12，列表能宽一些
+  EdgeInsets _duoPadding(DuoLayout duo, {required bool searching}) {
+    final side = duo.hasStrip ? duo.strip - 12 : 0.0;
+    return EdgeInsets.only(
+      left: duo.stripOnRight ? 0 : side,
+      right: duo.stripOnRight ? side : 0,
+      // 展开竖放的标题在状态栏旁边，和它同一高度
+      top: duo.isTall ? (searching ? 86 : 0) : 14,
+    );
+  }
+
+  /// 展开横放：左页是列表，右页是选中的条目。
+  Widget _buildBook(
+    Widget content,
+    VaultSortOrder sortOrder,
+    String? filterCategoryId,
+    AsyncValue<List<VaultItemModel>> listAsync,
+  ) {
+    final duo = DuoLayout.of(context);
+    final skin = context.skin;
+    final ltr = Directionality.of(context) == TextDirection.ltr;
+    final items = listAsync.valueOrNull;
+    final categories = ref.watch(categoryListProvider).valueOrNull;
+
+    final openedId = ref.watch(openedVaultItemProvider);
+    final opened = items?.where((i) => i.id == openedId).firstOrNull;
+    if (openedId != null &&
+        opened == null &&
+        items != null &&
+        !listAsync.isLoading) {
+      // 条目被删掉了。不清的话，从废纸篓恢复后右页会突然跳过去
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && ref.read(openedVaultItemProvider) == openedId) {
+          ref.read(openedVaultItemProvider.notifier).set(null);
+        }
+      });
+    }
+    // 没点过时右页显示列表里的第一条，只是看着，不算使用
+    final shown = opened ??
+        (items == null || categories == null
+            ? null
+            : _ListBody(
+                    filterCategoryId: filterCategoryId, sortOrder: sortOrder)
+                ._sections(AppLocalizations.of(context), items, categories, ref)
+                .firstOrNull
+                ?.items
+                .first);
+
+    final palette = shown == null ? null : vaultKeyPalette(shown);
+    final empty = items != null && items.isEmpty;
+    // 状态条那一边是右页时，时间和信号压在色块上
+    final statusOnEnd = ltr == duo.stripOnRight;
+    final overlay = statusOnEnd && palette != null
+        ? vaultItemOverlayStyle(skin, palette)
+        : statusOnEnd && empty
+            ? AppTheme.overlayStyleFor(skin).copyWith(
+                statusBarIconBrightness: Brightness.dark,
+                statusBarBrightness: Brightness.light,
+              )
+            : AppTheme.overlayStyleFor(skin);
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlay,
+      child: BookPages(
+        startColor: skin.bg,
+        endColor: empty ? _EmptyBookPage.ground : skin.fillSubtle,
+        start: _BookSelection(
+          id: shown?.id,
+          child: _KeyboardInset(
+            child: VaultFadedBottom(
+              height: 70,
+              child: Builder(builder: (context) {
+                final padding = MediaQuery.paddingOf(context);
+                return Padding(
+                  // 靠折痕的一侧由每一行自己让，选中行的底色要连过去
+                  padding: EdgeInsets.only(
+                    top: 16,
+                    left: ltr ? padding.left : 0,
+                    right: ltr ? 0 : padding.right,
+                  ),
+                  child: content,
+                );
+              }),
+            ),
           ),
         ),
+        end: shown != null
+            ? VaultItemPane(item: shown)
+            : empty
+                ? const _EmptyBookPage()
+                : const SizedBox.shrink(),
       ),
     );
   }
@@ -484,42 +695,71 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen> {
     // 换排序方式时整个列表已经按时间或字母排好，不再重复列最近使用
     final showRecent = sortOrder == VaultSortOrder.grouped;
     final empty = ready && allItems.isEmpty;
+    final duo = DuoLayout.of(context);
+    final metrics = VaultHomeMetrics.of(context);
+    final actions = [
+      GlassIconButton(
+        icon: Icons.lock_outline_rounded,
+        label: loc.vaultA11yLock,
+        onTap: _lock,
+      ),
+      GlassIconButton(
+        icon: Icons.more_horiz_rounded,
+        label: loc.vaultDetailMoreTooltip,
+        onTap: _showOverflow,
+      ),
+    ];
 
     return CustomScrollView(
       key: ValueKey<bool>(ready),
       controller: _scrollCtrl,
       slivers: [
-        GlassSliverLargeTitle(
-          title: loc.vaultListTitle,
-          actions: [
-            GlassIconButton(
-              icon: Icons.lock_outline_rounded,
-              label: loc.vaultA11yLock,
-              onTap: _lock,
-            ),
-            GlassIconButton(
-              icon: Icons.more_horiz_rounded,
-              label: loc.vaultDetailMoreTooltip,
-              onTap: _showOverflow,
-            ),
-          ],
-        ),
-        // 空密码库没有可搜、可排的内容
-        if (!empty)
+        if (duo.isDuo)
           SliverPersistentHeader(
             pinned: true,
             delegate: _PinnedHeaderDelegate(
-              extent: _kSearchHeaderExtent,
-              child: _SearchBox(
-                hint: loc.vaultListSearchCount(allItems.length),
-                sortOrder: sortOrder,
-                onSearch: _startSearch,
-                onSort: () => _showSortMenu(context),
+              extent: metrics.titleExtent,
+              child:
+                  duo.isTall ? const _TallTitle() : _DuoTitle(actions: actions),
+            ),
+          )
+        else
+          GlassSliverLargeTitle(title: loc.vaultListTitle, actions: actions),
+        // 空密码库没有可搜、可排的内容
+        if (!empty || duo.isTall)
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _PinnedHeaderDelegate(
+              extent: metrics.searchExtent,
+              child: Padding(
+                padding: metrics.insets(
+                  top: metrics.searchExtent - _kSearchBoxHeight - 8,
+                  bottom: 8,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: empty
+                          ? const SizedBox.shrink()
+                          : _SearchBox(
+                              hint: loc.vaultListSearchCount(allItems.length),
+                              sortOrder: sortOrder,
+                              onSearch: _startSearch,
+                              onSort: () => _showSortMenu(context),
+                            ),
+                    ),
+                    // 展开竖放时标题旁边是状态栏，按钮放到搜索框这一行
+                    if (duo.isTall)
+                      for (final a in actions) ...[const SizedBox(width: 8), a],
+                  ],
+                ),
               ),
             ),
           ),
         const SliverPadding(padding: EdgeInsets.only(top: 8)),
-        if (showRecent) const SliverToBoxAdapter(child: VaultRecentlyUsedRow()),
+        // 展开后右页就是正在看的那条，左页全留给列表
+        if (showRecent && !duo.isBook)
+          const SliverToBoxAdapter(child: VaultRecentlyUsedRow()),
         const SliverToBoxAdapter(child: VaultAlertCard()),
         if (filters.visible)
           SliverPersistentHeader(
@@ -588,12 +828,80 @@ class _PinnedHeaderDelegate extends SliverPersistentHeaderDelegate {
     // 高度是固定的，系统字号很大时限制一下缩放，不让文字撑出这块区域
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.3,
-      child: ColoredBox(color: context.skin.bg, child: child),
+      child: SizedBox.expand(
+        child: ColoredBox(color: context.skin.bg, child: child),
+      ),
     );
   }
 
   @override
   bool shouldRebuild(covariant _PinnedHeaderDelegate old) => true;
+}
+
+/// Duo 合上、展开横放时的标题栏，一直钉在顶上，不收起。
+class _DuoTitle extends StatelessWidget {
+  final List<Widget> actions;
+  const _DuoTitle({required this.actions});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: VaultHomeMetrics.of(context).insets(),
+      child: Row(
+        children: [
+          const Expanded(child: _HomeTitle(size: 36)),
+          for (final a in actions) ...[const SizedBox(width: 8), a],
+        ],
+      ),
+    );
+  }
+}
+
+/// 展开竖放时的标题，和状态栏同一高度。
+class _TallTitle extends StatelessWidget {
+  const _TallTitle();
+
+  @override
+  Widget build(BuildContext context) {
+    final status = duoStatusInsets(DuoLayout.of(context));
+    return Padding(
+      padding: EdgeInsets.only(
+        left: math.max(28, status.left + 12),
+        right: math.max(28, status.right + 12),
+        top: 22,
+        bottom: 10,
+      ),
+      child: const Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: _HomeTitle(size: 40),
+      ),
+    );
+  }
+}
+
+class _HomeTitle extends StatelessWidget {
+  final double size;
+  const _HomeTitle({required this.size});
+
+  @override
+  Widget build(BuildContext context) {
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: Semantics(
+        header: true,
+        child: Text(
+          AppLocalizations.of(context).vaultListTitle,
+          maxLines: 1,
+          style: context.appTitle(
+            size,
+            color: context.skin.textPrimary,
+            letterSpacing: -.5,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// 看起来像输入框的色块，点了进入搜索态；行尾是排序按钮。
@@ -614,62 +922,67 @@ class _SearchBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final skin = context.skin;
     final loc = AppLocalizations.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(kHPadding, 2, kHPadding, 8),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: skin.fillSubtle,
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: GlassTapTarget(
-                label: loc.vaultA11ySearch,
-                onTap: onSearch,
-                child: SizedBox(
-                  height: _kSearchBoxHeight,
-                  child: Row(
-                    children: [
-                      const SizedBox(width: 16),
-                      Icon(
-                        Icons.search_rounded,
-                        size: 22,
-                        color: skin.textTertiary,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          hint,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w500,
-                            color: skin.textTertiary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            GlassTapTarget(
-              label: loc.vaultA11ySort,
-              onTap: onSort,
+    final hintText = Text(
+      hint,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w500,
+        color: skin.textTertiary,
+      ),
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: skin.fillSubtle,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: GlassTapTarget(
+              label: loc.vaultA11ySearch,
+              onTap: onSearch,
               child: SizedBox(
-                width: _kSearchBoxHeight,
                 height: _kSearchBoxHeight,
-                child: Icon(
-                  _sortIcon(sortOrder),
-                  size: 22,
-                  color: skin.textPrimary,
+                child: Row(
+                  children: [
+                    const SizedBox(width: 16),
+                    Icon(
+                      Icons.search_rounded,
+                      size: 22,
+                      color: skin.textTertiary,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: DuoLayout.of(context).isDuo
+                          // 左页窄，译文长时缩小，不截断
+                          ? FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerStart,
+                              child: hintText,
+                            )
+                          : hintText,
+                    ),
+                  ],
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+          GlassTapTarget(
+            label: loc.vaultA11ySort,
+            onTap: onSort,
+            child: SizedBox(
+              width: _kSearchBoxHeight,
+              height: _kSearchBoxHeight,
+              child: Icon(
+                _sortIcon(sortOrder),
+                size: 22,
+                color: skin.textPrimary,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -890,8 +1203,14 @@ class _SearchHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final skin = context.skin;
+    final metrics = VaultHomeMetrics.of(context);
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(kHPadding, 6, 12, 6),
+      padding: EdgeInsetsDirectional.fromSTEB(
+        metrics.start,
+        6,
+        metrics.end - 8,
+        6,
+      ),
       child: Row(
         children: [
           Expanded(
@@ -1015,10 +1334,14 @@ class _CategoryFilterBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final metrics = VaultHomeMetrics.of(context);
     return ListView(
       scrollDirection: Axis.horizontal,
       // 每个标签左右各带 10 的点按区，减掉后文字正好和页面边距对齐
-      padding: const EdgeInsets.symmetric(horizontal: kHPadding - 10),
+      padding: EdgeInsetsDirectional.only(
+        start: metrics.start - 10,
+        end: metrics.end - 10,
+      ),
       children: [
         _FilterTab(
           label: loc.vaultListFilterAll,
@@ -1243,7 +1566,7 @@ class _ListBody extends ConsumerWidget {
 
     Widget errorView(Object e, StackTrace st) => fill(
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: kHPadding),
+            padding: VaultHomeMetrics.of(context).insets(),
             child: Text(
               userErrorMessage(loc, e, st, 'vault list'),
               textAlign: TextAlign.center,
@@ -1304,14 +1627,36 @@ class _ItemSliver extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ids = {for (var i = 0; i < items.length; i++) items[i].id: i};
-    return SliverList.builder(
+    // 条目增删、换位置时按 id 找回原来的行，滑动删除的状态不会串到别的行
+    int? find(Key key) => key is ValueKey<String> ? ids[key.value] : null;
+    final metrics = VaultHomeMetrics.of(context);
+    if (metrics.columns == 1) {
+      return SliverList.builder(
+        itemCount: items.length,
+        findChildIndexCallback: find,
+        itemBuilder: (context, i) => _VaultItemTile(
+          key: ValueKey<String>(items[i].id),
+          item: items[i],
+          start: metrics.start,
+          end: metrics.end,
+        ),
+      );
+    }
+    // 展开竖放两列，中间隔 32。网格的行高要先给定，跟着系统字号算
+    final scaler = MediaQuery.textScalerOf(context);
+    final text = scaler.scale(17) * 1.35 + scaler.scale(13.5) * 1.33;
+    return SliverGrid.builder(
       itemCount: items.length,
-      // 条目增删、换位置时按 id 找回原来的行，滑动删除的状态不会串到别的行
-      findChildIndexCallback: (key) =>
-          key is ValueKey<String> ? ids[key.value] : null,
+      findChildIndexCallback: find,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: metrics.columns,
+        mainAxisExtent: math.max(metrics.rowHeight, text + 18),
+      ),
       itemBuilder: (context, i) => _VaultItemTile(
         key: ValueKey<String>(items[i].id),
         item: items[i],
+        start: i.isEven ? metrics.start : 16,
+        end: i.isEven ? 16 : metrics.end,
       ),
     );
   }
@@ -1405,7 +1750,8 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final skin = context.skin;
     return Padding(
-      padding: EdgeInsets.fromLTRB(kHPadding, isFirst ? 8 : 22, kHPadding, 4),
+      padding:
+          VaultHomeMetrics.of(context).insets(top: isFirst ? 8 : 22, bottom: 4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
@@ -1499,7 +1845,16 @@ Future<void> _copySecretAndNotify(
 class _VaultItemTile extends ConsumerWidget {
   final VaultItemModel item;
 
-  const _VaultItemTile({super.key, required this.item});
+  /// 内容离这一行两边的距离
+  final double start;
+  final double end;
+
+  const _VaultItemTile({
+    super.key,
+    required this.item,
+    required this.start,
+    required this.end,
+  });
 
   Future<void> _onLongPress(BuildContext context) async {
     if (item.type == VaultItemType.secureNote ||
@@ -1569,6 +1924,10 @@ class _VaultItemTile extends ConsumerWidget {
     final loc = AppLocalizations.of(context);
     final skin = context.skin;
     final palette = vaultKeyPalette(item);
+    // 展开时右页显示的这一条，底色和右页连成一片
+    final selected = _BookSelection.contains(context, item.id);
+    final ink = selected ? palette.ink : skin.textPrimary;
+    final faint = selected ? palette.ink : skin.textTertiary;
     return Dismissible(
       key: ValueKey(item.id),
       direction: DismissDirection.endToStart,
@@ -1599,13 +1958,15 @@ class _VaultItemTile extends ConsumerWidget {
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
-          onTap: () => context.push('/vault/${item.id}'),
+          onTap: () => openVaultItem(context, ref, item.id),
           onLongPress: () => _onLongPress(context),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: _kRowHeight),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: kHPadding, vertical: 8),
+          child: _Bookmark(
+            color: selected ? vaultItemGround(skin, palette) : null,
+            child: Container(
+              constraints: BoxConstraints(
+                minHeight: VaultHomeMetrics.of(context).rowHeight,
+              ),
+              padding: EdgeInsetsDirectional.fromSTEB(start, 8, end, 8),
               child: Row(
                 children: [
                   VaultItemIcon(
@@ -1629,7 +1990,7 @@ class _VaultItemTile extends ConsumerWidget {
                             fontSize: 17,
                             height: 1.35,
                             fontWeight: FontWeight.w700,
-                            color: skin.textPrimary,
+                            color: ink,
                           ),
                         ),
                         if (item.subtitle != null)
@@ -1643,7 +2004,7 @@ class _VaultItemTile extends ConsumerWidget {
                               fontSize: 13.5,
                               height: 1.33,
                               fontWeight: FontWeight.w500,
-                              color: skin.textTertiary,
+                              color: faint,
                             ),
                           ),
                       ],
@@ -1654,11 +2015,14 @@ class _VaultItemTile extends ConsumerWidget {
                     Icon(
                       Icons.star_rounded,
                       size: 18,
-                      color: skin.textTertiary,
+                      color: faint,
                     ),
                   ],
                   const SizedBox(width: 10),
-                  _buildTrailing(context, ref, palette),
+                  if (selected)
+                    _LastUsed(item: item, ink: ink)
+                  else
+                    _buildTrailing(context, ref, palette),
                 ],
               ),
             ),
@@ -1667,6 +2031,133 @@ class _VaultItemTile extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// 选中行行尾：右页已经有复制按钮，这里改写上次使用的时间。
+class _LastUsed extends StatelessWidget {
+  final VaultItemModel item;
+  final Color ink;
+  const _LastUsed({required this.item, required this.ink});
+
+  @override
+  Widget build(BuildContext context) {
+    final at = item.lastUsedAt;
+    if (at == null) return const SizedBox(height: 46);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 110),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          vaultLastUsedText(context, at),
+          maxLines: 1,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: ink.withValues(alpha: .8),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 右页正在显示哪一条，只在展开时有。
+class _BookSelection extends InheritedWidget {
+  final String? id;
+  const _BookSelection({required this.id, required super.child});
+
+  static bool contains(BuildContext context, String id) =>
+      context.dependOnInheritedWidgetOfExactType<_BookSelection>()?.id == id;
+
+  @override
+  bool updateShouldNotify(_BookSelection old) => old.id != id;
+}
+
+/// 选中行的底色，像书签一样连到分界线。[color] 为空时什么也不画。
+class _Bookmark extends StatelessWidget {
+  final Color? color;
+  final Widget child;
+  const _Bookmark({required this.color, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = this.color;
+    return Semantics(
+      selected: color == null ? null : true,
+      child: CustomPaint(
+        painter: color == null
+            ? null
+            : _BookmarkPainter(
+                color,
+                rtl: Directionality.of(context) == TextDirection.rtl,
+              ),
+        child: child,
+      ),
+    );
+  }
+}
+
+class _BookmarkPainter extends CustomPainter {
+  final Color color;
+  final bool rtl;
+  _BookmarkPainter(this.color, {required this.rtl});
+
+  static const double _inset = 14;
+  static const double _radius = 22;
+
+  /// 连到分界线处上下的反圆角，画在行的外面
+  static const double _flare = 18;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (rtl) {
+      canvas
+        ..translate(size.width, 0)
+        ..scale(-1, 1);
+    }
+    // 多画 1，和右页之间不留缝
+    final (w, h) = (size.width + 1, size.height);
+    canvas.drawPath(
+      Path()
+        ..moveTo(_inset + _radius, 0)
+        ..lineTo(w - 1 - _flare, 0)
+        ..quadraticBezierTo(w - 1, 0, w - 1, -_flare)
+        ..lineTo(w, -_flare)
+        ..lineTo(w, h + _flare)
+        ..lineTo(w - 1, h + _flare)
+        ..quadraticBezierTo(w - 1, h, w - 1 - _flare, h)
+        ..lineTo(_inset + _radius, h)
+        ..arcToPoint(
+          Offset(_inset, h - _radius),
+          radius: const Radius.circular(_radius),
+        )
+        ..lineTo(_inset, _radius)
+        ..arcToPoint(
+          const Offset(_inset + _radius, 0),
+          radius: const Radius.circular(_radius),
+        )
+        ..close(),
+      Paint()..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_BookmarkPainter old) =>
+      old.color != color || old.rtl != rtl;
+}
+
+/// 键盘弹起时让出它的高度。单独一层，键盘动画只重建这里，不重建列表。
+class _KeyboardInset extends StatelessWidget {
+  final Widget child;
+  const _KeyboardInset({required this.child});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: child,
+      );
 }
 
 /// 删除确认的头图：同一把钥匙，褪成灰色横放。
@@ -2000,8 +2491,11 @@ class _EmptyVault extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 36),
-          const _EmptyHint(),
-          const SizedBox(height: 20),
+          // 展开时这两句大字写在右页
+          if (!DuoLayout.of(context).isBook) ...[
+            const _EmptyHint(),
+            const SizedBox(height: 20),
+          ],
           TextButton(
             onPressed: () => context.push('/restore'),
             style: TextButton.styleFrom(
@@ -2023,6 +2517,84 @@ class _EmptyVault extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 展开时空密码库的右页：一整块黄色，画着钥匙孔，写着怎么开始。
+class _EmptyBookPage extends StatelessWidget {
+  const _EmptyBookPage();
+
+  /// 不用朱红：导航里的“+”也是朱红，会看不见
+  static const ground = Color(0xFFFFE45C);
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final padding = MediaQuery.viewPaddingOf(context);
+    const ink = Color(0xFF2A1F00);
+    return Padding(
+      padding: EdgeInsets.only(left: padding.left, right: padding.right),
+      child: LayoutBuilder(
+        builder: (context, c) => Stack(
+          fit: StackFit.expand,
+          children: [
+            const CustomPaint(painter: _KeyholePainter(ink)),
+            PositionedDirectional(
+              start: 28,
+              end: 24,
+              bottom: math.max(28, padding.bottom + 4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: 1.3,
+                      child: FitTitle(
+                        loc.vaultListEmptyTitle,
+                        style: context.appTitle(50, color: ink, height: 1.2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    loc.vaultListEmptySubtitle,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      height: 1.4,
+                      fontWeight: FontWeight.w600,
+                      color: ink,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  KeyButton(
+                    label: loc.vaultA11yNewItem,
+                    onPressed: () => context.push('/vault/edit'),
+                    fill: ink,
+                    foreground: Colors.white,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _KeyholePainter extends CustomPainter {
+  final Color color;
+  const _KeyholePainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawPath(
+        keyholePath(size.width / 2, 170, 66),
+        Paint()..color = color,
+      );
+
+  @override
+  bool shouldRepaint(_KeyholePainter old) => old.color != color;
 }
 
 /// 一根横杆三个挂钩：两边是空位的影子，中间挂着一把朱红钥匙。

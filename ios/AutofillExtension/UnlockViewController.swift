@@ -154,7 +154,8 @@ final class UnlockViewController: UIViewController, UITextFieldDelegate {
       content.heightAnchor.constraint(greaterThanOrEqualTo: frame.heightAnchor),
       panel.topAnchor.constraint(greaterThanOrEqualTo: content.topAnchor, constant: 12),
       panel.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -16),
-      panel.centerXAnchor.constraint(equalTo: frame.centerXAnchor),
+      // iPhone Duo 的状态栏竖在一侧，左右安全区不对称
+      panel.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
       panel.widthAnchor.constraint(lessThanOrEqualToConstant: 480),
       panel.widthAnchor.constraint(
         lessThanOrEqualTo: view.safeAreaLayoutGuide.widthAnchor, constant: -48),

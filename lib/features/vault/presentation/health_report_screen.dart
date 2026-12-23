@@ -3,6 +3,8 @@ import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/duo_cover.dart';
+import '../../../core/layout/duo_layout.dart';
 import '../../../core/locale/user_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/glass.dart';
@@ -64,11 +66,32 @@ class _MessagePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    if (DuoLayout.of(context).isBook) {
+      final look = _HeroLook.clear;
+      return DuoCoverSpread(
+        ground: look.groundOf(context.skin),
+        cover: DuoCover(
+          ink: look.ink,
+          title: loc.vaultHealthTitle,
+          onBack: () => GlassPageHeader.back(context),
+          actions: [
+            GlassIconButton(
+              icon: Icons.refresh_rounded,
+              label: loc.vaultA11yRefresh,
+              onColor: look.ink,
+              onTap: onRefresh,
+            ),
+          ],
+          art: look.coverArt,
+        ),
+        content: SafeArea(child: Center(child: child)),
+      );
+    }
     return SafeArea(
       bottom: false,
       child: Column(
         children: [
-          GlassPageHeader(
+          DuoPageHeader(
             title: loc.vaultHealthTitle,
             actions: [
               GlassIconButton(
@@ -138,6 +161,26 @@ class _HeroLook {
     required this.frontShape,
   });
 
+  Color groundOf(AppSkin skin) => skin.isDark ? dark : light;
+
+  /// iPhone Duo 展开后封面上的两把钥匙
+  Widget get coverArt => DuoCoverArt(
+        keys: [
+          (
+            shape: backShape,
+            palette: backKey,
+            pose: const KeyPose(338, 74, 46, 1.2),
+            opacity: 1,
+          ),
+          (
+            shape: frontShape,
+            palette: frontKey,
+            pose: const KeyPose(222, 74, 46, 1.2),
+            opacity: 1,
+          ),
+        ],
+      );
+
   static final issues = _HeroLook(
     light: const Color(0xFFFFC4B8),
     dark: const Color(0xFFF5A99B),
@@ -187,7 +230,11 @@ class _ReportView extends StatefulWidget {
 }
 
 class _ReportViewState extends State<_ReportView> {
-  final _scroll = ScrollController();
+  final _scroll = RowScrollController();
+
+  /// 折叠、展开时列表换到别的位置，靠它保住滚动位置
+  final _listKey = GlobalKey();
+  final _headerKey = GlobalKey();
 
   @override
   void dispose() {
@@ -201,7 +248,16 @@ class _ReportViewState extends State<_ReportView> {
     final skin = context.skin;
     final report = widget.report;
     final look = report.totalIssues == 0 ? _HeroLook.clear : _HeroLook.issues;
-    final ground = skin.isDark ? look.dark : look.light;
+    final ground = look.groundOf(skin);
+    final duo = DuoLayout.of(context);
+    final columns = duo.isTall ? 2 : 1;
+    _scroll.arrange(
+      layout: duo.form,
+      columns: columns,
+      header: () => _headerKey.boxHeight,
+    );
+    if (duo.isBook) return _buildBook(context, look, ground);
+    final wide = duo.form == DuoForm.closedWide;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       // 状态栏压在浅色块上，深色模式下图标也要用深色
@@ -209,104 +265,206 @@ class _ReportViewState extends State<_ReportView> {
         statusBarIconBrightness: Brightness.dark,
         statusBarBrightness: Brightness.light,
       ),
-      child: Column(
-        children: [
-          ColoredBox(
-            color: ground,
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: kHPadding,
-                  vertical: 4,
-                ),
-                child: Row(
-                  children: [
-                    GlassIconButton(
-                      icon: Icons.arrow_back_rounded,
-                      label: loc.vaultA11yBack,
-                      onColor: look.ink,
-                      onTap: () => GlassPageHeader.back(context),
-                    ),
-                    Expanded(
-                      child: _BarTitle(
-                        controller: _scroll,
-                        title: loc.vaultHealthTitle,
-                        color: look.ink,
-                      ),
-                    ),
-                    GlassIconButton(
-                      icon: Icons.refresh_rounded,
-                      label: loc.vaultA11yRefresh,
-                      onColor: look.ink,
-                      onTap: widget.onRefresh,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            // 内容不满一屏时 ListView 自己不裁，头图往上延伸的底色会盖住顶栏
-            child: ClipRect(
-              child: ListView(
-                controller: _scroll,
-                // 二级页不在 MainShell 里，底部只留安全区
-                padding: EdgeInsets.fromLTRB(
-                  0,
-                  0,
-                  0,
-                  MediaQuery.paddingOf(context).bottom + 24,
-                ),
-                children: [
-                  Stack(
-                    clipBehavior: Clip.none,
+      child: _StripBand(
+        color: ground,
+        child: Column(
+          children: [
+            ColoredBox(
+              color: ground,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: kHPadding,
+                    vertical: 4,
+                  ),
+                  child: Row(
                     children: [
-                      // 下拉回弹时色块跟着拉长，不露出页面底色
-                      Positioned(
-                        top: -600,
-                        left: 0,
-                        right: 0,
-                        height: 601,
-                        child: ColoredBox(color: ground),
+                      GlassIconButton(
+                        icon: Icons.arrow_back_rounded,
+                        label: loc.vaultA11yBack,
+                        onColor: look.ink,
+                        onTap: () => GlassPageHeader.back(context),
                       ),
-                      ColoredBox(
-                        color: ground,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _Hero(report: report, look: look),
-                            Container(
-                              padding: const EdgeInsets.fromLTRB(
-                                kHPadding,
-                                18,
-                                kHPadding,
-                                0,
-                              ),
-                              decoration: BoxDecoration(
-                                color: skin.bg,
-                                borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(34),
-                                ),
-                              ),
-                              child: _Stats(report: report),
-                            ),
-                          ],
+                      Expanded(
+                        child: _BarTitle(
+                          controller: _scroll,
+                          title: loc.vaultHealthTitle,
+                          color: look.ink,
+                          always: wide,
                         ),
+                      ),
+                      GlassIconButton(
+                        icon: Icons.refresh_rounded,
+                        label: loc.vaultA11yRefresh,
+                        onColor: look.ink,
+                        onTap: widget.onRefresh,
                       ),
                     ],
                   ),
-                  ..._sections(loc, skin),
-                ],
+                ),
               ),
             ),
+            Expanded(
+              child: ColoredBox(
+                color: skin.bg,
+                // 内容不满一屏时列表自己不裁，头图往上延伸的底色会盖住顶栏
+                child: ClipRect(
+                  child: _buildList(
+                    context,
+                    columns: columns,
+                    header: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        // 下拉回弹时色块跟着拉长，不露出页面底色
+                        Positioned(
+                          top: -600,
+                          left: 0,
+                          right: 0,
+                          height: 601,
+                          child: ColoredBox(color: ground),
+                        ),
+                        ColoredBox(
+                          color: ground,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (wide)
+                                _WideHero(report: report, look: look)
+                              else
+                                _Hero(
+                                  report: report,
+                                  look: look,
+                                  compact: duo.form == DuoForm.closed,
+                                ),
+                              Container(
+                                padding: EdgeInsets.fromLTRB(
+                                  duo.isTall ? 28 : kHPadding,
+                                  18,
+                                  duo.isTall ? 28 : kHPadding,
+                                  0,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: skin.bg,
+                                  borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(34),
+                                  ),
+                                ),
+                                child: _Stats(report: report),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// iPhone Duo 展开：左页是分数和概况，右页是问题列表
+  Widget _buildBook(BuildContext context, _HeroLook look, Color ground) {
+    final loc = AppLocalizations.of(context);
+    final report = widget.report;
+    return DuoCoverSpread(
+      ground: ground,
+      cover: DuoCover(
+        ink: look.ink,
+        title: loc.vaultHealthTitle,
+        titleSize: 30,
+        onBack: () => GlassPageHeader.back(context),
+        actions: [
+          GlassIconButton(
+            icon: Icons.refresh_rounded,
+            label: loc.vaultA11yRefresh,
+            onColor: look.ink,
+            onTap: widget.onRefresh,
           ),
+        ],
+        summary: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _Score(report: report, look: look, size: 148),
+            const SizedBox(height: 14),
+            _Verdict(report: report, look: look, size: 30),
+          ],
+        ),
+        art: look.coverArt,
+      ),
+      content: SafeArea(
+        bottom: false,
+        child: Builder(
+          builder: (context) => _buildList(
+            context,
+            columns: 1,
+            header: Padding(
+              padding: const EdgeInsets.fromLTRB(kHPadding, 16, kHPadding, 0),
+              child: _Stats(report: report),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildList(
+    BuildContext context, {
+    required int columns,
+    required Widget header,
+  }) {
+    final sections = _sections(
+      AppLocalizations.of(context),
+      context.skin,
+      columns,
+    );
+    return KeyedSubtree(
+      key: _listKey,
+      child: ListView(
+        controller: _scroll,
+        // 二级页不在 MainShell 里，底部只留安全区
+        padding: EdgeInsets.fromLTRB(
+          0,
+          0,
+          0,
+          MediaQuery.paddingOf(context).bottom + 24,
+        ),
+        children: [
+          KeyedSubtree(key: _headerKey, child: header),
+          if (columns == 1)
+            ...sections
+          else
+            // 展开竖放时边距 28
+            for (final section in sections)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: section,
+              ),
         ],
       ),
     );
   }
 
-  List<Widget> _sections(AppLocalizations loc, AppSkin skin) {
+  /// 一段里的条目按 [columns] 列排，先左后右
+  static List<Widget> _grid(int columns, List<Widget> tiles) => columns == 1
+      ? tiles
+      : [
+          for (var i = 0; i < tiles.length; i += columns)
+            Row(
+              children: [
+                for (var j = i; j < i + columns; j++)
+                  Expanded(
+                    child: j < tiles.length ? tiles[j] : const SizedBox(),
+                  ),
+              ],
+            ),
+        ];
+
+  List<Widget> _sections(AppLocalizations loc, AppSkin skin, int columns) {
     final report = widget.report;
     if (report.totalIssues == 0) return const [_EmptyIssues()];
     final weakIds = {for (final w in report.weak) w.id};
@@ -319,26 +477,30 @@ class _ReportViewState extends State<_ReportView> {
           label: loc.vaultHealthKindUnreadable,
           detail: loc.vaultHealthIssuesCount(report.unreadable.length),
         ),
-        for (final (i, item) in report.unreadable.indexed)
-          _IssueTile(
-            item: item,
-            isFirst: i == 0,
-            keyId: item.id,
-            palette: KeyPalette.faded(skin.brightness),
-          ),
+        ..._grid(columns, [
+          for (final (i, item) in report.unreadable.indexed)
+            _IssueTile(
+              item: item,
+              isFirst: i < columns,
+              keyId: item.id,
+              palette: KeyPalette.faded(skin.brightness),
+            ),
+        ]),
       ],
       if (weakOnly.isNotEmpty) ...[
         _SectionHeader(
           label: loc.vaultHealthKindWeak,
           detail: loc.vaultHealthIssuesCount(weakOnly.length),
         ),
-        for (final (i, item) in weakOnly.indexed)
-          _IssueTile(
-            item: item,
-            isFirst: i == 0,
-            keyId: item.id,
-            palette: _paletteOf(item),
-          ),
+        ..._grid(columns, [
+          for (final (i, item) in weakOnly.indexed)
+            _IssueTile(
+              item: item,
+              isFirst: i < columns,
+              keyId: item.id,
+              palette: _paletteOf(item),
+            ),
+        ]),
       ],
       // 重复的按密码分组，看得出谁和谁用了同一个密码
       for (final group in report.reusedGroups) ...[
@@ -346,16 +508,18 @@ class _ReportViewState extends State<_ReportView> {
           label: loc.vaultHealthKindReused,
           detail: loc.vaultHealthReusedGroup(group.length),
         ),
-        for (final (i, item) in group.indexed)
-          _IssueTile(
-            item: item,
-            isFirst: i == 0,
-            // 同一组画同一把钥匙。取第一条的编号，不能从密码算
-            keyId: group.first.id,
-            palette: _paletteOf(group.first),
-            // 既弱又重复的要标出来，不然改成不重复后还是弱密码
-            tag: weakIds.contains(item.id) ? loc.vaultHealthKindWeak : null,
-          ),
+        ..._grid(columns, [
+          for (final (i, item) in group.indexed)
+            _IssueTile(
+              item: item,
+              isFirst: i < columns,
+              // 同一组画同一把钥匙。取第一条的编号，不能从密码算
+              keyId: group.first.id,
+              palette: _paletteOf(group.first),
+              // 既弱又重复的要标出来，不然改成不重复后还是弱密码
+              tag: weakIds.contains(item.id) ? loc.vaultHealthKindWeak : null,
+            ),
+        ]),
       ],
     ];
   }
@@ -366,15 +530,43 @@ class _ReportViewState extends State<_ReportView> {
       );
 }
 
+/// iPhone Duo 合上时，状态栏那一条整条用头图的颜色，像书脊；没有那一条时什么也不加。
+class _StripBand extends StatelessWidget {
+  final Color color;
+  final Widget child;
+  const _StripBand({required this.color, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final padding = MediaQuery.paddingOf(context);
+    return ColoredBox(
+      color: color,
+      child: Padding(
+        padding: EdgeInsets.only(left: padding.left, right: padding.right),
+        child: MediaQuery.removePadding(
+          context: context,
+          removeLeft: true,
+          removeRight: true,
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
 /// 头图里的标题滚走以后，顶栏中间补一个小标题。
 class _BarTitle extends StatelessWidget {
   final ScrollController controller;
   final String title;
   final Color color;
+
+  /// 头图里没有标题时一直显示
+  final bool always;
   const _BarTitle({
     required this.controller,
     required this.title,
     required this.color,
+    required this.always,
   });
 
   @override
@@ -382,7 +574,7 @@ class _BarTitle extends StatelessWidget {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
-        final shown = controller.hasClients && controller.offset > 36;
+        final shown = always || controller.hasClients && controller.offset > 36;
         // 没滚动时大标题还在，不让读屏读两遍
         if (!shown) return const SizedBox.shrink();
         return Padding(
@@ -399,26 +591,135 @@ class _BarTitle extends StatelessWidget {
 
 // ── 头图：大分数和两把钥匙 ────────────────────────────────────────────────────
 
-class _Hero extends StatelessWidget {
+class _Score extends StatelessWidget {
   final PasswordHealthReport report;
   final _HeroLook look;
-  const _Hero({required this.report, required this.look});
+  final double size;
+  const _Score({required this.report, required this.look, required this.size});
+
+  @override
+  Widget build(BuildContext context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '${report.score}',
+              key: const ValueKey('health-score'),
+              // 已经很大，再放大会压到钥匙
+              textScaler: TextScaler.noScaling,
+              style: context.appTitle(
+                size,
+                color: look.ink,
+                height: 1,
+                letterSpacing: size * -6 / 104,
+              ),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            AppLocalizations.of(context).vaultHealthScoreOf100,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: look.ink,
+            ),
+          ),
+        ],
+      );
+}
+
+/// 一句结论和有问题的条数
+class _Verdict extends StatelessWidget {
+  final PasswordHealthReport report;
+  final _HeroLook look;
+  final double size;
+  const _Verdict({required this.report, required this.look, this.size = 22});
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          _headline(loc),
+          style: context.appTitle(size, color: look.ink, height: 28 / 22),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          loc.vaultHealthNeedsAttentionDetail(
+            report.totalIssues,
+            report.total,
+          ),
+          style: TextStyle(
+            fontSize: 14,
+            height: 20 / 14,
+            fontWeight: FontWeight.w600,
+            color: look.ink,
+          ),
+        ),
+      ],
+    );
+  }
 
   String _headline(AppLocalizations loc) {
     if (report.totalIssues == 0) return loc.vaultHealthHeadlineAllClear;
     if (report.score >= 70) return loc.vaultHealthHeadlineGood;
     return loc.vaultHealthHeadlineNeedsAttention;
   }
+}
+
+/// iPhone Duo 合上横放：分数和结论排成一行，标题在顶栏里
+class _WideHero extends StatelessWidget {
+  final PasswordHealthReport report;
+  final _HeroLook look;
+  const _WideHero({required this.report, required this.look});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 14),
+        child: Row(
+          children: [
+            _Score(report: report, look: look, size: 76),
+            const SizedBox(width: 24),
+            Expanded(child: _Verdict(report: report, look: look)),
+            const SizedBox(width: 12),
+            SizedBox(
+              width: 150,
+              height: 96,
+              // 封面的留白是按整页给的，这里放大一些
+              child: Transform.scale(scale: 1.5, child: look.coverArt),
+            ),
+          ],
+        ),
+      );
+}
+
+class _Hero extends StatelessWidget {
+  final PasswordHealthReport report;
+  final _HeroLook look;
+
+  /// iPhone Duo 合上时屏幕矮，字和钥匙都小一号
+  final bool compact;
+  const _Hero({
+    required this.report,
+    required this.look,
+    this.compact = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     const art = Size(402, 258);
+    final k = compact ? .8 : 1.0;
     Widget key(KeyShape shape, KeyPalette palette, double x, double y) =>
         KeyArt(
           shape: shape,
           palette: palette,
-          pose: KeyPose(x, y, 24, 1),
+          pose: KeyPose(art.width - (art.width - x) * k, y * k, 24, k),
           size: art,
           shadowOpacity: .15,
         );
@@ -458,52 +759,13 @@ class _Hero extends StatelessWidget {
                         ),
                       ),
                     ),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        '${report.score}',
-                        key: const ValueKey('health-score'),
-                        // 已经很大，再放大会压到钥匙
-                        textScaler: TextScaler.noScaling,
-                        style: context.appTitle(
-                          104,
-                          color: look.ink,
-                          height: 1,
-                          letterSpacing: -6,
-                        ),
-                      ),
+                    _Score(
+                      report: report,
+                      look: look,
+                      size: compact ? 82 : 104,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      loc.vaultHealthScoreOf100,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: look.ink,
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    Text(
-                      _headline(loc),
-                      style: context.appTitle(
-                        22,
-                        color: look.ink,
-                        height: 28 / 22,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      loc.vaultHealthNeedsAttentionDetail(
-                        report.totalIssues,
-                        report.total,
-                      ),
-                      style: TextStyle(
-                        fontSize: 14,
-                        height: 20 / 14,
-                        fontWeight: FontWeight.w600,
-                        color: look.ink,
-                      ),
-                    ),
+                    SizedBox(height: compact ? 8 : 18),
+                    _Verdict(report: report, look: look),
                   ],
                 ),
               ),

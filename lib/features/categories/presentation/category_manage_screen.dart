@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/layout/duo_cover.dart';
+import '../../../core/layout/duo_layout.dart';
 import '../../../core/locale/user_error.dart';
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/glass_dialog.dart';
@@ -47,7 +49,8 @@ Future<void> _showEditSheet(BuildContext context, CategoryModel? existing) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    useSafeArea: true,
+    // Duo 的左右安全区由 KeySheet 自己让，这里再让一次会窄一截
+    useSafeArea: !DuoLayout.of(context).isDuo,
     // 里面有没保存的输入，滚动时顺手下滑不能把它关掉
     enableDrag: false,
     backgroundColor: Colors.transparent,
@@ -57,80 +60,139 @@ Future<void> _showEditSheet(BuildContext context, CategoryModel? existing) {
   );
 }
 
-class CategoryManageScreen extends ConsumerWidget {
+class CategoryManageScreen extends ConsumerStatefulWidget {
   const CategoryManageScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CategoryManageScreen> createState() =>
+      _CategoryManageScreenState();
+}
+
+class _CategoryManageScreenState extends ConsumerState<CategoryManageScreen> {
+  final _scroll = RowScrollController();
+
+  /// 折叠、展开时列表换到别的位置，靠它保住滚动位置和拖过的顺序
+  final _contentKey = GlobalKey();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _back() => context.canPop() ? context.pop() : context.go('/vault');
+
+  @override
+  Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final catsAsync = ref.watch(categoryListProvider);
     final skin = context.skin;
     final count = catsAsync.valueOrNull?.length ?? 0;
+    final duo = DuoLayout.of(context);
+    _scroll.arrange(layout: duo.form);
+    void add() => _showEditSheet(context, null);
 
+    final content = KeyedSubtree(
+      key: _contentKey,
+      child: catsAsync.when(
+        loading: () => Center(
+          child: CircularProgressIndicator(
+            strokeWidth: 2.5,
+            color: skin.textPrimary,
+          ),
+        ),
+        error: (e, st) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Text(
+              userErrorMessage(loc, e, st, 'categories'),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                color: skin.textSecondary,
+              ),
+            ),
+          ),
+        ),
+        data: (cats) => cats.isEmpty
+            ? _EmptyState(onAdd: add, showKey: !duo.isBook)
+            : _CategoryList(cats: cats, controller: _scroll),
+      ),
+    );
+
+    final subtitle = count == 0 ? null : loc.catCountLabel(count);
+    const cover = KeyPalette.violet;
     return Scaffold(
       backgroundColor: Colors.transparent,
       // 输入框在弹层里，键盘弹起时后面的页面不用跟着挤
       resizeToAvoidBottomInset: false,
       body: GlassBackground(
-        child: SafeArea(
-          bottom: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              GlassPageHeader(
-                title: loc.catTitle,
-                subtitle: count == 0 ? null : loc.catCountLabel(count),
-                onBack: () =>
-                    context.canPop() ? context.pop() : context.go('/vault'),
-                actions: [
-                  GlassIconButton(
-                    icon: Icons.add_rounded,
-                    iconSize: 24,
-                    label: loc.catDialogTitleNew,
-                    onTap: () => _showEditSheet(context, null),
-                  ),
-                ],
-              ),
-              Expanded(
-                child: catsAsync.when(
-                  loading: () => Center(
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      color: skin.textPrimary,
-                    ),
-                  ),
-                  error: (e, st) => Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(32),
-                      child: Text(
-                        userErrorMessage(loc, e, st, 'categories'),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w500,
-                          color: skin.textSecondary,
+        child: duo.isBook
+            ? DuoCoverSpread(
+                ground: cover.ground,
+                cover: DuoCover(
+                  ink: cover.ink,
+                  title: loc.catTitle,
+                  subtitle: subtitle,
+                  onBack: _back,
+                  art: DuoCoverArt.single(shape: _coverShape, palette: cover),
+                  // 还没有分类时右页已经有添加按钮
+                  footer: count == 0
+                      ? null
+                      : KeyButton(
+                          label: loc.catDialogTitleNew,
+                          minHeight: 58,
+                          fill: cover.ink,
+                          foreground: cover.ground,
+                          onPressed: add,
                         ),
-                      ),
-                    ),
+                ),
+                content: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: content,
                   ),
-                  data: (cats) => cats.isEmpty
-                      ? _EmptyState(onAdd: () => _showEditSheet(context, null))
-                      : _CategoryList(cats: cats),
+                ),
+              )
+            : SafeArea(
+                bottom: false,
+                // 展开竖放时边距 28
+                minimum: EdgeInsets.symmetric(horizontal: duo.isTall ? 8 : 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    DuoPageHeader(
+                      title: loc.catTitle,
+                      subtitle: subtitle,
+                      onBack: _back,
+                      actions: [
+                        GlassIconButton(
+                          icon: Icons.add_rounded,
+                          iconSize: 24,
+                          label: loc.catDialogTitleNew,
+                          onTap: add,
+                        ),
+                      ],
+                    ),
+                    Expanded(child: content),
+                  ],
                 ),
               ),
-            ],
-          ),
-        ),
       ),
     );
   }
+
+  static final _coverShape = KeyShape.build(KeyBow.clover, 'cats');
 }
 
 // ── 列表 ─────────────────────────────────────────────────────────────
 
 class _CategoryList extends ConsumerStatefulWidget {
   final List<CategoryModel> cats;
-  const _CategoryList({required this.cats});
+  final ScrollController controller;
+  const _CategoryList({required this.cats, required this.controller});
 
   @override
   ConsumerState<_CategoryList> createState() => _CategoryListState();
@@ -157,6 +219,7 @@ class _CategoryListState extends ConsumerState<_CategoryList> {
     final loc = AppLocalizations.of(context);
     final cats = _cats;
     return ReorderableListView.builder(
+      scrollController: widget.controller,
       padding: EdgeInsets.fromLTRB(
         kHPadding,
         6,
@@ -341,7 +404,10 @@ class _CategoryRow extends ConsumerWidget {
 
 class _EmptyState extends StatelessWidget {
   final VoidCallback onAdd;
-  const _EmptyState({required this.onAdd});
+
+  /// 展开时封面上已经有钥匙
+  final bool showKey;
+  const _EmptyState({required this.onAdd, required this.showKey});
 
   @override
   Widget build(BuildContext context) {
@@ -353,17 +419,18 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            SizedBox(
-              width: 220,
-              height: 130,
-              child: KeyArt(
-                shape: KeyShape.forId('empty-categories'),
-                palette: KeyPalette.faded(skin.brightness),
-                pose: const KeyPose(48, 62, -74, .82),
-                size: const Size(220, 130),
-                shadowOpacity: .1,
+            if (showKey)
+              SizedBox(
+                width: 220,
+                height: 130,
+                child: KeyArt(
+                  shape: KeyShape.forId('empty-categories'),
+                  palette: KeyPalette.faded(skin.brightness),
+                  pose: const KeyPose(48, 62, -74, .82),
+                  size: const Size(220, 130),
+                  shadowOpacity: .1,
+                ),
               ),
-            ),
             const SizedBox(height: 16),
             Text(
               loc.catEmptyTitle,
@@ -422,6 +489,9 @@ class _CategoryEditSheetState extends ConsumerState<_CategoryEditSheet> {
     final tile = _tileOf(_color);
     // 弹层底色在深色模式下偏亮，格子要再亮一档才分得开
     final idleFill = skin.isDark ? skin.fillStrong : skin.fillSubtle;
+    // iPhone Duo 合上横放再弹出键盘只剩两百来点高，压紧才放得下输入框和按钮
+    final tight = DuoLayout.of(context).form == DuoForm.closedWide &&
+        MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return Semantics(
       container: true,
@@ -437,11 +507,11 @@ class _CategoryEditSheetState extends ConsumerState<_CategoryEditSheet> {
             Flexible(
               child: SingleChildScrollView(
                 controller: _scrollCtrl,
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
+                padding: EdgeInsets.fromLTRB(20, tight ? 12 : 20, 20, 4),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _nameTile(loc, tile),
+                    _nameTile(loc, tile, tight: tight),
                     _sectionLabel(loc.catSectionIcon),
                     _Grid(
                       columns: 6,
@@ -499,7 +569,9 @@ class _CategoryEditSheetState extends ConsumerState<_CategoryEditSheet> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+              padding: tight
+                  ? const EdgeInsets.fromLTRB(20, 6, 20, 10)
+                  : const EdgeInsets.fromLTRB(20, 14, 20, 20),
               child: Row(
                 children: [
                   Expanded(
@@ -507,6 +579,7 @@ class _CategoryEditSheetState extends ConsumerState<_CategoryEditSheet> {
                     child: KeyButton(
                       label: loc.commonCancel,
                       style: KeyButtonStyle.quiet,
+                      minHeight: tight ? 46 : 56,
                       fill: idleFill,
                       onPressed: _saving ? null : () => Navigator.pop(context),
                     ),
@@ -516,6 +589,7 @@ class _CategoryEditSheetState extends ConsumerState<_CategoryEditSheet> {
                     flex: 135,
                     child: KeyButton(
                       label: loc.commonSave,
+                      minHeight: tight ? 46 : 56,
                       busy: _saving,
                       onPressed: _save,
                     ),
@@ -542,12 +616,17 @@ class _CategoryEditSheetState extends ConsumerState<_CategoryEditSheet> {
       );
 
   /// 名称输入框就是这个分类在列表里的样子：同样的底色、图标和字
-  Widget _nameTile(AppLocalizations loc, KeyPalette tile) {
+  Widget _nameTile(
+    AppLocalizations loc,
+    KeyPalette tile, {
+    required bool tight,
+  }) {
     final ink = tile.ink;
-    final nameStyle = context.userTitle(28, color: ink, height: 1.28);
+    final nameStyle =
+        context.userTitle(tight ? 24 : 28, color: ink, height: 1.28);
     return Container(
-      constraints: const BoxConstraints(minHeight: 104),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      constraints: BoxConstraints(minHeight: tight ? 76 : 104),
+      padding: EdgeInsets.symmetric(horizontal: 20, vertical: tight ? 8 : 14),
       decoration: BoxDecoration(
         color: tile.ground,
         borderRadius: BorderRadius.circular(24),

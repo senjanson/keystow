@@ -9,6 +9,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/crypto/password_generator.dart';
 import '../../../core/crypto/totp.dart';
+import '../../../core/layout/duo_layout.dart';
+import '../../../core/router/main_shell.dart' show DuoRail;
 import '../../../core/security/clipboard_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/glass.dart';
@@ -18,32 +20,42 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../domain/person_name.dart';
 import '../domain/url_host.dart';
 import '../domain/vault_item_model.dart';
+import '../providers/vault_book_provider.dart';
 import '../providers/vault_providers.dart';
 import 'widgets/card_number.dart';
+import 'widgets/vault_home_extras.dart' show vaultKeyPalette;
 import 'widgets/vault_item_detail_hero.dart';
+import 'widgets/vault_item_duo_hero.dart';
 
 class VaultItemDetailScreen extends ConsumerStatefulWidget {
   final String itemId;
-  const VaultItemDetailScreen({super.key, required this.itemId});
+
+  /// 展开时已经在右页看着这一条，合上才变成单独的页面：不再记一次使用，滚动位置接着用
+  final bool resumed;
+
+  const VaultItemDetailScreen({
+    super.key,
+    required this.itemId,
+    this.resumed = false,
+  });
 
   @override
   ConsumerState<VaultItemDetailScreen> createState() =>
       _VaultItemDetailScreenState();
 }
 
-class _VaultItemDetailScreenState extends ConsumerState<VaultItemDetailScreen> {
-  bool _usageRecorded = false;
+/// 单独的详情页和展开时的右页共用：打开编辑页。
+mixin _EditOpener<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   bool _openingEdit = false;
 
   /// 进编辑页前重新读库：屏幕上这份 detail 是进入详情时取的，可能已过期，
   /// 拿它保存会把期间的改动写回旧值。
-  Future<void> _openEdit() async {
+  Future<void> _openEdit(String itemId) async {
     if (_openingEdit) return;
     _openingEdit = true;
     final loc = AppLocalizations.of(context);
     try {
-      final fresh =
-          await ref.read(vaultRepositoryProvider)?.getDetail(widget.itemId);
+      final fresh = await ref.read(vaultRepositoryProvider)?.getDetail(itemId);
       if (!mounted) return;
       if (fresh == null) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -51,7 +63,7 @@ class _VaultItemDetailScreenState extends ConsumerState<VaultItemDetailScreen> {
         );
         return;
       }
-      await context.push('/vault/${widget.itemId}/edit', extra: fresh);
+      await context.push('/vault/$itemId/edit', extra: fresh);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -61,6 +73,17 @@ class _VaultItemDetailScreenState extends ConsumerState<VaultItemDetailScreen> {
     } finally {
       _openingEdit = false;
     }
+  }
+}
+
+class _VaultItemDetailScreenState extends ConsumerState<VaultItemDetailScreen>
+    with _EditOpener {
+  late bool _usageRecorded = widget.resumed;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.resumed) ref.read(vaultDetailScrollMemoryProvider).id = null;
   }
 
   @override
@@ -90,7 +113,10 @@ class _VaultItemDetailScreenState extends ConsumerState<VaultItemDetailScreen> {
                 ?.recordUsage(widget.itemId)
                 .catchError((_) {});
           }
-          return _DetailView(detail: detail, onEdit: _openEdit);
+          void edit() => _openEdit(widget.itemId);
+          return DuoLayout.of(context).isDuo
+              ? _DuoDetailView(detail: detail, onEdit: edit)
+              : _DetailView(detail: detail, onEdit: edit);
         },
       ),
     );
@@ -108,6 +134,24 @@ class _MessageView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 展开时整句话只放在一页里，不跨过折痕
+    if (DuoLayout.of(context).isBook) {
+      return BookPages(
+        start: _content(context),
+        end: const SizedBox.shrink(),
+        endColor: context.skin.fillSubtle,
+      );
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _content(context),
+        const DuoRail(currentIndex: 0),
+      ],
+    );
+  }
+
+  Widget _content(BuildContext context) {
     return SafeArea(
       bottom: false,
       child: Column(
@@ -150,6 +194,39 @@ class _MessageView extends StatelessWidget {
 /// 面板内容的左右边距
 const double _kSide = 22;
 
+/// 详情页的色块颜色，深色模式比 [KeyPalette.ground] 略暗。
+Color vaultItemGround(AppSkin skin, KeyPalette palette) => skin.isDark
+    ? Color.alphaBlend(const Color(0x14000000), palette.ground)
+    : palette.ground;
+
+/// 状态栏压在色块上时，图标颜色跟色块深浅走，不跟界面深浅走。
+SystemUiOverlayStyle vaultItemOverlayStyle(AppSkin skin, KeyPalette palette) =>
+    AppTheme.overlayStyleFor(skin).copyWith(
+      statusBarIconBrightness:
+          palette.isDark ? Brightness.light : Brightness.dark,
+      statusBarBrightness: palette.isDark ? Brightness.dark : Brightness.light,
+    );
+
+/// 标题下面一行：登录是主机名，银行卡是卡组织，其余是条目自己的副标题
+String _subtitleOf(VaultItemDetail detail) {
+  final url = detail.loginData?.urls
+      .firstWhere((u) => u.trim().isNotEmpty, orElse: () => '');
+  if (url != null && url.isNotEmpty) return urlHost(url);
+  final brand = detail.cardData?.brand ?? '';
+  if (brand.isNotEmpty) return brand;
+  return detail.item.subtitle ?? '';
+}
+
+Future<void> _toggleFavorite(
+  BuildContext context,
+  WidgetRef ref,
+  VaultItemModel item,
+) async {
+  final repo = ref.read(vaultRepositoryProvider);
+  await repo?.toggleFavorite(item);
+  if (context.mounted) ref.invalidate(vaultItemDetailProvider(item.id));
+}
+
 class _DetailView extends ConsumerWidget {
   final VaultItemDetail detail;
   final VoidCallback onEdit;
@@ -160,194 +237,703 @@ class _DetailView extends ConsumerWidget {
     final item = detail.item;
     final skin = context.skin;
     // 钥匙的样子只由编号和图标名决定，不能传入任何条目内容
-    final palette = KeyPalette.of(
-      itemId: item.id,
-      brandKey: item.iconType == VaultIconType.preset ? item.iconValue : null,
-    );
-    final ground = skin.isDark
-        ? Color.alphaBlend(const Color(0x14000000), palette.ground)
-        : palette.ground;
+    final palette = vaultKeyPalette(item);
+    final ground = vaultItemGround(skin, palette);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      // 状态栏压在色块上，图标颜色跟色块深浅走，不跟界面深浅走
-      value: AppTheme.overlayStyleFor(skin).copyWith(
-        statusBarIconBrightness:
-            palette.isDark ? Brightness.light : Brightness.dark,
-        statusBarBrightness:
-            palette.isDark ? Brightness.dark : Brightness.light,
-      ),
+      value: vaultItemOverlayStyle(skin, palette),
       child: VaultItemDetailScroll(
         hero: VaultItemDetailHero(
           title: item.title,
-          subtitle: _subtitle,
+          subtitle: _subtitleOf(detail),
           shape: KeyShape.forId(item.id),
           palette: palette,
           ground: ground,
           isFavorite: item.isFavorite,
           onBack: () => _back(context),
-          onToggleFavorite: () => _toggleFavorite(context, ref),
+          onToggleFavorite: () => _toggleFavorite(context, ref, item),
           onEdit: onEdit,
-          more: _MoreMenu(detail: detail, ink: palette.ink),
+          more: _MoreMenu(
+            item: item,
+            ink: palette.ink,
+            onDeleted: () => context.pop(),
+          ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ..._sections(AppLocalizations.of(context), ground, palette),
-            _TimesCard(item: item),
-          ],
-        ),
+        child: _DetailContent(detail: detail, ground: ground, palette: palette),
       ),
     );
   }
+}
 
-  /// 标题下面一行：登录是主机名，银行卡是卡组织，其余是条目自己的副标题
-  String get _subtitle {
-    final url = detail.loginData?.urls
-        .firstWhere((u) => u.trim().isNotEmpty, orElse: () => '');
-    if (url != null && url.isNotEmpty) return urlHost(url);
-    final brand = detail.cardData?.brand ?? '';
-    if (brand.isNotEmpty) return brand;
-    return detail.item.subtitle ?? '';
+// ── iPhone Duo ──────────────────────────────────────────────────────
+
+/// 色块上的收藏、编辑、更多
+List<Widget> _duoActions(
+  BuildContext context, {
+  required VaultItemModel item,
+  required Color ink,
+  required VoidCallback onToggleFavorite,
+  required VoidCallback onEdit,
+  required VoidCallback onDeleted,
+}) {
+  final loc = AppLocalizations.of(context);
+  return [
+    GlassIconButton(
+      icon: item.isFavorite ? Icons.star_rounded : Icons.star_outline_rounded,
+      label: item.isFavorite ? loc.vaultA11yUnfavorite : loc.vaultA11yFavorite,
+      onTap: onToggleFavorite,
+      onColor: ink,
+    ),
+    VaultHeroEditButton(ink: ink, onTap: onEdit),
+    _MoreMenu(item: item, ink: ink, onDeleted: onDeleted),
+  ];
+}
+
+/// 记住滚动位置的控制器：折叠前后详情是两个页面，新的从记下的位置开始。
+class _DetailScrollController extends ScrollController {
+  final VaultDetailScrollMemory memory;
+  final String itemId;
+
+  _DetailScrollController(this.memory, this.itemId)
+      : super(keepScrollOffset: false) {
+    addListener(() {
+      if (!hasClients || positions.length != 1) return;
+      memory
+        ..id = itemId
+        ..offset = offset;
+    });
   }
 
-  Future<void> _toggleFavorite(BuildContext context, WidgetRef ref) async {
+  @override
+  double get initialScrollOffset => memory.offsetOf(itemId);
+}
+
+/// 展开时首页的右页：条目的色块、大钥匙和信息卡。
+///
+/// 色块和标题直接用列表里的数据，不等解密，换条目时不会闪一下空白。
+class VaultItemPane extends ConsumerStatefulWidget {
+  final VaultItemModel item;
+
+  /// 换条目时要换 key，“已显示”的密码不能带到下一条
+  VaultItemPane({required this.item}) : super(key: ValueKey(item.id));
+
+  @override
+  ConsumerState<VaultItemPane> createState() => _VaultItemPaneState();
+}
+
+class _VaultItemPaneState extends ConsumerState<VaultItemPane>
+    with _EditOpener {
+  late final _scroll = _DetailScrollController(
+    ref.read(vaultDetailScrollMemoryProvider),
+    widget.item.id,
+  );
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// 右页默认显示的条目被收藏或编辑后可能挪位置，先定住它，右页不会换成别的
+  void _pin() => ref.read(openedVaultItemProvider.notifier).set(widget.item.id);
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final item = widget.item;
+    final palette = vaultKeyPalette(item);
+    final ground = vaultItemGround(context.skin, palette);
+    final async = ref.watch(vaultItemDetailProvider(item.id));
+    final detail = async.valueOrNull;
+    return VaultItemDuoHero(
+      title: item.title,
+      subtitle: detail != null
+          ? _subtitleOf(detail)
+          : (item.subtitle ?? '').isEmpty
+              ? ''
+              : ' ',
+      shape: KeyShape.forId(item.id),
+      palette: palette,
+      ground: ground,
+      controller: _scroll,
+      actions: _duoActions(
+        context,
+        item: item,
+        ink: palette.ink,
+        onToggleFavorite: () {
+          _pin();
+          _toggleFavorite(context, ref, item);
+        },
+        onEdit: () {
+          _pin();
+          _openEdit(item.id);
+        },
+        // 条目从列表里消失后右页自己会换成默认的那一条
+        onDeleted: () {},
+      ),
+      child: detail != null
+          ? _DetailContent(detail: detail, ground: ground, palette: palette)
+          : async.isLoading
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.all(_kSide),
+                  child: Text(
+                    async.hasError
+                        ? loc.vaultDetailLoadError(async.error.toString())
+                        : loc.vaultDetailNotFound,
+                    style: TextStyle(
+                      fontSize: 16,
+                      height: 1.5,
+                      fontWeight: FontWeight.w600,
+                      color: context.skin.textTertiary,
+                    ),
+                  ),
+                ),
+    );
+  }
+}
+
+/// Duo 上单独打开的详情页。
+class _DuoDetailView extends ConsumerStatefulWidget {
+  final VaultItemDetail detail;
+  final VoidCallback onEdit;
+  const _DuoDetailView({required this.detail, required this.onEdit});
+
+  @override
+  ConsumerState<_DuoDetailView> createState() => _DuoDetailViewState();
+}
+
+class _DuoDetailViewState extends ConsumerState<_DuoDetailView> {
+  late final _scroll = _DetailScrollController(
+    ref.read(vaultDetailScrollMemoryProvider),
+    widget.detail.item.id,
+  );
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final duo = DuoLayout.of(context);
+    final skin = context.skin;
+    final detail = widget.detail;
     final item = detail.item;
-    final repo = ref.read(vaultRepositoryProvider);
-    await repo?.toggleFavorite(item);
-    if (context.mounted) {
-      ref.invalidate(vaultItemDetailProvider(item.id));
+    final palette = vaultKeyPalette(item);
+    final ground = vaultItemGround(skin, palette);
+    final shape = KeyShape.forId(item.id);
+    final subtitle = _subtitleOf(detail);
+    final back = GlassIconButton(
+      icon: Icons.arrow_back_rounded,
+      label: AppLocalizations.of(context).vaultA11yBack,
+      onTap: () => _back(context),
+      onColor: palette.ink,
+    );
+    final actions = _duoActions(
+      context,
+      item: item,
+      ink: palette.ink,
+      onToggleFavorite: () => _toggleFavorite(context, ref, item),
+      onEdit: widget.onEdit,
+      onDeleted: () => context.pop(),
+    );
+
+    final Widget page;
+    // 状态栏那一条压在哪种颜色上
+    var statusOnGround = true;
+    if (duo.isBook) {
+      final ltr = Directionality.of(context) == TextDirection.ltr;
+      statusOnGround = ltr != duo.stripOnRight;
+      page = BookPages(
+        startColor: ground,
+        endColor: skin.bg,
+        start: VaultItemCover(
+          title: item.title,
+          subtitle: subtitle,
+          shape: shape,
+          palette: palette,
+          leading: back,
+          actions: actions,
+        ),
+        end: SafeArea(
+          top: false,
+          bottom: false,
+          child: VaultFadedBottom(
+            height: 56,
+            child: SingleChildScrollView(
+              controller: _scroll,
+              padding: const EdgeInsets.only(top: 34, bottom: 56),
+              child: _DetailContent(
+                detail: detail,
+                ground: ground,
+                palette: palette,
+              ),
+            ),
+          ),
+        ),
+      );
+    } else if (duo.isLaptop) {
+      page = _LaptopDetail(
+        detail: detail,
+        subtitle: subtitle,
+        shape: shape,
+        palette: palette,
+        ground: ground,
+        leading: back,
+        actions: actions,
+        controller: _scroll,
+      );
+    } else {
+      page = Stack(
+        fit: StackFit.expand,
+        children: [
+          VaultItemDuoHero(
+            title: item.title,
+            subtitle: subtitle,
+            shape: shape,
+            palette: palette,
+            ground: ground,
+            leading: back,
+            actions: actions,
+            controller: _scroll,
+            child: _DetailContent(
+              detail: detail,
+              ground: ground,
+              palette: palette,
+              columns: duo.isTall ? 2 : 1,
+            ),
+          ),
+          const DuoRail(currentIndex: 0),
+        ],
+      );
     }
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: statusOnGround
+          ? vaultItemOverlayStyle(skin, palette)
+          : AppTheme.overlayStyleFor(skin),
+      child: page,
+    );
+  }
+}
+
+/// 半开立着：上半屏是横放的大钥匙、标题和密码，下半屏是复制按钮、验证码和其余字段。
+class _LaptopDetail extends StatelessWidget {
+  final VaultItemDetail detail;
+  final String subtitle;
+  final KeyShape shape;
+  final KeyPalette palette;
+  final Color ground;
+  final Widget leading;
+  final List<Widget> actions;
+  final ScrollController controller;
+
+  const _LaptopDetail({
+    required this.detail,
+    required this.subtitle,
+    required this.shape,
+    required this.palette,
+    required this.ground,
+    required this.leading,
+    required this.actions,
+    required this.controller,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fold = DuoLayout.of(context).fold!;
+    final parts = _DetailParts.of(
+      AppLocalizations.of(context),
+      detail,
+      ground,
+      palette.ink,
+    );
+    final secret = parts.secret;
+    final times = _TimesCard(item: detail.item);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // 色块一直铺到折痕正中
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          height: fold.center.dy,
+          child: ColoredBox(color: ground),
+        ),
+        LaptopPages(
+          top: VaultItemLaptopTop(
+            title: detail.item.title,
+            subtitle: subtitle,
+            shape: shape,
+            palette: palette,
+            leading: leading,
+            actions: actions,
+            secret: secret == null
+                ? null
+                : _LaptopSecret(secret: secret, ink: palette.ink),
+          ),
+          bottom: VaultFadedBottom(
+            height: 48,
+            child: SingleChildScrollView(
+              controller: controller,
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 48),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (secret != null || parts.tile != null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (secret != null)
+                              Expanded(
+                                child: _CopyButton(
+                                  label: secret.copyLabel,
+                                  onPressed: () => _copy(
+                                    context,
+                                    secret.value,
+                                    secret.label,
+                                  ),
+                                  minHeight: 72,
+                                ),
+                              ),
+                            if (secret != null && parts.tile != null)
+                              const SizedBox(width: 10),
+                            if (parts.tile != null)
+                              Expanded(child: parts.tile!),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (parts.name != null) parts.name!,
+                  if (parts.rows == null) ...[
+                    ...parts.rest,
+                    times,
+                  ] else
+                    _TwoColumns(
+                      start: [parts.rows!],
+                      end: [...parts.rest, times],
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 上半屏行尾的密码或卡号：默认遮住，点眼睛才显示，点文字复制。
+class _LaptopSecret extends StatefulWidget {
+  final _SecretBlock secret;
+  final Color ink;
+  const _LaptopSecret({required this.secret, required this.ink});
+
+  @override
+  State<_LaptopSecret> createState() => _LaptopSecretState();
+}
+
+class _LaptopSecretState extends State<_LaptopSecret> {
+  bool _show = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final s = widget.secret;
+    final text = _show ? (s.shownText ?? s.value) : (s.hiddenText ?? '•' * 8);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          container: true,
+          button: true,
+          hint: loc.commonCopy,
+          child: GestureDetector(
+            onTap: () => _copy(context, s.value, s.label),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 250, maxHeight: 180),
+              // 密码很长时折成几行，再放不下就缩小，不截断
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.bottomEnd,
+                child: Text(
+                  s.shownText != null
+                      ? _pairLines(text)
+                      : _splitSecret(text, 14),
+                  semanticsLabel: text,
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                    fontFamily: kMonoFamily,
+                    fontSize: 27,
+                    height: 1.3,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1,
+                    color: widget.ink,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        GlassIconButton(
+          icon: _revealIcon(_show),
+          label: _revealLabel(loc, _show, s.label),
+          onTap: () => setState(() => _show = !_show),
+          onColor: widget.ink,
+        ),
+      ],
+    );
   }
 
-  List<Widget> _sections(
+  /// 卡号每行两组
+  static String _pairLines(String text) {
+    final groups = text.split(' ');
+    return [
+      for (var i = 0; i < groups.length; i += 2)
+        groups.sublist(i, math.min(i + 2, groups.length)).join(' '),
+    ].join('\n');
+  }
+}
+
+class _TwoColumns extends StatelessWidget {
+  final List<Widget> start;
+  final List<Widget> end;
+  const _TwoColumns({required this.start, required this.end});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final side in [start, end])
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: side,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+// ── 信息部分 ──────────────────────────────────────────────────────────
+
+/// 头图下面的全部内容，按从上到下的顺序分好块，各形态自己决定怎么摆。
+class _DetailParts {
+  /// 密码或卡号
+  final _SecretBlock? secret;
+
+  /// 验证码，或者有效期和 CVV
+  final Widget? tile;
+
+  /// 身份条目的姓名
+  final Widget? name;
+
+  /// 用户名、网址这类单行字段
+  final Widget? rows;
+
+  /// 备注、自定义字段、密码历史
+  final List<Widget> rest;
+
+  const _DetailParts({
+    this.secret,
+    this.tile,
+    this.name,
+    this.rows,
+    this.rest = const [],
+  });
+
+  factory _DetailParts.of(
     AppLocalizations loc,
+    VaultItemDetail detail,
     Color ground,
-    KeyPalette palette,
+    Color ink,
   ) =>
       switch (detail.item.type) {
-        VaultItemType.login => _loginSections(loc, ground, palette.ink),
-        VaultItemType.card => _cardSections(loc, ground, palette.ink),
-        VaultItemType.identity => _identitySections(loc),
-        VaultItemType.secureNote => _noteSections(loc),
+        VaultItemType.login => _loginParts(loc, detail, ground, ink),
+        VaultItemType.card => _cardParts(loc, detail, ground, ink),
+        VaultItemType.identity => _identityParts(loc, detail),
+        VaultItemType.secureNote => _noteParts(loc, detail),
       };
+}
 
-  List<Widget> _loginSections(AppLocalizations loc, Color ground, Color ink) {
-    final d = detail.loginData ?? const LoginData();
-    final password = d.password ?? '';
-    final totp = d.totp ?? '';
-    return [
-      if (password.isNotEmpty)
-        _SecretBlock(
-          key: const ValueKey('login-password'),
-          value: password,
-          label: loc.vaultEditFieldPassword,
-          copyLabel: loc.vaultListQuickCopyCopyPassword,
-          showStrength: true,
-        ),
-      if (totp.isNotEmpty)
+class _DetailContent extends StatelessWidget {
+  final VaultItemDetail detail;
+  final Color ground;
+  final KeyPalette palette;
+
+  /// 展开竖放时左右两列：左边密码和验证码，右边其余字段
+  final int columns;
+
+  const _DetailContent({
+    required this.detail,
+    required this.ground,
+    required this.palette,
+    this.columns = 1,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final parts = _DetailParts.of(
+      AppLocalizations.of(context),
+      detail,
+      ground,
+      palette.ink,
+    );
+    final main = [
+      if (parts.secret != null) parts.secret!,
+      if (parts.tile != null)
         Padding(
-          key: const ValueKey('login-totp'),
+          key: const ValueKey('main-tile'),
           padding: EdgeInsets.fromLTRB(
             kHPadding,
-            password.isEmpty ? 0 : 10,
+            parts.secret == null ? 0 : 10,
             kHPadding,
             0,
           ),
-          child: _TotpBlock(secret: totp, ground: ground, ink: ink),
+          child: parts.tile,
         ),
-      _Rows(
-        children: [
-          if ((d.username ?? '').isNotEmpty)
-            _FieldRow(
-              label: loc.vaultEditFieldUsername,
-              value: d.username!,
-              ltr: true,
-              copyable: true,
-            ),
-          for (final url in d.urls)
-            if (url.trim().isNotEmpty)
-              _FieldRow(
-                label: loc.vaultDetailFieldWebsite,
-                value: url,
-                ltr: true,
-                copyable: true,
-                launchable: true,
-              ),
-        ],
-      ),
+      if (parts.name != null) parts.name!,
+    ];
+    final others = [
+      if (parts.rows != null) parts.rows!,
+      ...parts.rest,
+      _TimesCard(item: detail.item),
+    ];
+    if (columns > 1 && main.isNotEmpty) {
+      return _TwoColumns(start: main, end: others);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [...main, ...others],
+    );
+  }
+}
+
+_DetailParts _loginParts(
+  AppLocalizations loc,
+  VaultItemDetail detail,
+  Color ground,
+  Color ink,
+) {
+  final d = detail.loginData ?? const LoginData();
+  final password = d.password ?? '';
+  final totp = d.totp ?? '';
+  return _DetailParts(
+    secret: password.isEmpty
+        ? null
+        : _SecretBlock(
+            key: const ValueKey('login-password'),
+            value: password,
+            label: loc.vaultEditFieldPassword,
+            copyLabel: loc.vaultListQuickCopyCopyPassword,
+            showStrength: true,
+          ),
+    tile: totp.isEmpty
+        ? null
+        : _TotpBlock(secret: totp, ground: ground, ink: ink),
+    rows: _rowsOrNull([
+      if ((d.username ?? '').isNotEmpty)
+        _FieldRow(
+          label: loc.vaultEditFieldUsername,
+          value: d.username!,
+          ltr: true,
+          copyable: true,
+        ),
+      for (final url in d.urls)
+        if (url.trim().isNotEmpty)
+          _FieldRow(
+            label: loc.vaultDetailFieldWebsite,
+            value: url,
+            ltr: true,
+            copyable: true,
+            launchable: true,
+          ),
+    ]),
+    rest: [
       ..._notesSection(loc, d.notes),
       ..._customFieldSections(loc, d.customFields),
       if (d.passwordHistory.isNotEmpty)
         _PasswordHistory(history: d.passwordHistory),
+    ],
+  );
+}
+
+Widget? _rowsOrNull(List<Widget> rows) =>
+    rows.isEmpty ? null : _Rows(children: rows);
+
+List<Widget> _notesSection(AppLocalizations loc, String? notes) => [
+      if ((notes ?? '').isNotEmpty) ...[
+        _SectionTitle(label: loc.vaultEditSectionNotes),
+        _LongText(text: notes!, copyLabel: loc.vaultEditFieldNote),
+      ],
     ];
-  }
 
-  List<Widget> _notesSection(AppLocalizations loc, String? notes) => [
-        if ((notes ?? '').isNotEmpty) ...[
-          _SectionTitle(label: loc.vaultEditSectionNotes),
-          _LongText(text: notes!, copyLabel: loc.vaultEditFieldNote),
-        ],
-      ];
+/// 自定义字段段：四种条目共用。隐藏的字段用带显隐的行。
+List<Widget> _customFieldSections(
+  AppLocalizations loc,
+  List<CustomField> fields,
+) {
+  if (fields.isEmpty) return const [];
+  return [
+    _SectionTitle(label: loc.vaultDetailSectionCustom),
+    _Rows(
+      gap: 0,
+      children: [
+        for (final (i, f) in fields.indexed)
+          if (f.hidden)
+            // 按字段加 key：前面的字段被删掉后，后面的行挪上来，不能沿用别的字段的“已显示”
+            _SecretRow(
+              key: ValueKey('custom-$i-${f.name}'),
+              value: f.value,
+              label: f.name,
+            )
+          else
+            _FieldRow(
+              key: ValueKey('custom-$i-${f.name}'),
+              label: f.name,
+              value: f.value,
+              maxLines: null,
+              copyable: true,
+            ),
+      ],
+    ),
+  ];
+}
 
-  /// 自定义字段段：四种条目共用。隐藏的字段用带显隐的行。
-  List<Widget> _customFieldSections(
-    AppLocalizations loc,
-    List<CustomField> fields,
-  ) {
-    if (fields.isEmpty) return const [];
-    return [
-      _SectionTitle(label: loc.vaultDetailSectionCustom),
-      _Rows(
-        gap: 0,
-        children: [
-          for (final (i, f) in fields.indexed)
-            if (f.hidden)
-              // 按字段加 key：前面的字段被删掉后，后面的行挪上来，不能沿用别的字段的“已显示”
-              _SecretRow(
-                key: ValueKey('custom-$i-${f.name}'),
-                value: f.value,
-                label: f.name,
-              )
-            else
-              _FieldRow(
-                key: ValueKey('custom-$i-${f.name}'),
-                label: f.name,
-                value: f.value,
-                maxLines: null,
-                copyable: true,
-              ),
-        ],
-      ),
-    ];
-  }
-
-  List<Widget> _cardSections(AppLocalizations loc, Color ground, Color ink) {
-    final d = detail.cardData ?? const CardData();
-    final number = d.number ?? '';
-    final hasExpiry = d.expMonth != null || d.expYear != null;
-    final hasCvv = (d.cvv ?? '').isNotEmpty;
-    return [
-      if (number.isNotEmpty)
-        // 和 CVV 一样默认遮挡：卡号加有效期就足够在不少地方付款了。
-        // 按字段加 key：卡号被删掉后，下面的内容挪到这个位置，不能沿用卡号的“已显示”
-        _SecretBlock(
-          key: const ValueKey('card-number'),
-          value: number,
-          label: loc.vaultEditFieldCardNumber,
-          copyLabel: loc.vaultListQuickCopyCopyCardNumber,
-          shownText: groupCardNumber(number),
-          hiddenText: maskCardNumber(number),
-        ),
-      if (hasExpiry || hasCvv)
-        Padding(
-          key: const ValueKey('card-tiles'),
-          padding: EdgeInsets.fromLTRB(
-            kHPadding,
-            number.isEmpty ? 0 : 10,
-            kHPadding,
-            0,
+_DetailParts _cardParts(
+  AppLocalizations loc,
+  VaultItemDetail detail,
+  Color ground,
+  Color ink,
+) {
+  final d = detail.cardData ?? const CardData();
+  final number = d.number ?? '';
+  final hasExpiry = d.expMonth != null || d.expYear != null;
+  final hasCvv = (d.cvv ?? '').isNotEmpty;
+  return _DetailParts(
+    // 和 CVV 一样默认遮挡：卡号加有效期就足够在不少地方付款了。
+    // 按字段加 key：卡号被删掉后，下面的内容挪到这个位置，不能沿用卡号的“已显示”
+    secret: number.isEmpty
+        ? null
+        : _SecretBlock(
+            key: const ValueKey('card-number'),
+            value: number,
+            label: loc.vaultEditFieldCardNumber,
+            copyLabel: loc.vaultListQuickCopyCopyCardNumber,
+            shownText: groupCardNumber(number),
+            hiddenText: maskCardNumber(number),
           ),
-          child: IntrinsicHeight(
+    tile: !hasExpiry && !hasCvv
+        ? null
+        : IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -369,62 +955,62 @@ class _DetailView extends ConsumerWidget {
               ],
             ),
           ),
+    rows: _rowsOrNull([
+      if ((d.cardholderName ?? '').isNotEmpty)
+        _FieldRow(
+          label: loc.vaultEditFieldCardholder,
+          value: d.cardholderName!,
+          copyable: true,
         ),
-      _Rows(
-        children: [
-          if ((d.cardholderName ?? '').isNotEmpty)
-            _FieldRow(
-              label: loc.vaultEditFieldCardholder,
-              value: d.cardholderName!,
-              copyable: true,
-            ),
-          if ((d.brand ?? '').isNotEmpty)
-            _FieldRow(label: loc.vaultEditFieldCardBrand, value: d.brand!),
-        ],
-      ),
+      if ((d.brand ?? '').isNotEmpty)
+        _FieldRow(label: loc.vaultEditFieldCardBrand, value: d.brand!),
+    ]),
+    rest: [
       ..._notesSection(loc, d.notes),
       ..._customFieldSections(loc, d.customFields),
-    ];
-  }
+    ],
+  );
+}
 
-  List<Widget> _identitySections(AppLocalizations loc) {
-    final d = detail.identityData ?? const IdentityData();
-    final name = formatPersonName(d.firstName, d.lastName);
-    return [
-      if (name.isNotEmpty) _NameBlock(name: name),
-      _Rows(
-        children: [
-          if ((d.email ?? '').isNotEmpty)
-            _FieldRow(
-              label: loc.vaultEditFieldEmail,
-              value: d.email!,
-              ltr: true,
-              copyable: true,
-            ),
-          if ((d.phone ?? '').isNotEmpty)
-            _FieldRow(
-              label: loc.vaultEditFieldPhone,
-              value: d.phone!,
-              ltr: true,
-              copyable: true,
-            ),
-          if ((d.address ?? '').isNotEmpty)
-            _FieldRow(
-              label: loc.vaultEditFieldAddress,
-              value: d.address!,
-              maxLines: null,
-              copyable: true,
-            ),
-        ],
-      ),
+_DetailParts _identityParts(AppLocalizations loc, VaultItemDetail detail) {
+  final d = detail.identityData ?? const IdentityData();
+  final name = formatPersonName(d.firstName, d.lastName);
+  return _DetailParts(
+    name: name.isEmpty ? null : _NameBlock(name: name),
+    rows: _rowsOrNull([
+      if ((d.email ?? '').isNotEmpty)
+        _FieldRow(
+          label: loc.vaultEditFieldEmail,
+          value: d.email!,
+          ltr: true,
+          copyable: true,
+        ),
+      if ((d.phone ?? '').isNotEmpty)
+        _FieldRow(
+          label: loc.vaultEditFieldPhone,
+          value: d.phone!,
+          ltr: true,
+          copyable: true,
+        ),
+      if ((d.address ?? '').isNotEmpty)
+        _FieldRow(
+          label: loc.vaultEditFieldAddress,
+          value: d.address!,
+          maxLines: null,
+          copyable: true,
+        ),
+    ]),
+    rest: [
       ..._notesSection(loc, d.notes),
       ..._customFieldSections(loc, d.customFields),
-    ];
-  }
+    ],
+  );
+}
 
-  List<Widget> _noteSections(AppLocalizations loc) {
-    final d = detail.secureNoteData ?? const SecureNoteData(notes: '');
-    return [
+_DetailParts _noteParts(AppLocalizations loc, VaultItemDetail detail) {
+  final d = detail.secureNoteData ?? const SecureNoteData(notes: '');
+  return _DetailParts(
+    rest: [
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: _kSide),
         child: _FieldLabel(loc.vaultDetailFieldContent),
@@ -436,8 +1022,8 @@ class _DetailView extends ConsumerWidget {
           large: true,
         ),
       ..._customFieldSections(loc, d.customFields),
-    ];
-  }
+    ],
+  );
 }
 
 // ── 密码、卡号：大字 + 复制按钮 + 显隐按钮 ──────────────────────────
@@ -505,7 +1091,7 @@ class _SecretBlock extends StatefulWidget {
 class _SecretBlockState extends State<_SecretBlock> {
   bool _show = false;
 
-  static const _style = TextStyle(
+  static const _phoneStyle = TextStyle(
     fontFamily: kMonoFamily,
     fontSize: 31,
     height: 40 / 31,
@@ -514,6 +1100,13 @@ class _SecretBlockState extends State<_SecretBlock> {
   );
 
   Widget _text(BuildContext context) {
+    final style = switch (DuoLayout.of(context).form) {
+      DuoForm.phone => _phoneStyle,
+      DuoForm.closed || DuoForm.closedWide => _phoneStyle.copyWith(
+          fontSize: 26,
+        ),
+      DuoForm.open || DuoForm.tall => _phoneStyle.copyWith(fontSize: 29),
+    };
     final grouped = widget.shownText != null;
     final text = _show
         ? (widget.shownText ?? widget.value)
@@ -522,7 +1115,7 @@ class _SecretBlockState extends State<_SecretBlock> {
       final painter = TextPainter(
         text: TextSpan(
           text: '0',
-          style: DefaultTextStyle.of(context).style.merge(_style),
+          style: DefaultTextStyle.of(context).style.merge(style),
         ),
         textDirection: TextDirection.ltr,
         textScaler: MediaQuery.textScalerOf(context),
@@ -544,7 +1137,7 @@ class _SecretBlockState extends State<_SecretBlock> {
           semanticsLabel: text,
           textDirection: TextDirection.ltr,
           textWidthBasis: TextWidthBasis.longestLine,
-          style: _style.copyWith(color: context.skin.textPrimary),
+          style: style.copyWith(color: context.skin.textPrimary),
         ),
       );
     });
@@ -554,6 +1147,7 @@ class _SecretBlockState extends State<_SecretBlock> {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     void copy() => _copy(context, widget.value, widget.label);
+    final buttonHeight = DuoLayout.of(context).isDuo ? 50.0 : 54.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -581,10 +1175,10 @@ class _SecretBlockState extends State<_SecretBlock> {
           child: Row(
             children: [
               Expanded(
-                child: KeyButton(
+                child: _CopyButton(
                   label: widget.copyLabel,
                   onPressed: copy,
-                  minHeight: 54,
+                  minHeight: buttonHeight,
                 ),
               ),
               const SizedBox(width: 8),
@@ -593,7 +1187,7 @@ class _SecretBlockState extends State<_SecretBlock> {
                 onTap: () => setState(() => _show = !_show),
                 child: Container(
                   width: 54,
-                  height: 54,
+                  height: buttonHeight,
                   decoration: BoxDecoration(
                     color: context.skin.fillSubtle,
                     borderRadius: BorderRadius.circular(18),
@@ -610,6 +1204,31 @@ class _SecretBlockState extends State<_SecretBlock> {
         ),
       ],
     );
+  }
+}
+
+/// 复制密码、卡号的大按钮。展开竖放时只有半个屏幕宽，字号大、译文长时两行也放不下，
+/// 所以那时只跟着系统字号放大一点。
+class _CopyButton extends StatelessWidget {
+  final String label;
+  final VoidCallback onPressed;
+  final double minHeight;
+  const _CopyButton({
+    required this.label,
+    required this.onPressed,
+    required this.minHeight,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final button =
+        KeyButton(label: label, onPressed: onPressed, minHeight: minHeight);
+    return DuoLayout.of(context).isTall
+        ? MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.1,
+            child: button,
+          )
+        : button;
   }
 }
 
@@ -703,7 +1322,8 @@ class _Tile extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 84),
+            constraints: BoxConstraints(
+                minHeight: DuoLayout.of(context).isDuo ? 70 : 84),
             child: Padding(
               padding: EdgeInsetsDirectional.fromSTEB(
                 16,
@@ -882,7 +1502,7 @@ class _TotpBlockState extends State<_TotpBlock> {
       ink: widget.ink,
       label: label,
       text: _formatCode(_code),
-      textSize: 38,
+      textSize: DuoLayout.of(context).isDuo ? 32 : 38,
       letterSpacing: 1,
       // 复制的是点下那一刻的验证码，不是密钥
       onTap: () => _copy(context, _code, label),
@@ -1580,17 +2200,26 @@ class _TimesCard extends StatelessWidget {
 // ── 更多菜单 ──────────────────────────────────────────────────────────
 
 class _MoreMenu extends ConsumerWidget {
-  final VaultItemDetail detail;
+  final VaultItemModel item;
 
   /// 色块上的文字色
   final Color ink;
-  const _MoreMenu({required this.detail, required this.ink});
+
+  /// 删完之后：单独的详情页要关掉自己，展开时的右页不用管
+  final VoidCallback onDeleted;
+  const _MoreMenu({
+    required this.item,
+    required this.ink,
+    required this.onDeleted,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final loc = AppLocalizations.of(context);
     return PopupMenuButton<String>(
       tooltip: loc.vaultDetailMoreTooltip,
+      // 展开时右页在首页的导航器里，菜单要放到最外层，折叠时才认得出上面还盖着东西
+      useRootNavigator: true,
       offset: const Offset(0, 50),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
@@ -1604,17 +2233,17 @@ class _MoreMenu extends ConsumerWidget {
             context: context,
             // 和列表左滑删除用同一套文案：删的不一定是密码，而且是进废纸篓
             title: loc.vaultListTrashDialogTitle,
-            content: loc.vaultListTrashDialogContent(detail.item.title),
+            content: loc.vaultListTrashDialogContent(item.title),
             cancelLabel: loc.commonCancel,
             confirmLabel: loc.vaultListTrashConfirm,
             destructive: true,
             icon: GlassDialogIcon.trash,
-            art: _TrashArt(itemId: detail.item.id),
+            art: _TrashArt(itemId: item.id),
           );
           if (ok && context.mounted) {
             final repo = ref.read(vaultRepositoryProvider);
-            await repo?.delete(detail.item.id);
-            if (context.mounted) context.pop();
+            await repo?.delete(item.id);
+            if (context.mounted) onDeleted();
           }
         }
       },

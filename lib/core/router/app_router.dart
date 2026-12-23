@@ -8,6 +8,7 @@ import '../../features/auth/providers/auth_provider.dart';
 import '../../features/vault/domain/vault_item_model.dart';
 import '../../features/vault/presentation/vault_item_detail_screen.dart';
 import '../../features/vault/presentation/vault_item_edit_screen.dart';
+import '../../features/vault/presentation/widgets/vault_fold_sync.dart';
 import '../../features/vault/providers/vault_providers.dart';
 import '../../features/vault/presentation/vault_list_screen.dart';
 import '../../features/settings/presentation/restore_screen.dart';
@@ -114,9 +115,21 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/vault/:id',
-        builder: (_, state) => VaultItemDetailScreen(
-          itemId: state.pathParameters['id']!,
-        ),
+        pageBuilder: (_, state) {
+          final id = state.pathParameters['id']!;
+          final folded = state.extra == kVaultDetailFolded;
+          return VaultDetailPage(
+            key: state.pageKey,
+            name: state.name ?? state.path,
+            arguments: {...state.pathParameters, ...state.uri.queryParameters},
+            restorationId: state.pageKey.value,
+            skipEnter: folded,
+            child: VaultDetailFoldSync(
+              itemId: id,
+              child: VaultItemDetailScreen(itemId: id, resumed: folded),
+            ),
+          );
+        },
         routes: [
           GoRoute(
             path: 'edit',
@@ -150,7 +163,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       // 带底部导航的 Shell
       ShellRoute(
-        builder: (_, __, child) => MainShell(child: child),
+        builder: (_, __, child) =>
+            VaultHomeFoldSync(child: MainShell(child: child)),
         routes: [
           GoRoute(
             path: '/vault',

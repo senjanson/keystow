@@ -6,10 +6,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/duo_cover.dart';
+import '../../../core/layout/duo_layout.dart';
 import '../../../core/locale/user_error.dart';
 import '../../../core/security/auto_lock_hold.dart';
 import '../../../core/security/session_manager.dart';
 import '../../../core/theme/glass.dart';
+import '../../../core/theme/keys/key_art.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../data/backup_listing.dart';
@@ -36,13 +39,35 @@ class RestoreScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: GlassBackground(
-        child: SafeArea(
-          bottom: false,
-          child: unlocked
-              ? _RestoreList(onBack: leave)
-              : _NoVaultView(onSetup: leave),
-        ),
+        child: unlocked
+            ? _RestoreList(onBack: leave)
+            : _NoVaultView(onSetup: leave),
       ),
+    );
+  }
+
+  static final _coverShape = KeyShape.build(KeyBow.doubleRing, 'restore');
+
+  /// iPhone Duo 展开后的样子：左页封面，右页 [content]
+  static Widget _spread(
+    BuildContext context, {
+    String? subtitle,
+    required VoidCallback onBack,
+    Widget? footer,
+    required Widget content,
+  }) {
+    const cover = KeyPalette.blue;
+    return DuoCoverSpread(
+      ground: cover.ground,
+      cover: DuoCover(
+        ink: cover.ink,
+        title: AppLocalizations.of(context).restoreTitle,
+        subtitle: subtitle,
+        onBack: onBack,
+        art: DuoCoverArt.single(shape: _coverShape, palette: cover),
+        footer: footer,
+      ),
+      content: content,
     );
   }
 
@@ -64,46 +89,64 @@ class _NoVaultView extends StatelessWidget {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final skin = context.skin;
-    return ListView(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.paddingOf(context).bottom + 24,
-      ),
-      children: [
-        ScrollingPageHeader(title: loc.restoreTitle, onBack: onSetup),
-        Container(
-          margin: const EdgeInsets.fromLTRB(kHPadding, 6, kHPadding, 0),
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: skin.fillSubtle,
-            borderRadius: BorderRadius.circular(28),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                loc.restoreNoVaultTitle,
-                style: context.appTitle(
-                  21,
-                  color: skin.textPrimary,
-                  height: 1.3,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                loc.restoreNoVaultBody,
-                style: TextStyle(
-                  fontSize: 15,
-                  height: 1.5,
-                  fontWeight: FontWeight.w500,
-                  color: skin.textTertiary,
-                ),
-              ),
-              const SizedBox(height: 18),
-              KeyButton(label: loc.restoreNoVaultAction, onPressed: onSetup),
-            ],
-          ),
+    final text = [
+      Text(
+        loc.restoreNoVaultTitle,
+        style: context.appTitle(
+          21,
+          color: skin.textPrimary,
+          height: 1.3,
         ),
-      ],
+      ),
+      const SizedBox(height: 6),
+      Text(
+        loc.restoreNoVaultBody,
+        style: TextStyle(
+          fontSize: 15,
+          height: 1.5,
+          fontWeight: FontWeight.w500,
+          color: skin.textTertiary,
+        ),
+      ),
+      const SizedBox(height: 18),
+      KeyButton(label: loc.restoreNoVaultAction, onPressed: onSetup),
+    ];
+    final card = Container(
+      margin: const EdgeInsets.fromLTRB(kHPadding, 6, kHPadding, 0),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: skin.fillSubtle,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: text,
+      ),
+    );
+    final duo = DuoLayout.of(context);
+    if (duo.isBook) {
+      return RestoreScreen._spread(
+        context,
+        onBack: onSetup,
+        content: SafeArea(
+          child: Center(child: SingleChildScrollView(child: card)),
+        ),
+      );
+    }
+    return SafeArea(
+      bottom: false,
+      minimum: EdgeInsets.symmetric(horizontal: duo.isTall ? 8 : 0),
+      child: Builder(
+        builder: (context) => ListView(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.paddingOf(context).bottom + 24,
+          ),
+          children: [
+            DuoPageHeader(title: loc.restoreTitle, onBack: onSetup),
+            card,
+          ],
+        ),
+      ),
     );
   }
 }
@@ -143,6 +186,12 @@ class _RestoreListState extends ConsumerState<_RestoreList>
   /// 本机列表空着不代表没有备份，见 [BackupListing.localListMayMissEarlierInstalls]。
   bool _mayMissEarlierInstalls = false;
 
+  final _scroll = RowScrollController();
+
+  /// 折叠、展开时列表换到别的位置，靠它保住滚动位置
+  final _listKey = GlobalKey();
+  final _headerKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
@@ -154,6 +203,7 @@ class _RestoreListState extends ConsumerState<_RestoreList>
     if (_signedInHere) {
       unawaited(CloudBackupService.signOutGoogleIfBackupOff());
     }
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -399,37 +449,71 @@ class _RestoreListState extends ConsumerState<_RestoreList>
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    return Column(
-      children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.only(bottom: 16),
-            children: [
-              ScrollingPageHeader(
-                title: loc.restoreTitle,
-                subtitle: loc.restoreIntro,
-                onBack: widget.onBack,
-              ),
-              for (final source in BackupSource.values)
-                if (_sources.containsKey(source)) _section(loc, source),
-            ],
+    final duo = DuoLayout.of(context);
+    final book = duo.isBook;
+    _scroll.arrange(
+      layout: duo.form,
+      header: () => _headerKey.boxHeight,
+    );
+    final list = KeyedSubtree(
+      key: _listKey,
+      child: ListView(
+        controller: _scroll,
+        padding: const EdgeInsets.only(bottom: 16),
+        children: [
+          KeyedSubtree(
+            key: _headerKey,
+            child: book
+                ? const SizedBox(height: 6)
+                : DuoPageHeader(
+                    title: loc.restoreTitle,
+                    subtitle: loc.restoreIntro,
+                    onBack: widget.onBack,
+                  ),
           ),
+          for (final source in BackupSource.values)
+            if (_sources.containsKey(source)) _section(loc, source),
+        ],
+      ),
+    );
+    if (book) {
+      return RestoreScreen._spread(
+        context,
+        subtitle: loc.restoreIntro,
+        onBack: widget.onBack,
+        footer: KeyButton(
+          label: loc.restorePickFile,
+          minHeight: 58,
+          fill: KeyPalette.blue.ink,
+          foreground: KeyPalette.blue.ground,
+          onPressed: _reading ? null : _pickFile,
         ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            kHPadding,
-            8,
-            kHPadding,
-            MediaQuery.paddingOf(context).bottom + 12,
+        content: SafeArea(child: list),
+      );
+    }
+    return SafeArea(
+      bottom: false,
+      // 展开竖放时边距 28
+      minimum: EdgeInsets.symmetric(horizontal: duo.isTall ? 8 : 0),
+      child: Column(
+        children: [
+          Expanded(child: list),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              kHPadding,
+              8,
+              kHPadding,
+              MediaQuery.paddingOf(context).bottom + 12,
+            ),
+            child: KeyButton(
+              label: loc.restorePickFile,
+              style: KeyButtonStyle.quiet,
+              minHeight: 58,
+              onPressed: _reading ? null : _pickFile,
+            ),
           ),
-          child: KeyButton(
-            label: loc.restorePickFile,
-            style: KeyButtonStyle.quiet,
-            minHeight: 58,
-            onPressed: _reading ? null : _pickFile,
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

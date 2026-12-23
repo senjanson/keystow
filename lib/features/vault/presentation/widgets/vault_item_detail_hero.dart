@@ -217,7 +217,7 @@ class VaultItemDetailHero extends StatelessWidget {
 
     final editWidth = measure(
           AppLocalizations.of(context).commonEdit,
-          _editStyle,
+          VaultHeroEditButton.styleOf(palette.ink),
           1,
           _kEditMaxLabel,
         ).width +
@@ -256,12 +256,40 @@ class VaultItemDetailHero extends StatelessWidget {
         fontWeight: FontWeight.w600,
         color: palette.ink,
       );
+}
 
-  TextStyle get _editStyle => TextStyle(
-        fontSize: 15,
-        fontWeight: FontWeight.w700,
-        color: palette.ink,
-      );
+/// 色块上的“编辑”按钮，Duo 的详情也用它。
+class VaultHeroEditButton extends StatelessWidget {
+  final Color ink;
+  final VoidCallback onTap;
+  const VaultHeroEditButton({
+    super.key,
+    required this.ink,
+    required this.onTap,
+  });
+
+  static TextStyle styleOf(Color ink) =>
+      TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: ink);
+
+  @override
+  Widget build(BuildContext context) {
+    final label = AppLocalizations.of(context).commonEdit;
+    return GlassTapTarget(
+      label: label,
+      onTap: onTap,
+      child: GlassPill(
+        onTap: onTap,
+        color: tileButtonFill(ink),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _kEditMaxLabel),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(label, maxLines: 1, style: styleOf(ink)),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// “编辑”两个字的最大宽度，译文更长时整体缩小
@@ -418,7 +446,7 @@ class _HeroDelegate extends SliverPersistentHeaderDelegate {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  _EditButton(hero: hero),
+                  VaultHeroEditButton(ink: ink, onTap: hero.onEdit),
                   _Collapsing(
                     amount: bar,
                     child: Padding(
@@ -437,31 +465,6 @@ class _HeroDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(covariant _HeroDelegate old) => true;
-}
-
-class _EditButton extends StatelessWidget {
-  final VaultItemDetailHero hero;
-  const _EditButton({required this.hero});
-
-  @override
-  Widget build(BuildContext context) {
-    final label = AppLocalizations.of(context).commonEdit;
-    return GlassTapTarget(
-      label: label,
-      onTap: hero.onEdit,
-      child: GlassPill(
-        onTap: hero.onEdit,
-        color: tileButtonFill(hero.palette.ink),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: _kEditMaxLabel),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(label, maxLines: 1, style: hero._editStyle),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// 收成顶栏时让出位置的按钮：[amount] 从 0 到 1 时变窄并淡出，过半就不能点。

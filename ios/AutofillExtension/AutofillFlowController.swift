@@ -319,9 +319,9 @@ final class MessageViewController: UIViewController {
       stack.bottomAnchor.constraint(
         equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -24),
       stack.leadingAnchor.constraint(
-        equalTo: scrollView.frameLayoutGuide.leadingAnchor, constant: 24),
+        equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 24),
       stack.trailingAnchor.constraint(
-        equalTo: scrollView.frameLayoutGuide.trailingAnchor, constant: -24),
+        equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -24),
     ])
     UIAccessibility.post(notification: .screenChanged, argument: label)
   }
