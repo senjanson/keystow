@@ -1266,6 +1266,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get brandCatGlobalFinance => '全球金融';
 
   @override
+  String get brandCatGlobalShopping => '全球购物';
+
+  @override
+  String get brandCatGlobalMedia => '影音/阅读';
+
+  @override
+  String get brandCatTravel => '旅行/出行';
+
+  @override
+  String get brandCatFood => '餐饮/外卖';
+
+  @override
   String get brandCatCloud => '云服务';
 
   @override

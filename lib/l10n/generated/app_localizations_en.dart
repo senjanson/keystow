@@ -1329,6 +1329,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get brandCatGlobalFinance => 'Global Finance';
 
   @override
+  String get brandCatGlobalShopping => 'Global Shopping';
+
+  @override
+  String get brandCatGlobalMedia => 'Streaming & News';
+
+  @override
+  String get brandCatTravel => 'Travel';
+
+  @override
+  String get brandCatFood => 'Food & Delivery';
+
+  @override
   String get brandCatCloud => 'Cloud';
 
   @override

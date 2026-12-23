@@ -127,6 +127,10 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
         BrandCategory.globalTech => loc.brandCatGlobalTech,
         BrandCategory.globalSocial => loc.brandCatGlobalSocial,
         BrandCategory.globalFinance => loc.brandCatGlobalFinance,
+        BrandCategory.globalShopping => loc.brandCatGlobalShopping,
+        BrandCategory.globalMedia => loc.brandCatGlobalMedia,
+        BrandCategory.travel => loc.brandCatTravel,
+        BrandCategory.food => loc.brandCatFood,
         BrandCategory.cloud => loc.brandCatCloud,
         BrandCategory.email => loc.brandCatEmail,
         BrandCategory.gaming => loc.brandCatGaming,
@@ -825,8 +829,7 @@ class _BrandCell extends StatelessWidget {
             height: _size,
             cacheWidth: iconCacheExtent(context, _size),
             fit: BoxFit.cover,
-            // 深色皮肤下和条目图标一样垫浅色底，透明底的深色标志才看得见
-            frameBuilder: brandIconPlateBuilder(brandIconPlateColor(skin)),
+            filterQuality: FilterQuality.medium,
             errorBuilder: (_, __, ___) => Icon(
               Icons.image_outlined,
               size: 22,

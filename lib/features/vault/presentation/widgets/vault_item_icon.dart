@@ -23,10 +23,10 @@ int iconCacheExtent(BuildContext context, double size) {
   return (size * dpr).ceil().clamp(1, 1024);
 }
 
-/// 品牌图片（内置品牌图标、用户上传的图标）在深色皮肤下垫的浅色圆角底板颜色，浅色皮肤返回 null。
+/// 用户上传的图标在深色皮肤下垫的浅色圆角底板颜色，浅色皮肤返回 null。
 ///
-/// 透明底的深色标志（Apple、Meta 之类）放在深色背景上会看不见；不透明的图片会把底板整个盖住，
-/// 看不出差别。颜色从皮肤的主文字色（深色皮肤下是近白）推出来，略压暗一点不刺眼。
+/// 透明底的深色图放在深色背景上会看不见。内置品牌图标都是不透明的整张图，不垫：
+/// 底板会从圆角的抗锯齿边缘透出来，成了一圈白边。颜色从皮肤的主文字色（深色皮肤下是近白）推出来，略压暗一点不刺眼。
 Color? brandIconPlateColor(AppSkin skin) => skin.isDark
     ? Color.alphaBlend(
         skin.textPrimary.withValues(alpha: 0.9),
@@ -93,7 +93,7 @@ class VaultItemIcon extends ConsumerWidget {
               // 按显示尺寸解码：原图解码出来比显示的大好几倍，列表里几十个很占内存
               cacheWidth: iconCacheExtent(context, size),
               fit: BoxFit.cover,
-              frameBuilder: brandIconPlateBuilder(plate),
+              filterQuality: FilterQuality.medium,
               errorBuilder: (_, __, ___) => _fallback(skin, radius),
             ),
           );
@@ -120,13 +120,14 @@ class VaultItemIcon extends ConsumerWidget {
         content = _fallback(skin, radius);
     }
 
-    // 白底图标放在浅色页面上看不出边，压一圈很淡的描边
+    // 白底图标放在浅色页面上看不出边，压一圈很淡的描边。深浅色都用黑色：
+    // 白色描边压在彩色图标上会变成一圈白边
     return Container(
       width: size,
       height: size,
       foregroundDecoration: BoxDecoration(
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: skin.surfaceBorder),
+        border: Border.all(color: const Color(0x0F000000)),
       ),
       child: content,
     );
@@ -215,6 +216,10 @@ class _CustomIconWidgetState extends State<_CustomIconWidget> {
     if (file == null) return widget.fallback;
     return ClipRRect(
       borderRadius: BorderRadius.circular(widget.radius),
+      // 底板和图片先合成一层再裁圆角，边缘才不会透出底板的浅色
+      clipBehavior: widget.plate == null
+          ? Clip.antiAlias
+          : Clip.antiAliasWithSaveLayer,
       child: Image.file(
         file,
         width: widget.size,

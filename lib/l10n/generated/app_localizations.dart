@@ -2362,6 +2362,30 @@ abstract class AppLocalizations {
   /// **'Global Finance'**
   String get brandCatGlobalFinance;
 
+  /// No description provided for @brandCatGlobalShopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Global Shopping'**
+  String get brandCatGlobalShopping;
+
+  /// No description provided for @brandCatGlobalMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Streaming & News'**
+  String get brandCatGlobalMedia;
+
+  /// No description provided for @brandCatTravel.
+  ///
+  /// In en, this message translates to:
+  /// **'Travel'**
+  String get brandCatTravel;
+
+  /// No description provided for @brandCatFood.
+  ///
+  /// In en, this message translates to:
+  /// **'Food & Delivery'**
+  String get brandCatFood;
+
   /// No description provided for @brandCatCloud.
   ///
   /// In en, this message translates to:

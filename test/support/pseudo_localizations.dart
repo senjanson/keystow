@@ -1069,6 +1069,17 @@ class PseudoLocalizations extends AppLocalizationsEn {
   String get brandCatGlobalFinance =>
       _long(super.brandCatGlobalFinance, original.brandCatGlobalFinance);
   @override
+  String get brandCatGlobalShopping =>
+      _long(super.brandCatGlobalShopping, original.brandCatGlobalShopping);
+  @override
+  String get brandCatGlobalMedia =>
+      _long(super.brandCatGlobalMedia, original.brandCatGlobalMedia);
+  @override
+  String get brandCatTravel =>
+      _long(super.brandCatTravel, original.brandCatTravel);
+  @override
+  String get brandCatFood => _long(super.brandCatFood, original.brandCatFood);
+  @override
   String get brandCatCloud =>
       _long(super.brandCatCloud, original.brandCatCloud);
   @override

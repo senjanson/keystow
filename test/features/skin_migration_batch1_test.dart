@@ -408,7 +408,7 @@ void main() {
     }
   }
 
-  group('品牌图标在深色皮肤下垫浅色底板', () {
+  group('品牌图标不垫底板（底板会从圆角边缘透成白边）', () {
     Future<void> pumpIcon(
       WidgetTester tester,
       AppSkin skin,
@@ -434,14 +434,10 @@ void main() {
     ];
 
     for (final (name, skin) in darkSkins) {
-      testWidgets('$name：品牌图标有浅色底板', (tester) async {
+      testWidgets('$name：品牌图标不垫底板', (tester) async {
         await pumpIcon(tester, skin, VaultIconType.preset);
-        final plate = find.byKey(VaultItemIcon.plateKey);
-        expect(plate, findsOneWidget);
-        final color = tester.widget<ColoredBox>(plate).color;
-        // 浅色：比皮肤的卡片底亮得多，黑色标志放上去看得清
-        expect(color.computeLuminance(), greaterThan(0.6));
-        expect(color.a, 1.0);
+        expect(find.byType(Image), findsOneWidget);
+        expect(find.byKey(VaultItemIcon.plateKey), findsNothing);
       });
 
       testWidgets('$name：类型图标（没有品牌图）不垫底板', (tester) async {
