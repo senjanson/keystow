@@ -4,158 +4,79 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:password_vault/core/theme/skin_provider.dart';
-import 'package:password_vault/core/theme/skins/aurora_skin.dart';
-import 'package:password_vault/core/theme/skins/paper_skin.dart';
-import 'package:password_vault/core/theme/skins/vault_night_skin.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  group('默认值', () {
-    test('SkinSettings 默认极光玻璃 + 跟随系统', () {
-      const s = SkinSettings();
-      expect(s.skin, AppSkinId.aurora);
-      expect(s.themeMode, ThemeMode.system);
+  test('没有设置过、存了非法值，都是跟随系统', () async {
+    expect((await SkinSettings.load()).themeMode, ThemeMode.system);
+    SharedPreferences.setMockInitialValues({
+      SkinSettings.themeModeKey: 'sepia',
     });
-
-    test('provider 不 override 时是默认值', () {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-      expect(container.read(skinProvider), AppSkinId.aurora);
-      expect(container.read(themeModeProvider), ThemeMode.system);
-    });
+    expect((await SkinSettings.load()).themeMode, ThemeMode.system);
   });
 
-  group('SkinSettings.load', () {
-    test('prefs 为空时返回默认值', () async {
-      final s = await SkinSettings.load();
-      expect(s.skin, AppSkinId.aurora);
-      expect(s.themeMode, ThemeMode.system);
-    });
-
-    test('读出存的皮肤和明暗', () async {
-      for (final (raw, skin) in [
-        ('a', AppSkinId.paper),
-        ('b', AppSkinId.vaultNight),
-        ('c', AppSkinId.aurora),
-      ]) {
+  group('从第一版升级', () {
+    // (旧皮肤, 旧明暗, 升级后的明暗)
+    for (final (skin, mode, expected) in [
+      // 深夜保险库只有深色，原来的明暗设置不起作用
+      ('b', null, ThemeMode.dark),
+      ('b', 'light', ThemeMode.dark),
+      ('b', 'system', ThemeMode.dark),
+      ('b', 'dark', ThemeMode.dark),
+      ('a', null, ThemeMode.system),
+      ('a', 'light', ThemeMode.light),
+      ('a', 'dark', ThemeMode.dark),
+      ('c', 'system', ThemeMode.system),
+      ('c', 'light', ThemeMode.light),
+      ('zzz', 'dark', ThemeMode.dark),
+      // 从没进过外观页的用户没有皮肤记录
+      (null, 'light', ThemeMode.light),
+    ]) {
+      test('皮肤 $skin、明暗 $mode', () async {
         SharedPreferences.setMockInitialValues({
-          SkinSettings.skinKey: raw,
-          SkinSettings.themeModeKey: 'dark',
+          if (skin != null) SkinSettings.legacySkinKey: skin,
+          if (mode != null) SkinSettings.themeModeKey: mode,
         });
-        final s = await SkinSettings.load();
-        expect(s.skin, skin, reason: raw);
-        expect(s.themeMode, ThemeMode.dark);
-      }
-      SharedPreferences.setMockInitialValues({
-        SkinSettings.themeModeKey: 'light',
+        expect((await SkinSettings.load()).themeMode, expected);
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.containsKey(SkinSettings.legacySkinKey), isFalse);
+        // 第二次启动结果不变
+        expect((await SkinSettings.load()).themeMode, expected);
       });
+    }
+
+    test('升级后再改成浅色，下次启动不会被改回深色', () async {
+      SharedPreferences.setMockInitialValues({
+        SkinSettings.legacySkinKey: 'b',
+      });
+      final first = await SkinSettings.load();
+      final container = ProviderContainer(
+        overrides: [initialSkinSettingsProvider.overrideWithValue(first)],
+      );
+      addTearDown(container.dispose);
+      expect(container.read(themeModeProvider), ThemeMode.dark);
+      await container.read(themeModeProvider.notifier).set(ThemeMode.light);
       expect((await SkinSettings.load()).themeMode, ThemeMode.light);
     });
-
-    test('非法值回退默认', () async {
-      SharedPreferences.setMockInitialValues({
-        SkinSettings.skinKey: 'zzz',
-        SkinSettings.themeModeKey: 'sepia',
-      });
-      final s = await SkinSettings.load();
-      expect(s.skin, AppSkinId.aurora);
-      expect(s.themeMode, ThemeMode.system);
-    });
   });
 
-  group('存储值', () {
-    test('皮肤和明暗的存储值能来回转换', () {
-      for (final id in AppSkinId.values) {
-        expect(AppSkinIdX.fromStorage(id.storageValue), id);
-      }
-      for (final mode in ThemeMode.values) {
-        expect(ThemeModeStorage.fromStorage(mode.storageValue), mode);
-      }
-      expect(AppSkinId.paper.storageValue, 'a');
-      expect(AppSkinId.vaultNight.storageValue, 'b');
-      expect(AppSkinId.aurora.storageValue, 'c');
-    });
+  test('明暗的存储值能来回转换', () {
+    for (final mode in ThemeMode.values) {
+      expect(ThemeModeStorage.fromStorage(mode.storageValue), mode);
+    }
   });
 
-  group('notifier.set', () {
-    test('skinProvider.set 更新 state 并写 prefs', () async {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-
-      await container.read(skinProvider.notifier).set(AppSkinId.paper);
-      expect(container.read(skinProvider), AppSkinId.paper);
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString(SkinSettings.skinKey), 'a');
-
-      await container.read(skinProvider.notifier).set(AppSkinId.vaultNight);
-      expect(container.read(skinProvider), AppSkinId.vaultNight);
-      expect(prefs.getString(SkinSettings.skinKey), 'b');
-    });
-
-    test('themeModeProvider.set 更新 state 并写 prefs', () async {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-
-      await container.read(themeModeProvider.notifier).set(ThemeMode.dark);
-      expect(container.read(themeModeProvider), ThemeMode.dark);
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString(SkinSettings.themeModeKey), 'dark');
-
-      await container.read(themeModeProvider.notifier).set(ThemeMode.light);
-      expect(container.read(themeModeProvider), ThemeMode.light);
-      expect(prefs.getString(SkinSettings.themeModeKey), 'light');
-    });
-
-    test('写回来再 load 得到同样的设置', () async {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-      await container.read(skinProvider.notifier).set(AppSkinId.paper);
-      await container.read(themeModeProvider.notifier).set(ThemeMode.dark);
-
-      final s = await SkinSettings.load();
-      expect(s.skin, AppSkinId.paper);
-      expect(s.themeMode, ThemeMode.dark);
-    });
-  });
-
-  test('initialSkinSettingsProvider override 后 notifier 初始值跟着变', () {
-    final container = ProviderContainer(
-      overrides: [
-        initialSkinSettingsProvider.overrideWithValue(
-          const SkinSettings(
-            skin: AppSkinId.vaultNight,
-            themeMode: ThemeMode.light,
-          ),
-        ),
-      ],
-    );
+  test('themeModeProvider.set 更新 state 并写 prefs', () async {
+    final container = ProviderContainer();
     addTearDown(container.dispose);
-    expect(container.read(skinProvider), AppSkinId.vaultNight);
-    expect(container.read(themeModeProvider), ThemeMode.light);
-  });
-
-  group('皮肤取值', () {
-    test('深夜保险库只有深色：light / dark 都是深色', () {
-      expect(AppSkinId.vaultNight.darkOnly, isTrue);
-      expect(AppSkinId.aurora.darkOnly, isFalse);
-      expect(AppSkinId.paper.darkOnly, isFalse);
-      expect(AppSkinId.vaultNight.light.brightness, Brightness.dark);
-      expect(AppSkinId.vaultNight.dark.brightness, Brightness.dark);
-      expect(AppSkinId.vaultNight.light.bgTop, vaultNightDark.bgTop);
-    });
-
-    test('极光、纸感有浅深两套', () {
-      expect(AppSkinId.aurora.light.bgTop, auroraLight.bgTop);
-      expect(AppSkinId.aurora.dark.bgTop, auroraDark.bgTop);
-      expect(AppSkinId.paper.light.bgTop, paperLight.bgTop);
-      expect(AppSkinId.paper.dark.bgTop, paperDark.bgTop);
-      for (final id in [AppSkinId.aurora, AppSkinId.paper]) {
-        expect(id.light.brightness, Brightness.light, reason: '$id');
-        expect(id.dark.brightness, Brightness.dark, reason: '$id');
-      }
-    });
+    final prefs = await SharedPreferences.getInstance();
+    for (final mode in [ThemeMode.dark, ThemeMode.light, ThemeMode.system]) {
+      await container.read(themeModeProvider.notifier).set(mode);
+      expect(container.read(themeModeProvider), mode);
+      expect(prefs.getString(SkinSettings.themeModeKey), mode.storageValue);
+    }
   });
 }

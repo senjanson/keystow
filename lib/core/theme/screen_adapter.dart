@@ -11,7 +11,7 @@ import 'package:flutter/widgets.dart';
 /// 通过自定义 [WidgetsFlutterBinding] 改两处：
 ///
 /// 1. [createViewConfigurationFor]：把 `devicePixelRatio` 乘以
-///    `realLogicalWidth / 375`，让 RenderView 的逻辑宽度恒等于设计稿
+///    `realLogicalWidth / designWidth`，让 RenderView 的逻辑宽度恒等于设计稿
 ///    宽度。所有写死的 `width / fontSize / padding` 都按比例渲染，无需
 ///    改业务代码。
 ///
@@ -27,7 +27,7 @@ import 'package:flutter/widgets.dart';
 /// 避免业务读到的 MediaQuery 跟渲染坐标系对不上。
 class ScreenAdapter extends WidgetsFlutterBinding {
   /// 设计稿宽度（pt / dp）
-  static double designWidth = 375.0;
+  static double designWidth = 402.0;
 
   /// scale 上限（避免平板/折叠屏上字体过大）
   static double maxScale = 1.4;
@@ -67,8 +67,7 @@ class ScreenAdapter extends WidgetsFlutterBinding {
     final double newDpr = _scaledDevicePixelRatio(view);
     return ViewConfiguration(
       physicalConstraints: BoxConstraints.tight(view.physicalSize),
-      logicalConstraints:
-          BoxConstraints.tight(view.physicalSize) / newDpr,
+      logicalConstraints: BoxConstraints.tight(view.physicalSize) / newDpr,
       devicePixelRatio: newDpr,
     );
   }

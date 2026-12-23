@@ -105,7 +105,7 @@ void main() {
 
   tearDown(() {
     pumpTree(const SizedBox.shrink());
-    ScreenAdapter.designWidth = 375;
+    ScreenAdapter.designWidth = 402;
     ScreenAdapter.maxScale = 1.4;
     ScreenAdapter.minScale = 0.85;
     binding.platformDispatcher.onMetricsChanged!();
@@ -205,7 +205,8 @@ void main() {
         final event = moves.single;
         expect(event.position, offsetMoreOrLessEquals(end));
         expect(event.delta, offsetMoreOrLessEquals(delta));
-        expect(event.localPosition, offsetMoreOrLessEquals(const Offset(40, 50)));
+        expect(
+            event.localPosition, offsetMoreOrLessEquals(const Offset(40, 50)));
         expect(event.localDelta, offsetMoreOrLessEquals(delta));
       });
 
@@ -228,7 +229,8 @@ void main() {
 
         expect(tap, isNotNull);
         expect(tap!.globalPosition, offsetMoreOrLessEquals(finger));
-        expect(tap!.localPosition, offsetMoreOrLessEquals(const Offset(20, 30)));
+        expect(
+            tap!.localPosition, offsetMoreOrLessEquals(const Offset(20, 30)));
       });
 
       test('列表滚动距离等于手指移动距离', () {
@@ -295,7 +297,8 @@ void main() {
         expect(signals, hasLength(1));
         final event = signals.single as PointerScrollEvent;
         expect(event.scrollDelta, offsetMoreOrLessEquals(const Offset(0, 60)));
-        expect(event.localPosition, offsetMoreOrLessEquals(const Offset(10, 10)));
+        expect(
+            event.localPosition, offsetMoreOrLessEquals(const Offset(10, 10)));
       });
 
       test('触控板 PanZoom 的坐标同步缩放，pointer 不丢', () {
@@ -350,7 +353,8 @@ void main() {
         expect(update.pointer, 7);
         expect(update.pan, offsetMoreOrLessEquals(const Offset(30, 40)));
         expect(update.panDelta, offsetMoreOrLessEquals(const Offset(3, 4)));
-        expect(update.localPanDelta, offsetMoreOrLessEquals(const Offset(3, 4)));
+        expect(
+            update.localPanDelta, offsetMoreOrLessEquals(const Offset(3, 4)));
       });
     });
   }
@@ -468,7 +472,10 @@ void main() {
       expect(args['width'], 50.0);
       expect(args['height'], 20.0);
       final engine = Matrix4.fromList(
-        (args['transform'] as List).cast<num>().map((e) => e.toDouble()).toList(),
+        (args['transform'] as List)
+            .cast<num>()
+            .map((e) => e.toDouble())
+            .toList(),
       );
       // 局部 (10, 5) 在渲染坐标系是 (120, 210)，引擎坐标系里要再乘 1.4。
       expect(
@@ -491,7 +498,12 @@ void main() {
         SystemChannels.platform.name,
         codec.encodeMethodCall(
           MethodCall('ContextMenu.showSystemContextMenu', {
-            'targetRect': {'x': 100.0, 'y': 600.0, 'width': 40.0, 'height': 20.0},
+            'targetRect': {
+              'x': 100.0,
+              'y': 600.0,
+              'width': 40.0,
+              'height': 20.0
+            },
             'items': items,
           }),
         ),
@@ -516,7 +528,8 @@ void main() {
           'height': 4.0,
         }),
       );
-      expect(sendThrough(1.4, SystemChannels.textInput.name, caret), same(caret));
+      expect(
+          sendThrough(1.4, SystemChannels.textInput.name, caret), same(caret));
 
       final other = const StandardMethodCodec().encodeMethodCall(
         const MethodCall('write', {'x': 1.0}),
@@ -533,6 +546,10 @@ void main() {
   });
 
   group('ScreenAdapterMediaQuery', () {
+    // 用例里的尺寸按 375 的设计宽度写，换算关系和具体宽度无关
+    setUp(() => ScreenAdapter.designWidth = 375);
+    tearDown(() => ScreenAdapter.designWidth = 402);
+
     MediaQueryData adapted(MediaQueryData outer) {
       late MediaQueryData result;
       pumpTree(

@@ -1,9 +1,10 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 /// 补到开源许可页里的声明（A8）。
 ///
-/// pub 包的 LICENSE 由 Flutter 自动收集；下面两项不是从 pub 包来的：EFF 词表是
-/// 源码里的数据，iOS 上的 SQLCipher 由 CocoaPods 引入。
+/// pub 包的 LICENSE 由 Flutter 自动收集；下面几项不是从 pub 包来的：EFF 词表是
+/// 源码里的数据，iOS 上的 SQLCipher 由 CocoaPods 引入，内置字体的 OFL 文本在 assets 里。
 class ThirdPartyLicenses {
   ThirdPartyLicenses._();
 
@@ -42,6 +43,22 @@ class ThirdPartyLicenses {
       'IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE '
       'POSSIBILITY OF SUCH DAMAGE.';
 
+  /// 内置字体：许可页上的名字 → OFL 文本
+  static const fontLicenses = {
+    'Noto Sans SC (KeystowTitleSC)': 'assets/fonts/licenses/NotoSansSC-OFL.txt',
+    'Figtree': 'assets/fonts/licenses/Figtree-OFL.txt',
+    'JetBrains Mono': 'assets/fonts/licenses/JetBrainsMono-OFL.txt',
+  };
+
+  static Stream<LicenseEntry> _fontEntries() async* {
+    for (final MapEntry(key: name, value: asset) in fontLicenses.entries) {
+      yield LicenseEntryWithLineBreaks(
+        [name],
+        await rootBundle.loadString(asset),
+      );
+    }
+  }
+
   /// 注册一次；重复调用不会重复添加。
   static void ensureRegistered() {
     if (_registered) return;
@@ -50,5 +67,6 @@ class ThirdPartyLicenses {
           LicenseEntryWithLineBreaks(['EFF Large Wordlist'], effWordlist),
           LicenseEntryWithLineBreaks(['SQLCipher'], sqlCipher),
         ]));
+    LicenseRegistry.addLicense(_fontEntries);
   }
 }

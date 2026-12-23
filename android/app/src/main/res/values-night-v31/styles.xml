@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Android 12 起启动时显示系统启动画面（底色加图标），不再画 windowBackground。
-         底色和图标都跟系统的浅色 / 深色走；图标只放盾牌，不用带底的桌面图标 -->
+         底色和图标都跟系统的浅色 / 深色走；图标只放钥匙，不用带底的桌面图标 -->
     <style name="LaunchTheme" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowBackground">@drawable/launch_background</item>
         <item name="android:windowSplashScreenBackground">@color/launch_background</item>

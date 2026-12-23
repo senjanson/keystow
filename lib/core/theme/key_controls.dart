@@ -1,0 +1,210 @@
+import 'package:flutter/material.dart';
+
+import 'app_skin.dart';
+import 'app_text.dart';
+
+/// 大按钮的几种轻重。
+enum KeyButtonStyle {
+  /// 最重：黑底白字（深色模式反过来），一屏一个
+  strong,
+
+  /// 朱红，用在新建、确认删除这类关键动作
+  accent,
+
+  /// 浅底，用在取消和次要动作
+  quiet,
+}
+
+/// 整行大按钮。高度是下限，译文长时折两行、按钮跟着长高。
+class KeyButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onPressed;
+  final KeyButtonStyle style;
+  final Widget? leading;
+  final double minHeight;
+
+  /// 放在彩色色块上时指定底色和文字色
+  final Color? fill;
+  final Color? foreground;
+
+  /// 显示转圈，同时不可点
+  final bool busy;
+
+  const KeyButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.style = KeyButtonStyle.strong,
+    this.leading,
+    this.minHeight = 56,
+    this.fill,
+    this.foreground,
+    this.busy = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = context.skin;
+    final enabled = onPressed != null && !busy;
+    var (bg, fg) = switch (style) {
+      KeyButtonStyle.strong => (skin.strongFill, skin.onStrongFill),
+      KeyButtonStyle.accent => (skin.accent, skin.onAccent),
+      KeyButtonStyle.quiet => (skin.fillSubtle, skin.textPrimary),
+    };
+    bg = fill ?? bg;
+    fg = foreground ?? fg;
+    if (!enabled && !busy) {
+      bg = skin.fillSubtle;
+      fg = skin.textTertiary;
+    }
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      child: Material(
+        color: bg,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: enabled ? onPressed : null,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: minHeight),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (busy)
+                    SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: fg,
+                      ),
+                    )
+                  else if (leading != null)
+                    IconTheme.merge(
+                      data: IconThemeData(color: fg, size: 22),
+                      child: leading!,
+                    ),
+                  if (busy || leading != null) const SizedBox(width: 9),
+                  Flexible(
+                    child: Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.appTitle(17, color: fg),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 几选一的分段控件。文字放不下时整体缩小，不截断。
+class KeySegmented<T> extends StatelessWidget {
+  final List<(T, String)> options;
+  final T value;
+  final ValueChanged<T> onChanged;
+
+  const KeySegmented({
+    super.key,
+    required this.options,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = context.skin;
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: skin.fillSubtle,
+        borderRadius: BorderRadius.circular(19),
+      ),
+      child: Row(
+        children: [
+          for (final (v, label) in options)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: v == value,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onChanged(v),
+                  child: AnimatedContainer(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 180),
+                    constraints: const BoxConstraints(minHeight: 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: v == value
+                          ? (skin.isDark ? skin.fillStrong : skin.surface)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color:
+                              v == value ? skin.textPrimary : skin.textTertiary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 底部弹层的外壳：离屏幕边 10，四角都是大圆角。
+///
+/// 用 `showModalBottomSheet(backgroundColor: Colors.transparent, elevation: 0,
+/// isScrollControlled: true)` 打开，内容自己决定高度。
+/// 从带底部导航的页面打开时再加 `useRootNavigator: true`，否则会被导航栏盖住。
+class KeySheet extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  const KeySheet({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(20),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        10,
+        mq.viewPadding.top + 10,
+        10,
+        10 + mq.viewInsets.bottom,
+      ),
+      child: Material(
+        color: context.skin.isDark ? context.skin.surface : context.skin.bg,
+        borderRadius: BorderRadius.circular(34),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(padding: padding, child: child),
+      ),
+    );
+  }
+}

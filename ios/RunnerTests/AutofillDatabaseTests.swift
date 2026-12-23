@@ -80,6 +80,23 @@ final class AutofillDatabaseTests: AutofillTestCase {
     XCTAssertEqual(try vault.credential(for: entries[0]).password, "pw2")
   }
 
+  /// 只有内置品牌图标的名字拿来选颜色，自定义图片的文件名不要。
+  func testReadsBrandIconOnly() throws {
+    let data = try login(["password": "p"])
+    try TestVaultDatabase.create(
+      at: files.database, keyHex: vectors.dbKeyHex,
+      items: [
+        .init(id: "preset", title: "A", encryptedData: data, updatedAt: 3, iconType: 1,
+              iconValue: "github"),
+        .init(id: "custom", title: "B", encryptedData: data, updatedAt: 2, iconType: 2,
+              iconValue: "github"),
+        .init(id: "auto", title: "C", encryptedData: data, updatedAt: 1),
+      ])
+    let entries = try VaultDatabase.readLogins(from: vectors.unlockedVault(at: files.database))
+    XCTAssertEqual(entries.map(\.id), ["preset", "custom", "auto"])
+    XCTAssertEqual(entries.map(\.brandKey), ["github", nil, nil])
+  }
+
   func testReadsLoginsWithValidOneTimeCodes() throws {
     let secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
     try TestVaultDatabase.create(

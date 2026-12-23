@@ -4,9 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:password_vault/core/theme/app_theme.dart';
 import 'package:password_vault/core/theme/glass_dialog.dart';
-import 'package:password_vault/core/theme/skins/aurora_skin.dart';
-import 'package:password_vault/core/theme/skins/paper_skin.dart';
-import 'package:password_vault/core/theme/skins/vault_night_skin.dart';
+import 'package:password_vault/core/theme/keywall_skin.dart';
 
 void main() {
   Future<void> pumpDialog(WidgetTester tester, {required double keyboard}) {
@@ -64,42 +62,65 @@ void main() {
     expect(find.byIcon(Icons.lock_outline_rounded), findsOneWidget);
   });
 
-  testWidgets('两个按钮并排时，长文案折行显示，不溢出也不截断', (tester) async {
-    // 测试字体每个字母宽 15，这个长度单行放不下、两行放得下，
-    // 相当于真机上的 “Open system settings”
-    const label = 'Open it settings';
-    await tester.pumpWidget(
+  Future<void> pumpActions(WidgetTester tester, List<String> labels) {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    return tester.pumpWidget(
       MaterialApp(
         home: GlassDialog(
-          maxWidth: 290,
           headerIcon: const Icon(Icons.info_outline_rounded),
           headerIconBg: Colors.black12,
           title: 'title',
-          body: const SizedBox(height: 40),
           actions: [
-            GlassDialogAction(label: 'Cancel', onPressed: () {}),
-            GlassDialogAction(label: label, emphasized: true, onPressed: () {}),
+            for (final l in labels)
+              GlassDialogAction(
+                label: l,
+                emphasized: l == labels.last,
+                onPressed: () {},
+              ),
           ],
         ),
       ),
     );
+  }
 
+  testWidgets('两个按钮的文字都短时并排', (tester) async {
+    await pumpActions(tester, ['No', 'Yes']);
+    final no = tester.getRect(find.byType(GlassDialogAction).first);
+    final yes = tester.getRect(find.byType(GlassDialogAction).last);
+    expect(no.top, yes.top);
+    expect(no.right, lessThan(yes.left));
+    expect(no.width, closeTo(yes.width, 0.01));
+  });
+
+  testWidgets('文字放不下时上下排，主操作在上，不截断', (tester) async {
+    // 相当于德语的“移入废纸篓”，并排时放不下
+    const label = 'In den Papierkorb verschieben';
+    await pumpActions(tester, ['Abbrechen', label]);
     expect(tester.takeException(), isNull);
-    final paragraph = tester.renderObject<RenderParagraph>(find.text(label));
-    expect(paragraph.didExceedMaxLines, isFalse);
-    final button = tester.getRect(find.ancestor(
-      of: find.text(label),
-      matching: find.byType(GlassDialogAction),
-    ));
-    final text = tester.getRect(find.text(label));
-    expect(button.contains(text.topLeft), isTrue);
-    expect(button.contains(text.bottomRight), isTrue);
+    final main = tester.getRect(
+      find.ancestor(
+        of: find.text(label),
+        matching: find.byType(GlassDialogAction),
+      ),
+    );
+    final cancel = tester.getRect(
+      find.ancestor(
+        of: find.text('Abbrechen'),
+        matching: find.byType(GlassDialogAction),
+      ),
+    );
+    expect(main.bottom, lessThan(cancel.top));
+    expect(
+      tester.renderObject<RenderParagraph>(find.text(label)).didExceedMaxLines,
+      isFalse,
+    );
   });
 
   for (final (name, skin) in [
-    ('极光玻璃·深', auroraDark),
-    ('深夜保险库', vaultNightDark),
-    ('暖调纸感·浅', paperLight),
+    ('浅色', keywallLight),
+    ('深色', keywallDark),
   ]) {
     testWidgets('$name：确认框的遮罩是当前皮肤的 scrim', (tester) async {
       await tester.pumpWidget(

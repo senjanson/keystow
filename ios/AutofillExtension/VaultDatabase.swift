@@ -37,6 +37,8 @@ struct LoginEntry: Equatable {
   let encryptedData: String
   /// 填验证码时才有：列表上要实时显示验证码。
   var totp: TotpConfig? = nil
+  /// 内置品牌图标名，没有就是 nil。只用来选钥匙的颜色。
+  var brandKey: String? = nil
 }
 
 /// 选中后交给系统的用户名和密码。
@@ -59,7 +61,8 @@ enum VaultDatabase {
   static var busyTimeoutMilliseconds: Int32 = 1500
 
   static let loginQuery = """
-    SELECT id, title, subtitle, encrypted_data, updated_at FROM vault_items \
+    SELECT id, title, subtitle, encrypted_data, updated_at, icon_type, icon_value \
+    FROM vault_items \
     WHERE type = 0 AND deleted_at IS NULL AND encrypted_data != '' \
     ORDER BY updated_at DESC
     """
@@ -79,7 +82,12 @@ enum VaultDatabase {
     let subtitle: String?
     let encryptedData: String
     let updatedAt: Int64
+    let brandKey: String?
   }
+
+  /// `icon_type` 是这个值时，`icon_value` 是内置品牌图标名（vault_item_model.dart 的
+  /// `VaultIconType.preset`）；其他类型里是自定义图片的文件名，用不上。
+  private static let presetIconType: Int64 = 1
 
   static func readRows(from vault: UnlockedVault) throws -> [Row] {
     let path = vault.databaseURL.path
@@ -129,7 +137,9 @@ enum VaultDatabase {
       rows.append(
         Row(
           id: id, title: text(statement, 1) ?? "", subtitle: text(statement, 2),
-          encryptedData: encrypted, updatedAt: sqlite3_column_int64(statement, 4)))
+          encryptedData: encrypted, updatedAt: sqlite3_column_int64(statement, 4),
+          brandKey: sqlite3_column_int64(statement, 5) == presetIconType
+            ? text(statement, 6) : nil))
     }
     return rows
   }
@@ -156,7 +166,7 @@ enum VaultDatabase {
       id: row.id, title: row.title,
       username: json["username"] as? String ?? row.subtitle ?? "",
       urls: urls, updatedAt: row.updatedAt, encryptedData: row.encryptedData,
-      totp: totp)
+      totp: totp, brandKey: row.brandKey)
   }
 
   static func decryptJSON(_ encrypted: String, vault: UnlockedVault) throws -> [String: Any] {

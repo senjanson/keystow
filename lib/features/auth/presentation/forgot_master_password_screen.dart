@@ -1,7 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/glass.dart';
+import '../../../core/theme/keys/key_art.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import 'widgets/fade_bottom.dart';
 
 /// 锁屏「忘记主密码？」的说明页（B4）：无法找回、可以抹掉数据后从备份恢复、
 /// 备份也需要当时的主密码。只是说明，不在这里抹掉任何数据。
@@ -11,82 +15,80 @@ class ForgotMasterPasswordScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    final skin = context.skin;
+    final colors = _ForgotColors.of(context.skin.brightness);
+    final padding = MediaQuery.paddingOf(context);
     return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: GlassBackground(
-        child: SafeArea(
+      backgroundColor: colors.ground,
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(kHPadding, 8, kHPadding, 6),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Semantics(
-                    button: true,
-                    label: MaterialLocalizations.of(context).backButtonTooltip,
-                    child: GlassIconPill(
-                      icon: Icons.arrow_back_rounded,
-                      onTap: () => Navigator.of(context).pop(),
-                    ),
-                  ),
-                ),
-              ),
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(0, 12, 0, 16),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: kHPadding + 4,
-                      ),
-                      child: Text(
-                        loc.lockForgotTitle,
-                        style: TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.5,
-                          color: skin.textPrimary,
+                child: FadeBottom(
+                  color: colors.ground,
+                  child: ListView(
+                    padding: EdgeInsets.only(
+                      top: math.max(padding.top - 2, 8),
+                      bottom: FadeBottom.height,
+                    ),
+                    children: [
+                      _Header(colors: colors),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Semantics(
+                              header: true,
+                              child: FitTitle(
+                                loc.lockForgotTitle,
+                                maxLines: 3,
+                                style: context.appTitle(
+                                  40,
+                                  color: colors.ink,
+                                  height: 46 / 40,
+                                  letterSpacing: -1,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            _Section(
+                              colors: colors,
+                              title: loc.lockForgotNoRecoveryTitle,
+                              body: loc.lockForgotNoRecoveryBody,
+                            ),
+                            _Section(
+                              colors: colors,
+                              title: loc.lockForgotRestoreTitle,
+                              body: loc.lockForgotRestoreBody,
+                            ),
+                            _Section(
+                              colors: colors,
+                              title: loc.lockForgotBackupTitle,
+                              body: loc.lockForgotBackupBody,
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 18),
-                    _Section(
-                      icon: Icons.lock_outline_rounded,
-                      title: loc.lockForgotNoRecoveryTitle,
-                      body: loc.lockForgotNoRecoveryBody,
-                    ),
-                    const SizedBox(height: 10),
-                    _Section(
-                      icon: Icons.restore_rounded,
-                      title: loc.lockForgotRestoreTitle,
-                      body: loc.lockForgotRestoreBody,
-                    ),
-                    const SizedBox(height: 10),
-                    _Section(
-                      icon: Icons.key_outlined,
-                      title: loc.lockForgotBackupTitle,
-                      body: loc.lockForgotBackupBody,
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(kHPadding, 8, kHPadding, 16),
-                child: SizedBox(
-                  height: 48,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: skin.accent,
-                      foregroundColor: skin.onAccent,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(loc.lockForgotBack),
-                  ),
+                padding: EdgeInsets.fromLTRB(
+                  24,
+                  8,
+                  24,
+                  math.max(16, padding.bottom),
+                ),
+                child: KeyButton(
+                  label: loc.lockForgotBack,
+                  minHeight: 58,
+                  fill: colors.button,
+                  foreground: colors.onButton,
+                  onPressed: () => Navigator.of(context).pop(),
                 ),
               ),
             ],
@@ -97,45 +99,176 @@ class ForgotMasterPasswordScreen extends StatelessWidget {
   }
 }
 
-class _Section extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String body;
+/// 这一页整屏蓝色，用不了通用皮肤里给浅底配的颜色。
+class _ForgotColors {
+  final Color ground;
+  final Color ink;
+  final Color sub;
+  final Color key;
+  final Color keyShade;
+  final Color keyhole;
+  final Color button;
+  final Color onButton;
 
-  const _Section({required this.icon, required this.title, required this.body});
+  const _ForgotColors({
+    required this.ground,
+    required this.ink,
+    required this.sub,
+    required this.key,
+    required this.keyShade,
+    required this.keyhole,
+    required this.button,
+    required this.onButton,
+  });
+
+  static _ForgotColors of(Brightness b) =>
+      b == Brightness.dark ? _dark : _light;
+
+  static const _light = _ForgotColors(
+    ground: Color(0xFFBFD8FF),
+    ink: Color(0xFF0A2147),
+    sub: Color(0xFF33507F),
+    key: Color(0xFF1D6CF0),
+    keyShade: Color(0xFF0D48B0),
+    keyhole: Color(0xFF0A2147),
+    button: Color(0xFF0A2147),
+    onButton: Color(0xFFFFFFFF),
+  );
+
+  static const _dark = _ForgotColors(
+    ground: Color(0xFF101A30),
+    ink: Color(0xFFEAF1FF),
+    sub: Color(0xFFA9BBDC),
+    key: Color(0xFF7FB0FF),
+    keyShade: Color(0xFF4D84DE),
+    keyhole: Color(0xFF000000),
+    button: Color(0xFFEAF1FF),
+    onButton: Color(0xFF0A2147),
+  );
+}
+
+/// 返回按钮和头图：一把插不进去的小钥匙和一个大锁孔。
+class _Header extends StatelessWidget {
+  final _ForgotColors colors;
+  const _Header({required this.colors});
 
   @override
   Widget build(BuildContext context) {
-    final skin = context.skin;
-    return GlassCard(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return SizedBox(
+      height: 246,
+      child: Stack(
         children: [
-          Icon(icon, size: 20, color: skin.textPrimary),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: skin.textPrimary,
-                  ),
+          PositionedDirectional(
+            top: 0,
+            start: 0,
+            end: 0,
+            bottom: 0,
+            child: ExcludeSemantics(
+              child: CustomPaint(
+                painter: _HeaderPainter(
+                  colors: colors,
+                  mirrored: Directionality.of(context) == TextDirection.rtl,
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  body,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    height: 1.55,
-                    color: skin.textSecondary,
-                  ),
-                ),
-              ],
+              ),
+            ),
+          ),
+          PositionedDirectional(
+            top: 0,
+            start: kHPadding,
+            child: GlassIconButton(
+              icon: Icons.arrow_back_rounded,
+              label: MaterialLocalizations.of(context).backButtonTooltip,
+              onColor: colors.ink,
+              onTap: () => Navigator.of(context).pop(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeaderPainter extends CustomPainter {
+  final _ForgotColors colors;
+  final bool mirrored;
+  const _HeaderPainter({required this.colors, required this.mirrored});
+
+  static final _shape = KeyShape.build(KeyBow.heart, 'fg');
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (mirrored) {
+      canvas
+        ..translate(size.width, 0)
+        ..scale(-1, 1);
+    }
+    canvas.drawPath(
+      keyholePath(size.width - 112, 60, 44),
+      Paint()..color = colors.keyhole,
+    );
+    canvas
+      ..translate(60, 154)
+      ..rotate(-68 * math.pi / 180)
+      ..scale(-.62, .62)
+      ..drawPath(
+        _shape.body.shift(const Offset(-8, 8)),
+        Paint()..color = const Color(0x24000000),
+      )
+      ..drawPath(_shape.body, Paint()..color = colors.key)
+      ..drawPath(_shape.shade, Paint()..color = colors.keyShade)
+      ..clipPath(_shape.body)
+      ..drawRect(
+        const Rect.fromLTRB(-1.4, -90, 0, 260),
+        Paint()..color = const Color(0x59FFFFFF),
+      );
+  }
+
+  @override
+  bool shouldRepaint(_HeaderPainter old) =>
+      old.colors != colors || old.mirrored != mirrored;
+}
+
+class _Section extends StatelessWidget {
+  final _ForgotColors colors;
+  final String title;
+  final String body;
+
+  const _Section({
+    required this.colors,
+    required this.title,
+    required this.body,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 13),
+      decoration: BoxDecoration(
+        border: Border(
+          top: BorderSide(
+            color: colors.ink.withValues(alpha: .15),
+            width: 1.5,
+          ),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: context.appTitle(17, color: colors.ink, height: 24 / 17),
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            body,
+            style: TextStyle(
+              fontSize: 14,
+              height: 1.5,
+              fontWeight: FontWeight.w500,
+              color: colors.sub,
             ),
           ),
         ],

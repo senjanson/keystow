@@ -1,10 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:password_vault/core/security/session_manager.dart';
-import 'package:password_vault/core/theme/skins/aurora_skin.dart';
 import 'package:password_vault/features/auth/presentation/lock_screen.dart';
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
@@ -18,6 +19,9 @@ class _FakeSessionManager extends SessionManager {
 
   /// 模拟旧版明文库，要先用主密码解锁一次完成迁移。
   bool needsPassword = false;
+
+  /// 非 null 时认证停在进行中
+  Completer<bool>? pending;
 
   @override
   VaultStatus get status => VaultStatus.locked;
@@ -38,7 +42,7 @@ class _FakeSessionManager extends SessionManager {
   Future<bool> unlockWithBiometrics({required String reason}) async {
     biometricAttempts++;
     if (keysAreStale) hasKey = false;
-    return false;
+    return pending?.future ?? false;
   }
 }
 
@@ -152,24 +156,23 @@ void main() {
     expect(biometricButton, findsOneWidget);
   });
 
-  /// 按钮最外层的底和描边
-  BoxDecoration buttonDecoration(WidgetTester tester, String key) {
-    final box = tester.widget<Container>(
-      find
-          .descendant(
-            of: find.byKey(ValueKey(key)),
-            matching: find.byType(Container),
-          )
-          .first,
+  final unlockButton = find.byKey(const ValueKey('lock-unlock-button'));
+
+  /// 解锁按钮在输入框行尾
+  void expectUnlockInsideField(WidgetTester tester) {
+    final row =
+        tester.getRect(find.byKey(const ValueKey('lock-password-field')));
+    final unlock = tester.getRect(unlockButton);
+    expect(row.contains(unlock.topLeft), isTrue);
+    expect(row.contains(unlock.bottomRight), isTrue);
+    expect(
+      unlock.left,
+      greaterThanOrEqualTo(tester.getRect(find.byType(TextField)).right),
     );
-    return box.decoration! as BoxDecoration;
+    expect(unlock.size, const Size(44, 44));
   }
 
-  // 测试用裸 MaterialApp，context.skin 回退到默认皮肤的浅色
-  const skin = auroraLight;
-
-  testWidgets('开了生物识别：生物识别是主按钮，在密码输入框上方；解锁按钮是描边样式',
-      (tester) async {
+  testWidgets('开了生物识别：生物识别是主按钮，在密码输入框上方；解锁按钮在输入框行尾', (tester) async {
     await pumpLockScreen(tester);
 
     final bio = find.byKey(const ValueKey('lock-biometric-button'));
@@ -178,23 +181,14 @@ void main() {
 
     final bioRect = tester.getRect(bio);
     final fieldRect = tester.getRect(find.byType(TextField));
-    final unlockRect =
-        tester.getRect(find.byKey(const ValueKey('lock-unlock-button')));
     expect(bioRect.bottom, lessThanOrEqualTo(fieldRect.top));
-    expect(fieldRect.bottom, lessThanOrEqualTo(unlockRect.top));
+    expectUnlockInsideField(tester);
     // 整宽，和输入框外框一样宽
     expect(
       bioRect.width,
       tester.getRect(find.byKey(const ValueKey('lock-password-field'))).width,
     );
-    expect(bioRect.height, 50);
-
-    final bioBox = buttonDecoration(tester, 'lock-biometric-button');
-    expect(bioBox.color, skin.accent);
-
-    final unlockBox = buttonDecoration(tester, 'lock-unlock-button');
-    expect(unlockBox.color, Colors.transparent);
-    expect(unlockBox.border, isNotNull);
+    expect(bioRect.height, greaterThanOrEqualTo(50));
   });
 
   testWidgets('生物识别按钮出现后，输入框保持原来的焦点', (tester) async {
@@ -205,7 +199,7 @@ void main() {
     expect(editable.widget.focusNode.hasFocus, isTrue);
   });
 
-  testWidgets('没开生物识别：没有生物识别按钮，解锁是实心主按钮', (tester) async {
+  testWidgets('没开生物识别：没有生物识别按钮，只剩密码框和行尾的解锁按钮，写明要输入主密码', (tester) async {
     manager.hasKey = false;
 
     await pumpLockScreen(tester);
@@ -214,14 +208,44 @@ void main() {
     expect(biometricButton, findsNothing);
     expect(find.byIcon(Icons.fingerprint), findsNothing);
 
-    final unlockBox = buttonDecoration(tester, 'lock-unlock-button');
-    expect(unlockBox.color, skin.accent);
-    expect(unlockBox.border, isNull);
+    expectUnlockInsideField(tester);
+    final loc = AppLocalizations.of(tester.element(find.byType(LockScreen)));
+    expect(find.text(loc.authLockSubtitle), findsOneWidget);
+    expect(find.text(loc.authLockPasswordHint), findsOneWidget);
+  });
+
+  testWidgets('正在验证时转圈，两个按钮都不能重复点', (tester) async {
+    await container.read(vaultStatusProvider.notifier).lock();
+    await pumpLockScreen(tester);
+    manager.pending = Completer<bool>();
+
+    await tester.tap(biometricButton);
+    await tester.pump();
+    final bio = find.byKey(const ValueKey('lock-biometric-button'));
     expect(
-      tester.getRect(find.byType(TextField)).bottom,
-      lessThanOrEqualTo(
-        tester.getRect(find.byKey(const ValueKey('lock-unlock-button'))).top,
+      find.descendant(
+        of: bio,
+        matching: find.byType(CircularProgressIndicator),
       ),
+      findsOneWidget,
     );
+
+    await tester.tap(bio);
+    await tester.pump();
+    expect(manager.biometricAttempts, 1);
+    expect(
+        tester
+            .widget<IconButton>(find.descendant(
+              of: unlockButton,
+              matching: find.byType(IconButton),
+            ))
+            .onPressed,
+        isNull);
+
+    manager.pending!.complete(false);
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(biometricButton, findsOneWidget);
   });
 }

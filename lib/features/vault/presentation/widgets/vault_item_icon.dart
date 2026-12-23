@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../../core/theme/app_skin.dart';
+import '../../../../core/theme/keys/key_palette.dart';
 import '../../../../core/theme/screen_adapter.dart';
 import '../../data/icon_storage.dart';
 import '../../domain/vault_item_model.dart';
@@ -56,12 +57,16 @@ class VaultItemIcon extends ConsumerWidget {
   final VaultItemType itemType;
   final double size;
 
+  /// 没有图片时回退图标用的颜色，一般传条目那把钥匙的配色；不传用中性灰底
+  final KeyPalette? palette;
+
   const VaultItemIcon({
     super.key,
     required this.iconType,
     required this.iconValue,
     required this.itemType,
     this.size = 40,
+    this.palette,
   });
 
   /// 深色皮肤下品牌图片底板的 key，测试用
@@ -71,7 +76,7 @@ class VaultItemIcon extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final skin = context.skin;
     final plate = brandIconPlateColor(skin);
-    final radius = size * 0.25;
+    final radius = size * 0.3;
 
     Widget content;
 
@@ -115,7 +120,16 @@ class VaultItemIcon extends ConsumerWidget {
         content = _fallback(skin, radius);
     }
 
-    return SizedBox(width: size, height: size, child: content);
+    // 白底图标放在浅色页面上看不出边，压一圈很淡的描边
+    return Container(
+      width: size,
+      height: size,
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: skin.surfaceBorder),
+      ),
+      child: content,
+    );
   }
 
   Widget _fallback(AppSkin skin, double radius) {
@@ -123,10 +137,14 @@ class VaultItemIcon extends ConsumerWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: skin.accent.withValues(alpha: 0.12),
+        color: palette?.ground ?? skin.fillSubtle,
         borderRadius: BorderRadius.circular(radius),
       ),
-      child: Icon(_typeIcon(), color: skin.accent, size: size * 0.5),
+      child: Icon(
+        _typeIcon(),
+        color: palette?.ink ?? skin.textPrimary,
+        size: size * 0.5,
+      ),
     );
   }
 

@@ -15,53 +15,55 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-# 启动页底色：和默认皮肤（极光玻璃）的浅色 / 深色背景一致，首帧接上时不闪
-LAUNCH_BG_LIGHT = '#F3F4FA'
-LAUNCH_BG_DARK = '#0B1020'
+# 启动页底色：和锁屏、后台遮挡一致（privacy_shield.dart 的 lockGround），首帧接上时不闪
+LAUNCH_BG_LIGHT = '#F2482B'
+LAUNCH_BG_DARK = '#15131D'
 
-SHIELD = ('M512,170 C600,236 704,262 786,268 L786,520 C786,696 660,804 512,858 '
-          'C364,804 238,696 238,520 L238,268 C320,262 424,236 512,170 Z')
-# 盾牌外接框的中心和高度，裁切画布时用
-SHIELD_CX, SHIELD_CY, SHIELD_H = 512, 514, 688
+# 钥匙的几何，和 lib/core/theme/keys/key_shape.dart 的
+# KeyShape.build(KeyBow.ring, 'icon7', length: 138, chunky: true) 相同
+BODY = ('<path d="M-6 40h12a7 7 0 0 1 7 7v84a7 7 0 0 1 -7 7h-12a7 7 0 0 1 -7 -7v-84a7 7 0 0 1 7 -7Z"/>'
+        '<path d="M-18 50h36a4 4 0 0 1 4 4v5a4 4 0 0 1 -4 4h-36a4 4 0 0 1 -4 -4v-5a4 4 0 0 1 4 -4Z"/>'
+        '<path d="M4 88h36a4 4 0 0 1 4 4v11a4 4 0 0 1 -4 4h-36a4 4 0 0 1 -4 -4v-11a4 4 0 0 1 4 -4Z"/>'
+        '<path d="M4 114h26a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-26a4 4 0 0 1 -4 -4v-10a4 4 0 0 1 4 -4Z"/>'
+        '<path d="M-46 0a46 46 0 1 0 92 0a46 46 0 1 0 -92 0Z"/>')
+HOLE = 'M-24 0a24 24 0 1 0 48 0a24 24 0 1 0 -48 0Z'
+# 钥匙在 200×200 图标画布上的位置
+PLACE = 'translate(70 70) rotate(-45) scale(0.86)'
 
+DEFS = ('<mask id="hole" maskUnits="userSpaceOnUse" x="-90" y="-90" width="200" height="340">'
+        '<rect x="-90" y="-90" width="200" height="340" fill="#fff"/>'
+        f'<path d="{HOLE}" fill="#000"/></mask>'
+        # 不用 clipPath：rsvg 会把圆环和杆重叠的地方当成镂空
+        '<mask id="body" maskUnits="userSpaceOnUse" x="-90" y="-90" width="200" height="340">'
+        f'<g fill="#fff">{BODY}</g></mask>')
 
-def keyhole_path(cx=512, cy=468, r=78, w1=36, w2=66, yb=668):
-    top = cy + r * 0.55
-    return (f'M{cx - r},{cy} A{r},{r} 0 1 1 {cx + r},{cy} A{r},{r} 0 1 1 {cx - r},{cy} Z '
-            f'M{cx - w1},{top} L{cx + w1},{top} L{cx + w2},{yb - 22} Q{cx + w2 + 4},{yb} {cx + w2 - 22},{yb} '
-            f'L{cx - w2 + 22},{yb} Q{cx - w2 - 4},{yb} {cx - w2},{yb - 22} Z')
-
-
-def background():
-    defs = '''
-<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1B2350"/><stop offset="1" stop-color="#0A0E1F"/></linearGradient>
-<radialGradient id="glow" cx="0.5" cy="0.25" r="0.7"><stop offset="0" stop-color="#6366F1" stop-opacity="0.55"/><stop offset="1" stop-color="#6366F1" stop-opacity="0"/></radialGradient>'''
-    body = '<rect width="1024" height="1024" fill="url(#bg)"/><rect width="1024" height="1024" fill="url(#glow)"/>'
-    return defs, body
-
-
-def shield(stops, keyhole_fill, facet_opacity=0.16):
-    """盾牌 + 钥匙孔。stops 是从上到下的渐变色。"""
-    grad = ''.join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in stops)
-    defs = f'''
-<linearGradient id="shield" x1="0" y1="0" x2="0" y2="1">{grad}</linearGradient>
-<clipPath id="half"><rect x="0" y="0" width="512" height="1024"/></clipPath>'''
-    body = f'''
-<path d="{SHIELD}" fill="url(#shield)"/>
-<path d="{SHIELD}" fill="#FFFFFF" opacity="{facet_opacity}" clip-path="url(#half)"/>
-<path d="{keyhole_path()}" fill="{keyhole_fill}"/>'''
-    return defs, body
+# 底色、钥匙亮面、钥匙暗面、投影浓度
+LIGHT = ('#F2482B', '#2A1512', '#120605', .2)
+DARK = ('#17141F', '#FF6A4C', '#D43A1E', .5)
+# iOS 单色图标：只看明暗，颜色由系统染
+TINTED = ('#1B1B1F', '#F1F1F4', '#B4B4BC', .5)
 
 
-# 图标和深色启动页用的盾牌：上浅下深，在深底上亮
-SHIELD_ON_DARK = [(0, '#C7D2FE'), (0.45, '#818CF8'), (1, '#4F46E5')]
-# 浅色启动页用的盾牌：整体压深一档，在浅底上边缘才清楚
-SHIELD_ON_LIGHT = [(0, '#8189FF'), (0.5, '#5B55EA'), (1, '#4338CA')]
+def ground(color):
+    # 画得比画布大，换 viewBox 时四周不露白
+    return f'<rect x="-500" y="-500" width="1200" height="1200" fill="{color}"/>'
 
 
-def svg(defs, body, view_box='0 0 1024 1024'):
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{view_box}">'
-            f'<defs>{defs}</defs>{body}</svg>')
+def key(style):
+    _, face, shade, shadow = style
+    return (f'<g transform="{PLACE}">'
+            f'<g transform="translate(1 14)" fill="#000" opacity="{shadow}" mask="url(#hole)">{BODY}</g>'
+            f'<g mask="url(#hole)"><g fill="{face}">{BODY}</g>'
+            f'<g mask="url(#body)"><path d="M0 -90H110V260H0Z" fill="{shade}"/>'
+            '<path d="M-1.4 -90H0V260H-1.4Z" fill="#fff" opacity="0.45"/></g></g>'
+            f'<path d="{HOLE}" fill="none" stroke="{shade}" stroke-width="1.6" opacity=".55"/></g>')
+
+
+def svg(body, side=200):
+    """画布以图标中心为中心，边长 side；side 越大钥匙越小。"""
+    edge = 100 - side / 2
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{edge} {edge} {side} {side}">'
+            f'<defs>{DEFS}</defs>{body}</svg>')
 
 
 def render(svg_text, out, size):
@@ -75,63 +77,48 @@ def render(svg_text, out, size):
         os.unlink(f.name)
 
 
-def centered_box(side):
-    """以盾牌中心为中心、边长 side 的正方形 viewBox。"""
-    return f'{SHIELD_CX - side / 2} {SHIELD_CY - side / 2} {side} {side}'
-
-
-def scaled(body, k):
-    """绕盾牌中心放大 k 倍。"""
-    return (f'<g transform="translate({SHIELD_CX},{SHIELD_CY}) scale({k}) '
-            f'translate({-SHIELD_CX},{-SHIELD_CY})">{body}</g>')
-
-
 def main():
-    bg_defs, bg_body = background()
-    sd_defs, sd_body = shield(SHIELD_ON_DARK, '#0F1433')
+    out = 'tool/logo/out'
 
     # ── 图标源图（flutter_launcher_icons.yaml 引用）──
-    # iOS / Android 旧版图标：整张铺满，圆角由系统裁
-    render(svg(bg_defs + sd_defs, bg_body + sd_body), 'assets/icon/app_icon.png', 1024)
+    # 整张铺满，圆角由系统裁
+    render(svg(ground(LIGHT[0]) + key(LIGHT)), 'assets/icon/app_icon.png', 1024)
+    render(svg(ground(DARK[0]) + key(DARK)), f'{out}/app_icon_ios_dark.png', 1024)
+    render(svg(ground(TINTED[0]) + key(TINTED)), f'{out}/app_icon_ios_tinted.png', 1024)
+
     # Android 自适应图标：背景层、前景层、单色层（Android 13 主题图标）。
-    # 前景会再被缩进 16%，放大 1.2 倍后盾牌仍在安全区内
-    render(svg(bg_defs, bg_body), 'tool/logo/out/app_icon_bg.png', 1024)
-    render(svg(sd_defs, scaled(sd_body, 1.2)), 'assets/icon/app_icon_fg.png', 1024)
-    mono_defs = (f'<mask id="cut"><path d="{SHIELD}" fill="#FFFFFF"/>'
-                 f'<path d="{keyhole_path()}" fill="#000000"/></mask>')
-    mono = '<rect width="1024" height="1024" fill="#FFFFFF" mask="url(#cut)"/>'
-    render(svg(mono_defs, scaled(mono, 1.2)), 'tool/logo/out/app_icon_mono.png', 1024)
-    # macOS：图标自带圆角和留白，不由系统裁
-    mac_defs = ('<clipPath id="mac"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>'
-                '<filter id="macsh" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="14"/></filter>')
-    mac_body = ('<rect x="100" y="112" width="824" height="824" rx="185" fill="#000000" opacity="0.30" filter="url(#macsh)"/>'
-                f'<g clip-path="url(#mac)"><g transform="translate(100,100) scale({824 / 1024})">{bg_body}{sd_body}</g></g>')
-    render(svg(bg_defs + sd_defs + mac_defs, mac_body), 'tool/logo/out/app_icon_macos.png', 1024)
+    # 桌面只露出中间 72/108；前景会再被缩进 16%，两者相抵后钥匙和 iOS 一样大
+    adaptive = 200 * 108 / 72 * .68
+    render(svg(ground(LIGHT[0])), f'{out}/app_icon_bg.png', 1024)
+    render(svg(key(LIGHT), adaptive), 'assets/icon/app_icon_fg.png', 1024)
+    mono = f'<g transform="{PLACE}"><g fill="#fff" mask="url(#hole)">{BODY}</g></g>'
+    render(svg(mono, adaptive), f'{out}/app_icon_mono.png', 1024)
 
-    # ── 启动页：底色上只放盾牌，浅色 / 深色各一套 ──
-    variants = {
-        'light': shield(SHIELD_ON_LIGHT, LAUNCH_BG_LIGHT, facet_opacity=0.14),
-        'dark': shield(SHIELD_ON_DARK, LAUNCH_BG_DARK),
-    }
-    # 盾牌占画布高度的 92%
-    tight = centered_box(SHIELD_H / 0.92)
-    # Android 12 起的系统启动画面：图标要落在画布中间 2/3 的圆内
-    padded = centered_box(1150)
+    # macOS：图标自带圆角和留白，不由系统裁。1024 画布里图标占 824
+    mac = ('<defs><clipPath id="mac"><rect width="200" height="200" rx="45"/></clipPath>'
+           '<filter id="soft" x="-20%" y="-20%" width="140%" height="140%">'
+           '<feGaussianBlur stdDeviation="3.4"/></filter></defs>'
+           '<rect y="3" width="200" height="200" rx="45" fill="#000" opacity="0.3" filter="url(#soft)"/>'
+           f'<g clip-path="url(#mac)">{ground(LIGHT[0])}{key(LIGHT)}</g>')
+    render(svg(mac, 200 * 1024 / 824), f'{out}/app_icon_macos.png', 1024)
 
+    # ── 启动页：底色上只放钥匙，浅色 / 深色各一套 ──
+    # 后台遮挡把 200 的画布画成 132，这里 144 的图取同样的比例，两处钥匙一样大
+    unit = 200 / 132
     ios = 'ios/Runner/Assets.xcassets/LaunchImage.imageset'
     res = 'android/app/src/main/res'
-    for mode, (defs, body) in variants.items():
-        # iOS：144pt
+    for mode, style in (('light', LIGHT), ('dark', DARK)):
         suffix = '' if mode == 'light' else 'Dark'
+        # iOS：144pt
         for scale in (1, 2, 3):
             name = f'LaunchImage{suffix}' + ('' if scale == 1 else f'@{scale}x') + '.png'
-            render(svg(defs, body, tight), f'{ios}/{name}', 144 * scale)
+            render(svg(key(style), 144 * unit), f'{ios}/{name}', 144 * scale)
         # Android 11 及以下：144dp 的位图，叠在 launch_background 上
         night = '' if mode == 'light' else '-night'
         for dpi, px in (('mdpi', 144), ('hdpi', 216), ('xhdpi', 288), ('xxhdpi', 432), ('xxxhdpi', 576)):
-            render(svg(defs, body, tight), f'{res}/drawable{night}-{dpi}/launch_image.png', px)
-        # Android 12 起：288dp 画布，只出一档密度，系统自己缩放
-        render(svg(defs, body, padded), f'{res}/drawable{night}-xxhdpi/launch_splash_icon.png', 864)
+            render(svg(key(style), 144 * unit), f'{res}/drawable{night}-{dpi}/launch_image.png', px)
+        # Android 12 起：288dp 画布，内容要在中间 2/3 的圆内。只出一档密度，系统自己缩放
+        render(svg(key(style), 288 * unit), f'{res}/drawable{night}-xxhdpi/launch_splash_icon.png', 864)
 
     print('图片已生成。下一步：fvm dart run flutter_launcher_icons')
 

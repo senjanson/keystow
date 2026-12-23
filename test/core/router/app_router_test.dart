@@ -118,7 +118,10 @@ void main() {
       container.read(routerProvider).push('/restore');
       await pumpTransition(tester);
       expect(find.byType(RestoreScreen), findsOneWidget);
-      await tester.tap(find.text(loc.restoreBack));
+      await tester.tap(find.descendant(
+        of: find.byType(RestoreScreen),
+        matching: find.byIcon(Icons.arrow_back_rounded),
+      ));
       await pumpTransition(tester);
       expect(find.byType(RestoreScreen), findsNothing);
       expect(find.byType(SetupMasterPasswordScreen), findsOneWidget);
@@ -208,6 +211,59 @@ void main() {
         expect(find.byType(TrashScreen), findsNothing);
       });
     }
+
+    // 底部导航栏叠在页面上面，弹层放错层会被它盖住，最后几项看不见也点不到
+    for (final path in const ['/vault', '/settings']) {
+      testWidgets('$path 的底部弹层不会被导航栏盖住', (tester) async {
+        await pumpRouter(tester, VaultStatus.locked);
+        await container
+            .read(vaultStatusProvider.notifier)
+            .unlockWithPassword('password');
+        await pumpTransition(tester);
+        container.read(routerProvider).go(path);
+        await pumpTransition(tester);
+
+        final loc = AppLocalizations.of(tester.element(find.byType(MainShell)));
+        await tester.tap(
+          path == '/vault'
+              ? find.byIcon(Icons.more_horiz_rounded)
+              : find.text(loc.settingsLanguageTitle),
+        );
+        await pumpTransition(tester);
+
+        final sheet = find.byType(KeySheet);
+        expect(sheet, findsOneWidget);
+        final rows = find.descendant(of: sheet, matching: find.byType(InkWell));
+        expect(rows.hitTestable(), findsNWidgets(rows.evaluate().length));
+      });
+    }
+
+    testWidgets('提示条停在导航栏上面，不挡页签', (tester) async {
+      await pumpRouter(tester, VaultStatus.locked);
+      await container
+          .read(vaultStatusProvider.notifier)
+          .unlockWithPassword('password');
+      await pumpTransition(tester);
+      container.read(routerProvider).go('/generator');
+      await pumpTransition(tester);
+
+      final context = tester.element(find.byType(MainShell));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('copied')));
+      await pumpTransition(tester);
+
+      final loc = AppLocalizations.of(context);
+      final snack = find.ancestor(
+        of: find.text('copied'),
+        matching: find.byType(Material),
+      );
+      final tab = find.text(loc.navSettings);
+      expect(tab.hitTestable(), findsOneWidget);
+      expect(
+        tester.getRect(snack.first).bottom,
+        lessThan(tester.getRect(find.byIcon(Icons.tune_rounded)).top),
+      );
+    });
 
     testWidgets('锁定时盖在上面的弹窗和底部面板一起消失', (tester) async {
       await pumpRouter(tester, VaultStatus.locked);

@@ -40,8 +40,8 @@ final class AutofillListScreenTests: XCTestCase {
   }
 
   private func search(_ list: CredentialListViewController, _ query: String) {
-    list.navigationItem.searchController?.searchBar.text = query
-    list.applySearch(query)
+    list.header.searchField.text = query
+    list.header.searchField.sendActions(for: .editingChanged)
     spin(0.2)
   }
 
@@ -50,8 +50,9 @@ final class AutofillListScreenTests: XCTestCase {
     return (0..<list.tableView.numberOfSections).map { section in
       (0..<list.tableView.numberOfRows(inSection: section)).map { row in
         let cell = list.tableView(list.tableView, cellForRowAt: IndexPath(row: row, section: section))
-        let content = cell.contentConfiguration as? UIListContentConfiguration
-        return [content?.text, content?.secondaryText].compactMap { $0 }.joined(separator: " / ")
+        guard let login = cell as? LoginCell else { return nil }
+        return [login.titleLabel, login.usernameLabel].filter { !$0.isHidden }
+          .compactMap(\.text).joined(separator: " / ")
       }
     }
   }
@@ -60,8 +61,8 @@ final class AutofillListScreenTests: XCTestCase {
     list.tableView.backgroundView.flatMap { allSubviews(of: UILabel.self, in: $0).first?.text }
   }
 
-  /// 空状态文字必须在导航栏下面，不能和标题叠在一起（超大字号时尤其容易压上去）。
-  private func assertEmptyLabelBelowNavigationBar(
+  /// 空状态文字必须在搜索框下面，不能叠在一起（超大字号时尤其容易压上去）。
+  private func assertEmptyLabelBelowHeader(
     _ list: CredentialListViewController, file: StaticString = #filePath, line: UInt = #line
   ) throws {
     let window = try XCTUnwrap(host.window, file: file, line: line)
@@ -69,10 +70,10 @@ final class AutofillListScreenTests: XCTestCase {
     let background = try XCTUnwrap(list.tableView.backgroundView, file: file, line: line)
     background.layoutIfNeeded()
     let label = try XCTUnwrap(allSubviews(of: UILabel.self, in: background).first, file: file, line: line)
-    let navigationBar = try XCTUnwrap(list.navigationController?.navigationBar, file: file, line: line)
     let labelFrame = label.convert(label.bounds, to: window)
-    let barFrame = navigationBar.convert(navigationBar.bounds, to: window)
-    XCTAssertGreaterThanOrEqual(labelFrame.minY, barFrame.maxY, "空状态文字压在导航栏上", file: file, line: line)
+    let headerFrame = list.header.convert(list.header.bounds, to: window)
+    XCTAssertGreaterThanOrEqual(
+      labelFrame.minY, headerFrame.maxY, "空状态文字压在搜索框上", file: file, line: line)
   }
 
   func testSectionsRowsAndSelection() throws {
@@ -90,12 +91,50 @@ final class AutofillListScreenTests: XCTestCase {
         ["My Bank / alice", "Forum / carol", "no-title@mail.com", "Shop"],
       ])
     XCTAssertNil(emptyText(list))
+    let looks = (0..<2).map { section in
+      (list.tableView(list.tableView, cellForRowAt: IndexPath(row: 0, section: section))
+        as? LoginCell)?.look
+    }
+    XCTAssertEqual(looks, [.tile, .row], "匹配当前网站的用整块色板")
+    let header =
+      list.tableView(list.tableView, viewForHeaderInSection: 0) as? LoginSectionHeader
+    XCTAssertEqual(header?.label.text, AutofillStrings.suggestedSection(for: "login.example.com"))
 
     var selected: [String] = []
     list.onSelect = { selected.append($0.id) }
     list.tableView(list.tableView, didSelectRowAt: IndexPath(row: 0, section: 1))
     XCTAssertEqual(selected, ["3"])
     host.screenshot("list-light", in: self)
+  }
+
+  /// 按真实流程从别的页面带动画换过来，标题要真的画在导航栏和搜索框之间。
+  func testTitleShowsAfterReplacingScreen() throws {
+    for (kind, size) in [
+      (CredentialKind.password, UIContentSizeCategory.large),
+      (.oneTimeCode, .accessibilityExtraExtraExtraLarge),
+    ] {
+      let navigation = UINavigationController(rootViewController: UIViewController())
+      try host.show(navigation, size: size)
+      let list = CredentialListViewController(
+        list: LoginList(entries: sampleEntries, domains: []), domains: [], kind: kind)
+      navigation.setViewControllers([list], animated: true)
+      spin(0.8)
+      let window = try XCTUnwrap(host.window)
+      window.layoutIfNeeded()
+      let label = list.header.titleLabel
+      XCTAssertEqual(
+        label.text, kind == .password ? AutofillStrings.listTitle : AutofillStrings.codeListTitle)
+      let frame = label.convert(label.bounds, to: window)
+      let bar = navigation.navigationBar.convert(navigation.navigationBar.bounds, to: window)
+      let field = list.header.searchField
+      let fieldFrame = field.convert(field.bounds, to: window)
+      XCTAssertTrue(window.bounds.contains(frame), "标题超出屏幕：\(frame)")
+      XCTAssertGreaterThan(frame.height, 30)
+      XCTAssertGreaterThanOrEqual(frame.minY, bar.maxY - 0.5, "标题被导航栏盖住")
+      XCTAssertGreaterThan(fieldFrame.minY, frame.maxY, "搜索框压住标题")
+      XCTAssertGreaterThan(list.tableView.frame.height, 200, "列表没有位置了")
+      host.tearDown()
+    }
   }
 
   func testNoMatchShowsAllLogins() throws {
@@ -115,7 +154,7 @@ final class AutofillListScreenTests: XCTestCase {
     search(list, "zzz")
     XCTAssertEqual(list.tableView.numberOfSections, 0)
     XCTAssertEqual(emptyText(list), AutofillStrings.noResults("zzz"))
-    try assertEmptyLabelBelowNavigationBar(list)
+    try assertEmptyLabelBelowHeader(list)
     host.screenshot("list-dark-no-results", in: self)
 
     search(list, "")
@@ -127,7 +166,7 @@ final class AutofillListScreenTests: XCTestCase {
     let list = try show([])
     XCTAssertEqual(list.tableView.numberOfSections, 0)
     XCTAssertEqual(emptyText(list), AutofillStrings.noLogins)
-    try assertEmptyLabelBelowNavigationBar(list)
+    try assertEmptyLabelBelowHeader(list)
     host.screenshot("list-light-empty", in: self)
   }
 
@@ -137,7 +176,7 @@ final class AutofillListScreenTests: XCTestCase {
     XCTAssertGreaterThan(cell.bounds.height, 80, "超大字号时行高跟着变高")
     host.screenshot("list-dark-ax-xxxl", in: self)
     search(list, "zzz")
-    try assertEmptyLabelBelowNavigationBar(list)
+    try assertEmptyLabelBelowHeader(list)
     host.screenshot("list-dark-ax-xxxl-no-results", in: self)
   }
 
@@ -169,7 +208,7 @@ final class AutofillListScreenTests: XCTestCase {
     cell.refresh(atMilliseconds: 59_000)
     XCTAssertEqual(cell.codeLabel.text, "287 082")
     XCTAssertEqual(cell.secondsLabel.text, AutofillStrings.secondsLeft(1))
-    XCTAssertEqual(cell.secondsLabel.textColor, .systemRed)
+    XCTAssertEqual(cell.secondsLabel.backgroundColor, KeywallColors.expiringFill, "快换时变红")
     XCTAssertEqual(cell.accessibilityValue, "2 8 7 0 8 2")
     XCTAssertEqual(cell.accessibilityLabel, "Example, user@example.com")
 

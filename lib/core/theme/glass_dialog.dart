@@ -1,22 +1,17 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import 'glass.dart';
 
-/// Glass-style modal shell.
+/// 弹窗外壳：贴着屏幕底部的大圆角卡片，标题靠行首，按钮是整块的。
 ///
-/// Drop-in replacement for [AlertDialog] in this project. Provides the
-/// frosted card (background, blur, shadow), a centered header (icon + title +
-/// optional subtitle), an optional [body], and an iOS-style action row
-/// divided by 0.5px hairlines.
-///
-/// 颜色都从 `context.skin` 取：底色用不透明的卡片色（玻璃皮肤留一点透明度并模糊
-/// 背后内容），深色皮肤下正文也有足够对比度。
+/// 从上到下：[art] 或头部图标、标题、副标题、[body]（放不下时滚动）、[footer]、按钮。
 class GlassDialog extends StatelessWidget {
   final Widget headerIcon;
   final Color headerIconBg;
   final double headerIconRadius;
+
+  /// 头图，例如即将删除的那把钥匙。有它就不显示头部图标。
+  final Widget? art;
   final String title;
   final String? subtitle;
   final Widget? body;
@@ -25,166 +20,179 @@ class GlassDialog extends StatelessWidget {
   /// 区域，放在 body 末尾的错误提示就看不到了，这类内容要放在这里。
   final Widget? footer;
   final List<GlassDialogAction> actions;
-  final double maxWidth;
-  final double radius;
 
   const GlassDialog({
     super.key,
     required this.headerIcon,
     required this.headerIconBg,
-    this.headerIconRadius = 12,
+    this.headerIconRadius = 14,
+    this.art,
     required this.title,
     this.subtitle,
     this.body,
     this.footer,
     required this.actions,
-    this.maxWidth = 320,
-    this.radius = 22,
   });
 
   @override
   Widget build(BuildContext context) {
-    // 键盘弹起后留给对话框的高度只剩一半左右，收起头部图标、缩小上下留白，
-    // 把地方让给输入框。
+    // 键盘弹起后留给弹窗的高度只剩一半左右，收起头部图标，把地方让给输入框
     final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final skin = context.skin;
-    final glass = skin.surfaceMaterial == SkinSurfaceMaterial.glass;
-    final divider = Container(height: 0.5, color: skin.divider);
-    return Dialog(
-      backgroundColor: Colors.transparent,
+    final outer = context.skin;
+    // 深色弹窗的底色比页面亮，次要按钮、输入框、图标底也要跟着亮一档才看得出来
+    final skin =
+        outer.isDark ? outer.copyWith(fillSubtle: _darkDialogFill) : outer;
+    const side = 22.0;
+    final theme = Theme.of(context);
+    final dialog = Dialog(
+      alignment: Alignment.bottomCenter,
+      backgroundColor: skin.isDark ? skin.surface : skin.bg,
       elevation: 0,
-      insetPadding: EdgeInsets.symmetric(
-        horizontal: 24,
-        vertical: keyboardUp ? 10 : 24,
-      ),
+      insetPadding: const EdgeInsets.all(10),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(34)),
+      clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: maxWidth),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(radius),
-          child: BackdropFilter(
-            // 实色皮肤不模糊：底色不透明，模糊看不出来还白费性能
-            enabled: glass,
-            filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-            child: Container(
-              decoration: BoxDecoration(
-                // 原来是 92% 的近白；surfaceOpaque 是卡片叠在背景上的实际颜色，
-                // 深色皮肤下是深底，正文对比度和卡片一致
-                color: glass
-                    ? skin.surfaceOpaque.withValues(alpha: 0.92)
-                    : skin.surfaceOpaque,
-                borderRadius: BorderRadius.circular(radius),
-                boxShadow: [
-                  BoxShadow(
-                    color: skin.surfaceShadow.withValues(alpha: 0.22),
-                    blurRadius: 50,
-                    offset: const Offset(0, 24),
-                  ),
-                  BoxShadow(
-                    color: skin.surfaceShadow.withValues(alpha: 0.08),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-                border: Border.all(color: skin.surfaceBorder, width: 0.5),
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!keyboardUp && art != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                child: art,
               ),
+            Padding(
+              padding:
+                  EdgeInsets.fromLTRB(side, keyboardUp ? 16 : 22, side, 10),
               child: Column(
-                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Padding(
-                    padding: keyboardUp
-                        ? const EdgeInsets.fromLTRB(22, 14, 22, 12)
-                        : const EdgeInsets.fromLTRB(22, 20, 22, 16),
-                    child: Column(
-                      children: [
-                        if (!keyboardUp) ...[
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: headerIconBg,
-                              borderRadius:
-                                  BorderRadius.circular(headerIconRadius),
-                            ),
-                            alignment: Alignment.center,
-                            child: headerIcon,
-                          ),
-                          const SizedBox(height: 10),
-                        ],
-                        Text(
-                          title,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -0.2,
-                            color: skin.textPrimary,
-                          ),
-                        ),
-                        if (subtitle != null) ...[
-                          const SizedBox(height: 3),
-                          Text(
-                            subtitle!.toUpperCase(),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: skin.textTertiary,
-                              letterSpacing: 0.6,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ],
+                  if (!keyboardUp && art == null) ...[
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: headerIconBg == outer.fillSubtle
+                            ? skin.fillSubtle
+                            : headerIconBg,
+                        borderRadius: BorderRadius.circular(headerIconRadius),
+                      ),
+                      alignment: Alignment.center,
+                      child: headerIcon,
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  Semantics(
+                    header: true,
+                    child: FitTitle(
+                      title,
+                      maxLines: 3,
+                      style: context.appTitle(
+                        keyboardUp ? 22 : 26,
+                        color: skin.textPrimary,
+                      ),
                     ),
                   ),
-                  if (body != null)
-                    Flexible(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-                        child: body!,
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle!,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: skin.textTertiary,
                       ),
                     ),
-                  if (footer != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-                      child: footer!,
-                    ),
-                  if (actions.isNotEmpty) ...[
-                    divider,
-                    if (actions.length <= 2)
-                      SizedBox(
-                        height: 48,
-                        child: Row(
-                          children: [
-                            for (var i = 0; i < actions.length; i++) ...[
-                              Expanded(child: actions[i]),
-                              if (i != actions.length - 1)
-                                Container(width: 0.5, color: skin.divider),
-                            ],
-                          ],
-                        ),
-                      )
-                    else
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (var i = 0; i < actions.length; i++) ...[
-                            SizedBox(height: 48, child: actions[i]),
-                            if (i != actions.length - 1) divider,
-                          ],
-                        ],
-                      ),
                   ],
                 ],
               ),
             ),
-          ),
+            if (body != null)
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: side),
+                  child: body!,
+                ),
+              ),
+            if (footer != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: side),
+                child: footer!,
+              ),
+            if (actions.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+                child: _DialogActions(actions: actions),
+              ),
+          ],
         ),
       ),
+    );
+    if (!outer.isDark) return dialog;
+    return Theme(
+      data: theme.copyWith(
+        extensions: [
+          ...theme.extensions.values.where((e) => e is! AppSkin),
+          skin,
+        ],
+      ),
+      child: dialog,
     );
   }
 }
 
-/// Header-icon recipe used by [showGlassConfirm].
+const _darkDialogFill = Color(0xFF2E2B38);
+
+/// 两个按钮的文字都放得下时并排，否则上下排、主操作在上。
+class _DialogActions extends StatelessWidget {
+  final List<GlassDialogAction> actions;
+  const _DialogActions({required this.actions});
+
+  static const _gap = 10.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, c) {
+      final style =
+          DefaultTextStyle.of(context).style.merge(context.appTitle(17));
+      bool fits(GlassDialogAction a) {
+        final painter = TextPainter(
+          text: TextSpan(text: a.label, style: style),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout();
+        final width = painter.width + 28 + (a.leading == null ? 0 : 31);
+        painter.dispose();
+        return width <= (c.maxWidth - _gap) / 2;
+      }
+
+      if (actions.length == 1) return actions.single;
+      if (actions.length == 2 && actions.every(fits)) {
+        return Row(
+          children: [
+            Expanded(child: actions[0]),
+            const SizedBox(width: _gap),
+            Expanded(child: actions[1]),
+          ],
+        );
+      }
+      final stacked = actions.length == 2 ? actions.reversed : actions;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final a in stacked) ...[
+            if (a != stacked.first) const SizedBox(height: 8),
+            a,
+          ],
+        ],
+      );
+    });
+  }
+}
+
+/// 弹窗头部图标，[showGlassConfirm] 用。
 ///
 /// 只记图标形状和语气（[danger]），颜色按皮肤取：[bgOf] / [colorOf]。
 class GlassDialogIcon {
@@ -203,7 +211,7 @@ class GlassDialogIcon {
 
   /// 图标底板颜色
   Color bgOf(AppSkin skin) =>
-      danger ? skin.danger.withValues(alpha: 0.1) : skin.fillSubtle;
+      danger ? skin.danger.withValues(alpha: 0.12) : skin.fillSubtle;
 
   /// 图标颜色
   Color colorOf(AppSkin skin) => danger ? skin.danger : skin.textPrimary;
@@ -214,33 +222,33 @@ class GlassDialogIcon {
   static const warn = GlassDialogIcon(
     icon: Icons.error_outline_rounded,
     danger: true,
-    radius: 100,
+    radius: 14,
     size: 22,
   );
   static const info = GlassDialogIcon(
     icon: Icons.info_outline_rounded,
-    radius: 12,
+    radius: 14,
     size: 20,
   );
   static const trash = GlassDialogIcon(
     icon: Icons.delete_outline_rounded,
     danger: true,
-    radius: 100,
+    radius: 14,
     size: 22,
   );
   static const lock = GlassDialogIcon(
     icon: Icons.lock_outline_rounded,
-    radius: 12,
+    radius: 14,
     size: 20,
   );
   static const cloud = GlassDialogIcon(
     icon: Icons.cloud_outlined,
-    radius: 12,
+    radius: 14,
     size: 20,
   );
 }
 
-/// Show a glass-style confirm/cancel dialog. Returns `true` if confirmed.
+/// 确认框，点确认返回 `true`。
 Future<bool> showGlassConfirm({
   required BuildContext context,
   required String title,
@@ -250,6 +258,7 @@ Future<bool> showGlassConfirm({
   required String confirmLabel,
   bool destructive = false,
   GlassDialogIcon? icon,
+  Widget? art,
 }) async {
   final spec = icon ?? (destructive ? GlassDialogIcon.warn : GlassDialogIcon.info);
   final skin = context.skin;
@@ -257,22 +266,21 @@ Future<bool> showGlassConfirm({
     context: context,
     barrierColor: skin.scrim,
     builder: (ctx) => GlassDialog(
-      maxWidth: 290,
-      radius: 20,
       headerIconBg: spec.bgOf(skin),
       headerIconRadius: spec.radius,
       headerIcon: spec.iconOf(skin),
+      art: art,
       title: title,
       subtitle: subtitle,
       body: Padding(
-        padding: const EdgeInsets.fromLTRB(0, 4, 0, 14),
+        padding: const EdgeInsets.only(bottom: 10),
         child: Text(
           content,
-          textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 13,
+            fontSize: 15,
             height: 1.5,
-            color: skin.textSecondary,
+            fontWeight: FontWeight.w500,
+            color: skin.textTertiary,
           ),
         ),
       ),
@@ -293,7 +301,8 @@ Future<bool> showGlassConfirm({
   return result ?? false;
 }
 
-/// Single action button used inside [GlassDialog].
+/// [GlassDialog] 里的按钮。[emphasized] 是主操作；主操作给了 [color]
+/// （一般是 `skin.danger`）时用朱红底。
 class GlassDialogAction extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -312,45 +321,16 @@ class GlassDialogAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final disabled = onPressed == null;
-    final skin = context.skin;
-    final fg = disabled ? skin.textDisabled : (color ?? skin.textPrimary);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onPressed,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Center(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (leading != null) ...[
-                  leading!,
-                  const SizedBox(width: 6),
-                ],
-                // 两个按钮并排时每个只有一百多宽，英文长文案放不下就折成两行
-                Flexible(
-                  child: Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15,
-                      height: 1.2,
-                      fontWeight:
-                          emphasized ? FontWeight.w600 : FontWeight.w400,
-                      color: fg,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+    return KeyButton(
+      label: label,
+      onPressed: onPressed,
+      leading: leading,
+      style: !emphasized
+          ? KeyButtonStyle.quiet
+          : color != null
+              ? KeyButtonStyle.accent
+              : KeyButtonStyle.strong,
+      foreground: emphasized || onPressed == null ? null : color,
     );
   }
 }

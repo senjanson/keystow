@@ -1,32 +1,17 @@
-import 'dart:ui' show lerpDouble;
-
 import 'package:flutter/material.dart';
 
-import 'skins/aurora_skin.dart';
+import 'keywall_skin.dart';
 
-/// 背景画法：纯色 / 上下渐变 / 渐变 + 彩色光斑
-enum SkinBackgroundStyle { plain, gradient, aurora }
-
-/// 卡片、药丸的材质：毛玻璃 / 实色
-enum SkinSurfaceMaterial { glass, solid }
-
-/// 皮肤：所有界面颜色和少量材质参数的唯一来源。
+/// 所有界面颜色的唯一来源，只有浅色和深色两份取值，见 `keywall_skin.dart`。
 ///
-/// 页面里一律通过 `context.skin.xxx` 取色，不写硬编码颜色，
-/// 这样换皮肤时只换这一份取值，布局不动。三套皮肤的取值在 `skins/` 下。
+/// 页面里一律通过 `context.skin.xxx` 取色，不写硬编码颜色。
+/// 钥匙和色块的颜色跟着条目走，不在这里，见 `keys/key_palette.dart`。
 @immutable
 class AppSkin extends ThemeExtension<AppSkin> {
   final Brightness brightness;
-  final SkinBackgroundStyle backgroundStyle;
 
-  /// 背景上下两端的颜色；plain 只用 [bgTop]
-  final Color bgTop;
-  final Color bgBottom;
-
-  /// 光斑颜色，仅 aurora 使用
-  final List<Color> auroraColors;
-
-  final SkinSurfaceMaterial surfaceMaterial;
+  /// 页面背景
+  final Color bg;
 
   /// 卡片底色
   final Color surface;
@@ -40,14 +25,15 @@ class AppSkin extends ThemeExtension<AppSkin> {
   /// 卡片阴影
   final Color surfaceShadow;
 
-  /// 卡片顶部高光（从上往下淡出），仅 glass 使用；solid 皮肤给透明
-  final Color surfaceHighlight;
-
-  /// 毛玻璃模糊强度，仅 glass 使用
-  final double blurSigma;
-
-  /// 底部导航底色
+  /// 底部导航：底色、未选中的图标文字、选中块的底色和前景
   final Color navBarFill;
+  final Color navBarIdle;
+  final Color navBarSelected;
+  final Color onNavBarSelected;
+
+  /// 页面里最重的按钮（复制密码、保存）和选中的选项：底色、前景
+  final Color strongFill;
+  final Color onStrongFill;
 
   /// 主文字
   final Color textPrimary;
@@ -74,6 +60,17 @@ class AppSkin extends ThemeExtension<AppSkin> {
   final Color accent;
   final Color onAccent;
 
+  /// 写在页面背景上的强调色文字。[accent] 直接当文字用对比度不够
+  final Color accentText;
+
+  /// 提醒条底色和文字
+  final Color noticeFill;
+  final Color onNoticeFill;
+
+  /// 密码里数字、符号的颜色，字母用 [textPrimary]
+  final Color passwordDigit;
+  final Color passwordSymbol;
+
   /// 弹窗背后的遮罩
   final Color scrim;
 
@@ -82,23 +79,19 @@ class AppSkin extends ThemeExtension<AppSkin> {
   final Color warning;
   final Color danger;
 
-  /// 大标题字体，null 用系统默认
-  final String? titleFontFamily;
-
   const AppSkin({
     required this.brightness,
-    required this.backgroundStyle,
-    required this.bgTop,
-    required this.bgBottom,
-    this.auroraColors = const [],
-    required this.surfaceMaterial,
+    required this.bg,
     required this.surface,
     required this.surfacePill,
     required this.surfaceBorder,
     required this.surfaceShadow,
-    required this.surfaceHighlight,
-    required this.blurSigma,
     required this.navBarFill,
+    required this.navBarIdle,
+    required this.navBarSelected,
+    required this.onNavBarSelected,
+    required this.strongFill,
+    required this.onStrongFill,
     required this.textPrimary,
     required this.textSecondary,
     required this.textTertiary,
@@ -108,34 +101,37 @@ class AppSkin extends ThemeExtension<AppSkin> {
     required this.fillStrong,
     required this.accent,
     required this.onAccent,
+    required this.accentText,
+    required this.noticeFill,
+    required this.onNoticeFill,
+    required this.passwordDigit,
+    required this.passwordSymbol,
     required this.scrim,
     required this.success,
     required this.warning,
     required this.danger,
-    this.titleFontFamily,
   });
 
-  /// 卡片在背景上的实际颜色（半透明底色叠在背景顶色上），给需要不透明底的地方用，
+  /// 卡片在背景上的实际颜色（半透明底色叠在背景色上），给需要不透明底的地方用，
   /// 例如 Material 的弹窗、底部弹层。
-  Color get surfaceOpaque => Color.alphaBlend(surface, bgTop);
+  Color get surfaceOpaque => Color.alphaBlend(surface, bg);
 
   bool get isDark => brightness == Brightness.dark;
 
   @override
   AppSkin copyWith({
     Brightness? brightness,
-    SkinBackgroundStyle? backgroundStyle,
-    Color? bgTop,
-    Color? bgBottom,
-    List<Color>? auroraColors,
-    SkinSurfaceMaterial? surfaceMaterial,
+    Color? bg,
     Color? surface,
     Color? surfacePill,
     Color? surfaceBorder,
     Color? surfaceShadow,
-    Color? surfaceHighlight,
-    double? blurSigma,
     Color? navBarFill,
+    Color? navBarIdle,
+    Color? navBarSelected,
+    Color? onNavBarSelected,
+    Color? strongFill,
+    Color? onStrongFill,
     Color? textPrimary,
     Color? textSecondary,
     Color? textTertiary,
@@ -145,26 +141,29 @@ class AppSkin extends ThemeExtension<AppSkin> {
     Color? fillStrong,
     Color? accent,
     Color? onAccent,
+    Color? accentText,
+    Color? noticeFill,
+    Color? onNoticeFill,
+    Color? passwordDigit,
+    Color? passwordSymbol,
     Color? scrim,
     Color? success,
     Color? warning,
     Color? danger,
-    Object? titleFontFamily = _keep,
   }) {
     return AppSkin(
       brightness: brightness ?? this.brightness,
-      backgroundStyle: backgroundStyle ?? this.backgroundStyle,
-      bgTop: bgTop ?? this.bgTop,
-      bgBottom: bgBottom ?? this.bgBottom,
-      auroraColors: auroraColors ?? this.auroraColors,
-      surfaceMaterial: surfaceMaterial ?? this.surfaceMaterial,
+      bg: bg ?? this.bg,
       surface: surface ?? this.surface,
       surfacePill: surfacePill ?? this.surfacePill,
       surfaceBorder: surfaceBorder ?? this.surfaceBorder,
       surfaceShadow: surfaceShadow ?? this.surfaceShadow,
-      surfaceHighlight: surfaceHighlight ?? this.surfaceHighlight,
-      blurSigma: blurSigma ?? this.blurSigma,
       navBarFill: navBarFill ?? this.navBarFill,
+      navBarIdle: navBarIdle ?? this.navBarIdle,
+      navBarSelected: navBarSelected ?? this.navBarSelected,
+      onNavBarSelected: onNavBarSelected ?? this.onNavBarSelected,
+      strongFill: strongFill ?? this.strongFill,
+      onStrongFill: onStrongFill ?? this.onStrongFill,
       textPrimary: textPrimary ?? this.textPrimary,
       textSecondary: textSecondary ?? this.textSecondary,
       textTertiary: textTertiary ?? this.textTertiary,
@@ -174,41 +173,35 @@ class AppSkin extends ThemeExtension<AppSkin> {
       fillStrong: fillStrong ?? this.fillStrong,
       accent: accent ?? this.accent,
       onAccent: onAccent ?? this.onAccent,
+      accentText: accentText ?? this.accentText,
+      noticeFill: noticeFill ?? this.noticeFill,
+      onNoticeFill: onNoticeFill ?? this.onNoticeFill,
+      passwordDigit: passwordDigit ?? this.passwordDigit,
+      passwordSymbol: passwordSymbol ?? this.passwordSymbol,
       scrim: scrim ?? this.scrim,
       success: success ?? this.success,
       warning: warning ?? this.warning,
       danger: danger ?? this.danger,
-      titleFontFamily: identical(titleFontFamily, _keep)
-          ? this.titleFontFamily
-          : titleFontFamily as String?,
     );
   }
 
   @override
   AppSkin lerp(covariant AppSkin? other, double t) {
     if (other == null) return this;
-    // 枚举、字体这类不能插值的值在中点切换
-    final b = t < 0.5 ? this : other;
     Color c(Color a, Color z) => Color.lerp(a, z, t)!;
     return AppSkin(
-      brightness: b.brightness,
-      backgroundStyle: b.backgroundStyle,
-      bgTop: c(bgTop, other.bgTop),
-      bgBottom: c(bgBottom, other.bgBottom),
-      auroraColors: auroraColors.length == other.auroraColors.length
-          ? [
-              for (var i = 0; i < auroraColors.length; i++)
-                c(auroraColors[i], other.auroraColors[i]),
-            ]
-          : b.auroraColors,
-      surfaceMaterial: b.surfaceMaterial,
+      brightness: t < 0.5 ? brightness : other.brightness,
+      bg: c(bg, other.bg),
       surface: c(surface, other.surface),
       surfacePill: c(surfacePill, other.surfacePill),
       surfaceBorder: c(surfaceBorder, other.surfaceBorder),
       surfaceShadow: c(surfaceShadow, other.surfaceShadow),
-      surfaceHighlight: c(surfaceHighlight, other.surfaceHighlight),
-      blurSigma: lerpDouble(blurSigma, other.blurSigma, t)!,
       navBarFill: c(navBarFill, other.navBarFill),
+      navBarIdle: c(navBarIdle, other.navBarIdle),
+      navBarSelected: c(navBarSelected, other.navBarSelected),
+      onNavBarSelected: c(onNavBarSelected, other.onNavBarSelected),
+      strongFill: c(strongFill, other.strongFill),
+      onStrongFill: c(onStrongFill, other.onStrongFill),
       textPrimary: c(textPrimary, other.textPrimary),
       textSecondary: c(textSecondary, other.textSecondary),
       textTertiary: c(textTertiary, other.textTertiary),
@@ -218,21 +211,20 @@ class AppSkin extends ThemeExtension<AppSkin> {
       fillStrong: c(fillStrong, other.fillStrong),
       accent: c(accent, other.accent),
       onAccent: c(onAccent, other.onAccent),
+      accentText: c(accentText, other.accentText),
+      noticeFill: c(noticeFill, other.noticeFill),
+      onNoticeFill: c(onNoticeFill, other.onNoticeFill),
+      passwordDigit: c(passwordDigit, other.passwordDigit),
+      passwordSymbol: c(passwordSymbol, other.passwordSymbol),
       scrim: c(scrim, other.scrim),
       success: c(success, other.success),
       warning: c(warning, other.warning),
       danger: c(danger, other.danger),
-      titleFontFamily: b.titleFontFamily,
     );
   }
 }
 
-const Object _keep = Object();
-
 extension SkinContext on BuildContext {
-  /// 当前皮肤。
-  ///
-  /// 没挂 [AppSkin] 的 `Theme`（例如测试里直接用裸 `MaterialApp`）时回退到
-  /// 默认皮肤的浅色（极光玻璃），不让组件因为缺主题扩展而崩。
-  AppSkin get skin => Theme.of(this).extension<AppSkin>() ?? auroraLight;
+  /// 当前皮肤。没挂 [AppSkin] 的 `Theme`（例如测试里的裸 `MaterialApp`）回退到浅色。
+  AppSkin get skin => Theme.of(this).extension<AppSkin>() ?? keywallLight;
 }

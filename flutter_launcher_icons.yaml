@@ -4,8 +4,12 @@ flutter_launcher_icons:
   # App Store 不收带透明通道的图标
   remove_alpha_ios: true
   image_path: "assets/icon/app_icon.png"
+  # iOS 18 起桌面可选的深色和单色图标
+  image_path_ios_dark_transparent: "tool/logo/out/app_icon_ios_dark.png"
+  image_path_ios_tinted_grayscale: "tool/logo/out/app_icon_ios_tinted.png"
+  desaturate_tinted_to_grayscale_ios: true
   min_sdk_android: 21
-  # Android 自适应图标：渐变背景层 + 盾牌前景层；单色层给 Android 13 的主题图标用。
+  # Android 自适应图标：纯色背景层 + 钥匙前景层；单色层给 Android 13 的主题图标用。
   # 源图都由 tool/logo/gen_logo.py 生成
   adaptive_icon_background: "tool/logo/out/app_icon_bg.png"
   adaptive_icon_foreground: "assets/icon/app_icon_fg.png"

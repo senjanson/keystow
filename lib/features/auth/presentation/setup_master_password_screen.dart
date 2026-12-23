@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,7 +12,9 @@ import '../../../core/security/biometric_service.dart';
 import '../../../core/security/session_manager.dart';
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/glass_dialog.dart';
+import '../../../core/theme/keys/key_art.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import 'widgets/fade_bottom.dart';
 
 class SetupMasterPasswordScreen extends ConsumerStatefulWidget {
   const SetupMasterPasswordScreen({super.key});
@@ -46,6 +50,8 @@ class _SetupMasterPasswordScreenState
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _passwordCtrl.addListener(() => setState(() {}));
+    // 两次一致时确认框行尾要打勾
+    _confirmCtrl.addListener(() => setState(() {}));
     BiometricService.isAvailable().then((v) {
       if (mounted) setState(() => _biometricAvailable = v);
     });
@@ -135,137 +141,65 @@ class _SetupMasterPasswordScreenState
 
   @override
   Widget build(BuildContext context) {
-    final loc = AppLocalizations.of(context);
+    final colors = _SetupColors.of(context.skin.brightness);
+    // Scaffold 会把键盘高度从 body 的 MediaQuery 里去掉，要在外面取
+    final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: colors.ground,
       body: GestureDetector(
         // 点空白处收起键盘
         behavior: HitTestBehavior.translucent,
         onTap: () => FocusScope.of(context).unfocus(),
-        child: GlassBackground(
-          child: SafeArea(
-            child: Form(
-              key: _formKey,
-              autovalidateMode: _autovalidate,
-              // 创建按钮固定在底部，不放进列表：Scaffold 随键盘缩小，按钮就始终在
-              // 键盘上方。放在列表末尾时，开着生物识别那一行，确认密码框的
-              // scrollPadding 不够，按钮会被键盘挡住
-              child: Column(
-                children: [
-                  // 不用 ListView：它会回收滚出屏幕的输入框，被回收的字段不参与
-                  // Form.validate，矮屏开着键盘时确认密码就不校验了
-                  Expanded(
-                    child: SingleChildScrollView(
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
-                      padding: const EdgeInsets.fromLTRB(0, 28, 0, 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // 盾牌图标 + 标题。恢复入口放在右上角：放到列表末尾时，
-                          // 第一屏看不到，换手机的人容易错过
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
-                            child: _ShieldHeader(
-                              trailing: TextButton(
-                                key: const ValueKey('setup-restore-link'),
-                                onPressed: _loading
-                                    ? null
-                                    : () => context.push('/restore'),
-                                style: TextButton.styleFrom(
-                                  foregroundColor: context.skin.textSecondary,
-                                  padding: EdgeInsets.zero,
-                                  textStyle: const TextStyle(fontSize: 13),
-                                ),
-                                child: Text(
-                                  loc.setupHaveBackup,
-                                  textAlign: TextAlign.end,
+        child: SafeArea(
+          bottom: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Form(
+                key: _formKey,
+                autovalidateMode: _autovalidate,
+                // 创建按钮固定在底部，不放进滚动区：Scaffold 随键盘缩小，按钮就始终
+                // 在键盘上方
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, c) {
+                          final roomy = c.maxHeight >= 330 * textScale;
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              // 钥匙占剩下的高度；打字时也留一条，看得到齿在变
+                              Expanded(
+                                child: _StrengthKey(
+                                  strength: _strength,
+                                  colors: colors,
                                 ),
                               ),
-                            ),
-                          ),
-                          const SizedBox(height: 22),
-
-                          // 字段卡
-                          _FieldCard(
-                            label: loc.authSetupMasterPasswordLabel,
-                            controller: _passwordCtrl,
-                            obscure: _obscure1,
-                            onToggle: () =>
-                                setState(() => _obscure1 = !_obscure1),
-                            textInputAction: TextInputAction.next,
-                            onSubmitted: _confirmFocus.requestFocus,
-                            validator: (v) {
-                              if (v == null || v.isEmpty) {
-                                return loc.authSetupPasswordRequired;
-                              }
-                              if (v.length < 8) {
-                                return loc.authSetupPasswordTooShort;
-                              }
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 10),
-                          _FieldCard(
-                            label: loc.authSetupConfirmPasswordLabel,
-                            controller: _confirmCtrl,
-                            obscure: _obscure2,
-                            onToggle: () =>
-                                setState(() => _obscure2 = !_obscure2),
-                            focusNode: _confirmFocus,
-                            textInputAction: TextInputAction.done,
-                            onSubmitted: _submit,
-                            validator: (v) {
-                              if (v != _passwordCtrl.text) {
-                                return loc.authSetupPasswordMismatch;
-                              }
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 16),
-
-                          // 强度条
-                          _StrengthBar(password: _passwordCtrl.text),
-                          const SizedBox(height: 16),
-
-                          // 不可找回的警示
-                          const _NoRecoveryWarning(),
-
-                          if (_biometricAvailable) ...[
-                            const SizedBox(height: 16),
-                            GlassCard(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 6,
-                              ),
-                              child: GlassRow(
-                                icon: Icons.fingerprint,
-                                label: loc.authSetupBiometricUnlock,
-                                isLast: true,
-                                trailing: GlassSwitch(
-                                  value: _enableBiometrics,
-                                  onChanged: (v) =>
-                                      setState(() => _enableBiometrics = v),
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxHeight: math.max(
+                                      0, c.maxHeight - (roomy ? 88 : 0)),
+                                ),
+                                child: FadeBottom(
+                                  color: colors.ground,
+                                  child: _buildPanel(
+                                    context,
+                                    colors,
+                                    dense: c.maxHeight < 480 * textScale,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ],
+                            ],
+                          );
+                        },
                       ),
                     ),
-                  ),
-
-                  // 创建按钮
-                  Padding(
-                    padding:
-                        const EdgeInsets.fromLTRB(kHPadding, 8, kHPadding, 16),
-                    child: _PrimaryButton(
-                      label: loc.authSetupCreateButton,
-                      onTap: _loading ? null : _submit,
-                      loading: _loading,
-                    ),
-                  ),
-                ],
+                    _buildActions(context, colors, keyboardUp: keyboardUp),
+                  ],
+                ),
               ),
             ),
           ),
@@ -273,129 +207,435 @@ class _SetupMasterPasswordScreenState
       ),
     );
   }
-}
 
-// ── 头部：玻璃盾牌图标（右侧放 trailing）+ 单语标题 ──────────────────
+  /// 没输入时是 null。画钥匙和强度条只用这个等级，不碰密码本身
+  PasswordStrength? get _strength => _passwordCtrl.text.isEmpty
+      ? null
+      : PasswordGenerator.evaluate(_passwordCtrl.text);
 
-class _ShieldHeader extends StatelessWidget {
-  final Widget trailing;
-
-  const _ShieldHeader({required this.trailing});
-
-  @override
-  Widget build(BuildContext context) {
+  /// 标题、输入框和说明。[dense] 是弹起键盘或矮屏时的紧凑版。
+  Widget _buildPanel(
+    BuildContext context,
+    _SetupColors colors, {
+    required bool dense,
+  }) {
     final loc = AppLocalizations.of(context);
-    final skin = context.skin;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            // 盾牌图标：材质跟卡片一致（玻璃皮肤模糊背后，实色皮肤不模糊）
-            ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: glassSurfaceBlur(
-                skin,
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: skin.surface,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: skin.surfaceBorder, width: 0.5),
-                  ),
-                  alignment: Alignment.center,
-                  child: Icon(
-                    Icons.shield_outlined,
-                    size: 28,
-                    color: skin.textPrimary,
-                  ),
-                ),
+    final confirmed =
+        _confirmCtrl.text.isNotEmpty && _confirmCtrl.text == _passwordCtrl.text;
+    // 不用 ListView：它会回收滚出屏幕的输入框，被回收的字段不参与
+    // Form.validate，矮屏开着键盘时确认密码就不校验了
+    return SingleChildScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.fromLTRB(_kSide, 0, _kSide, FadeBottom.height),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: FitTitle(
+              loc.authSetupTitle,
+              style: context.appTitle(
+                dense ? 28 : 42,
+                color: colors.ink,
+                height: 48 / 42,
+                letterSpacing: dense ? -.6 : -1,
               ),
             ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: trailing,
+          ),
+          SizedBox(height: dense ? 2 : 6),
+          Text(
+            loc.authSetupHelp,
+            style: TextStyle(
+              fontSize: dense ? 14 : 15,
+              height: 1.4,
+              fontWeight: FontWeight.w600,
+              color: colors.sub,
+            ),
+          ),
+          SizedBox(height: dense ? 10 : 18),
+          _PasswordField(
+            label: loc.authSetupMasterPasswordLabel,
+            controller: _passwordCtrl,
+            colors: colors,
+            obscure: _obscure1,
+            onToggle: () => setState(() => _obscure1 = !_obscure1),
+            textInputAction: TextInputAction.next,
+            onSubmitted: _confirmFocus.requestFocus,
+            // 把强度条和确认框也滚进可见区域
+            revealBelow: 120,
+            validator: (v) {
+              if (v == null || v.isEmpty) {
+                return loc.authSetupPasswordRequired;
+              }
+              if (v.length < 8) {
+                return loc.authSetupPasswordTooShort;
+              }
+              return null;
+            },
+          ),
+          _StrengthBar(strength: _strength, colors: colors),
+          _PasswordField(
+            label: loc.authSetupConfirmPasswordLabel,
+            controller: _confirmCtrl,
+            colors: colors,
+            obscure: _obscure2,
+            matched: confirmed,
+            onToggle: () => setState(() => _obscure2 = !_obscure2),
+            focusNode: _confirmFocus,
+            textInputAction: TextInputAction.done,
+            onSubmitted: _submit,
+            validator: (v) {
+              if (v != _passwordCtrl.text) {
+                return loc.authSetupPasswordMismatch;
+              }
+              return null;
+            },
+          ),
+          if (_biometricAvailable)
+            _BiometricRow(
+              colors: colors,
+              value: _enableBiometrics,
+              onChanged: (v) => setState(() => _enableBiometrics = v),
+            )
+          else
+            const SizedBox(height: 12),
+          _NoRecoveryWarning(colors: colors),
+        ],
+      ),
+    );
+  }
+
+  /// 创建按钮和恢复入口。恢复入口固定在第一屏：放到滚动区末尾，换手机的人容易错过。
+  /// 弹起键盘时先收起它，把地方让给输入框。
+  Widget _buildActions(
+    BuildContext context,
+    _SetupColors colors, {
+    required bool keyboardUp,
+  }) {
+    final loc = AppLocalizations.of(context);
+    final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        _kSide,
+        keyboardUp ? 4 : 8,
+        _kSide,
+        keyboardUp ? 8 : math.max(12, safeBottom - 8),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          KeyButton(
+            label: loc.authSetupCreateButton,
+            minHeight: keyboardUp ? 50 : 58,
+            fill: colors.button,
+            foreground: colors.onButton,
+            busy: _loading,
+            onPressed: _submit,
+          ),
+          if (!keyboardUp) ...[
+            const SizedBox(height: 2),
+            Center(
+              child: TextButton(
+                key: const ValueKey('setup-restore-link'),
+                onPressed: _loading ? null : () => context.push('/restore'),
+                style: TextButton.styleFrom(
+                  foregroundColor: colors.ink,
+                  disabledForegroundColor: colors.sub,
+                  minimumSize: const Size(44, 44),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                child: Text(loc.setupHaveBackup, textAlign: TextAlign.center),
               ),
             ),
           ],
-        ),
-        const SizedBox(height: 18),
-        Text(
-          loc.authSetupTitle,
-          style: TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.5,
-            color: skin.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          loc.authSetupHelp,
-          style: TextStyle(
-            fontSize: 12.5,
-            color: skin.textSecondary,
-            height: 1.55,
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
-// ── 玻璃字段卡（单语 label + 输入框 + 显隐切换） ─────────────────────
+/// 内容离屏幕边的距离
+const double _kSide = 24;
 
-class _FieldCard extends StatelessWidget {
+/// 建库页专用的颜色：浅色模式整屏是黄色，用不了通用皮肤里给浅底配的颜色。
+class _SetupColors {
+  final Color ground;
+  final Color ink;
+  final Color sub;
+  final Color key;
+  final Color keyShade;
+  final double shadow;
+  final Color field;
+  final Color button;
+  final Color onButton;
+  final Color switchOn;
+  final Color note;
+
+  const _SetupColors({
+    required this.ground,
+    required this.ink,
+    required this.sub,
+    required this.key,
+    required this.keyShade,
+    required this.shadow,
+    required this.field,
+    required this.button,
+    required this.onButton,
+    required this.switchOn,
+    required this.note,
+  });
+
+  static _SetupColors of(Brightness b) => b == Brightness.dark ? _dark : _light;
+
+  static const _light = _SetupColors(
+    ground: Color(0xFFF9CB40),
+    ink: Color(0xFF2A1E00),
+    sub: Color(0xFF5A4300),
+    key: Color(0xFF2A1E00),
+    keyShade: Color(0xFF120C00),
+    shadow: .15,
+    field: Color(0xFFFFFFFF),
+    button: Color(0xFF2A1E00),
+    onButton: Color(0xFFFFFFFF),
+    switchOn: Color(0xFF2A1E00),
+    note: Color(0x172A1E00),
+  );
+
+  static const _dark = _SetupColors(
+    ground: Color(0xFF15131D),
+    ink: Color(0xFFF6F4FA),
+    sub: Color(0xFFA9A4B8),
+    key: Color(0xFFF9CB40),
+    keyShade: Color(0xFFD9A520),
+    shadow: .45,
+    field: Color(0xFF211F29),
+    button: Color(0xFFF9CB40),
+    onButton: Color(0xFF2A1E00),
+    switchOn: Color(0xFFF2482B),
+    note: Color(0x80262331),
+  );
+}
+
+// ── 主钥匙：强度越高齿越完整 ─────────────────────────────────────────
+
+/// 横放的主钥匙。没长出来的齿只有淡淡的影子。
+///
+/// 只收强度等级。绝不能把密码传进来，否则等于把密码的特征画在屏幕上。
+class _StrengthKey extends StatelessWidget {
+  final PasswordStrength? strength;
+  final _SetupColors colors;
+
+  const _StrengthKey({required this.strength, required this.colors});
+
+  /// 设计稿宽 402，钥匙连影子高约 142
+  static const _size = Size(402, 160);
+
+  @override
+  Widget build(BuildContext context) {
+    final teeth = switch (strength) {
+      null => 0,
+      PasswordStrength.weak => 1,
+      PasswordStrength.fair => 2,
+      PasswordStrength.strong => 3,
+      PasswordStrength.veryStrong => 4,
+    };
+    Widget key(KeyShape shape, KeyPalette palette, double shadow) => KeyArt(
+          shape: shape,
+          palette: palette,
+          // 整幅水平翻转后柄在左边、齿朝下
+          pose: KeyPose(_size.width - 104, 84, 90, 1.28),
+          size: _size,
+          shadowOpacity: shadow,
+          shadowOffset: const Offset(-9, 9),
+        );
+    return LayoutBuilder(
+      builder: (context, c) {
+        // 只剩一条缝时画出来是个看不清的小东西
+        if (c.maxHeight < 56) return const SizedBox.shrink();
+        return FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Transform.flip(
+            flipX: true,
+            child: Stack(
+              children: [
+                key(
+                  _MasterKeyShape.withTeeth(4),
+                  _PlainPalette(
+                    colors.key.withValues(alpha: .16),
+                    colors.key.withValues(alpha: 0),
+                  ),
+                  0,
+                ),
+                key(
+                  _MasterKeyShape.withTeeth(teeth),
+                  _PlainPalette(colors.key, colors.keyShade),
+                  colors.shadow,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// 固定的主钥匙，按个数留齿：前三个是正面的齿，第四个在背面。
+class _MasterKeyShape implements KeyShape {
+  @override
+  final Path body;
+  @override
+  final Path shade;
+
+  const _MasterKeyShape._(this.body, this.shade);
+
+  static final _full = KeyShape.build(KeyBow.ring, 'master2');
+
+  /// 三个齿在钥匙坐标里的上下边，和 [KeyShape.build] 的画法对应
+  static const _teeth = [(144.0, 157.0), (161.0, 171.0), (175.0, 190.0)];
+
+  static final _cache = [for (var n = 0; n <= 4; n++) _build(n)];
+
+  static KeyShape withTeeth(int n) => _cache[n];
+
+  static _MasterKeyShape _build(int n) {
+    var body = _full.body;
+    for (final (top, bottom) in _teeth.skip(n)) {
+      body = Path.combine(
+        PathOperation.difference,
+        body,
+        Path()..addRect(Rect.fromLTRB(8, top - 1, 70, bottom + 1)),
+      );
+    }
+    if (n > 3) {
+      body = Path.combine(
+        PathOperation.union,
+        body,
+        Path()
+          ..addRRect(
+            RRect.fromRectAndRadius(
+              const Rect.fromLTWH(-24, 150, 24, 13),
+              const Radius.circular(2.5),
+            ),
+          ),
+      );
+    }
+    return _MasterKeyShape._(
+      body,
+      Path.combine(
+        PathOperation.intersect,
+        body,
+        Path()..addRect(const Rect.fromLTRB(0, -90, 110, 260)),
+      ),
+    );
+  }
+
+  @override
+  KeyBow get bow => _full.bow;
+
+  @override
+  Path get holes => _full.holes;
+}
+
+/// 只给钥匙本身上色，页面底色另外画。
+class _PlainPalette implements KeyPalette {
+  @override
+  final Color key;
+  @override
+  final Color keyShade;
+
+  const _PlainPalette(this.key, this.keyShade);
+
+  @override
+  Color get ground => Colors.transparent;
+
+  @override
+  Color get ink => key;
+
+  @override
+  bool get isDark => false;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _PlainPalette && other.key == key && other.keyShade == keyShade;
+
+  @override
+  int get hashCode => Object.hash(key, keyShade);
+}
+
+// ── 密码框：小标签 + 输入框 + 显隐切换 ───────────────────────────────
+
+class _PasswordField extends StatelessWidget {
   final String label;
   final TextEditingController controller;
+  final _SetupColors colors;
   final bool obscure;
+
+  /// 两次输入一致时在行尾打勾
+  final bool matched;
   final VoidCallback onToggle;
   final String? Function(String?)? validator;
   final FocusNode? focusNode;
   final TextInputAction? textInputAction;
   final VoidCallback? onSubmitted;
 
-  const _FieldCard({
+  /// 键盘弹起时，输入框下面至少再露出多高
+  final double revealBelow;
+
+  const _PasswordField({
     required this.label,
     required this.controller,
+    required this.colors,
     required this.obscure,
     required this.onToggle,
+    this.matched = false,
     this.validator,
     this.focusNode,
     this.textInputAction,
     this.onSubmitted,
+    this.revealBelow = 20,
   });
 
   @override
   Widget build(BuildContext context) {
     final skin = context.skin;
-    return GlassCard(
-      padding: const EdgeInsets.fromLTRB(14, 8, 6, 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final loc = AppLocalizations.of(context);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 62),
+      padding: const EdgeInsetsDirectional.only(
+        start: 18,
+        end: 8,
+        top: 10,
+        bottom: 8,
+      ),
+      decoration: BoxDecoration(
+        color: colors.field,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
         children: [
-          // 单语 label
-          Padding(
-            padding: const EdgeInsets.only(top: 4, bottom: 2),
-            child: Text(
-              label.toUpperCase(),
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.6,
-                color: skin.textTertiary,
-              ),
-            ),
-          ),
-          // 输入框
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: TextFormField(
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 16 / 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: skin.textTertiary,
+                  ),
+                ),
+                TextFormField(
                   controller: controller,
                   focusNode: focusNode,
                   obscureText: obscure,
@@ -404,45 +644,63 @@ class _FieldCard extends StatelessWidget {
                   textInputAction: textInputAction,
                   onFieldSubmitted:
                       onSubmitted == null ? null : (_) => onSubmitted!(),
-                  // 键盘弹起后把下面的强度条和“创建”按钮也滚进可见区域
-                  scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 240),
-                  textAlignVertical: TextAlignVertical.center,
+                  scrollPadding: EdgeInsets.fromLTRB(20, 20, 20, revealBelow),
+                  // 密码始终从左往右，只有对齐方式跟着语言走
+                  textDirection: TextDirection.ltr,
+                  textAlign: rtl ? TextAlign.right : TextAlign.left,
+                  cursorColor: skin.textPrimary,
+                  // 圆点和明文用的字体不同，固定行高，切换时输入框不跳
+                  strutStyle: const StrutStyle(
+                    fontSize: 18,
+                    height: 1.3,
+                    forceStrutHeight: true,
+                  ),
                   style: TextStyle(
-                    fontFamily: kMonoFamily,
-                    fontSize: 14,
-                    letterSpacing: -0.1,
+                    fontFamily: obscure ? null : kMonoFamily,
+                    fontSize: obscure ? 18 : 16,
+                    letterSpacing: obscure ? 2 : 0,
+                    fontWeight: FontWeight.w700,
                     color: skin.textPrimary,
-                    height: 1.2,
                   ),
                   decoration: InputDecoration(
+                    filled: false,
                     border: InputBorder.none,
-                    isDense: true,
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                    hintStyle: TextStyle(
-                      color: skin.textDisabled,
-                      height: 1.2,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    errorBorder: InputBorder.none,
+                    focusedErrorBorder: InputBorder.none,
+                    isCollapsed: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 2),
+                    errorMaxLines: 3,
+                    errorStyle: TextStyle(
+                      fontSize: 13,
+                      height: 1.3,
+                      fontWeight: FontWeight.w600,
+                      color: skin.danger,
                     ),
                   ),
                   validator: validator,
                 ),
-              ),
-              IconButton(
-                padding: const EdgeInsets.all(6),
-                constraints: const BoxConstraints(),
-                tooltip: obscure
-                    ? AppLocalizations.of(context).lockShowPassword
-                    : AppLocalizations.of(context).lockHidePassword,
-                icon: Icon(
-                  obscure
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
-                  size: 18,
-                  color: skin.textTertiary,
-                ),
-                onPressed: onToggle,
-              ),
-            ],
+              ],
+            ),
+          ),
+          if (matched) Icon(Icons.check_rounded, size: 22, color: skin.success),
+          IconButton(
+            tooltip: obscure ? loc.lockShowPassword : loc.lockHidePassword,
+            style: IconButton.styleFrom(
+              fixedSize: const Size.square(44),
+              minimumSize: const Size.square(44),
+              padding: EdgeInsets.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              foregroundColor: skin.textTertiary,
+            ),
+            icon: Icon(
+              obscure
+                  ? Icons.visibility_outlined
+                  : Icons.visibility_off_outlined,
+              size: 21,
+            ),
+            onPressed: onToggle,
           ),
         ],
       ),
@@ -450,59 +708,79 @@ class _FieldCard extends StatelessWidget {
   }
 }
 
-// ── 主密码不可找回的警示 ──────────────────────────────────────────────
+// ── 5 段强度条 ────────────────────────────────────────────────────────
 
-class _NoRecoveryWarning extends StatelessWidget {
-  const _NoRecoveryWarning();
+class _StrengthBar extends StatelessWidget {
+  final PasswordStrength? strength;
+  final _SetupColors colors;
+  const _StrengthBar({required this.strength, required this.colors});
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    final skin = context.skin;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: kHPadding),
-      child: Container(
-        key: const ValueKey('setup-no-recovery'),
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-        decoration: BoxDecoration(
-          color: skin.danger.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: skin.danger.withValues(alpha: 0.25),
-            width: 0.5,
-          ),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final (filled, label) = switch (strength) {
+      null => (0, loc.authSetupStrengthUnknown),
+      PasswordStrength.weak => (1, loc.authSetupStrengthWeak),
+      PasswordStrength.fair => (3, loc.authSetupStrengthFair),
+      PasswordStrength.strong => (4, loc.authSetupStrengthStrong),
+      PasswordStrength.veryStrong => (5, loc.authSetupStrengthVeryStrong),
+    };
+    // 黄底上红、绿、琥珀色都不够清楚，文字统一用底色配的深色
+    final style = TextStyle(
+      fontSize: 14,
+      height: 1.3,
+      fontWeight: FontWeight.w700,
+      color: colors.ink,
+    );
+    return Container(
+      constraints: const BoxConstraints(minHeight: 32),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      child: LayoutBuilder(
+        builder: (context, c) => Row(
           children: [
-            Icon(
-              Icons.warning_amber_rounded,
-              size: 18,
-              color: skin.danger,
-            ),
-            const SizedBox(width: 10),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    loc.setupNoRecoveryTitle,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: skin.danger,
-                    ),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 202),
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < 5; i++) ...[
+                        if (i > 0) const SizedBox(width: 3),
+                        Expanded(
+                          child: Container(
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: i < filled
+                                  ? colors.key
+                                  : colors.key.withValues(alpha: .2),
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    loc.setupNoRecoveryBody,
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.5,
-                      color: skin.textSecondary,
-                    ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            // 译文长时文字缩小，至少给强度条留 80
+            ConstrainedBox(
+              constraints:
+                  BoxConstraints(maxWidth: math.max(0, c.maxWidth - 92)),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: MergeSemantics(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(loc.authSetupStrengthLabel, style: style),
+                      const SizedBox(width: 10),
+                      Text(label, style: style),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ],
@@ -512,130 +790,98 @@ class _NoRecoveryWarning extends StatelessWidget {
   }
 }
 
-// ── 5 段强度条（单语） ────────────────────────────────────────────────
+// ── 生物识别开关 ──────────────────────────────────────────────────────
 
-class _StrengthBar extends StatelessWidget {
-  final String password;
-  const _StrengthBar({required this.password});
+class _BiometricRow extends StatelessWidget {
+  final _SetupColors colors;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const _BiometricRow({
+    required this.colors,
+    required this.value,
+    required this.onChanged,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final loc = AppLocalizations.of(context);
-    final skin = context.skin;
-    final strength =
-        password.isEmpty ? null : PasswordGenerator.evaluate(password);
-    final filled = switch (strength) {
-      null => 0,
-      PasswordStrength.weak => 1,
-      PasswordStrength.fair => 3,
-      PasswordStrength.strong => 4,
-      PasswordStrength.veryStrong => 5,
-    };
-    final (label, color) = switch (strength) {
-      // 和详情页、改主密码弹窗一致：弱 danger、一般 warning、强 / 很强 success
-      null => (loc.authSetupStrengthUnknown, skin.textTertiary),
-      PasswordStrength.weak => (loc.authSetupStrengthWeak, skin.danger),
-      PasswordStrength.fair => (loc.authSetupStrengthFair, skin.warning),
-      PasswordStrength.strong => (loc.authSetupStrengthStrong, skin.success),
-      PasswordStrength.veryStrong => (
-          loc.authSetupStrengthVeryStrong,
-          skin.success
-        ),
-    };
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: kHPadding + 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    final theme = Theme.of(context);
+    return MergeSemantics(
+      child: Semantics(
+        toggled: value,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 58),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+          child: Row(
             children: [
-              Text(
-                loc.authSetupStrengthLabel,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: skin.textSecondary,
+              Icon(Icons.fingerprint, size: 24, color: colors.ink),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  AppLocalizations.of(context).authSetupBiometricUnlock,
+                  style: TextStyle(
+                    fontSize: 16,
+                    height: 1.3,
+                    fontWeight: FontWeight.w700,
+                    color: colors.ink,
+                  ),
                 ),
               ),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: color,
+              const SizedBox(width: 12),
+              // 公用开关的朱红和浅灰在黄底上不协调，换成这一页的颜色
+              Theme(
+                data: theme.copyWith(
+                  extensions: [
+                    context.skin.copyWith(
+                      accent: colors.switchOn,
+                      fillStrong: colors.ink.withValues(alpha: .28),
+                    ),
+                  ],
                 ),
+                child: GlassSwitch(value: value, onChanged: onChanged),
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Row(
-            children: List.generate(5, (i) {
-              return Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(right: i == 4 ? 0 : 3),
-                  child: Container(
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: i < filled ? skin.textPrimary : skin.fillStrong,
-                      borderRadius: BorderRadius.circular(kPillRadius),
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-// ── 主按钮（强调色实心，和锁屏一致） ────────────────────────────────
+// ── 主密码不可找回的警示 ──────────────────────────────────────────────
 
-class _PrimaryButton extends StatelessWidget {
-  final String label;
-  final VoidCallback? onTap;
-  final bool loading;
-
-  const _PrimaryButton({
-    required this.label,
-    required this.onTap,
-    required this.loading,
-  });
+class _NoRecoveryWarning extends StatelessWidget {
+  final _SetupColors colors;
+  const _NoRecoveryWarning({required this.colors});
 
   @override
   Widget build(BuildContext context) {
-    final skin = context.skin;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 48,
-        decoration: BoxDecoration(
-          color: onTap == null
-              ? skin.accent.withValues(alpha: 0.5)
-              : skin.accent,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        alignment: Alignment.center,
-        child: loading
-            ? SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: skin.onAccent,
-                ),
-              )
-            : Text(
-                label,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
-                  color: skin.onAccent,
-                  letterSpacing: -0.2,
-                ),
-              ),
+    final loc = AppLocalizations.of(context);
+    return Container(
+      key: const ValueKey('setup-no-recovery'),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: colors.note,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            loc.setupNoRecoveryTitle,
+            style: context.appTitle(14, color: colors.ink, height: 1.4),
+          ),
+          const SizedBox(height: 1),
+          Text(
+            loc.setupNoRecoveryBody,
+            style: TextStyle(
+              fontSize: 13.5,
+              height: 1.4,
+              fontWeight: FontWeight.w600,
+              color: colors.ink,
+            ),
+          ),
+        ],
       ),
     );
   }

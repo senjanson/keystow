@@ -7,7 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/core/theme/glass.dart';
+import 'package:password_vault/core/theme/keys/key_art.dart';
 import 'package:password_vault/features/generator/presentation/generator_screen.dart';
+import 'package:password_vault/features/generator/presentation/widgets/generator_card.dart';
 import 'package:password_vault/features/generator/providers/generator_providers.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
 
@@ -82,10 +84,10 @@ void main() {
 
     final card = tester.getRect(find.ancestor(
       of: find.byType(SelectableText),
-      matching: find.byType(GlassCard),
+      matching: find.byType(GeneratorCard),
     ));
     final copy = tester.getRect(find.ancestor(
-      of: find.byIcon(Icons.content_copy_rounded),
+      of: find.text('复制'),
       matching: find.byType(InkWell),
     ));
     final refresh = tester.getRect(find.ancestor(
@@ -93,14 +95,13 @@ void main() {
       matching: find.byType(InkWell),
     ));
 
-    // GlassCard 外面带左右 kHPadding 的外边距，卡片内左右留白 20；
-    // 复制占满刷新左边的整行
-    final innerLeft = card.left + kHPadding + 20;
-    final innerRight = card.right - kHPadding - 20;
+    // 卡片内左右留白 14；复制占满刷新左边的整行
+    final innerLeft = card.left + 14;
+    final innerRight = card.right - 14;
     expect(copy.left, closeTo(innerLeft, 0.5));
-    expect(copy.width, closeTo(innerRight - innerLeft - 44 - 8, 0.5));
-    expect(copy.height, 44);
-    expect(refresh.size, const Size(44, 44));
+    expect(copy.width, closeTo(innerRight - innerLeft - 54 - 8, 0.5));
+    expect(copy.height, 54);
+    expect(refresh.size, const Size(54, 54));
     expect(refresh.right, closeTo(innerRight, 0.5));
     expect(refresh.left, greaterThan(copy.right));
   });
@@ -115,7 +116,59 @@ void main() {
     await pumpScreen(tester);
 
     expect(tester.takeException(), isNull);
-    expect(find.byIcon(Icons.content_copy_rounded), findsOneWidget);
+    expect(find.text('复制'), findsOneWidget);
+  });
+
+  testWidgets('字符类点一下关掉，最后一类关不掉', (tester) async {
+    tester.view.physicalSize = const Size(402, 874);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpScreen(tester);
+
+    for (final label in ['大写字母', '小写字母', '符号', '数字']) {
+      await tester.tap(find.text(label));
+      await tester.pump();
+      await tester.pump();
+    }
+    expect(shownPassword(tester), matches(RegExp(r'^[0-9]{16}$')));
+  });
+
+  testWidgets('拖长度滑块时卡片不变高，滑块留在手指下面', (tester) async {
+    tester.view.physicalSize = const Size(402, 874);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpScreen(tester);
+    final slider = find.byType(Slider);
+    final before = tester.getTopLeft(slider);
+    final height = tester.getSize(find.byType(GeneratorCard)).height;
+
+    await tester.drag(slider, const Offset(400, 0));
+    await tester.pump();
+    await tester.pump();
+
+    expect(shownPassword(tester), hasLength(64));
+    expect(tester.getSize(find.byType(GeneratorCard)).height, height);
+    expect(tester.getTopLeft(slider), before);
+  });
+
+  testWidgets('卡片上的钥匙只跟模式和长度有关，换密码不变', (tester) async {
+    await pumpScreen(tester);
+    KeyShape shape() => tester
+        .widget<KeyArt>(
+          find.descendant(
+            of: find.byType(GeneratorCard),
+            matching: find.byType(KeyArt),
+          ),
+        )
+        .shape;
+    final before = shape();
+    final password = shownPassword(tester);
+
+    await tester.tap(find.byIcon(Icons.refresh_rounded));
+    await tester.pump();
+
+    expect(shownPassword(tester), isNot(password));
+    expect(shape(), same(before));
   });
 
   testWidgets('点卡片里的刷新换一个新密码', (tester) async {
@@ -153,7 +206,7 @@ void main() {
     expect(find.byIcon(Icons.history), findsNothing);
 
     final password = shownPassword(tester);
-    await tester.tap(find.byIcon(Icons.content_copy_rounded));
+    await tester.tap(find.text('复制'));
     await tester.pump();
     await tester.pump();
 

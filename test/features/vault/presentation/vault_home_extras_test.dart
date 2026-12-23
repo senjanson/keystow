@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:password_vault/core/theme/glass.dart';
+import 'package:password_vault/core/theme/keys/key_art.dart';
 import 'package:password_vault/features/settings/providers/backup_health_provider.dart';
 import 'package:password_vault/features/vault/domain/vault_item_model.dart';
 import 'package:password_vault/features/vault/presentation/widgets/vault_home_extras.dart';
@@ -10,7 +12,7 @@ import 'package:password_vault/features/vault/providers/password_health_provider
 import 'package:password_vault/features/vault/providers/vault_providers.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
 
-/// 首页附加块：提醒卡片（备份失败 / 密码健康）和「最近使用」横排。
+/// 首页附加块：提醒卡片（备份失败 / 密码健康）和「最近使用」色板。
 void main() {
   final loc = lookupAppLocalizations(const Locale('zh'));
 
@@ -170,23 +172,19 @@ void main() {
   });
 
   group('VaultRecentlyUsedRow', () {
-    testWidgets('用过的条目少于 3 个时不显示', (tester) async {
+    testWidgets('没有用过的条目时不显示、不占位置', (tester) async {
       await pump(
         tester,
         child: const VaultRecentlyUsedRow(),
-        items: [
-          item('a', lastUsedAt: 10),
-          item('b', lastUsedAt: 20),
-          item('c'),
-          item('d'),
-        ],
+        items: [item('c'), item('d')],
       );
-      expect(find.text(loc.vaultListRecentlyUsed), findsNothing);
+      expect(find.byType(KeyArt), findsNothing);
       expect(find.textContaining('title-'), findsNothing);
       expect(tester.getTopLeft(find.text('below')).dy, 0);
     });
 
-    testWidgets('按最近使用倒序显示最多 6 个，点一下进详情', (tester) async {
+    testWidgets('按最近使用倒序显示最多 3 个，最近的占左边两行，点一下进详情', (tester) async {
+      final handle = tester.ensureSemantics();
       await pump(
         tester,
         child: const VaultRecentlyUsedRow(),
@@ -195,23 +193,63 @@ void main() {
           item('never'),
         ],
       );
-      expect(find.text(loc.vaultListRecentlyUsed), findsOneWidget);
-
-      // 最旧的 u1 和没用过的不显示
-      expect(find.text('title-u1'), findsNothing);
+      expect(find.bySemanticsLabel(loc.vaultListRecentlyUsed), findsOneWidget);
+      expect(find.textContaining('title-'), findsNWidgets(3));
       expect(find.text('title-never'), findsNothing);
 
-      final expected = [for (var i = 7; i >= 2; i--) 'title-u$i'];
-      final xs = [
-        for (final t in expected) tester.getTopLeft(find.text(t)).dx,
-      ];
-      for (var i = 1; i < xs.length; i++) {
-        expect(xs[i], greaterThan(xs[i - 1]), reason: expected[i]);
-      }
+      Rect tile(String id) =>
+          tester.getRect(find.bySemanticsLabel('title-$id'));
+      final (big, top, bottom) = (tile('u7'), tile('u6'), tile('u5'));
+      expect(big.right, lessThan(top.left));
+      expect(top.bottom, lessThan(bottom.top));
+      expect(big.top, top.top);
+      expect(big.bottom, bottom.bottom);
+      handle.dispose();
 
       await tester.tap(find.text('title-u7'));
       await tester.pumpAndSettle();
       expect(find.text('detail u7'), findsOneWidget);
+    });
+
+    testWidgets('2 个并排等高，1 个占满一行', (tester) async {
+      final handle = tester.ensureSemantics();
+      Rect tile(String id) =>
+          tester.getRect(find.bySemanticsLabel('title-$id'));
+
+      await pump(
+        tester,
+        child: const VaultRecentlyUsedRow(),
+        items: [item('a', lastUsedAt: 10), item('b', lastUsedAt: 20)],
+      );
+      expect(tile('b').right, lessThan(tile('a').left));
+      expect(tile('b').size, tile('a').size);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pump(
+        tester,
+        child: const VaultRecentlyUsedRow(),
+        items: [item('a', lastUsedAt: 10), item('c')],
+      );
+      expect(tile('a').left, kHPadding);
+      expect(tile('a').width, 800 - kHPadding * 2);
+      handle.dispose();
+    });
+
+    testWidgets('银行卡显示尾号，其他条目显示上次使用的时间', (tester) async {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await pump(
+        tester,
+        child: const VaultRecentlyUsedRow(),
+        items: [
+          item('a', lastUsedAt: now - 5 * 60000),
+          item('b', lastUsedAt: now).copyWith(
+            type: VaultItemType.card,
+            subtitle: '尾号 6411',
+          ),
+        ],
+      );
+      expect(find.text(loc.vaultDetailTimeMinutesAgo(5)), findsOneWidget);
+      expect(find.text('尾号 6411'), findsOneWidget);
     });
 
     testWidgets('每项带条目标题作为读屏标签', (tester) async {

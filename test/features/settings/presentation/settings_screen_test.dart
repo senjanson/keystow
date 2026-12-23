@@ -19,9 +19,7 @@ import 'package:password_vault/core/platform/screen_security_service.dart';
 import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/core/theme/app_theme.dart';
 import 'package:password_vault/core/theme/glass.dart';
-import 'package:password_vault/core/theme/skins/aurora_skin.dart';
-import 'package:password_vault/core/theme/skins/paper_skin.dart';
-import 'package:password_vault/core/theme/skins/vault_night_skin.dart';
+import 'package:password_vault/core/theme/keywall_skin.dart';
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
 import 'package:password_vault/features/categories/data/category_repository.dart';
 import 'package:password_vault/features/settings/data/auto_backup_service.dart';
@@ -32,6 +30,7 @@ import 'package:password_vault/features/vault/data/vault_repository.dart';
 import 'package:password_vault/features/vault/domain/vault_item_model.dart';
 import 'package:password_vault/features/settings/presentation/appearance_screen.dart';
 import 'package:password_vault/features/settings/presentation/settings_screen.dart';
+import 'package:password_vault/features/settings/presentation/settings_widgets.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
 
 const _pathProvider = MethodChannel('plugins.flutter.io/path_provider');
@@ -200,12 +199,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
 
-    expect(find.text(loc.settingsChangePwdSubtitle), findsOneWidget);
+    expect(find.text(loc.settingsChangePwdCurrentLabel), findsOneWidget);
 
     manager.changePassword!.complete();
     await tester.pumpAndSettle();
 
-    expect(find.text(loc.settingsChangePwdSubtitle), findsNothing);
+    expect(find.text(loc.settingsChangePwdCurrentLabel), findsNothing);
     // 提醒旧备份仍要用旧密码（B9）
     expect(find.text(loc.settingsChangePwdSuccessOldBackups), findsOneWidget);
     // 改完密码会排一次自动备份，这里不需要它
@@ -220,7 +219,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
-    expect(find.text(loc.settingsChangePwdSubtitle), findsNothing);
+    expect(find.text(loc.settingsChangePwdCurrentLabel), findsNothing);
   });
 
   testWidgets('导入 Bitwarden CSV 后清掉 file_picker 留在缓存里的明文副本', (tester) async {
@@ -468,7 +467,13 @@ void main() {
     expect(find.text(loc.settingsGDriveConnected), findsOneWidget);
     for (final type in [GlassSwitch, Icon]) {
       final rights = <double>{
-        for (final e in find.byType(type).evaluate())
+        // “从备份恢复”是整块色块，箭头在块内缩进，不参与对齐
+        for (final e in find
+            .descendant(
+              of: find.byType(SettingsRow),
+              matching: find.byType(type),
+            )
+            .evaluate())
           if (type == GlassSwitch ||
               (e.widget as Icon).icon == Icons.chevron_right_rounded)
             tester.getTopRight(find.byWidget(e.widget)).dx.roundToDouble(),
@@ -696,7 +701,7 @@ void main() {
 
     final row = find.ancestor(
       of: find.text(loc.settingsBiometricUnlock),
-      matching: find.byType(GlassRow),
+      matching: find.byType(SettingsRow),
     );
     final toggle = find.descendant(of: row, matching: find.byType(GlassSwitch));
     expect(tester.widget<GlassSwitch>(toggle).value, isTrue);
@@ -737,7 +742,7 @@ void main() {
 
       final row = find.ancestor(
         of: find.text(loc.settingsAllowScreenshots),
-        matching: find.byType(GlassRow),
+        matching: find.byType(SettingsRow),
       );
       final toggle =
           find.descendant(of: row, matching: find.byType(GlassSwitch));
@@ -770,7 +775,7 @@ void main() {
       final toggle = find.descendant(
         of: find.ancestor(
           of: find.text(loc.settingsAutofillCopyCode),
-          matching: find.byType(GlassRow),
+          matching: find.byType(SettingsRow),
         ),
         matching: find.byType(GlassSwitch),
       );
@@ -1016,16 +1021,17 @@ void main() {
     expect(find.byType(LicensePage), findsOneWidget);
   });
 
-  testWidgets('通用组有外观入口，显示当前皮肤，点了打开外观页', (tester) async {
+  testWidgets('通用组有外观入口，显示当前明暗，点了打开外观页', (tester) async {
     await pumpSettings(tester);
 
     double top(String text) => tester.getTopLeft(find.text(text)).dy;
-    // 语言下面、安全组上面；detail 是当前皮肤名（没 override 初始值，是默认的极光玻璃）
+    // 语言下面、安全组上面；detail 是当前明暗（默认跟随系统）
     expect(top(loc.settingsAppearance),
         greaterThan(top(loc.settingsLanguageTitle)));
     expect(top(loc.settingsAppearance),
         lessThan(top(loc.settingsSectionSecurity)));
-    expect(find.text(loc.skinAurora), findsOneWidget);
+    final row = find.widgetWithText(SettingsRow, loc.settingsAppearance);
+    expect(tester.widget<SettingsRow>(row).detail, loc.themeModeSystem);
 
     await tester.tap(find.text(loc.settingsAppearance));
     await tester.pumpAndSettle();
@@ -1034,27 +1040,26 @@ void main() {
     // 盖住了设置页
     expect(find.text(loc.settingsSectionAbout), findsNothing);
 
-    // 外观页里换皮肤，回到设置页 detail 跟着变
-    await tester.tap(find.text(loc.skinPaper));
+    // 外观页里改成深色，回到设置页 detail 跟着变
+    await tester.tap(find.text(loc.themeModeDark));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.arrow_back_rounded));
     await tester.pumpAndSettle();
     expect(find.byType(AppearanceScreen), findsNothing);
     expect(find.text(loc.settingsSectionAbout), findsOneWidget);
-    expect(find.text(loc.skinPaper), findsOneWidget);
+    expect(tester.widget<SettingsRow>(row).detail, loc.themeModeDark);
   });
 
   for (final (name, skin) in [
-    ('auroraDark', auroraDark),
-    ('vaultNightDark', vaultNightDark),
-    ('paperLight', paperLight),
+    ('浅色', keywallLight),
+    ('深色', keywallDark),
   ]) {
     testWidgets('$name 下设置页、导入与导出页、外观页 375 宽不溢出', (tester) async {
       await pumpSettings(tester, skin: skin, size: const Size(375, 2400));
       expect(tester.takeException(), isNull);
       expect(
-        tester.element(find.byType(SettingsScreen)).skin.bgTop,
-        skin.bgTop,
+        tester.element(find.byType(SettingsScreen)).skin.bg,
+        skin.bg,
       );
 
       await openDataTransfer(tester);

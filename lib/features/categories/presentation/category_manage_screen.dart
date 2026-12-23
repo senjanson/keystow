@@ -6,12 +6,56 @@ import 'package:uuid/uuid.dart';
 import '../../../core/locale/user_error.dart';
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/glass_dialog.dart';
+import '../../../core/theme/keys/key_art.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../vault/providers/vault_providers.dart';
 import '../domain/category_model.dart';
 import '../providers/category_provider.dart';
 
 const _uuid = Uuid();
+
+/// 分类存的还是原来那 8 种颜色（备份、导入都在用，不能改），显示时换成同色系的色块。
+const _tiles = <int, KeyPalette>{
+  0xFF007AFF: KeyPalette.blue,
+  0xFF34C759: KeyPalette.mint,
+  0xFFFF9500: KeyPalette.yellow,
+  0xFFFF3B30: KeyPalette.coral,
+  0xFFAF52DE: KeyPalette.violet,
+  0xFF5856D6: KeyPalette.navy,
+  0xFFFF2D55: KeyPalette.pink,
+  0xFF00C7BE: KeyPalette.aqua,
+};
+
+/// 不在 8 种里的颜色（旧数据、手改过的备份）按色相找最近的一种，灰色和没设颜色的用灰蓝。
+KeyPalette _tileOf(Color? color) {
+  if (color == null) return KeyPalette.slate;
+  final exact = _tiles[color.toARGB32()];
+  if (exact != null) return exact;
+  final hsv = HSVColor.fromColor(color);
+  if (hsv.saturation < .15 || hsv.value < .15) return KeyPalette.slate;
+  double distance(int c) {
+    final d = (HSVColor.fromColor(Color(c)).hue - hsv.hue).abs();
+    return d > 180 ? 360 - d : d;
+  }
+
+  return _tiles[_tiles.keys.reduce(
+    (a, b) => distance(a) <= distance(b) ? a : b,
+  )]!;
+}
+
+Future<void> _showEditSheet(BuildContext context, CategoryModel? existing) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    // 里面有没保存的输入，滚动时顺手下滑不能把它关掉
+    enableDrag: false,
+    backgroundColor: Colors.transparent,
+    barrierColor: context.skin.scrim,
+    elevation: 0,
+    builder: (_) => _CategoryEditSheet(existing: existing),
+  );
+}
 
 class CategoryManageScreen extends ConsumerWidget {
   const CategoryManageScreen({super.key});
@@ -21,95 +65,63 @@ class CategoryManageScreen extends ConsumerWidget {
     final loc = AppLocalizations.of(context);
     final catsAsync = ref.watch(categoryListProvider);
     final skin = context.skin;
+    final count = catsAsync.valueOrNull?.length ?? 0;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
+      // 输入框在弹层里，键盘弹起时后面的页面不用跟着挤
+      resizeToAvoidBottomInset: false,
       body: GlassBackground(
         child: SafeArea(
           bottom: false,
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 顶栏
-              Padding(
-                padding: const EdgeInsets.fromLTRB(kHPadding, 8, kHPadding, 6),
-                child: Row(
-                  children: [
-                    GlassPill(
-                      onTap: () => context.canPop()
-                          ? context.pop()
-                          : context.go('/vault'),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.arrow_back_rounded,
-                              size: 16, color: skin.textSecondary),
-                          const SizedBox(width: 4),
-                          Text(
-                            loc.navVault,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: skin.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      loc.catTitle,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: skin.textPrimary,
-                      ),
-                    ),
-                    const Spacer(),
-                    GlassIconPill(
-                      icon: Icons.add_rounded,
-                      onTap: () => _showEditDialog(context, ref, null),
-                    ),
-                  ],
-                ),
+              GlassPageHeader(
+                title: loc.catTitle,
+                subtitle: count == 0 ? null : loc.catCountLabel(count),
+                onBack: () =>
+                    context.canPop() ? context.pop() : context.go('/vault'),
+                actions: [
+                  GlassIconButton(
+                    icon: Icons.add_rounded,
+                    iconSize: 24,
+                    label: loc.catDialogTitleNew,
+                    onTap: () => _showEditSheet(context, null),
+                  ),
+                ],
               ),
-
               Expanded(
                 child: catsAsync.when(
                   loading: () => Center(
                     child: CircularProgressIndicator(
-                      strokeWidth: 2,
+                      strokeWidth: 2.5,
                       color: skin.textPrimary,
                     ),
                   ),
                   error: (e, st) => Center(
-                    child: Text(userErrorMessage(loc, e, st, 'categories'),
-                        style: TextStyle(color: skin.textSecondary)),
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Text(
+                        userErrorMessage(loc, e, st, 'categories'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                          color: skin.textSecondary,
+                        ),
+                      ),
+                    ),
                   ),
-                  data: (cats) {
-                    if (cats.isEmpty) {
-                      return _EmptyState(
-                        onAdd: () => _showEditDialog(context, ref, null),
-                      );
-                    }
-                    return _CategoryList(cats: cats);
-                  },
+                  data: (cats) => cats.isEmpty
+                      ? _EmptyState(onAdd: () => _showEditSheet(context, null))
+                      : _CategoryList(cats: cats),
                 ),
               ),
             ],
           ),
         ),
       ),
-    );
-  }
-
-  Future<void> _showEditDialog(
-    BuildContext context,
-    WidgetRef ref,
-    CategoryModel? existing,
-  ) async {
-    await showDialog(
-      context: context,
-      builder: (_) => _CategoryEditDialog(existing: existing),
     );
   }
 }
@@ -144,85 +156,59 @@ class _CategoryListState extends ConsumerState<_CategoryList> {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final cats = _cats;
-    final skin = context.skin;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(0, 6, 0, 24),
-      children: [
-        // 段标题
-        Padding(
-          padding:
-              const EdgeInsets.fromLTRB(kHPadding + 4, 12, kHPadding + 4, 6),
-          child: Text(
-            loc.catCountLabel(cats.length).toUpperCase(),
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
-              color: skin.textTertiary,
-              letterSpacing: 0.6,
+    return ReorderableListView.builder(
+      padding: EdgeInsets.fromLTRB(
+        kHPadding,
+        6,
+        kHPadding,
+        MediaQuery.paddingOf(context).bottom + 24,
+      ),
+      buildDefaultDragHandles: false,
+      itemCount: cats.length,
+      // onReorderItem 的 newIndex 已经按移走的那一项调整过
+      onReorderItem: (oldIndex, newIndex) async {
+        final reordered = List<CategoryModel>.from(cats);
+        reordered.insert(newIndex, reordered.removeAt(oldIndex));
+        // 数据库在后台 isolate，等 Stream 回写前会先渲染一帧旧顺序，所以先改本地
+        setState(() => _cats = reordered);
+        try {
+          await ref.read(categoryNotifierProvider.notifier).reorder(reordered);
+        } catch (e, st) {
+          if (!context.mounted) return;
+          setState(() => _cats = widget.cats);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                loc.vaultEditSaveFailed(
+                  userErrorMessage(loc, e, st, 'reorder categories'),
+                ),
+              ),
             ),
-          ),
-        ),
-        // 玻璃卡 + Reorderable
-        GlassCard(
-          padding: EdgeInsets.zero,
-          child: ReorderableListView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            buildDefaultDragHandles: false,
-            itemCount: cats.length,
-            // onReorderItem 的 newIndex 已经按移走的那一项调整过
-            onReorderItem: (oldIndex, newIndex) async {
-              final reordered = List<CategoryModel>.from(cats);
-              reordered.insert(newIndex, reordered.removeAt(oldIndex));
-              // 数据库在后台 isolate，等 Stream 回写前会先渲染一帧旧顺序，所以先改本地
-              setState(() => _cats = reordered);
-              try {
-                await ref
-                    .read(categoryNotifierProvider.notifier)
-                    .reorder(reordered);
-              } catch (e, st) {
-                if (!context.mounted) return;
-                setState(() => _cats = widget.cats);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      loc.vaultEditSaveFailed(
-                        userErrorMessage(loc, e, st, 'reorder categories'),
-                      ),
-                    ),
-                  ),
-                );
-              }
-            },
-            proxyDecorator: (child, _, __) => Material(
-              color: Colors.transparent,
-              child: child,
-            ),
-            itemBuilder: (context, index) {
-              final cat = cats[index];
-              return _CategoryRow(
-                key: ValueKey(cat.id),
-                index: index,
-                cat: cat,
-                isLast: index == cats.length - 1,
-              );
-            },
-          ),
-        ),
-      ],
+          );
+        }
+      },
+      proxyDecorator: (child, _, __) => Material(
+        color: Colors.transparent,
+        child: child,
+      ),
+      itemBuilder: (context, index) => _CategoryRow(
+        key: ValueKey(cats[index].id),
+        index: index,
+        cat: cats[index],
+      ),
     );
   }
 }
 
+enum _RowAction { edit, delete }
+
 class _CategoryRow extends ConsumerWidget {
   final int index;
   final CategoryModel cat;
-  final bool isLast;
   const _CategoryRow({
     super.key,
     required this.index,
     required this.cat,
-    required this.isLast,
   });
 
   @override
@@ -233,127 +219,90 @@ class _CategoryRow extends ConsumerWidget {
       data: (items) => items.where((i) => i.categoryId == cat.id).length,
       orElse: () => 0,
     );
-    final skin = context.skin;
+    final tile = _tileOf(cat.color);
+    final ink = tile.ink;
 
-    return Container(
-      decoration: BoxDecoration(
-        border: isLast
-            ? null
-            : Border(
-                bottom: BorderSide(color: skin.divider, width: 0.5),
-              ),
-      ),
-      // 右侧按钮的点按区 40 高，上下内边距少 1，行高和原来一样
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-      child: Row(
-        children: [
-          // 图标块
-          Container(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              color: (cat.color ?? skin.textPrimary).withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(7),
-            ),
-            alignment: Alignment.center,
-            child: Icon(
-              cat.iconData,
-              size: 16,
-              color: cat.color ?? skin.textPrimary,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  cat.name,
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    color: skin.textPrimary,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 78),
+        padding: const EdgeInsetsDirectional.fromSTEB(18, 10, 8, 10),
+        decoration: BoxDecoration(
+          color: tile.ground,
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: Row(
+          children: [
+            Icon(cat.iconData, size: 27, color: ink),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    cat.name,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.userTitle(19, color: ink, height: 1.3),
                   ),
+                  Text(
+                    loc.catItemCount(count),
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      height: 1.33,
+                      fontWeight: FontWeight.w600,
+                      color: ink,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            PopupMenuButton<_RowAction>(
+              tooltip: '${loc.vaultDetailMoreTooltip} ${cat.name}',
+              offset: const Offset(0, 46),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: _RowAction.edit,
+                  child: Text(loc.catDialogTitleEdit),
                 ),
-                const SizedBox(height: 1),
-                Text(
-                  loc.catItemCount(count),
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: skin.textTertiary,
+                PopupMenuItem(
+                  value: _RowAction.delete,
+                  child: Text(
+                    loc.catDeleteTitle,
+                    style: TextStyle(color: context.skin.danger),
                   ),
                 ),
               ],
-            ),
-          ),
-          Text(
-            count.toString().padLeft(2, '0'),
-            style: TextStyle(
-              fontSize: 11.5,
-              color: skin.textTertiary,
-              fontFamily: kMonoFamily,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-          // 编辑（图标大小不变，点按区 40×40）
-          GlassTapTarget(
-            label: loc.catDialogTitleEdit,
-            onTap: () => showDialog(
-              context: context,
-              builder: (_) => _CategoryEditDialog(existing: cat),
-            ),
-            child: SizedBox.square(
-              dimension: kMinTapTarget,
-              child: Icon(
-                Icons.edit_outlined,
-                size: 16,
-                color: skin.textTertiary,
+              onSelected: (action) => switch (action) {
+                _RowAction.edit => _showEditSheet(context, cat),
+                _RowAction.delete => _confirmDelete(context, ref),
+              },
+              child: SizedBox.square(
+                dimension: kMinTapTarget,
+                child: Icon(Icons.more_horiz_rounded, size: 22, color: ink),
               ),
             ),
-          ),
-          // 删除
-          GlassTapTarget(
-            label: loc.catDeleteTitle,
-            onTap: () => _confirmDelete(context, ref),
-            child: SizedBox.square(
-              dimension: kMinTapTarget,
-              child: Icon(
-                Icons.delete_outline_rounded,
-                size: 16,
-                color: skin.danger,
-              ),
-            ),
-          ),
-          // Drag 手柄：透明底让留白也能按住拖动
-          Semantics(
-            container: true,
-            label: loc.catA11yReorder,
-            child: ReorderableDragStartListener(
-              index: index,
-              child: Container(
-                width: kMinTapTarget,
-                height: kMinTapTarget,
-                color: Colors.transparent,
-                alignment: Alignment.center,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: List.generate(
-                    3,
-                    (_) => Container(
-                      margin: const EdgeInsets.symmetric(vertical: 1),
-                      width: 14,
-                      height: 1.5,
-                      decoration: BoxDecoration(
-                        color: skin.textDisabled,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                  ),
+            // 拖动手柄：透明底让留白也能按住拖动
+            Semantics(
+              container: true,
+              label: loc.catA11yReorder,
+              child: ReorderableDragStartListener(
+                index: index,
+                child: Container(
+                  width: kMinTapTarget,
+                  height: kMinTapTarget,
+                  color: Colors.transparent,
+                  alignment: Alignment.center,
+                  child: Icon(Icons.drag_handle_rounded, size: 22, color: ink),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -399,43 +348,32 @@ class _EmptyState extends StatelessWidget {
     final loc = AppLocalizations.of(context);
     final skin = context.skin;
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.folder_outlined,
-            size: 56,
-            color: skin.textDisabled,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            loc.catEmptyTitle,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
-              color: skin.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 14),
-          GestureDetector(
-            onTap: onAdd,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-              decoration: BoxDecoration(
-                color: skin.accent,
-                borderRadius: BorderRadius.circular(kPillRadius),
-              ),
-              child: Text(
-                loc.catEmptyAddFirst,
-                style: TextStyle(
-                  color: skin.onAccent,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(32, 0, 32, 56),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 220,
+              height: 130,
+              child: KeyArt(
+                shape: KeyShape.forId('empty-categories'),
+                palette: KeyPalette.faded(skin.brightness),
+                pose: const KeyPose(48, 62, -74, .82),
+                size: const Size(220, 130),
+                shadowOpacity: .1,
               ),
             ),
-          ),
-        ],
+            const SizedBox(height: 16),
+            Text(
+              loc.catEmptyTitle,
+              textAlign: TextAlign.center,
+              style: context.appTitle(28, color: skin.textPrimary),
+            ),
+            const SizedBox(height: 20),
+            KeyButton(label: loc.catEmptyAddFirst, onPressed: onAdd),
+          ],
+        ),
       ),
     );
   }
@@ -443,18 +381,18 @@ class _EmptyState extends StatelessWidget {
 
 // ── 编辑弹窗 ─────────────────────────────────────────────────────────
 
-class _CategoryEditDialog extends ConsumerStatefulWidget {
+class _CategoryEditSheet extends ConsumerStatefulWidget {
   final CategoryModel? existing;
 
-  const _CategoryEditDialog({required this.existing});
+  const _CategoryEditSheet({required this.existing});
 
   @override
-  ConsumerState<_CategoryEditDialog> createState() =>
-      _CategoryEditDialogState();
+  ConsumerState<_CategoryEditSheet> createState() => _CategoryEditSheetState();
 }
 
-class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
+class _CategoryEditSheetState extends ConsumerState<_CategoryEditSheet> {
   late TextEditingController _nameCtrl;
+  final _scrollCtrl = ScrollController();
   String _icon = 'folder';
   Color _color = kCategoryColors.first;
   bool _saving = false;
@@ -472,6 +410,7 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
   @override
   void dispose() {
     _nameCtrl.dispose();
+    _scrollCtrl.dispose();
     super.dispose();
   }
 
@@ -480,189 +419,209 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
     final loc = AppLocalizations.of(context);
     final isNew = widget.existing == null;
     final skin = context.skin;
-    // 分类色都是中等亮度的饱和色，选中勾用皮肤里的浅色：浅色皮肤 onAccent 是白，深色皮肤 textPrimary 是近白
-    final checkOnColor = skin.isDark ? skin.textPrimary : skin.onAccent;
-    return GlassDialog(
-      maxWidth: 320,
-      headerIconBg: _color.withValues(alpha: 0.18),
-      headerIconRadius: 12,
-      headerIcon: Icon(
-        kCategoryIcons[_icon] ?? Icons.folder_outlined,
-        size: 20,
-        color: _color,
-      ),
-      title: isNew ? loc.catDialogTitleNew : loc.catDialogTitleEdit,
-      body: Padding(
-        padding: const EdgeInsets.fromLTRB(0, 0, 0, 14),
+    final tile = _tileOf(_color);
+    // 弹层底色在深色模式下偏亮，格子要再亮一档才分得开
+    final idleFill = skin.isDark ? skin.fillStrong : skin.fillSubtle;
+
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      namesRoute: true,
+      label: isNew ? loc.catDialogTitleNew : loc.catDialogTitleEdit,
+      child: KeySheet(
+        padding: EdgeInsets.zero,
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
-              decoration: BoxDecoration(
-                color: skin.fillSubtle,
-                borderRadius: BorderRadius.circular(12),
+            Flexible(
+              child: SingleChildScrollView(
+                controller: _scrollCtrl,
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _nameTile(loc, tile),
+                    _sectionLabel(loc.catSectionIcon),
+                    _Grid(
+                      columns: 6,
+                      gap: 8,
+                      children: [
+                        for (final (i, e) in kCategoryIcons.entries.indexed)
+                          _Choice(
+                            label: '${loc.catSectionIcon} ${i + 1}',
+                            selected: _icon == e.key,
+                            height: 50,
+                            radius: 17,
+                            fill: _icon == e.key ? tile.ground : idleFill,
+                            onTap: () {
+                              // 收起键盘，图标和颜色两行才能完整露出来
+                              FocusScope.of(context).unfocus();
+                              setState(() => _icon = e.key);
+                            },
+                            child: Icon(
+                              e.value,
+                              size: 24,
+                              color:
+                                  _icon == e.key ? tile.ink : skin.textPrimary,
+                            ),
+                          ),
+                      ],
+                    ),
+                    _sectionLabel(loc.catSectionColor),
+                    _Grid(
+                      columns: 8,
+                      gap: 6,
+                      children: [
+                        for (final (i, c) in kCategoryColors.indexed)
+                          _Choice(
+                            label: '${loc.catSectionColor} ${i + 1}',
+                            selected: _color == c,
+                            height: 38,
+                            radius: 13,
+                            fill: _tileOf(c).ground,
+                            onTap: () {
+                              FocusScope.of(context).unfocus();
+                              setState(() => _color = c);
+                            },
+                            child: _color == c
+                                ? Icon(
+                                    Icons.check_rounded,
+                                    size: 21,
+                                    color: _tileOf(c).ink,
+                                  )
+                                : null,
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+              child: Row(
                 children: [
-                  Text(
-                    loc.catFieldNameLabel,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      color: skin.textTertiary,
-                      letterSpacing: 0.5,
+                  Expanded(
+                    flex: 100,
+                    child: KeyButton(
+                      label: loc.commonCancel,
+                      style: KeyButtonStyle.quiet,
+                      fill: idleFill,
+                      onPressed: _saving ? null : () => Navigator.pop(context),
                     ),
                   ),
-                  const SizedBox(height: 1),
-                  TextField(
-                    controller: _nameCtrl,
-                    autofocus: true,
-                    cursorColor: skin.accent,
-                    onChanged: (_) {
-                      if (_nameError != null) {
-                        setState(() => _nameError = null);
-                      }
-                    },
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: skin.textPrimary,
-                    ),
-                    decoration: InputDecoration(
-                      errorText: _nameError,
-                      isDense: true,
-                      filled: false,
-                      fillColor: Colors.transparent,
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      disabledBorder: InputBorder.none,
-                      errorBorder: InputBorder.none,
-                      focusedErrorBorder: InputBorder.none,
-                      contentPadding: EdgeInsets.zero,
-                      hintText: loc.catFieldNameHint,
-                      hintStyle: TextStyle(
-                        fontSize: 14,
-                        color: skin.textDisabled,
-                      ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 135,
+                    child: KeyButton(
+                      label: loc.commonSave,
+                      busy: _saving,
+                      onPressed: _save,
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 14),
-            Padding(
-              padding: const EdgeInsets.only(left: 2, bottom: 6),
-              child: Text(
-                loc.catSectionIcon.toUpperCase(),
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  color: skin.textTertiary,
-                  letterSpacing: 0.6,
-                ),
-              ),
-            ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: kCategoryIcons.entries.map((e) {
-                final selected = _icon == e.key;
-                return GestureDetector(
-                  onTap: () {
-                    // 收起键盘，图标和颜色两行才能完整露出来
-                    FocusScope.of(context).unfocus();
-                    setState(() => _icon = e.key);
-                  },
-                  child: Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? _color.withValues(alpha: 0.18)
-                          : skin.fillSubtle,
-                      border: selected
-                          ? Border.all(color: _color, width: 1.5)
-                          : null,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(
-                      e.value,
-                      color: selected ? _color : skin.textTertiary,
-                      size: 18,
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 14),
-            Padding(
-              padding: const EdgeInsets.only(left: 2, bottom: 6),
-              child: Text(
-                loc.catSectionColor.toUpperCase(),
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  color: skin.textTertiary,
-                  letterSpacing: 0.6,
-                ),
-              ),
-            ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: kCategoryColors.map((c) {
-                final selected = _color == c;
-                return GestureDetector(
-                  onTap: () {
-                    FocusScope.of(context).unfocus();
-                    setState(() => _color = c);
-                  },
-                  child: Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: c,
-                      shape: BoxShape.circle,
-                      border: selected
-                          ? Border.all(color: skin.textPrimary, width: 2)
-                          : null,
-                    ),
-                    child: selected
-                        ? Icon(Icons.check_rounded,
-                            color: checkOnColor, size: 14)
-                        : null,
-                  ),
-                );
-              }).toList(),
-            ),
           ],
         ),
       ),
-      actions: [
-        GlassDialogAction(
-          label: loc.commonCancel,
-          onPressed: _saving ? null : () => Navigator.pop(context),
-        ),
-        GlassDialogAction(
-          label: loc.commonSave,
-          emphasized: true,
-          onPressed: _saving ? null : _save,
-          leading: _saving
-              ? SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: skin.textPrimary,
-                  ),
-                )
-              : null,
-        ),
-      ],
     );
+  }
+
+  Widget _sectionLabel(String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(2, 18, 2, 10),
+        child: Text(
+          text,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: context.skin.textTertiary,
+          ),
+        ),
+      );
+
+  /// 名称输入框就是这个分类在列表里的样子：同样的底色、图标和字
+  Widget _nameTile(AppLocalizations loc, KeyPalette tile) {
+    final ink = tile.ink;
+    final nameStyle = context.userTitle(28, color: ink, height: 1.28);
+    return Container(
+      constraints: const BoxConstraints(minHeight: 104),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      decoration: BoxDecoration(
+        color: tile.ground,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            kCategoryIcons[_icon] ?? Icons.folder_outlined,
+            size: 34,
+            color: ink,
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  loc.catFieldNameLabel,
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.3,
+                    fontWeight: FontWeight.w700,
+                    color: ink,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                TextField(
+                  controller: _nameCtrl,
+                  autofocus: true,
+                  cursorColor: tile.isDark ? ink : context.skin.accent,
+                  onChanged: (_) {
+                    if (_nameError != null) {
+                      setState(() => _nameError = null);
+                    }
+                  },
+                  style: nameStyle,
+                  decoration: InputDecoration(
+                    errorText: _nameError,
+                    // 色块有深有浅，红字不一定看得清，跟色块文字同色、加粗
+                    errorStyle: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      color: ink,
+                    ),
+                    errorMaxLines: 3,
+                    isDense: true,
+                    filled: false,
+                    fillColor: Colors.transparent,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                    errorBorder: InputBorder.none,
+                    focusedErrorBorder: InputBorder.none,
+                    contentPadding: EdgeInsets.zero,
+                    hintText: loc.catFieldNameHint,
+                    hintStyle: nameStyle.copyWith(
+                      color: ink.withValues(alpha: .45),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showNameError(String message) {
+    setState(() => _nameError = message);
+    // 键盘弹起时可能已经滚到下面，错误写在最上面的色块里
+    if (_scrollCtrl.hasClients) _scrollCtrl.jumpTo(0);
   }
 
   /// 名字没改时放行：存量数据里可能已有重名分类，不能因此卡住改图标或颜色。
@@ -680,11 +639,11 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
     final name = _nameCtrl.text.trim();
     final cats = ref.read(categoryListProvider).valueOrNull ?? [];
     if (name.isEmpty) {
-      setState(() => _nameError = loc.catNameRequired);
+      _showNameError(loc.catNameRequired);
       return;
     }
     if (_isDuplicateName(name, cats)) {
-      setState(() => _nameError = loc.catNameDuplicate);
+      _showNameError(loc.catNameDuplicate);
       return;
     }
     setState(() => _saving = true);
@@ -734,5 +693,80 @@ class _CategoryEditDialogState extends ConsumerState<_CategoryEditDialog> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+}
+
+// ── 弹层里的格子 ──────────────────────────────────────────────────────
+
+/// 等宽的格子，最后一行不满时靠行首
+class _Grid extends StatelessWidget {
+  final int columns;
+  final double gap;
+  final List<Widget> children;
+  const _Grid({
+    required this.columns,
+    required this.gap,
+    required this.children,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (var i = 0; i < children.length; i += columns) ...[
+          if (i > 0) SizedBox(height: gap),
+          Row(
+            children: [
+              for (var j = i; j < i + columns; j++) ...[
+                if (j > i) SizedBox(width: gap),
+                Expanded(
+                  child: j < children.length
+                      ? children[j]
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _Choice extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final double height;
+  final double radius;
+  final Color fill;
+  final VoidCallback onTap;
+  final Widget? child;
+
+  const _Choice({
+    required this.label,
+    required this.selected,
+    required this.height,
+    required this.radius,
+    required this.fill,
+    required this.onTap,
+    this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassTapTarget(
+      label: label,
+      selected: selected,
+      onTap: onTap,
+      child: Container(
+        height: height,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: fill,
+          borderRadius: BorderRadius.circular(radius),
+        ),
+        child: child,
+      ),
+    );
   }
 }

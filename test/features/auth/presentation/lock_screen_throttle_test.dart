@@ -86,7 +86,7 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'secret');
     await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.tap(find.text(loc.authLockUnlockButton));
+    await tester.tap(find.byTooltip(loc.authLockUnlockButton));
     await tester.pump();
 
     expect(manager.attempts, isEmpty);
@@ -101,7 +101,7 @@ void main() {
     await pumpLockScreen(tester);
 
     await tester.enterText(find.byType(TextField), 'wrong');
-    await tester.tap(find.text(loc.authLockUnlockButton));
+    await tester.tap(find.byTooltip(loc.authLockUnlockButton));
     await tester.pump();
     await tester.pump();
 

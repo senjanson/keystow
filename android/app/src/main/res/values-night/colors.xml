@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 启动页底色：和默认皮肤（极光玻璃）的深色背景一致 -->
-    <color name="launch_background">#0B1020</color>
+    <color name="launch_background">#15131D</color>
 </resources>

@@ -89,3 +89,28 @@ flutter:
   assets:
     - assets/icons/brands/
     - assets/icon/
+    - assets/fonts/licenses/
+  # 由 tool/subset_fonts.py 生成。KeystowTitleSC 只含 app_zh.arb 用到的字
+  fonts:
+    - family: KeystowTitleSC
+      fonts:
+        - asset: assets/fonts/KeystowTitleSC-Black.ttf
+          weight: 900
+    - family: Figtree
+      fonts:
+        - asset: assets/fonts/Figtree-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Figtree-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Figtree-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Figtree-ExtraBold.ttf
+          weight: 800
+        - asset: assets/fonts/Figtree-Black.ttf
+          weight: 900
+    - family: JetBrainsMono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/JetBrainsMono-Bold.ttf
+          weight: 700

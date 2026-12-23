@@ -3,12 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app_skin.dart';
+import 'app_text.dart';
 
 /// 按皮肤生成 [ThemeData]。
 ///
 /// 页面自己画的控件一律从 `context.skin` 取色；这里负责 Material 自带的控件
 /// （TextField 光标和选区、SnackBar、对话框、进度圈、开关、滑块、ListTile 等）
-/// 在各皮肤、尤其是深色下也看得清。
+/// 在浅色和深色下也看得清。
 class AppTheme {
   AppTheme._();
 
@@ -31,25 +32,36 @@ class AppTheme {
       outline: skin.surfaceBorder,
       outlineVariant: skin.divider,
       inverseSurface: skin.textPrimary,
-      onInverseSurface: skin.bgTop,
+      onInverseSurface: skin.bg,
       inversePrimary: skin.accent,
       surfaceTint: Colors.transparent,
       scrim: skin.scrim,
       shadow: skin.surfaceShadow,
     );
 
-    final typography = Typography.material2021();
-    final baseText = (isDark ? typography.white : typography.black)
-        .apply(bodyColor: skin.textPrimary, displayColor: skin.textPrimary);
+    // Material 给小字加了字距，中文和 Figtree 都不需要，清成 0
+    TextTheme tight(TextTheme t) => t.apply(letterSpacingFactor: 0);
+    final typography = Typography.material2021(
+      englishLike: tight(Typography.englishLike2021),
+      dense: tight(Typography.dense2021),
+      tall: tight(Typography.tall2021),
+    );
+    final baseText = (isDark ? typography.white : typography.black).apply(
+      fontFamily: kUiFamily,
+      bodyColor: skin.textPrimary,
+      displayColor: skin.textPrimary,
+    );
 
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
+      fontFamily: kUiFamily,
       colorScheme: colorScheme,
       extensions: <ThemeExtension<dynamic>>[skin],
-      scaffoldBackgroundColor: skin.bgTop,
+      scaffoldBackgroundColor: skin.bg,
       canvasColor: surface,
       dividerColor: skin.divider,
+      typography: typography,
       textTheme: baseText,
       iconTheme: IconThemeData(color: skin.textSecondary),
       textSelectionTheme: TextSelectionThemeData(
@@ -62,7 +74,7 @@ class AppTheme {
         primaryColor: skin.accent,
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: skin.bgTop,
+        backgroundColor: skin.bg,
         foregroundColor: skin.textPrimary,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -98,9 +110,17 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: skin.textPrimary,
-        contentTextStyle: TextStyle(color: skin.bgTop, fontSize: 14),
-        // 底色是反色（浅皮肤深底、深皮肤浅底），onAccent 正好和它反差大
-        actionTextColor: skin.onAccent,
+        contentTextStyle: TextStyle(
+          fontFamily: kUiFamily,
+          color: skin.bg,
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+        ),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        // 底色是反色（浅色模式深底、深色模式浅底），朱红也要反着取
+        actionTextColor:
+            isDark ? const Color(0xFFB3230C) : const Color(0xFFFF8A73),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: skin.accent,
@@ -108,7 +128,7 @@ class AppTheme {
         circularTrackColor: Colors.transparent,
       ),
       switchTheme: SwitchThemeData(
-        thumbColor: WidgetStatePropertyAll(skin.onAccent),
+        thumbColor: const WidgetStatePropertyAll(Colors.white),
         trackColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? skin.accent
@@ -165,7 +185,7 @@ class AppTheme {
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: skin.accent),
+        style: TextButton.styleFrom(foregroundColor: skin.accentText),
       ),
       dividerTheme: DividerThemeData(
         color: skin.divider,

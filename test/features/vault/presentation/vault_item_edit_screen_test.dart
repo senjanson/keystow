@@ -198,7 +198,7 @@ void main() {
     final custom = find.byType(VaultItemIcon);
     return custom.evaluate().isNotEmpty
         ? custom.first
-        : find.byIcon(Icons.add_rounded).first;
+        : find.byIcon(Icons.image_outlined).first;
   }
 
   /// 打开图标选择器，走一遍“选图 → 裁剪 → 保存”，再点 Done。
@@ -858,7 +858,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byIcon(Icons.remove_circle_outline_rounded).at(1));
+    await tester.tap(find.byIcon(Icons.remove_rounded).at(1));
     await tester.pump();
     expect(tester.takeException(), isNull);
 
@@ -872,7 +872,7 @@ void main() {
     await tester.runAsync(db.close);
   });
 
-  testWidgets('密码行的显隐和生成按钮有读屏标签，点击区至少 40，点图标旁边也算', (tester) async {
+  testWidgets('密码行的显隐和生成按钮有读屏标签，点击区至少 44，点图标旁边也算', (tester) async {
     final db = AppDatabase(NativeDatabase.memory());
     await pumpEdit(tester, db, newRepo(db));
 
@@ -880,22 +880,23 @@ void main() {
       loc.vaultA11yShow,
       loc.vaultA11yGeneratePassword,
       loc.vaultA11yScanQr,
+      loc.vaultIconTitle,
     ]) {
       final finder = find.bySemanticsLabel(label);
       expect(finder, findsOneWidget, reason: label);
       final size = tester.getSize(finder);
-      expect(size.width, greaterThanOrEqualTo(40), reason: label);
-      expect(size.height, greaterThanOrEqualTo(40), reason: label);
+      expect(size.width, greaterThanOrEqualTo(44), reason: label);
+      expect(size.height, greaterThanOrEqualTo(44), reason: label);
     }
 
-    // 图标本身还是 16
+    // 图标本身是 21
     final eye = find.byIcon(Icons.visibility_outlined);
     final glyph = tester.getRect(
       find.descendant(of: eye, matching: find.byType(RichText)),
     );
-    expect(glyph.height, 16);
+    expect(glyph.height, 21);
 
-    // 点图标上方 16 处（原来的点按区外面）也能切换显隐
+    // 点图标上方 16 处（图标外面）也能切换显隐
     await tester.tapAt(glyph.center + const Offset(0, -16));
     await tester.pump();
     expect(find.bySemanticsLabel(loc.vaultA11yHide), findsOneWidget);

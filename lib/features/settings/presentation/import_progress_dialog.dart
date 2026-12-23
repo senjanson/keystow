@@ -24,33 +24,31 @@ VoidCallback showImportProgressDialog(
     builder: (ctx) => PopScope(
       canPop: false,
       child: GlassDialog(
-        maxWidth: 280,
-        radius: 20,
         headerIconBg: GlassDialogIcon.info.bgOf(skin),
         headerIconRadius: GlassDialogIcon.info.radius,
-        headerIcon: SizedBox(
-          width: 18,
-          height: 18,
+        headerIcon: SizedBox.square(
+          dimension: 22,
           child: CircularProgressIndicator(
-            strokeWidth: 2,
+            strokeWidth: 2.5,
             color: skin.textPrimary,
           ),
         ),
         title: loc.settingsImportProgress,
         body: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 6, 8, 18),
+          padding: const EdgeInsets.only(top: 4, bottom: 26),
           child: ValueListenableBuilder<(int, int)>(
             valueListenable: progress ?? ValueNotifier((0, 0)),
             builder: (_, p, __) {
               final (cur, tot) = p;
               return Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(100),
                     child: LinearProgressIndicator(
                       value: tot > 0 ? cur / tot : null,
-                      minHeight: 3,
+                      minHeight: 6,
                       backgroundColor: skin.fillStrong,
                       valueColor: AlwaysStoppedAnimation<Color>(
                         skin.textPrimary,
@@ -63,8 +61,9 @@ VoidCallback showImportProgressDialog(
                         ? loc.settingsImportProgressCount(cur, tot)
                         : loc.settingsImportAnalyzing,
                     style: TextStyle(
-                      fontSize: 12,
-                      color: skin.textSecondary,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: skin.textTertiary,
                     ),
                   ),
                 ],

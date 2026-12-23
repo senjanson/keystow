@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -225,6 +226,102 @@ void main() {
         [config.generate(now), config.generate(now - 30000)],
         contains(clipboard),
       );
+
+      await dispose();
+    });
+
+    testWidgets('主按钮复制完整密码，长密码显示时每个字都在', (tester) async {
+      const password = 'correct-Horse7battery!Staple-2048-Zebra#Quilt';
+      final dispose = await pumpLogin(
+        tester,
+        const LoginData(password: password),
+      );
+
+      await tester.tap(find.text(loc.vaultListQuickCopyCopyPassword));
+      await settle(tester);
+      expect(clipboard, password);
+
+      expect(find.textContaining('correct'), findsNothing);
+      await tester.tap(find.byIcon(Icons.visibility_outlined));
+      await settle(tester);
+      final shown = tester.widget<Text>(find.textContaining('correct'));
+      expect(shown.textSpan!.toPlainText().replaceAll('\n', ''), password);
+      expect(shown.semanticsLabel, password);
+      expect(shown.maxLines, isNull);
+
+      await dispose();
+    });
+
+    testWidgets('滚到底后返回和编辑仍能点，收藏和更多让出位置', (tester) async {
+      final dispose = await pumpLogin(
+        tester,
+        LoginData(
+          password: 'pw-secret',
+          notes: List.filled(60, 'line').join('\n'),
+        ),
+      );
+      final semantics = tester.ensureSemantics();
+      expect(find.bySemanticsLabel(loc.vaultA11yFavorite), findsOneWidget);
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
+      await settle(tester);
+
+      expect(
+        find.bySemanticsLabel(loc.vaultA11yBack).hitTestable(),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(loc.commonEdit).hitTestable(),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(loc.vaultA11yFavorite).hitTestable(),
+        findsNothing,
+      );
+      semantics.dispose();
+
+      await dispose();
+    });
+
+    testWidgets('内容很短也能完全收起，不停在按钮收到一半的地方', (tester) async {
+      final dispose = await pumpLogin(
+        tester,
+        const LoginData(password: 'pw-secret'),
+      );
+      final semantics = tester.ensureSemantics();
+      final header = tester.renderObject<RenderSliverPersistentHeader>(
+        find.byType(SliverPersistentHeader),
+      );
+      final range = header.maxExtent - header.minExtent;
+      final position =
+          tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+      final favorite = find.bySemanticsLabel(loc.vaultA11yFavorite);
+
+      // 停在 70%：退回到收藏按钮完整的位置
+      position.jumpTo(range * .7);
+      await tester.pumpAndSettle();
+      expect(position.pixels, moreOrLessEquals(range * .6, epsilon: 1));
+      expect(favorite.hitTestable(), findsOneWidget);
+
+      // 停在 85%：继续收到头
+      position.jumpTo(range * .85);
+      await tester.pumpAndSettle();
+      expect(position.pixels, moreOrLessEquals(range, epsilon: 1));
+      expect(favorite.hitTestable(), findsNothing);
+
+      semantics.dispose();
+      await dispose();
+    });
+
+    testWidgets('点收藏后图标变成已收藏', (tester) async {
+      final dispose = await pumpLogin(
+        tester,
+        const LoginData(password: 'pw-secret'),
+      );
+
+      await tester.tap(find.bySemanticsLabel(loc.vaultA11yFavorite));
+      await settle(tester);
+      expect(find.byIcon(Icons.star_rounded), findsOneWidget);
 
       await dispose();
     });

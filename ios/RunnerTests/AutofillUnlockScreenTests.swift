@@ -82,10 +82,12 @@ final class AutofillUnlockScreenTests: AutofillTestCase {
     XCTAssertTrue(field.isEnabled)
     XCTAssertTrue(field.isSecureTextEntry)
     let buttons = subviews(of: UIButton.self, in: unlock.view).filter { !$0.isHiddenInHierarchy }
+    // 解锁按钮是输入框行尾的箭头，没有文字，名字给读屏
     XCTAssertEqual(
-      buttons.compactMap { $0.configuration?.title },
-      [AutofillStrings.unlockButton, AutofillStrings.useFaceID])
-    XCTAssertFalse(buttons[0].isEnabled, "没输密码时解锁按钮不可用")
+      buttons.map { $0.configuration?.title ?? $0.accessibilityLabel },
+      [AutofillStrings.useFaceID, AutofillStrings.unlockButton])
+    XCTAssertTrue(buttons[0].isEnabled)
+    XCTAssertFalse(buttons[1].isEnabled, "没输密码时解锁按钮不可用")
     attachScreenshot("unlock-light")
   }
 

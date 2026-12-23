@@ -2,8 +2,10 @@ import UIKit
 
 /// 登录条目列表：匹配当前网站的一组排前面，其余的在“其他登录”；顶部可搜索。
 /// 每行显示标题和用户名，选中后交给 `onSelect`。只拿到 `LoginEntry`，没有明文密码。
-/// 填验证码时每行右侧还有当前验证码和剩余秒数，每秒刷新。
-final class CredentialListViewController: UITableViewController, UISearchResultsUpdating {
+/// 填验证码时每行还有当前验证码和剩余秒数，每秒刷新。行的样子在 LoginCells.swift。
+final class CredentialListViewController: UIViewController, UITableViewDataSource,
+  UITableViewDelegate
+{
   var onSelect: ((LoginEntry) -> Void)?
   var onCancel: (() -> Void)?
 
@@ -13,17 +15,16 @@ final class CredentialListViewController: UITableViewController, UISearchResults
   private var timer: Timer?
   private var isStopped = false
   private(set) var shown: LoginList
-  private let searchController = UISearchController(searchResultsController: nil)
+  let header = ListHeaderView()
+  let tableView = UITableView(frame: .zero, style: .grouped)
   private let emptyLabel = UILabel()
-  /// 表格的 backgroundView 拿不到导航栏和搜索栏的安全区，顶部距离按 adjustedContentInset 手动算。
-  private var emptyTopConstraint: NSLayoutConstraint?
 
   init(list: LoginList, domains: [String], kind: CredentialKind = .password) {
     self.list = list
     self.domains = domains
     self.kind = kind
     self.shown = list
-    super.init(style: .insetGrouped)
+    super.init(nibName: nil, bundle: nil)
   }
 
   @available(*, unavailable)
@@ -37,26 +38,62 @@ final class CredentialListViewController: UITableViewController, UISearchResults
     navigationItem.leftBarButtonItem = UIBarButtonItem(
       systemItem: .cancel,
       primaryAction: UIAction { [weak self] _ in self?.onCancel?() })
+    navigationItem.rightBarButtonItem = makeBrandItem()
+    // 标题画在下面的 ListHeaderView 里，导航栏中间留空
+    navigationItem.titleView = UIView()
+    navigationItem.largeTitleDisplayMode = .never
+    KeywallStyle.apply(
+      to: navigationItem, ground: KeywallColors.bg, ink: KeywallColors.textPrimary)
 
-    searchController.searchResultsUpdater = self
-    searchController.obscuresBackgroundDuringPresentation = false
-    searchController.searchBar.placeholder = AutofillStrings.searchPlaceholder
-    searchController.searchBar.autocapitalizationType = .none
-    searchController.searchBar.autocorrectionType = .no
-    navigationItem.searchController = searchController
-    navigationItem.hidesSearchBarWhenScrolling = false
-    definesPresentationContext = true
+    view.backgroundColor = KeywallColors.bg
+    header.titleLabel.text = title
+    header.onSearch = { [weak self] query in self?.applySearch(query) }
+    tableView.dataSource = self
+    tableView.delegate = self
+    header.translatesAutoresizingMaskIntoConstraints = false
+    tableView.translatesAutoresizingMaskIntoConstraints = false
+    view.addSubview(header)
+    view.addSubview(tableView)
+    // 没有键盘时列表铺到屏幕底边，键盘弹出时停在键盘上面
+    if #available(iOS 17.0, *) { view.keyboardLayoutGuide.usesBottomSafeArea = false }
+    NSLayoutConstraint.activate([
+      header.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+      header.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      header.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      tableView.topAnchor.constraint(equalTo: header.bottomAnchor),
+      tableView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      tableView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      tableView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+    ])
 
-    tableView.register(UITableViewCell.self, forCellReuseIdentifier: Self.cellID)
+    tableView.backgroundColor = KeywallColors.bg
+    tableView.separatorStyle = .none
+    tableView.sectionHeaderTopPadding = 0
+    tableView.estimatedRowHeight = 68
+    tableView.estimatedSectionHeaderHeight = 52
+    tableView.estimatedSectionFooterHeight = 0
+    tableView.register(LoginCell.self, forCellReuseIdentifier: Self.cellID)
     tableView.register(OneTimeCodeCell.self, forCellReuseIdentifier: Self.codeCellID)
     tableView.keyboardDismissMode = .onDrag
 
-    emptyLabel.font = .preferredFont(forTextStyle: .body)
-    emptyLabel.adjustsFontForContentSizeCategory = true
-    emptyLabel.textColor = .secondaryLabel
+    KeywallStyle.style(
+      emptyLabel, font: KeywallFont.scaled(17, .semibold, .body),
+      color: KeywallColors.textSecondary)
     emptyLabel.textAlignment = .center
-    emptyLabel.numberOfLines = 0
     updateEmptyState()
+  }
+
+  /// 右上角的品牌名，不翻译，只是装饰。
+  private func makeBrandItem() -> UIBarButtonItem {
+    let label = UILabel()
+    label.text = "Keystow"
+    label.font = .systemFont(ofSize: 15, weight: .bold)
+    label.textColor = KeywallColors.textTertiary
+    label.isAccessibilityElement = false
+    let item = UIBarButtonItem(customView: label)
+    // iOS 26 起导航栏按钮自带玻璃底，这里不是按钮
+    if #available(iOS 26.0, *) { item.hidesSharedBackground = true }
+    return item
   }
 
   // MARK: - 验证码刷新
@@ -105,23 +142,9 @@ final class CredentialListViewController: UITableViewController, UISearchResults
     updateEmptyState(query: query)
   }
 
-  func updateSearchResults(for searchController: UISearchController) {
-    applySearch(searchController.searchBar.text ?? "")
-  }
-
-  override func viewDidLayoutSubviews() {
-    super.viewDidLayoutSubviews()
-    updateEmptyLabelOffset()
-  }
-
-  private func updateEmptyLabelOffset() {
-    emptyTopConstraint?.constant = tableView.adjustedContentInset.top + 32
-  }
-
   private func updateEmptyState(query: String = "") {
     guard shown.isEmpty else {
       tableView.backgroundView = nil
-      emptyTopConstraint = nil
       return
     }
     let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -132,14 +155,11 @@ final class CredentialListViewController: UITableViewController, UISearchResults
     let container = UIView()
     emptyLabel.translatesAutoresizingMaskIntoConstraints = false
     container.addSubview(emptyLabel)
-    let top = emptyLabel.topAnchor.constraint(equalTo: container.topAnchor)
     NSLayoutConstraint.activate([
+      emptyLabel.topAnchor.constraint(equalTo: container.topAnchor, constant: 32),
       emptyLabel.leadingAnchor.constraint(equalTo: container.layoutMarginsGuide.leadingAnchor),
       emptyLabel.trailingAnchor.constraint(equalTo: container.layoutMarginsGuide.trailingAnchor),
-      top,
     ])
-    emptyTopConstraint = top
-    updateEmptyLabelOffset()
     tableView.backgroundView = container
     UIAccessibility.post(notification: .layoutChanged, argument: emptyLabel)
   }
@@ -149,15 +169,15 @@ final class CredentialListViewController: UITableViewController, UISearchResults
   private static let cellID = "login"
   private static let codeCellID = "code"
 
-  override func numberOfSections(in tableView: UITableView) -> Int {
+  func numberOfSections(in tableView: UITableView) -> Int {
     shown.sections.count
   }
 
-  override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+  func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
     shown.sections[section].entries.count
   }
 
-  override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int)
+  func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int)
     -> String?
   {
     switch shown.sections[section].kind {
@@ -169,87 +189,133 @@ final class CredentialListViewController: UITableViewController, UISearchResults
     }
   }
 
-  override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath)
+  func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int)
+    -> UIView?
+  {
+    LoginSectionHeader(title: self.tableView(tableView, titleForHeaderInSection: section))
+  }
+
+  func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int)
+    -> CGFloat
+  {
+    UITableView.automaticDimension
+  }
+
+  /// grouped 样式默认在每组下面留一段空白，间距已经算在标题里了。
+  func tableView(_ tableView: UITableView, heightForFooterInSection section: Int)
+    -> CGFloat
+  {
+    .leastNonzeroMagnitude
+  }
+
+  func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath)
     -> UITableViewCell
   {
-    let entry = shown.sections[indexPath.section].entries[indexPath.row]
+    let section = shown.sections[indexPath.section]
+    let entry = section.entries[indexPath.row]
     let cell = tableView.dequeueReusableCell(
       withIdentifier: entry.totp == nil ? Self.cellID : Self.codeCellID, for: indexPath)
-    var content = UIListContentConfiguration.subtitleCell()
-    let title = entry.title.trimmingCharacters(in: .whitespacesAndNewlines)
-    if title.isEmpty {
-      content.text = entry.username.isEmpty ? AutofillStrings.untitled : entry.username
+    var text = entry.title.trimmingCharacters(in: .whitespacesAndNewlines)
+    var secondaryText: String?
+    if text.isEmpty {
+      text = entry.username.isEmpty ? AutofillStrings.untitled : entry.username
     } else {
-      content.text = title
-      content.secondaryText = entry.username.isEmpty ? nil : entry.username
+      secondaryText = entry.username.isEmpty ? nil : entry.username
     }
-    content.textProperties.font = .preferredFont(forTextStyle: .body)
-    content.secondaryTextProperties.font = .preferredFont(forTextStyle: .subheadline)
-    content.secondaryTextProperties.color = .secondaryLabel
-    content.textProperties.adjustsFontForContentSizeCategory = true
-    content.secondaryTextProperties.adjustsFontForContentSizeCategory = true
+    (cell as? LoginCell)?.configure(
+      title: text, username: secondaryText, itemId: entry.id, brandKey: entry.brandKey,
+      look: section.kind == .suggested ? .tile : .row, isFirstInSection: indexPath.row == 0)
     if let cell = cell as? OneTimeCodeCell, let totp = entry.totp {
-      cell.configure(content: content, totp: totp)
+      cell.show(totp)
       if !isStopped { cell.refresh(atMilliseconds: Date.nowMilliseconds) }
-    } else {
-      cell.contentConfiguration = content
     }
     // VoiceOver 一次读出标题和用户名
-    cell.accessibilityLabel = [content.text, content.secondaryText].compactMap { $0 }
-      .joined(separator: ", ")
+    cell.accessibilityLabel = [text, secondaryText].compactMap { $0 }.joined(separator: ", ")
     cell.accessibilityTraits = .button
     return cell
   }
 
-  override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+  func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
     tableView.deselectRow(at: indexPath, animated: true)
     onSelect?(shown.sections[indexPath.section].entries[indexPath.row])
   }
 }
 
-/// 验证码列表的一行：左边标题和用户名，右边当前验证码，下面是剩余秒数。超大字号时右边的
-/// 内容放到下面，免得挤掉标题。
-final class OneTimeCodeCell: UITableViewCell {
-  /// 剩余这么多秒时倒计时变红，提醒快换了。
-  private static let expiringSeconds: Int64 = 5
+/// 列表上方固定的大标题和搜索框。
+/// 不用导航栏的大标题：从解锁页换过来时，系统只留出位置、不画字（iOS 27.2 实测）。
+final class ListHeaderView: UIView, UITextFieldDelegate {
+  let titleLabel = UILabel()
+  let searchField = UITextField()
+  var onSearch: ((String) -> Void)?
+  private let searchBox = UIView()
 
-  private let listContent = UIListContentView(configuration: .subtitleCell())
-  let codeLabel = UILabel()
-  let secondsLabel = UILabel()
-  private let codeStack = UIStackView()
-  private let rowStack = UIStackView()
-  private var totp: TotpConfig?
+  init() {
+    super.init(frame: .zero)
+    preservesSuperviewLayoutMargins = true
+    KeywallStyle.style(
+      titleLabel, font: KeywallFont.scaled(34, .black, .largeTitle, maximum: 44),
+      color: KeywallColors.textPrimary)
+    titleLabel.accessibilityTraits = .header
 
-  override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
-    super.init(style: style, reuseIdentifier: reuseIdentifier)
-    codeLabel.font = Self.digitFont(.title3, weight: .semibold)
-    codeLabel.textColor = .label
-    secondsLabel.font = Self.digitFont(.footnote, weight: .regular)
-    for label in [codeLabel, secondsLabel] {
-      label.adjustsFontForContentSizeCategory = true
-      label.adjustsFontSizeToFitWidth = true
-      label.minimumScaleFactor = 0.5
-      // 放不下时截标题，不截验证码
-      label.setContentCompressionResistancePriority(.required, for: .horizontal)
-      label.setContentHuggingPriority(.required, for: .horizontal)
+    // 头部固定不滚动，超大字号时限制一下，给列表留出位置
+    let fieldFont = KeywallFont.scaled(17, .medium, .body, maximum: 30)
+    searchField.borderStyle = .none
+    searchField.font = fieldFont
+    searchField.adjustsFontForContentSizeCategory = true
+    searchField.textColor = KeywallColors.textPrimary
+    searchField.tintColor = KeywallColors.accent
+    searchField.attributedPlaceholder = NSAttributedString(
+      string: AutofillStrings.searchPlaceholder,
+      attributes: [.foregroundColor: KeywallColors.textTertiary])
+    searchField.autocapitalizationType = .none
+    searchField.autocorrectionType = .no
+    searchField.spellCheckingType = .no
+    searchField.returnKeyType = .search
+    searchField.clearButtonMode = .whileEditing
+    searchField.accessibilityTraits.insert(.searchField)
+    searchField.delegate = self
+    searchField.addAction(
+      UIAction { [weak self] _ in self?.onSearch?(self?.searchField.text ?? "") },
+      for: .editingChanged)
+
+    let icon = UIImageView(
+      image: UIImage(
+        systemName: "magnifyingglass",
+        withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)))
+    icon.tintColor = KeywallColors.textTertiary
+    icon.setContentHuggingPriority(.required, for: .horizontal)
+    icon.setContentCompressionResistancePriority(.required, for: .horizontal)
+
+    searchBox.backgroundColor = KeywallColors.fillSubtle
+    searchBox.layer.cornerRadius = 18
+    searchBox.layer.cornerCurve = .continuous
+    // 点到放大镜和边上的空白也能开始输入
+    searchBox.addGestureRecognizer(
+      UITapGestureRecognizer(target: self, action: #selector(focusSearch)))
+    for child in [icon, searchField] {
+      child.translatesAutoresizingMaskIntoConstraints = false
+      searchBox.addSubview(child)
     }
-    codeStack.axis = .vertical
-    codeStack.spacing = 2
-    codeStack.addArrangedSubview(codeLabel)
-    codeStack.addArrangedSubview(secondsLabel)
-    codeStack.isLayoutMarginsRelativeArrangement = true
-
-    rowStack.addArrangedSubview(listContent)
-    rowStack.addArrangedSubview(codeStack)
-    rowStack.translatesAutoresizingMaskIntoConstraints = false
-    contentView.addSubview(rowStack)
+    for child in [titleLabel, searchBox] {
+      child.translatesAutoresizingMaskIntoConstraints = false
+      addSubview(child)
+    }
     NSLayoutConstraint.activate([
-      rowStack.topAnchor.constraint(equalTo: contentView.topAnchor),
-      rowStack.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
-      rowStack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-      rowStack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
+      titleLabel.topAnchor.constraint(equalTo: topAnchor, constant: 8),
+      titleLabel.leadingAnchor.constraint(equalTo: layoutMarginsGuide.leadingAnchor),
+      titleLabel.trailingAnchor.constraint(equalTo: layoutMarginsGuide.trailingAnchor),
+      searchBox.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 12),
+      searchBox.leadingAnchor.constraint(equalTo: layoutMarginsGuide.leadingAnchor),
+      searchBox.trailingAnchor.constraint(equalTo: layoutMarginsGuide.trailingAnchor),
+      searchBox.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -4),
+      icon.leadingAnchor.constraint(equalTo: searchBox.leadingAnchor, constant: 16),
+      icon.centerYAnchor.constraint(equalTo: searchBox.centerYAnchor),
+      searchField.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 10),
+      searchField.trailingAnchor.constraint(equalTo: searchBox.trailingAnchor, constant: -12),
+      searchField.topAnchor.constraint(equalTo: searchBox.topAnchor),
+      searchField.bottomAnchor.constraint(equalTo: searchBox.bottomAnchor),
+      searchField.heightAnchor.constraint(greaterThanOrEqualToConstant: 50),
     ])
-    updateAxis()
   }
 
   @available(*, unavailable)
@@ -257,75 +323,11 @@ final class OneTimeCodeCell: UITableViewCell {
     fatalError("init(coder:) is not supported")
   }
 
-  override func traitCollectionDidChange(_ previous: UITraitCollection?) {
-    super.traitCollectionDidChange(previous)
-    updateAxis()
-  }
+  @objc private func focusSearch() { searchField.becomeFirstResponder() }
 
-  override func layoutMarginsDidChange() {
-    super.layoutMarginsDidChange()
-    updateMargins()
-  }
-
-  override func prepareForReuse() {
-    super.prepareForReuse()
-    totp = nil
-  }
-
-  func configure(content: UIListContentConfiguration, totp: TotpConfig) {
-    listContent.configuration = content
-    self.totp = totp
-    updateMargins()
-  }
-
-  func refresh(atMilliseconds milliseconds: Int64) {
-    guard let totp = totp else { return }
-    let code = totp.code(atMilliseconds: milliseconds)
-    let seconds = totp.secondsLeft(atMilliseconds: milliseconds)
-    codeLabel.text = Self.grouped(code)
-    secondsLabel.text = AutofillStrings.secondsLeft(seconds)
-    secondsLabel.textColor = seconds <= Self.expiringSeconds ? .systemRed : .secondaryLabel
-    // 逐个数字读。不读剩余秒数，免得焦点停在这一行时每秒都念
-    let spoken = code.map(String.init).joined(separator: " ")
-    if accessibilityValue != spoken { accessibilityValue = spoken }
-  }
-
-  /// 从中间分成两段，和 App 详情页一样：123 456、1234 5678。
-  static func grouped(_ code: String) -> String {
-    guard code.count >= 4 else { return code }
-    let middle = code.index(code.startIndex, offsetBy: code.count / 2)
-    return code[..<middle] + " " + code[middle...]
-  }
-
-  private func updateAxis() {
-    let vertical = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-    rowStack.axis = vertical ? .vertical : .horizontal
-    rowStack.alignment = vertical ? .fill : .center
-    codeStack.alignment = vertical ? .leading : .trailing
-    updateMargins()
-  }
-
-  /// 左右边距跟系统给这一行的一致，才能和分隔线、分组标题、密码列表对齐（各版本 iOS 的值不同）。
-  private func updateMargins() {
-    let vertical = rowStack.axis == .vertical
-    let row = contentView.directionalLayoutMargins
-    codeStack.directionalLayoutMargins = NSDirectionalEdgeInsets(
-      top: vertical ? 0 : 8, leading: vertical ? row.leading : 0,
-      bottom: vertical ? 12 : 8, trailing: row.trailing)
-    guard var content = listContent.configuration as? UIListContentConfiguration,
-      content.directionalLayoutMargins.leading != row.leading
-    else { return }
-    content.directionalLayoutMargins.leading = row.leading
-    listContent.configuration = content
-  }
-
-  /// 数字等宽，倒计时跳动时不左右晃。
-  private static func digitFont(_ style: UIFont.TextStyle, weight: UIFont.Weight) -> UIFont {
-    let size = UIFontDescriptor.preferredFontDescriptor(
-      withTextStyle: style, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)
-    ).pointSize
-    return UIFontMetrics(forTextStyle: style).scaledFont(
-      for: .monospacedDigitSystemFont(ofSize: size, weight: weight))
+  func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+    textField.resignFirstResponder()
+    return true
   }
 }
 

@@ -269,31 +269,35 @@ final class MessageViewController: UIViewController {
 
   override func viewDidLoad() {
     super.viewDidLoad()
-    view.backgroundColor = .systemBackground
+    view.backgroundColor = KeywallColors.bg
     navigationItem.leftBarButtonItem = UIBarButtonItem(
       systemItem: .cancel,
       primaryAction: UIAction { [weak self] _ in self?.onCancel() })
+    navigationItem.largeTitleDisplayMode = .never
+    KeywallStyle.apply(
+      to: navigationItem, ground: KeywallColors.bg, ink: KeywallColors.textPrimary)
 
     let label = UILabel()
-    label.font = .preferredFont(forTextStyle: .body)
-    label.adjustsFontForContentSizeCategory = true
-    label.textColor = .label
+    KeywallStyle.style(
+      label, font: KeywallFont.scaled(17, .semibold, .body), color: KeywallColors.textPrimary)
     label.textAlignment = .center
-    label.numberOfLines = 0
     label.text = message
 
     var arranged: [UIView] = []
     if showsSpinner {
       let spinner = UIActivityIndicatorView(style: .medium)
+      spinner.color = KeywallColors.textTertiary
       spinner.startAnimating()
       arranged.append(spinner)
     }
     arranged.append(label)
     if let actionTitle = actionTitle, let onAction = onAction {
-      var config = UIButton.Configuration.filled()
+      var config = UIButton.Configuration.plain()
       config.title = actionTitle
-      config.buttonSize = .large
       let button = UIButton(configuration: config, primaryAction: UIAction { _ in onAction() })
+      KeywallStyle.style(
+        button, fill: KeywallColors.strongFill, foreground: KeywallColors.onStrongFill)
+      button.heightAnchor.constraint(greaterThanOrEqualToConstant: 56).isActive = true
       arranged.append(button)
     }
 

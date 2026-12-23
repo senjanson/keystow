@@ -18,8 +18,6 @@
   "navSettings": "设置",
 
   "localeSystem": "跟随系统",
-  "localeZh": "简体中文",
-  "localeEn": "English",
   "localeChooseDialogTitle": "选择语言",
 
   "settingsTitle": "设置",
@@ -195,7 +193,6 @@
 
   "vaultDetailLoadError": "加载失败：{error}",
   "vaultDetailNotFound": "密码不存在",
-  "vaultDetailSectionCredentials": "登录凭据",
   "vaultDetailSectionCustom": "自定义",
   "vaultDetailSectionHistory": "历史",
   "vaultDetailFieldWebsite": "网址",
@@ -211,7 +208,6 @@
   "vaultDetailMoreTooltip": "更多",
 
   "vaultTrashTitle": "废纸篓",
-  "vaultTrashNavBack": "返回",
   "vaultTrashEmpty": "清空",
   "vaultTrashBannerText": "30 天后自动清除。",
   "vaultTrashEmptyTitle": "废纸篓为空",
@@ -235,7 +231,6 @@
   "vaultHealthHeadlineGood": "还不错，但…",
   "vaultHealthHeadlineNeedsAttention": "需要关注",
   "vaultHealthScoreOf100": "满分 100",
-  "vaultHealthIssuesSectionLabel": "问题",
   "vaultHealthIssuesCount": "{count} 项",
   "vaultHealthNeedsAttentionDetail": "{total} 项中有 {issues} 项需要关注。",
   "vaultHealthStatWeak": "弱",
@@ -294,10 +289,6 @@
   "@genWordCount": {
     "placeholders": {"count": {"type": "int"}}
   },
-  "genCharCount": "{count} 位",
-  "@genCharCount": {
-    "placeholders": {"count": {"type": "int"}}
-  },
   "genEntropyHint": "{chars} 位 · 熵 {bits} bits",
   "@genEntropyHint": {
     "placeholders": {
@@ -343,7 +334,6 @@
   "settingsRebindBiometrics": "重新绑定生物识别",
 
   "settingsChangePwdTitle": "修改主密码",
-  "settingsChangePwdSubtitle": "更换主密码",
   "settingsChangePwdCurrentLabel": "当前密码",
   "settingsChangePwdCurrentRequired": "请输入当前密码",
   "settingsChangePwdNewLabel": "新密码",
@@ -415,6 +405,8 @@
 
   "settingsExportEncryptedBackup": "导出加密备份",
   "settingsImportBackup": "从 .pvbak 文件恢复",
+  "settingsExportBackupHint": "用当前的主密码保护",
+  "settingsImportBackupHint": "恢复时输入当时的主密码",
   "settingsImportBitwarden": "从 Bitwarden CSV 导入",
   "settingsExportCsv": "导出明文 CSV",
 
@@ -565,7 +557,6 @@
   "restoreFailedTitlesTitle": "{n} 条没能恢复",
   "restoreFailedTitlesMore": "…等另外 {n} 条",
   "restoreTitle": "从备份恢复",
-  "restoreBack": "返回",
   "restoreIntro": "选择要恢复的备份。恢复时需要输入生成那份备份时的主密码。",
   "restoreNoVaultTitle": "请先建一个密码库",
   "restoreNoVaultBody": "恢复备份要先有一个密码库。请先设置主密码建库，建好后到「设置 › 从备份恢复」选择备份。\n\n恢复时要输入生成那份备份时的主密码。新库可以用同一个主密码，也可以用新的。",
@@ -664,6 +655,7 @@
   "vaultListHealthWeak": "{count, plural, other{{count} 个弱密码}}",
   "vaultListHealthReused": "{count, plural, other{{count} 组重复密码}}",
   "vaultListRecentlyUsed": "最近使用",
+  "vaultA11yCopyPasswordOf": "复制 {title} 的密码",
   "vaultA11ySort": "排序",
   "vaultA11yRefresh": "刷新",
   "vaultDetailTotpCode": "验证码",
@@ -675,14 +667,7 @@
   "genA11yHistory": "生成历史",
   "settingsAppearance": "外观",
   "appearanceTitle": "外观",
-  "appearanceSkinSection": "皮肤",
-  "appearanceModeSection": "明暗",
-  "skinAurora": "极光玻璃",
-  "skinPaper": "暖调纸感",
-  "skinVaultNight": "深夜保险库",
   "themeModeSystem": "跟随系统",
   "themeModeLight": "浅色",
-  "themeModeDark": "深色",
-  "appearanceDarkOnlyHint": "深夜保险库只有深色，明暗设置对它不生效。",
-  "appearanceSelected": "已选中"
+  "themeModeDark": "深色"
 }

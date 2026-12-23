@@ -18,6 +18,7 @@ import '../data/vault_id.dart';
 import 'backup_format.dart';
 import 'backup_restore_flow.dart';
 import 'import_progress_dialog.dart';
+import 'settings_widgets.dart';
 
 /// 从备份目录或云端恢复（B7），路由 `/restore`。
 ///
@@ -28,66 +29,18 @@ class RestoreScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final loc = AppLocalizations.of(context);
     final status = ref.watch(vaultStatusProvider);
     final unlocked = status == VaultStatus.unlocked;
-    final skin = context.skin;
+    void leave() => _leave(context, unlocked);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: GlassBackground(
         child: SafeArea(
           bottom: false,
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(kHPadding, 8, kHPadding, 6),
-                child: Row(
-                  children: [
-                    GlassPill(
-                      onTap: () => _leave(context, unlocked),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.arrow_back_rounded,
-                            size: 16,
-                            color: skin.textSecondary,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            loc.restoreBack,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: skin.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      loc.restoreTitle,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: skin.textPrimary,
-                      ),
-                    ),
-                    const Spacer(),
-                    // 和左边的按钮等宽，标题才居中
-                    const SizedBox(width: 72),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: unlocked
-                    ? const _RestoreList()
-                    : _NoVaultView(onSetup: () => _leave(context, false)),
-              ),
-            ],
-          ),
+          child: unlocked
+              ? _RestoreList(onBack: leave)
+              : _NoVaultView(onSetup: leave),
         ),
       ),
     );
@@ -112,46 +65,41 @@ class _NoVaultView extends StatelessWidget {
     final loc = AppLocalizations.of(context);
     final skin = context.skin;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(0, 14, 0, 24),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.paddingOf(context).bottom + 24,
+      ),
       children: [
-        GlassCard(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+        ScrollingPageHeader(title: loc.restoreTitle, onBack: onSetup),
+        Container(
+          margin: const EdgeInsets.fromLTRB(kHPadding, 6, kHPadding, 0),
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: skin.fillSubtle,
+            borderRadius: BorderRadius.circular(28),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 loc.restoreNoVaultTitle,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
+                style: context.appTitle(
+                  21,
                   color: skin.textPrimary,
+                  height: 1.3,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Text(
                 loc.restoreNoVaultBody,
                 style: TextStyle(
-                  fontSize: 13,
-                  height: 1.55,
-                  color: skin.textSecondary,
+                  fontSize: 15,
+                  height: 1.5,
+                  fontWeight: FontWeight.w500,
+                  color: skin.textTertiary,
                 ),
               ),
-              const SizedBox(height: 14),
-              Align(
-                alignment: Alignment.centerRight,
-                child: GlassPill(
-                  onTap: onSetup,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  child: Text(
-                    loc.restoreNoVaultAction,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: skin.textPrimary,
-                    ),
-                  ),
-                ),
-              ),
+              const SizedBox(height: 18),
+              KeyButton(label: loc.restoreNoVaultAction, onPressed: onSetup),
             ],
           ),
         ),
@@ -174,7 +122,9 @@ class _SourceState {
 }
 
 class _RestoreList extends ConsumerStatefulWidget {
-  const _RestoreList();
+  final VoidCallback onBack;
+
+  const _RestoreList({required this.onBack});
 
   @override
   ConsumerState<_RestoreList> createState() => _RestoreListState();
@@ -343,7 +293,11 @@ class _RestoreListState extends ConsumerState<_RestoreList>
 
   String _subtitle(AppLocalizations loc, BackupListEntry e) {
     final parts = <String>[
-      if (e.size != null) formatBackupSize(e.size!),
+      // 隔离符让“46 KB”在从右往左的语言里不会变成“KB 46”
+      if (e.size != null)
+        Directionality.of(context) == TextDirection.rtl
+            ? '\u2066${formatBackupSize(e.size!)}\u2069'
+            : formatBackupSize(e.size!),
       if (e.vaultId != null)
         e.vaultId == _vaultId ? loc.restoreThisVault : loc.restoreOtherVault,
       if (!e.isAutoBackup) e.name,
@@ -355,31 +309,27 @@ class _RestoreListState extends ConsumerState<_RestoreList>
     final state = _sources[source]!;
     final Widget body;
     if (state.loading) {
-      body = Padding(
-        padding: const EdgeInsets.all(18),
-        child: Center(
-          child: SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: context.skin.textTertiary,
-            ),
+      body = Container(
+        height: 66,
+        alignment: Alignment.center,
+        child: SizedBox.square(
+          dimension: 20,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.5,
+            color: context.skin.textTertiary,
           ),
         ),
       );
     } else if (state.needsSignIn) {
-      body = GlassRow(
-        icon: Icons.login_rounded,
+      body = SettingsRow(
         label: loc.restoreGoogleSignIn,
         showChevron: true,
-        isLast: true,
         onTap: _signInGoogle,
       );
     } else if (state.error != null || state.entries!.isEmpty) {
       final error = state.error;
       final signIn = error is GDriveException && error.issue.needsSignIn;
-      body = GlassRow(
+      body = SettingsRow(
         label: switch (error) {
           null => loc.restoreEmpty,
           _ when signIn => loc.restoreSignInRequired,
@@ -394,7 +344,6 @@ class _RestoreListState extends ConsumerState<_RestoreList>
                 : source == BackupSource.iCloud
                     ? loc.restoreICloudEmptyHint
                     : null,
-        isLast: true,
         onTap: signIn
             ? _signInGoogle
             : error != null || source == BackupSource.iCloud
@@ -402,41 +351,44 @@ class _RestoreListState extends ConsumerState<_RestoreList>
                 : null,
       );
     } else {
-      final entries = state.entries!;
-      body = Column(
+      body = SettingsRows(
         children: [
-          for (var i = 0; i < entries.length; i++)
-            GlassRow(
-              icon: Icons.inventory_2_outlined,
-              label: entries[i].time == null
-                  ? entries[i].name
-                  : formatBackupTime(context, entries[i].time!),
-              subtitle: _subtitle(loc, entries[i]),
+          for (final entry in state.entries!)
+            SettingsRow(
+              label: entry.time == null
+                  ? entry.name
+                  : formatBackupTime(context, entry.time!),
+              labelSize: 17,
+              subtitle: _subtitle(loc, entry),
               showChevron: true,
-              isLast: i == entries.length - 1,
-              onTap: _reading ? null : () => _restore(entries[i]),
+              onTap: _reading ? null : () => _restore(entry),
             ),
         ],
       );
     }
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GlassSectionTitle(label: _sourceTitle(loc, source)),
-        GlassCard(child: body),
+        _SourceTitle(
+          icon: source == BackupSource.local
+              ? Icons.folder_outlined
+              : Icons.cloud_outlined,
+          label: _sourceTitle(loc, source),
+        ),
+        body,
         if (source == BackupSource.local &&
             _mayMissEarlierInstalls &&
             state.entries != null &&
             state.entries!.isEmpty)
           Padding(
-            padding:
-                const EdgeInsets.fromLTRB(kHPadding + 4, 8, kHPadding + 4, 0),
+            padding: const EdgeInsets.symmetric(horizontal: kHPadding),
             child: Text(
               loc.restoreEmptyReinstallHint,
               style: TextStyle(
-                fontSize: 11.5,
-                height: 1.5,
-                color: context.skin.textSecondary,
+                fontSize: 13.5,
+                height: 1.45,
+                fontWeight: FontWeight.w500,
+                color: context.skin.textTertiary,
               ),
             ),
           ),
@@ -447,35 +399,72 @@ class _RestoreListState extends ConsumerState<_RestoreList>
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    final bottomPad = MediaQuery.of(context).padding.bottom + 24;
-    return ListView(
-      padding: EdgeInsets.fromLTRB(0, 6, 0, bottomPad),
+    return Column(
       children: [
-        Padding(
-          padding:
-              const EdgeInsets.fromLTRB(kHPadding + 4, 4, kHPadding + 4, 4),
-          child: Text(
-            loc.restoreIntro,
-            style: TextStyle(
-              fontSize: 11.5,
-              height: 1.5,
-              color: context.skin.textSecondary,
-            ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.only(bottom: 16),
+            children: [
+              ScrollingPageHeader(
+                title: loc.restoreTitle,
+                subtitle: loc.restoreIntro,
+                onBack: widget.onBack,
+              ),
+              for (final source in BackupSource.values)
+                if (_sources.containsKey(source)) _section(loc, source),
+            ],
           ),
         ),
-        for (final source in BackupSource.values)
-          if (_sources.containsKey(source)) _section(loc, source),
-        const SizedBox(height: 14),
-        GlassCard(
-          child: GlassRow(
-            icon: Icons.file_open_outlined,
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            kHPadding,
+            8,
+            kHPadding,
+            MediaQuery.paddingOf(context).bottom + 12,
+          ),
+          child: KeyButton(
             label: loc.restorePickFile,
-            showChevron: true,
-            isLast: true,
-            onTap: _reading ? null : _pickFile,
+            style: KeyButtonStyle.quiet,
+            minHeight: 58,
+            onPressed: _reading ? null : _pickFile,
           ),
         ),
       ],
+    );
+  }
+}
+
+/// 一个来源的标题：图标加名字。
+class _SourceTitle extends StatelessWidget {
+  final IconData icon;
+  final String label;
+
+  const _SourceTitle({required this.icon, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = context.skin;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(kHPadding, 14, kHPadding, 0),
+      child: Row(
+        children: [
+          Icon(icon, size: 22, color: skin.textPrimary),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                label,
+                style: context.appTitle(
+                  20,
+                  color: skin.textPrimary,
+                  height: 1.3,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

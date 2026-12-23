@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 启动页底色：和默认皮肤（极光玻璃）的浅色背景一致，首帧接上时不闪。深色见 values-night -->
-    <color name="launch_background">#F3F4FA</color>
+    <color name="launch_background">#F2482B</color>
 </resources>

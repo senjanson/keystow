@@ -1,10 +1,17 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/providers/auth_provider.dart';
 import '../theme/app_skin.dart';
+import '../theme/keys/key_shape.dart';
 import 'session_manager.dart';
+
+/// 锁屏和后台遮挡共用的底色：浅色朱红，深色深紫。
+Color lockGround(Brightness b) =>
+    b == Brightness.dark ? const Color(0xFF15131D) : const Color(0xFFF2482B);
 
 /// iOS 离开前台时盖住已解锁的内容，避免密码出现在系统任务切换器的缩略图里。
 ///
@@ -58,16 +65,66 @@ class _PrivacyShieldState extends ConsumerState<PrivacyShield>
           // 在 MaterialApp.builder 里，能拿到当前皮肤
           ColoredBox(
             key: const ValueKey('privacy-shield'),
-            color: context.skin.bgTop,
+            color: lockGround(context.skin.brightness),
             child: Center(
-              child: Icon(
-                Icons.lock_rounded,
-                size: 48,
-                color: context.skin.textDisabled,
+              child: CustomPaint(
+                size: const Size.square(132),
+                painter: _LogoPainter(
+                  dark: context.skin.brightness == Brightness.dark,
+                ),
               ),
             ),
           ),
       ],
     );
   }
+}
+
+/// 应用图标上的那把钥匙。底色和图标相同，不用再画图标的圆角方块。
+class _LogoPainter extends CustomPainter {
+  final bool dark;
+  const _LogoPainter({required this.dark});
+
+  static final _key =
+      KeyShape.build(KeyBow.ring, 'icon7', length: 138, chunky: true);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final shade = dark ? const Color(0xFFD43A1E) : const Color(0xFF120605);
+    // 数值来自设计稿 200×200 的图标画布
+    canvas
+      ..save()
+      ..scale(size.width / 200)
+      ..translate(70, 70)
+      ..rotate(-math.pi / 4)
+      ..scale(.86)
+      ..drawPath(
+        _key.body.shift(const Offset(1, 14)),
+        Paint()..color = Color.fromRGBO(0, 0, 0, dark ? .5 : .2),
+      )
+      ..drawPath(
+        _key.body,
+        Paint()
+          ..color = dark ? const Color(0xFFFF6A4C) : const Color(0xFF2A1512),
+      )
+      ..drawPath(_key.shade, Paint()..color = shade)
+      ..save()
+      ..clipPath(_key.body)
+      ..drawRect(
+        const Rect.fromLTRB(-1.4, -90, 0, 260),
+        Paint()..color = const Color(0x73FFFFFF),
+      )
+      ..restore()
+      ..drawPath(
+        _key.holes,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6
+          ..color = shade.withValues(alpha: .55),
+      )
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(_LogoPainter old) => old.dark != dark;
 }

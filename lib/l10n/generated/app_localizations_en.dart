@@ -50,12 +50,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get localeSystem => 'System default';
 
   @override
-  String get localeZh => '简体中文';
-
-  @override
-  String get localeEn => 'English';
-
-  @override
   String get localeChooseDialogTitle => 'Choose language';
 
   @override
@@ -209,7 +203,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultListSortAddedTime => 'Newest';
 
   @override
-  String get vaultListSortSheetTitle => 'SORT';
+  String get vaultListSortSheetTitle => 'Sort';
 
   @override
   String get vaultListSortLabelGrouped => 'Grouped';
@@ -553,9 +547,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultDetailNotFound => 'Item not found';
 
   @override
-  String get vaultDetailSectionCredentials => 'Login credentials';
-
-  @override
   String get vaultDetailSectionCustom => 'Custom';
 
   @override
@@ -598,9 +589,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vaultTrashTitle => 'Trash';
-
-  @override
-  String get vaultTrashNavBack => 'Back';
 
   @override
   String get vaultTrashEmpty => 'Empty';
@@ -680,9 +668,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vaultHealthScoreOf100 => 'OF 100';
-
-  @override
-  String get vaultHealthIssuesSectionLabel => 'ISSUES';
 
   @override
   String vaultHealthIssuesCount(int count) {
@@ -845,11 +830,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String genCharCount(int count) {
-    return '$count chars';
-  }
-
-  @override
   String genEntropyHint(int chars, int bits) {
     return '$chars chars · entropy $bits bits';
   }
@@ -951,9 +931,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsChangePwdTitle => 'Change master password';
-
-  @override
-  String get settingsChangePwdSubtitle => 'CHANGE MASTER PASSWORD';
 
   @override
   String get settingsChangePwdCurrentLabel => 'Current password';
@@ -1164,6 +1141,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsImportBackup => 'Import from .pvbak file';
+
+  @override
+  String get settingsExportBackupHint =>
+      'Protected by your current master password';
+
+  @override
+  String get settingsImportBackupHint =>
+      'Enter the master password used at the time';
 
   @override
   String get settingsImportBitwarden => 'Import from Bitwarden CSV';
@@ -1662,9 +1647,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restoreTitle => 'Restore from backup';
 
   @override
-  String get restoreBack => 'Back';
-
-  @override
   String get restoreIntro =>
       'Pick a backup to restore. You\'ll need the master password that was in use when the backup was made.';
 
@@ -2027,6 +2009,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultListRecentlyUsed => 'Recently used';
 
   @override
+  String vaultA11yCopyPasswordOf(String title) {
+    return 'Copy password for $title';
+  }
+
+  @override
   String get vaultA11ySort => 'Sort';
 
   @override
@@ -2060,21 +2047,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appearanceTitle => 'Appearance';
 
   @override
-  String get appearanceSkinSection => 'Skin';
-
-  @override
-  String get appearanceModeSection => 'Light & dark';
-
-  @override
-  String get skinAurora => 'Aurora glass';
-
-  @override
-  String get skinPaper => 'Warm paper';
-
-  @override
-  String get skinVaultNight => 'Vault night';
-
-  @override
   String get themeModeSystem => 'System';
 
   @override
@@ -2082,10 +2054,4 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get themeModeDark => 'Dark';
-
-  @override
-  String get appearanceDarkOnlyHint => 'Vault night only comes in dark.';
-
-  @override
-  String get appearanceSelected => 'Selected';
 }

@@ -45,7 +45,7 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.byIcon(Icons.content_copy_rounded));
+    await tester.tap(find.text('复制'));
     await tester.pump();
     expect(pending, hasLength(1));
 
@@ -93,7 +93,7 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.byIcon(Icons.content_copy_rounded));
+    await tester.tap(find.text('复制'));
     await tester.pump();
     await tester.pump();
 

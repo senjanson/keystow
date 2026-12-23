@@ -100,6 +100,10 @@ void main() {
     return repo;
   }
 
+  /// 头图里的大分数。统计里的个数也可能是 0，不能只按文字找
+  String? score(WidgetTester tester) =>
+      tester.widget<Text>(find.byKey(const ValueKey('health-score'))).data;
+
   /// 卸载页面并走完 drift 取消 stream 的定时器，否则测试结束时会报 Timer 未完成。
   Future<void> disposeReport(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox.shrink());
@@ -109,7 +113,7 @@ void main() {
   testWidgets('全部读不出时不算健康，也不显示一切正常', (tester) async {
     await pumpReport(tester, unreadable: 5);
 
-    expect(find.text('0'), findsOneWidget);
+    expect(score(tester), '0');
     expect(find.text('一切正常'), findsNothing);
     expect(find.text('无法读取'), findsWidgets);
 
@@ -119,7 +123,7 @@ void main() {
   testWidgets('读不出的条目计入扣分', (tester) async {
     await pumpReport(tester, readableJson: [_weakJson], unreadable: 9);
 
-    expect(find.text('0'), findsOneWidget);
+    expect(score(tester), '0');
     expect(find.text('无法读取'), findsWidgets);
 
     await disposeReport(tester);
@@ -152,7 +156,7 @@ void main() {
     await settle(tester);
 
     expect(repo.detailCalls, greaterThan(callsBefore));
-    expect(find.text('100'), findsOneWidget);
+    expect(score(tester), '100');
 
     await disposeReport(tester);
   });
@@ -182,7 +186,7 @@ void main() {
   testWidgets('全部可读且没有问题时满分，不显示无法读取', (tester) async {
     await pumpReport(tester, readableJson: [_strongJson]);
 
-    expect(find.text('100'), findsOneWidget);
+    expect(score(tester), '100');
     expect(find.text('无法读取'), findsNothing);
 
     await disposeReport(tester);
@@ -191,13 +195,16 @@ void main() {
   testWidgets('强度“一般”的密码不算弱密码', (tester) async {
     await pumpReport(tester, readableJson: [_fairJson]);
 
-    expect(find.text('100'), findsOneWidget);
+    expect(score(tester), '100');
     expect(find.text('弱密码'), findsNothing);
 
     await disposeReport(tester);
   });
 
   testWidgets('重复使用的密码按密码分组显示', (tester) async {
+    // 列表按需构建，屏幕够高两组才同时在
+    tester.view.physicalSize = const Size(1200, 3600);
+    addTearDown(tester.view.reset);
     await pumpReport(
       tester,
       readableJson: [
@@ -211,7 +218,8 @@ void main() {
 
     expect(find.text('3 项使用同一个密码'), findsOneWidget);
     expect(find.text('2 项使用同一个密码'), findsOneWidget);
-    expect(find.text('重复使用'), findsNWidgets(5));
+    // 每组一个标题，组内条目靠下面的位置断言对应
+    expect(find.text('重复使用'), findsNWidgets(2));
 
     // 第一组在第二组上面，组内条目在自己的组标题下面
     final g1 = tester.getTopLeft(find.text('3 项使用同一个密码')).dy;

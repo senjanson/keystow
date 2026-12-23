@@ -18,7 +18,7 @@ import 'package:password_vault/l10n/generated/app_localizations.dart';
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
-  testWidgets('从密码库进入时，返回按钮写的是密码库，并回到密码库', (tester) async {
+  testWidgets('从密码库进入时，返回按钮回到密码库', (tester) async {
     final db = AppDatabase(NativeDatabase.memory());
     final router = GoRouter(
       initialLocation: '/categories',
@@ -52,7 +52,7 @@ void main() {
 
     // 分类管理只有密码库的“更多”菜单一个入口
     expect(find.text('Settings'), findsNothing);
-    await tester.tap(find.text('Vault'));
+    await tester.tap(find.bySemanticsLabel('Back'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('vault page'), findsOneWidget);
@@ -119,30 +119,110 @@ void main() {
     await tester.runAsync(db.close);
   }
 
-  testWidgets('分类行的编辑、删除、拖动有读屏标签，点击区至少 40', (tester) async {
-    final (db, _) = await pumpWithCategories(tester, ['工作']);
-
-    for (final label in ['编辑分类', '删除分类', '拖动排序']) {
-      final finder = find.bySemanticsLabel(label);
-      expect(finder, findsOneWidget, reason: label);
-      final size = tester.getSize(finder);
-      expect(size.width, greaterThanOrEqualTo(40), reason: label);
-      expect(size.height, greaterThanOrEqualTo(40), reason: label);
-    }
-    // 图标视觉大小不变
-    final glyph = tester.getRect(
-      find.descendant(
-        of: find.byIcon(Icons.edit_outlined),
-        matching: find.byType(RichText),
-      ),
-    );
-    expect(glyph.height, 16);
-
-    // 点图标旁边的留白也能打开编辑弹窗
-    await tester.tapAt(glyph.center + const Offset(0, 17));
+  Future<void> openMenu(WidgetTester tester) async {
+    await tester.tap(find.byIcon(Icons.more_horiz_rounded));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('编辑分类'), findsOneWidget);
+  }
+
+  testWidgets('分类行的更多、拖动有读屏标签，点击区至少 44；菜单里能编辑和删除', (tester) async {
+    final (db, repo) = await pumpWithCategories(tester, ['工作']);
+
+    for (final finder in [
+      find.byTooltip('更多 工作'),
+      find.bySemanticsLabel('拖动排序'),
+    ]) {
+      expect(finder, findsOneWidget);
+      final size = tester.getSize(finder);
+      expect(size.width, greaterThanOrEqualTo(44));
+      expect(size.height, greaterThanOrEqualTo(44));
+    }
+
+    // 点图标旁边的留白也能打开菜单
+    final glyph = tester.getCenter(find.byIcon(Icons.more_horiz_rounded));
+    await tester.tapAt(glyph + const Offset(0, 19));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    for (final label in ['编辑分类', '删除分类']) {
+      expect(find.text(label), findsOneWidget);
+      expect(
+        tester
+            .getSize(find.ancestor(
+              of: find.text(label),
+              matching: find.byType(InkWell),
+            ))
+            .height,
+        greaterThanOrEqualTo(44),
+      );
+    }
+
+    await tester.tap(find.text('编辑分类'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '工作',
+    );
+    await tester.tap(find.text('取消'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    await openMenu(tester);
+    await tester.tap(find.text('删除分类'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tap(find.text('删除'));
+    for (var i = 0; i < 6; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    late List<CategoryModel> left;
+    await tester.runAsync(() async => left = await repo.getAll());
+    expect(left, isEmpty);
+    expect(find.text('暂无分类'), findsOneWidget);
+
+    await disposeAll(tester, db);
+  });
+
+  testWidgets('新建分类：空名和重名有提示，选的图标和原来的颜色值存进数据库', (tester) async {
+    final (db, repo) = await pumpWithCategories(tester, ['工作']);
+
+    await tester.tap(find.bySemanticsLabel('新建分类'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+    expect(find.text('请输入分类名称'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '工作');
+    await tester.pump();
+    expect(find.text('请输入分类名称'), findsNothing);
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+    expect(find.text('已有同名分类'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '旅行');
+    await tester.tap(find.bySemanticsLabel('图标 8'));
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('颜色 8'));
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+    for (var i = 0; i < 8; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    late List<CategoryModel> all;
+    await tester.runAsync(() async => all = await repo.getAll());
+    expect(all.map((c) => c.name), ['工作', '旅行']);
+    expect(all.last.icon, 'travel');
+    expect(all.last.colorValue, 0xFF00C7BE);
+    expect(find.byType(TextField), findsNothing);
 
     await disposeAll(tester, db);
   });

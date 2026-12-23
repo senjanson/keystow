@@ -176,18 +176,6 @@ abstract class AppLocalizations {
   /// **'System default'**
   String get localeSystem;
 
-  /// No description provided for @localeZh.
-  ///
-  /// In en, this message translates to:
-  /// **'简体中文'**
-  String get localeZh;
-
-  /// No description provided for @localeEn.
-  ///
-  /// In en, this message translates to:
-  /// **'English'**
-  String get localeEn;
-
   /// No description provided for @localeChooseDialogTitle.
   ///
   /// In en, this message translates to:
@@ -431,7 +419,7 @@ abstract class AppLocalizations {
   /// No description provided for @vaultListSortSheetTitle.
   ///
   /// In en, this message translates to:
-  /// **'SORT'**
+  /// **'Sort'**
   String get vaultListSortSheetTitle;
 
   /// No description provided for @vaultListSortLabelGrouped.
@@ -1070,12 +1058,6 @@ abstract class AppLocalizations {
   /// **'Item not found'**
   String get vaultDetailNotFound;
 
-  /// No description provided for @vaultDetailSectionCredentials.
-  ///
-  /// In en, this message translates to:
-  /// **'Login credentials'**
-  String get vaultDetailSectionCredentials;
-
   /// No description provided for @vaultDetailSectionCustom.
   ///
   /// In en, this message translates to:
@@ -1159,12 +1141,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Trash'**
   String get vaultTrashTitle;
-
-  /// No description provided for @vaultTrashNavBack.
-  ///
-  /// In en, this message translates to:
-  /// **'Back'**
-  String get vaultTrashNavBack;
 
   /// No description provided for @vaultTrashEmpty.
   ///
@@ -1297,12 +1273,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'OF 100'**
   String get vaultHealthScoreOf100;
-
-  /// No description provided for @vaultHealthIssuesSectionLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'ISSUES'**
-  String get vaultHealthIssuesSectionLabel;
 
   /// No description provided for @vaultHealthIssuesCount.
   ///
@@ -1556,12 +1526,6 @@ abstract class AppLocalizations {
   /// **'{count} words'**
   String genWordCount(int count);
 
-  /// No description provided for @genCharCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} chars'**
-  String genCharCount(int count);
-
   /// No description provided for @genEntropyHint.
   ///
   /// In en, this message translates to:
@@ -1759,12 +1723,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Change master password'**
   String get settingsChangePwdTitle;
-
-  /// No description provided for @settingsChangePwdSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'CHANGE MASTER PASSWORD'**
-  String get settingsChangePwdSubtitle;
 
   /// No description provided for @settingsChangePwdCurrentLabel.
   ///
@@ -2131,6 +2089,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Import from .pvbak file'**
   String get settingsImportBackup;
+
+  /// No description provided for @settingsExportBackupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Protected by your current master password'**
+  String get settingsExportBackupHint;
+
+  /// No description provided for @settingsImportBackupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the master password used at the time'**
+  String get settingsImportBackupHint;
 
   /// No description provided for @settingsImportBitwarden.
   ///
@@ -2932,12 +2902,6 @@ abstract class AppLocalizations {
   /// **'Restore from backup'**
   String get restoreTitle;
 
-  /// No description provided for @restoreBack.
-  ///
-  /// In en, this message translates to:
-  /// **'Back'**
-  String get restoreBack;
-
   /// No description provided for @restoreIntro.
   ///
   /// In en, this message translates to:
@@ -3526,6 +3490,12 @@ abstract class AppLocalizations {
   /// **'Recently used'**
   String get vaultListRecentlyUsed;
 
+  /// No description provided for @vaultA11yCopyPasswordOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy password for {title}'**
+  String vaultA11yCopyPasswordOf(String title);
+
   /// No description provided for @vaultA11ySort.
   ///
   /// In en, this message translates to:
@@ -3592,36 +3562,6 @@ abstract class AppLocalizations {
   /// **'Appearance'**
   String get appearanceTitle;
 
-  /// No description provided for @appearanceSkinSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Skin'**
-  String get appearanceSkinSection;
-
-  /// No description provided for @appearanceModeSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Light & dark'**
-  String get appearanceModeSection;
-
-  /// No description provided for @skinAurora.
-  ///
-  /// In en, this message translates to:
-  /// **'Aurora glass'**
-  String get skinAurora;
-
-  /// No description provided for @skinPaper.
-  ///
-  /// In en, this message translates to:
-  /// **'Warm paper'**
-  String get skinPaper;
-
-  /// No description provided for @skinVaultNight.
-  ///
-  /// In en, this message translates to:
-  /// **'Vault night'**
-  String get skinVaultNight;
-
   /// No description provided for @themeModeSystem.
   ///
   /// In en, this message translates to:
@@ -3639,18 +3579,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dark'**
   String get themeModeDark;
-
-  /// No description provided for @appearanceDarkOnlyHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Vault night only comes in dark.'**
-  String get appearanceDarkOnlyHint;
-
-  /// No description provided for @appearanceSelected.
-  ///
-  /// In en, this message translates to:
-  /// **'Selected'**
-  String get appearanceSelected;
 }
 
 class _AppLocalizationsDelegate

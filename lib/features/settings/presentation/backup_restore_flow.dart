@@ -14,6 +14,7 @@ import '../data/backup_service.dart';
 import '../data/bitwarden_importer.dart';
 import 'backup_format.dart';
 import 'import_progress_dialog.dart';
+import 'settings_widgets.dart';
 
 /// 恢复备份的完整流程（B8），设置页“从文件恢复”和恢复页共用：
 ///
@@ -138,46 +139,39 @@ mixin BackupRestoreFlow<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       context: context,
       barrierColor: skin.scrim,
       builder: (ctx) => GlassDialog(
-        maxWidth: 300,
-        radius: 20,
         headerIconBg: GlassDialogIcon.info.bgOf(skin),
         headerIconRadius: GlassDialogIcon.info.radius,
         headerIcon: GlassDialogIcon.info.iconOf(skin),
         title: loc.settingsImportModeTitle,
         body: Padding(
-          padding: const EdgeInsets.fromLTRB(0, 4, 0, 14),
+          padding: const EdgeInsets.only(bottom: 10),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Container(
-                width: double.infinity,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 9,
+                  horizontal: 18,
+                  vertical: 12,
                 ),
-                margin: const EdgeInsets.only(bottom: 12),
+                margin: const EdgeInsets.only(top: 2, bottom: 12),
                 decoration: BoxDecoration(
-                  color: skin.fillSubtle,
-                  borderRadius: BorderRadius.circular(10),
+                  color: skin.isDark ? skin.fillStrong : skin.fillSubtle,
+                  borderRadius: BorderRadius.circular(18),
                 ),
                 child: Text(
                   info,
-                  textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 15,
                     height: 1.5,
+                    fontWeight: FontWeight.w700,
                     color: skin.textPrimary,
                   ),
                 ),
               ),
               Text(
                 loc.settingsImportModeContent,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.5,
-                  color: skin.textSecondary,
-                ),
+                style: dialogBodyStyle(skin),
               ),
             ],
           ),
@@ -218,24 +212,18 @@ mixin BackupRestoreFlow<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       context: context,
       barrierColor: skin.scrim,
       builder: (ctx) => GlassDialog(
-        maxWidth: 320,
-        radius: 20,
         headerIconBg: GlassDialogIcon.warn.bgOf(skin),
         headerIconRadius: GlassDialogIcon.warn.radius,
         headerIcon: GlassDialogIcon.warn.iconOf(skin),
         title: loc.restoreFailedTitlesTitle(titles.length),
         body: Padding(
-          padding: const EdgeInsets.fromLTRB(0, 4, 0, 14),
+          padding: const EdgeInsets.only(bottom: 10),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 260),
             child: SingleChildScrollView(
               child: Text(
                 '$summary\n\n$shown$more',
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.5,
-                  color: skin.textSecondary,
-                ),
+                style: dialogBodyStyle(skin),
               ),
             ),
           ),
@@ -298,113 +286,56 @@ class _BackupPasswordDialogState extends State<BackupPasswordDialog> {
     super.dispose();
   }
 
-  Widget _passwordBox(BuildContext context) {
-    final loc = AppLocalizations.of(context);
-    final skin = context.skin;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
-      decoration: BoxDecoration(
-        color: skin.fillSubtle,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            widget.label ?? loc.settingsImportPasswordLabel,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-              color: skin.textTertiary,
-              letterSpacing: 0.5,
-            ),
-          ),
-          const SizedBox(height: 1),
-          TextField(
-            controller: _ctrl,
-            obscureText: true,
-            autofocus: true,
-            autocorrect: false,
-            enableSuggestions: false,
-            cursorColor: skin.textPrimary,
-            style: TextStyle(
-              fontSize: 14,
-              color: skin.textPrimary,
-              letterSpacing: 0.5,
-              fontFamily: kMonoFamily,
-            ),
-            decoration: const InputDecoration(
-              isDense: true,
-              filled: false,
-              fillColor: Colors.transparent,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              disabledBorder: InputBorder.none,
-              errorBorder: InputBorder.none,
-              focusedErrorBorder: InputBorder.none,
-              contentPadding: EdgeInsets.zero,
-            ),
-            onSubmitted: (v) => Navigator.pop(context, v),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _keyFileRow(
       BuildContext context, ValueNotifier<PickedKeyFile?> keyFile) {
     final loc = AppLocalizations.of(context);
     final skin = context.skin;
     return ValueListenableBuilder<PickedKeyFile?>(
       valueListenable: keyFile,
-      builder: (context, picked, _) => Container(
-        padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-        decoration: BoxDecoration(
-          color: skin.fillSubtle,
-          borderRadius: BorderRadius.circular(12),
-        ),
+      builder: (context, picked, _) => DialogFieldBox(
+        label: loc.settingsImportKeyFile,
+        padding: const EdgeInsetsDirectional.fromSTEB(18, 11, 6, 4),
         child: Row(
           children: [
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    loc.settingsImportKeyFile,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      color: skin.textTertiary,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    picked?.name ?? loc.settingsImportKeyFileNone,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color:
-                          picked == null ? skin.textTertiary : skin.textPrimary,
-                    ),
-                  ),
-                ],
+              child: Text(
+                picked?.name ?? loc.settingsImportKeyFileNone,
+                style: TextStyle(
+                  fontSize: 16,
+                  height: 1.3,
+                  fontWeight:
+                      picked == null ? FontWeight.w500 : FontWeight.w700,
+                  color: picked != null
+                      ? skin.textPrimary
+                      : skin.isDark
+                          ? skin.textSecondary
+                          : skin.textTertiary,
+                ),
               ),
             ),
             if (picked != null)
               IconButton(
                 tooltip: loc.settingsImportKeyFileRemove,
-                visualDensity: VisualDensity.compact,
-                icon: Icon(Icons.close, size: 18, color: skin.textSecondary),
+                icon: Icon(
+                  Icons.close_rounded,
+                  size: 20,
+                  color: skin.textPrimary,
+                ),
                 onPressed: () => keyFile.value = null,
               ),
             TextButton(
               onPressed: widget.onPickKeyFile,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(kMinTapTarget, kMinTapTarget),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+              ),
               child: Text(
                 loc.settingsImportKeyFileChoose,
-                style: TextStyle(fontSize: 13, color: skin.textPrimary),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: skin.textPrimary,
+                ),
               ),
             ),
           ],
@@ -418,17 +349,21 @@ class _BackupPasswordDialogState extends State<BackupPasswordDialog> {
     final loc = AppLocalizations.of(context);
     final skin = context.skin;
     return GlassDialog(
-      maxWidth: 320,
       headerIconBg: GlassDialogIcon.lock.bgOf(skin),
       headerIconRadius: GlassDialogIcon.lock.radius,
       headerIcon: GlassDialogIcon.lock.iconOf(skin),
       title: widget.title,
       body: Padding(
-        padding: const EdgeInsets.fromLTRB(0, 0, 0, 14),
+        padding: const EdgeInsets.only(top: 4, bottom: 10),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _passwordBox(context),
+            DialogPasswordField(
+              label: widget.label ?? loc.settingsImportPasswordLabel,
+              controller: _ctrl,
+              autofocus: true,
+              onSubmitted: (v) => Navigator.pop(context, v),
+            ),
             if (widget.keyFile case final keyFile?) ...[
               const SizedBox(height: 8),
               _keyFileRow(context, keyFile),
@@ -437,19 +372,7 @@ class _BackupPasswordDialogState extends State<BackupPasswordDialog> {
         ),
       ),
       // 放在 footer：键盘弹起时 body 只露出一部分，写在 body 末尾会被裁掉
-      footer: widget.error == null
-          ? null
-          : Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                widget.error!,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: skin.danger,
-                ),
-              ),
-            ),
+      footer: widget.error == null ? null : DialogErrorText(widget.error!),
       actions: [
         GlassDialogAction(
           label: loc.commonCancel,

@@ -50,12 +50,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localeSystem => '跟随系统';
 
   @override
-  String get localeZh => '简体中文';
-
-  @override
-  String get localeEn => 'English';
-
-  @override
   String get localeChooseDialogTitle => '选择语言';
 
   @override
@@ -533,9 +527,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultDetailNotFound => '密码不存在';
 
   @override
-  String get vaultDetailSectionCredentials => '登录凭据';
-
-  @override
   String get vaultDetailSectionCustom => '自定义';
 
   @override
@@ -578,9 +569,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get vaultTrashTitle => '废纸篓';
-
-  @override
-  String get vaultTrashNavBack => '返回';
 
   @override
   String get vaultTrashEmpty => '清空';
@@ -659,9 +647,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get vaultHealthScoreOf100 => '满分 100';
-
-  @override
-  String get vaultHealthIssuesSectionLabel => '问题';
 
   @override
   String vaultHealthIssuesCount(int count) {
@@ -818,11 +803,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String genCharCount(int count) {
-    return '$count 位';
-  }
-
-  @override
   String genEntropyHint(int chars, int bits) {
     return '$chars 位 · 熵 $bits bits';
   }
@@ -924,9 +904,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsChangePwdTitle => '修改主密码';
-
-  @override
-  String get settingsChangePwdSubtitle => '更换主密码';
 
   @override
   String get settingsChangePwdCurrentLabel => '当前密码';
@@ -1122,6 +1099,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsImportBackup => '从 .pvbak 文件恢复';
+
+  @override
+  String get settingsExportBackupHint => '用当前的主密码保护';
+
+  @override
+  String get settingsImportBackupHint => '恢复时输入当时的主密码';
 
   @override
   String get settingsImportBitwarden => '从 Bitwarden CSV 导入';
@@ -1577,9 +1560,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get restoreTitle => '从备份恢复';
 
   @override
-  String get restoreBack => '返回';
-
-  @override
   String get restoreIntro => '选择要恢复的备份。恢复时需要输入生成那份备份时的主密码。';
 
   @override
@@ -1923,6 +1903,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultListRecentlyUsed => '最近使用';
 
   @override
+  String vaultA11yCopyPasswordOf(String title) {
+    return '复制 $title 的密码';
+  }
+
+  @override
   String get vaultA11ySort => '排序';
 
   @override
@@ -1956,21 +1941,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appearanceTitle => '外观';
 
   @override
-  String get appearanceSkinSection => '皮肤';
-
-  @override
-  String get appearanceModeSection => '明暗';
-
-  @override
-  String get skinAurora => '极光玻璃';
-
-  @override
-  String get skinPaper => '暖调纸感';
-
-  @override
-  String get skinVaultNight => '深夜保险库';
-
-  @override
   String get themeModeSystem => '跟随系统';
 
   @override
@@ -1978,10 +1948,4 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get themeModeDark => '深色';
-
-  @override
-  String get appearanceDarkOnlyHint => '深夜保险库只有深色，明暗设置对它不生效。';
-
-  @override
-  String get appearanceSelected => '已选中';
 }

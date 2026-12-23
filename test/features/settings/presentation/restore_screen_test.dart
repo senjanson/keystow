@@ -221,7 +221,7 @@ void main() {
 
     await pumpRestore(tester);
 
-    expect(find.text('ICLOUD DRIVE'), findsOneWidget);
+    expect(find.text('iCloud Drive'), findsOneWidget);
     expect(find.textContaining('from-icloud.pvbak'), findsWidgets);
   });
 

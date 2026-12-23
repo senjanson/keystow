@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import 'package:password_vault/core/theme/glass.dart';
 import 'package:password_vault/features/vault/presentation/totp_scanner_screen.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
 
@@ -25,7 +26,7 @@ void main() {
     );
 
     Rect pillOf(Finder child) => tester.getRect(
-          find.ancestor(of: child, matching: find.byType(ClipRRect)).first,
+          find.ancestor(of: child, matching: find.byType(GlassPill)).first,
         );
 
     final cancel = pillOf(find.text(loc.vaultTotpNavCancel));
@@ -36,10 +37,18 @@ void main() {
     expect(torch.height, lessThan(48));
     expect(torch.width, lessThan(48));
 
-    // 底部“手动输入”也只包住文字，不横贯整屏
-    final manual = pillOf(find.text(loc.vaultTotpEnterManually));
-    expect(manual.width, lessThan(300));
-    expect(manual.height, lessThan(48));
+    // 底部“手动输入”是整行大按钮，贴着屏幕底部
+    final manual = tester.getRect(find.byType(KeyButton).last);
+    expect(
+      find.descendant(
+        of: find.byType(KeyButton).last,
+        matching: find.text(loc.vaultTotpEnterManually),
+      ),
+      findsOneWidget,
+    );
+    expect(manual.width, 390 - 24 * 2);
+    expect(manual.height, lessThan(72));
+    expect(manual.bottom, greaterThan(780));
   });
 
   testWidgets('点“手动输入密钥”带着标记返回，表单据此聚焦 TOTP 输入框', (tester) async {
@@ -65,7 +74,6 @@ void main() {
         ),
       ),
     );
-    // 扫描线动画一直在跑，不能 pumpAndSettle
     await tester.tap(find.text('scan'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));

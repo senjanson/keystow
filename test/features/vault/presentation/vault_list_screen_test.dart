@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:password_vault/core/crypto/totp.dart';
 import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/security/clipboard_service.dart';
+import 'package:password_vault/core/theme/keys/key_art.dart';
 import 'package:password_vault/features/categories/data/category_repository.dart';
 import 'package:password_vault/features/categories/domain/category_model.dart';
 import 'package:password_vault/features/categories/providers/category_provider.dart';
@@ -125,6 +126,19 @@ void main() {
       db: db,
       fieldKey: Uint8List.fromList(List<int>.filled(32, 4)),
     );
+    // 空密码库不显示搜索框，先放一条
+    await tester.runAsync(() => repo.create(
+          const VaultItemModel(
+            id: 'a',
+            type: VaultItemType.login,
+            title: 'GitHub',
+            isFavorite: false,
+            createdAt: 1,
+            updatedAt: 1,
+            useCount: 0,
+          ),
+          '{}',
+        ));
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -144,7 +158,7 @@ void main() {
     );
     await settle(tester);
 
-    await tester.tap(find.byIcon(Icons.search_rounded));
+    await tester.tap(find.bySemanticsLabel('Search'));
     await settle(tester);
     expect(find.byType(TextField), findsOneWidget);
 
@@ -358,12 +372,13 @@ void main() {
       await disposeAll(tester);
     });
 
-    testWidgets('顶栏图标按钮点击区至少 40，并有读屏标签', (tester) async {
+    testWidgets('顶栏图标按钮点击区至少 44，并有读屏标签', (tester) async {
+      await create(tester, 'a', 'GitHub');
       await pumpList(tester);
       for (final label in ['Search', 'Sort', 'Lock vault', 'More']) {
         final size = tester.getSize(find.bySemanticsLabel(label));
-        expect(size.width, greaterThanOrEqualTo(40), reason: label);
-        expect(size.height, greaterThanOrEqualTo(40), reason: label);
+        expect(size.width, greaterThanOrEqualTo(44), reason: label);
+        expect(size.height, greaterThanOrEqualTo(44), reason: label);
       }
       await disposeAll(tester);
     });
@@ -388,13 +403,18 @@ void main() {
       await pumpList(tester);
       final loc = lookupAppLocalizations(const Locale('en'));
 
-      // 安全笔记没有复制按钮，只有登录条目这一个
+      // 安全笔记没有复制按钮，只有登录条目这一个；两行都有钥匙方块
       final copyButton =
-          find.bySemanticsLabel(loc.vaultListQuickCopyCopyPassword);
+          find.bySemanticsLabel(loc.vaultA11yCopyPasswordOf('GitHub'));
       expect(copyButton, findsOneWidget);
+      expect(
+        find.bySemanticsLabel(loc.vaultA11yCopyPasswordOf('Note')),
+        findsNothing,
+      );
+      expect(find.byType(KeyChip), findsNWidgets(2));
       final size = tester.getSize(copyButton);
-      expect(size.width, greaterThanOrEqualTo(40));
-      expect(size.height, greaterThanOrEqualTo(40));
+      expect(size.width, greaterThanOrEqualTo(44));
+      expect(size.height, greaterThanOrEqualTo(44));
 
       await tester.tap(copyButton);
       await settle(tester);
@@ -426,7 +446,8 @@ void main() {
       final loc = lookupAppLocalizations(const Locale('en'));
       expect(find.text('Plain one'), findsOneWidget);
 
-      await tester.tap(find.text(loc.vaultListFilterFavorites));
+      // 第一个是标签，后面还有同名的分段标题
+      await tester.tap(find.text(loc.vaultListFilterFavorites).first);
       await settle(tester);
       expect(find.text('Starred one'), findsOneWidget);
       expect(find.text('Plain one'), findsNothing);

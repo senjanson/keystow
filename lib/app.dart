@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/locale/locale_matcher.dart';
 import 'core/locale/locale_provider.dart';
 import 'core/platform/screen_security_service.dart';
 import 'core/router/app_router.dart';
@@ -18,6 +19,7 @@ import 'core/security/privacy_shield.dart';
 import 'core/security/session_manager.dart';
 import 'core/theme/app_skin.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/keywall_skin.dart';
 import 'core/theme/skin_provider.dart';
 import 'core/theme/screen_adapter.dart';
 import 'features/auth/providers/auth_provider.dart';
@@ -340,20 +342,18 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
     final appLocale = ref.watch(localeProvider);
-    // 皮肤和明暗：切换后 MaterialApp 换主题，整棵树按新的 AppSkin 重建，布局不变
-    final skinId = ref.watch(skinProvider);
     final themeMode = ref.watch(themeModeProvider);
 
     Widget app = MaterialApp.router(
       title: 'Keystow',
-      theme: AppTheme.fromSkin(skinId.light),
-      // 只有深色的皮肤（深夜保险库）两个都是深色，明暗选项对它无效
-      darkTheme: AppTheme.fromSkin(skinId.dark),
-      themeMode: skinId.darkOnly ? ThemeMode.dark : themeMode,
+      theme: AppTheme.fromSkin(keywallLight),
+      darkTheme: AppTheme.fromSkin(keywallDark),
+      themeMode: themeMode,
       routerConfig: router,
       debugShowCheckedModeBanner: false,
-      // 本地化：locale = null 时跟随系统，否则使用用户选定的 zh / en
-      locale: appLocale.toFlutterLocale(),
+      // 本地化：locale = null 时跟随系统，否则使用用户选定的语言
+      locale: appLocale.locale,
+      localeListResolutionCallback: matchLocale,
       localizationsDelegates: const [
         AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,
@@ -380,7 +380,7 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
               // 页面都是透明底，键盘弹出时内容缩到键盘上方。垫一层底色，否则键盘
               // 收起的途中，它原来的位置会露出黑底
               child: ColoredBox(
-                color: context.skin.bgBottom,
+                color: context.skin.bg,
                 child: PrivacyShield(child: child ?? const SizedBox.shrink()),
               ),
             ),

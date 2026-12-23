@@ -15,9 +15,8 @@ import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/core/theme/app_skin.dart';
 import 'package:password_vault/core/theme/app_theme.dart';
 import 'package:password_vault/core/theme/glass_dialog.dart';
-import 'package:password_vault/core/theme/skins/aurora_skin.dart';
-import 'package:password_vault/core/theme/skins/paper_skin.dart';
-import 'package:password_vault/core/theme/skins/vault_night_skin.dart';
+import 'package:password_vault/core/theme/key_controls.dart';
+import 'package:password_vault/core/theme/keywall_skin.dart';
 import 'package:password_vault/features/auth/presentation/forgot_master_password_screen.dart';
 import 'package:password_vault/features/auth/presentation/setup_master_password_screen.dart';
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
@@ -41,9 +40,8 @@ import 'package:password_vault/l10n/generated/app_localizations.dart';
 /// 375 宽、中英文、文字放大 1.3 倍下各画一次。
 
 final _skins = <(String, AppSkin)>[
-  ('极光玻璃·深', auroraDark),
-  ('深夜保险库', vaultNightDark),
-  ('暖调纸感·浅', paperLight),
+  ('浅色', keywallLight),
+  ('深色', keywallDark),
 ];
 
 /// N7 走查用：(语言, 文字缩放)
@@ -208,19 +206,25 @@ void main() {
           await _settle(tester, rounds: 3);
           expect(tester.takeException(), isNull);
 
-          // 弱密码：强度条和提示文字变成 danger
+          // 弱密码：黄底上红字不清楚，提示文字用这一页的深色（深色模式用浅色）
           await tester.enterText(find.byType(EditableText).first, '12345678');
           await tester.pump();
           expect(tester.takeException(), isNull);
           final loc = lookupAppLocalizations(locale);
           final weak =
               tester.widget<Text>(find.text(loc.authSetupStrengthWeak));
-          expect(weak.style?.color, skin.danger);
+          expect(
+            weak.style?.color,
+            skin.isDark ? const Color(0xFFF6F4FA) : const Color(0xFF2A1E00),
+          );
 
-          // 主按钮用强调色，文字用 onAccent
+          // 主按钮：浅色模式深底白字，深色模式黄底深字
           final create =
               tester.widget<Text>(find.text(loc.authSetupCreateButton));
-          expect(create.style?.color, skin.onAccent);
+          expect(
+            create.style?.color,
+            skin.isDark ? const Color(0xFF2A1E00) : const Color(0xFFFFFFFF),
+          );
         });
       }
     }
@@ -244,7 +248,10 @@ void main() {
           final loc = lookupAppLocalizations(locale);
           final body =
               tester.widget<Text>(find.text(loc.lockForgotRestoreBody));
-          expect(body.style?.color, skin.textSecondary);
+          expect(
+            body.style?.color,
+            skin.isDark ? const Color(0xFFA9BBDC) : const Color(0xFF33507F),
+          );
         });
       }
     }
@@ -342,28 +349,16 @@ void main() {
         expect(_dialogBarrierColor(tester), skin.scrim);
 
         // 底色是不透明卡片色（玻璃皮肤留 8% 透明度），不是写死的近白
-        final box = tester
-            .widgetList<Container>(
-              find.descendant(
-                of: find.byType(GlassDialog),
-                matching: find.byType(Container),
-              ),
-            )
-            .map((c) => c.decoration)
-            .whereType<BoxDecoration>()
-            .firstWhere((d) => d.boxShadow != null);
-        final glass = skin.surfaceMaterial == SkinSurfaceMaterial.glass;
-        expect(
-          box.color,
-          glass
-              ? skin.surfaceOpaque.withValues(alpha: 0.92)
-              : skin.surfaceOpaque,
-        );
+        final dialog = tester.widget<Dialog>(find.byType(Dialog));
+        expect(dialog.backgroundColor, skin.isDark ? skin.surface : skin.bg);
 
         final content = tester.widget<Text>(find.text('删除后可在废纸篓找回'));
-        expect(content.style?.color, skin.textSecondary);
-        final confirm = tester.widget<Text>(find.text('删除'));
-        expect(confirm.style?.color, skin.danger);
+        expect(content.style?.color, skin.textTertiary);
+        // 删除用朱红底、深色字，和“取消”一眼分得开
+        final confirm = tester.widget<KeyButton>(
+          find.widgetWithText(KeyButton, '删除'),
+        );
+        expect(confirm.style, KeyButtonStyle.accent);
       });
 
       testWidgets('$name · 备份密码框（带错误）和导入进度框', (tester) async {
@@ -471,7 +466,7 @@ void main() {
     }
 
     for (final (name, skin) in _skins) {
-      testWidgets('$name · 吸顶搜索区：玻璃皮肤模糊、实色皮肤不模糊', (tester) async {
+      testWidgets('$name · 吸顶搜索区铺页面底色，列表不会透上来', (tester) async {
         final (db, _) = await pumpHome(tester, skin);
         expect(tester.takeException(), isNull);
 
@@ -491,27 +486,15 @@ void main() {
           (w) =>
               w is SliverPersistentHeader &&
               w.pinned &&
-              w.delegate.runtimeType.toString() ==
-                  '_SearchFilterHeaderDelegate',
+              w.delegate.runtimeType.toString() == '_PinnedHeaderDelegate',
         );
         expect(header, findsOneWidget);
-        final blurs = find.descendant(
-          of: header,
-          matching: find.byType(BackdropFilter),
-        );
-        final glass = skin.surfaceMaterial == SkinSurfaceMaterial.glass;
-        // 吸顶区里的搜索药丸本身也按材质模糊，所以玻璃皮肤至少两层
-        if (glass) {
-          expect(blurs, findsAtLeastNWidgets(2));
-        } else {
-          expect(blurs, findsNothing);
-          final fills = tester
-              .widgetList<ColoredBox>(
-                find.descendant(of: header, matching: find.byType(ColoredBox)),
-              )
-              .map((b) => b.color);
-          expect(fills, contains(skin.bgTop));
-        }
+        final fills = tester
+            .widgetList<ColoredBox>(
+              find.descendant(of: header, matching: find.byType(ColoredBox)),
+            )
+            .map((b) => b.color);
+        expect(fills, contains(skin.bg));
         await _dispose(tester, db);
       });
 
@@ -632,6 +615,9 @@ void main() {
             );
             await tester.pump(const Duration(milliseconds: 100));
           }
+          expect(tester.takeException(), isNull);
+          // 大字号英文下重复的那一组在第二屏
+          await tester.scrollUntilVisible(find.text('dup1'), 200);
           expect(tester.takeException(), isNull);
           expect(find.text('dup1'), findsOneWidget);
           await _dispose(tester, db);

@@ -13,9 +13,7 @@ import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/core/theme/app_skin.dart';
 import 'package:password_vault/core/theme/app_theme.dart';
-import 'package:password_vault/core/theme/skins/aurora_skin.dart';
-import 'package:password_vault/core/theme/skins/paper_skin.dart';
-import 'package:password_vault/core/theme/skins/vault_night_skin.dart';
+import 'package:password_vault/core/theme/keywall_skin.dart';
 import 'package:password_vault/features/categories/domain/category_model.dart';
 import 'package:password_vault/features/categories/presentation/category_manage_screen.dart';
 import 'package:password_vault/features/categories/providers/category_provider.dart';
@@ -42,9 +40,8 @@ import 'package:password_vault/l10n/generated/app_localizations.dart';
 /// 找不到 SDK 字体时英文组合跳过。
 
 final _skins = <(String, AppSkin)>[
-  ('极光玻璃·深', auroraDark),
-  ('深夜保险库', vaultNightDark),
-  ('暖调纸感·浅', paperLight),
+  ('浅色', keywallLight),
+  ('深色', keywallDark),
 ];
 
 /// (语言, 文字缩放)
@@ -398,9 +395,8 @@ void main() {
         ));
         await _settle(tester);
         expect(tester.takeException(), isNull);
-        expect(find.byType(VaultItemIcon), findsOneWidget);
-
-        await tester.drag(find.byType(ListView), const Offset(0, -2000));
+        await tester.drag(
+            find.byType(CustomScrollView), const Offset(0, -2000));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         expect(tester.takeException(), isNull);
@@ -431,13 +427,10 @@ void main() {
     }
 
     final darkSkins = <(String, AppSkin)>[
-      ('极光玻璃·深', auroraDark),
-      ('深夜保险库', vaultNightDark),
-      ('暖调纸感·深', paperDark),
+      ('深色', keywallDark),
     ];
     final lightSkins = <(String, AppSkin)>[
-      ('极光玻璃·浅', auroraLight),
-      ('暖调纸感·浅', paperLight),
+      ('浅色', keywallLight),
     ];
 
     for (final (name, skin) in darkSkins) {

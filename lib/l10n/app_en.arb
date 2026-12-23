@@ -21,8 +21,6 @@
   "navSettings": "Settings",
 
   "localeSystem": "System default",
-  "localeZh": "简体中文",
-  "localeEn": "English",
   "localeChooseDialogTitle": "Choose language",
 
   "settingsTitle": "Settings",
@@ -83,7 +81,7 @@
   "vaultListSortAlphabetical": "A → Z",
   "vaultListSortRecentlyUsed": "Recent",
   "vaultListSortAddedTime": "Newest",
-  "vaultListSortSheetTitle": "SORT",
+  "vaultListSortSheetTitle": "Sort",
 
   "vaultListSortLabelGrouped": "Grouped",
   "vaultListSortLabelAlphabetical": "Alphabetical",
@@ -237,7 +235,6 @@
     "placeholders": {"error": {"type": "String"}}
   },
   "vaultDetailNotFound": "Item not found",
-  "vaultDetailSectionCredentials": "Login credentials",
   "vaultDetailSectionCustom": "Custom",
   "vaultDetailSectionHistory": "History",
   "vaultDetailFieldWebsite": "Website",
@@ -256,7 +253,6 @@
   "vaultDetailMoreTooltip": "More",
 
   "vaultTrashTitle": "Trash",
-  "vaultTrashNavBack": "Back",
   "vaultTrashEmpty": "Empty",
   "vaultTrashBannerText": "Items auto-delete after 30 days.",
   "vaultTrashEmptyTitle": "Trash is empty",
@@ -298,7 +294,6 @@
   "vaultHealthHeadlineGood": "Good, but…",
   "vaultHealthHeadlineNeedsAttention": "Needs attention",
   "vaultHealthScoreOf100": "OF 100",
-  "vaultHealthIssuesSectionLabel": "ISSUES",
   "vaultHealthIssuesCount": "{count, plural, =1{1 item} other{{count} items}}",
   "@vaultHealthIssuesCount": {
     "placeholders": {"count": {"type": "int"}}
@@ -369,10 +364,6 @@
   "@genWordCount": {
     "placeholders": {"count": {"type": "int"}}
   },
-  "genCharCount": "{count} chars",
-  "@genCharCount": {
-    "placeholders": {"count": {"type": "int"}}
-  },
   "genEntropyHint": "{chars} chars · entropy {bits} bits",
   "@genEntropyHint": {
     "placeholders": {
@@ -418,7 +409,6 @@
   "settingsRebindBiometrics": "Rebind biometrics",
 
   "settingsChangePwdTitle": "Change master password",
-  "settingsChangePwdSubtitle": "CHANGE MASTER PASSWORD",
   "settingsChangePwdCurrentLabel": "Current password",
   "settingsChangePwdCurrentRequired": "Please enter current password",
   "settingsChangePwdNewLabel": "New password",
@@ -490,6 +480,8 @@
 
   "settingsExportEncryptedBackup": "Export encrypted backup",
   "settingsImportBackup": "Import from .pvbak file",
+  "settingsExportBackupHint": "Protected by your current master password",
+  "settingsImportBackupHint": "Enter the master password used at the time",
   "settingsImportBitwarden": "Import from Bitwarden CSV",
   "settingsExportCsv": "Export as CSV",
 
@@ -707,7 +699,6 @@
     "placeholders": {"n": {"type": "int"}}
   },
   "restoreTitle": "Restore from backup",
-  "restoreBack": "Back",
   "restoreIntro": "Pick a backup to restore. You'll need the master password that was in use when the backup was made.",
   "restoreNoVaultTitle": "Create a vault first",
   "restoreNoVaultBody": "Restoring needs a vault to restore into. Set a master password first, then go to Settings › Restore from backup and pick your backup.\n\nWhen restoring you'll enter the master password that was in use when the backup was made. The new vault can use the same master password or a new one.",
@@ -822,6 +813,10 @@
   "vaultListHealthReused": "{count, plural, =1{1 group of reused passwords} other{{count} groups of reused passwords}}",
   "@vaultListHealthReused": {"placeholders": {"count": {"type": "int"}}},
   "vaultListRecentlyUsed": "Recently used",
+  "vaultA11yCopyPasswordOf": "Copy password for {title}",
+  "@vaultA11yCopyPasswordOf": {
+    "placeholders": {"title": {"type": "String"}}
+  },
   "vaultA11ySort": "Sort",
   "vaultA11yRefresh": "Refresh",
   "vaultDetailTotpCode": "Verification code",
@@ -833,14 +828,7 @@
   "genA11yHistory": "Generation history",
   "settingsAppearance": "Appearance",
   "appearanceTitle": "Appearance",
-  "appearanceSkinSection": "Skin",
-  "appearanceModeSection": "Light & dark",
-  "skinAurora": "Aurora glass",
-  "skinPaper": "Warm paper",
-  "skinVaultNight": "Vault night",
   "themeModeSystem": "System",
   "themeModeLight": "Light",
-  "themeModeDark": "Dark",
-  "appearanceDarkOnlyHint": "Vault night only comes in dark.",
-  "appearanceSelected": "Selected"
+  "themeModeDark": "Dark"
 }

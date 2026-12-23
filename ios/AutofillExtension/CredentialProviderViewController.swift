@@ -19,7 +19,7 @@ class CredentialProviderViewController: ASCredentialProviderViewController,
 
   override func viewDidLoad() {
     super.viewDidLoad()
-    view.backgroundColor = .systemBackground
+    view.backgroundColor = KeywallColors.bg
 
     addChild(navigation)
     navigation.view.translatesAutoresizingMaskIntoConstraints = false

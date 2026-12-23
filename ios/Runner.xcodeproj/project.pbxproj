@@ -70,6 +70,19 @@
 		F18786C7F162454E30C8AF87 /* VaultKeyRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66AF9FC6F273EABE4F853C14 /* VaultKeyRecord.swift */; };
 		F4F4E7208079C6044CAD0B5E /* ICloudBackupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0848D77ACB6E1B4EBAB012EC /* ICloudBackupTests.swift */; };
 		F7A4CC54AA1341A71BDFC1AC /* AutofillFlowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 896C795A7A1E1A62ED2EAD9E /* AutofillFlowController.swift */; };
+		5B1C9B91610897EC7EF14ADD /* KeyShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24D0E5A428FE3D943888D064 /* KeyShape.swift */; };
+		7A8C4AB6C57551290C1C9BCC /* KeyShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24D0E5A428FE3D943888D064 /* KeyShape.swift */; };
+		E9CDC0055C0046E813FC094F /* KeyPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75312A0290900AE26F6FE1F9 /* KeyPalette.swift */; };
+		510E6344A5D2A2FE7ADDAA19 /* KeyPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75312A0290900AE26F6FE1F9 /* KeyPalette.swift */; };
+		7E5AA2B914EDDAB769D7DAEB /* KeyArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 871C7A1B3FAE49CB3839D9C5 /* KeyArt.swift */; };
+		F2B3F0F375A5C1692EEAA543 /* KeyArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 871C7A1B3FAE49CB3839D9C5 /* KeyArt.swift */; };
+		1BACF3A0126CBA2338133601 /* KeywallStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 024390BA5B9D181BE13BA54D /* KeywallStyle.swift */; };
+		4894133801A063B3E0E45381 /* KeywallStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 024390BA5B9D181BE13BA54D /* KeywallStyle.swift */; };
+		179737CA1126676120527EB9 /* LoginCells.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E6513494E11029C8B6BC7FB /* LoginCells.swift */; };
+		959FA31B824D55981FBF3CD3 /* LoginCells.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E6513494E11029C8B6BC7FB /* LoginCells.swift */; };
+		7E138A13D2A5464F9B96733A /* AutofillKeyArtTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C56CF00526463831225A6BA4 /* AutofillKeyArtTests.swift */; };
+		0A72A45667EC4F3A59343BEC /* AutofillShotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31411047FB6327BF218DC740 /* AutofillShotTests.swift */; };
+		4527947533679E6D83FAAD15 /* key_vectors.json in Resources */ = {isa = PBXBuildFile; fileRef = D8D314D130414D8C7EAE4FBC /* key_vectors.json */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -187,6 +200,14 @@
 		F1ADCB0C9483AFF48D0687C3 /* AutofillStrings.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillStrings.swift; sourceTree = "<group>"; };
 		FB9FDD1B4B76BC05D7762384 /* Debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		FFF18BD5604472FA05EDF877 /* Pods_RunnerTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_RunnerTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		24D0E5A428FE3D943888D064 /* KeyShape.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = KeyShape.swift; sourceTree = "<group>"; };
+		75312A0290900AE26F6FE1F9 /* KeyPalette.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = KeyPalette.swift; sourceTree = "<group>"; };
+		871C7A1B3FAE49CB3839D9C5 /* KeyArt.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = KeyArt.swift; sourceTree = "<group>"; };
+		024390BA5B9D181BE13BA54D /* KeywallStyle.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = KeywallStyle.swift; sourceTree = "<group>"; };
+		6E6513494E11029C8B6BC7FB /* LoginCells.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LoginCells.swift; sourceTree = "<group>"; };
+		C56CF00526463831225A6BA4 /* AutofillKeyArtTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillKeyArtTests.swift; sourceTree = "<group>"; };
+		31411047FB6327BF218DC740 /* AutofillShotTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillShotTests.swift; sourceTree = "<group>"; };
+		D8D314D130414D8C7EAE4FBC /* key_vectors.json */ = {isa = PBXFileReference; includeInIndex = 1; name = key_vectors.json; path = ../../test/fixtures/autofill/key_vectors.json; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -242,6 +263,11 @@
 				5F6161685992B9834569B17F /* InfoPlist.strings */,
 				EB9A8E7B5A57CF811DC7B53C /* Totp.swift */,
 				BA101E5B0D9294BEE63B7EBD /* AutofillOptions.swift */,
+				24D0E5A428FE3D943888D064 /* KeyShape.swift */,
+				75312A0290900AE26F6FE1F9 /* KeyPalette.swift */,
+				871C7A1B3FAE49CB3839D9C5 /* KeyArt.swift */,
+				024390BA5B9D181BE13BA54D /* KeywallStyle.swift */,
+				6E6513494E11029C8B6BC7FB /* LoginCells.swift */,
 			);
 			name = AutofillExtension;
 			path = AutofillExtension;
@@ -264,6 +290,9 @@
 				12C31363806142A61E13C684 /* AutofillListScreenTests.swift */,
 				40E9F33A554595D8E28342E7 /* AutofillTotpTests.swift */,
 				48D308E63703648E9528A4D5 /* totp_vectors.json */,
+				C56CF00526463831225A6BA4 /* AutofillKeyArtTests.swift */,
+				31411047FB6327BF218DC740 /* AutofillShotTests.swift */,
+				D8D314D130414D8C7EAE4FBC /* key_vectors.json */,
 				0848D77ACB6E1B4EBAB012EC /* ICloudBackupTests.swift */,
 			);
 			path = RunnerTests;
@@ -465,6 +494,7 @@
 			files = (
 				623C265054FEA45D14E405A1 /* crypto_vectors.json in Resources */,
 				A4291798AB53A1B3D907C79E /* totp_vectors.json in Resources */,
+				4527947533679E6D83FAAD15 /* key_vectors.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -658,6 +688,13 @@
 				B7ABF923B75B7AF5D2E2EB73 /* Totp.swift in Sources */,
 				1D1C69DA3F62CF5849E0621D /* AutofillTotpTests.swift in Sources */,
 				C5A1A746F104FBAD89C891B3 /* AutofillOptions.swift in Sources */,
+				5B1C9B91610897EC7EF14ADD /* KeyShape.swift in Sources */,
+				E9CDC0055C0046E813FC094F /* KeyPalette.swift in Sources */,
+				7E5AA2B914EDDAB769D7DAEB /* KeyArt.swift in Sources */,
+				1BACF3A0126CBA2338133601 /* KeywallStyle.swift in Sources */,
+				179737CA1126676120527EB9 /* LoginCells.swift in Sources */,
+				7E138A13D2A5464F9B96733A /* AutofillKeyArtTests.swift in Sources */,
+				0A72A45667EC4F3A59343BEC /* AutofillShotTests.swift in Sources */,
 				F4F4E7208079C6044CAD0B5E /* ICloudBackupTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -682,6 +719,11 @@
 				62437DBFE52D0AEA8F4E01C3 /* AutofillFlowController.swift in Sources */,
 				93660D7AB026A10D96576C6C /* Totp.swift in Sources */,
 				BF65F1ACB20CAF175298A3B6 /* AutofillOptions.swift in Sources */,
+				7A8C4AB6C57551290C1C9BCC /* KeyShape.swift in Sources */,
+				510E6344A5D2A2FE7ADDAA19 /* KeyPalette.swift in Sources */,
+				F2B3F0F375A5C1692EEAA543 /* KeyArt.swift in Sources */,
+				4894133801A063B3E0E45381 /* KeywallStyle.swift in Sources */,
+				959FA31B824D55981FBF3CD3 /* LoginCells.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -131,6 +131,8 @@ enum TestVaultDatabase {
     var encryptedData: String
     var updatedAt: Int64
     var deletedAt: Int64? = nil
+    var iconType: Int = 0
+    var iconValue: String? = nil
   }
 
   static let schema = [
@@ -188,7 +190,7 @@ enum TestVaultDatabase {
       defer { sqlite3_finalize(statement) }
       let sql = """
         INSERT INTO vault_items (id, type, title, subtitle, encrypted_data, created_at, \
-        updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        updated_at, deleted_at, icon_type, icon_value) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """
       guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else {
         throw TestDatabaseError(code: sqlite3_errcode(db))
@@ -209,6 +211,12 @@ enum TestVaultDatabase {
         sqlite3_bind_int64(statement, 8, deletedAt)
       } else {
         sqlite3_bind_null(statement, 8)
+      }
+      sqlite3_bind_int64(statement, 9, Int64(item.iconType))
+      if let iconValue = item.iconValue {
+        sqlite3_bind_text(statement, 10, iconValue, -1, transient)
+      } else {
+        sqlite3_bind_null(statement, 10)
       }
       guard sqlite3_step(statement) == SQLITE_DONE else {
         throw TestDatabaseError(code: sqlite3_errcode(db))

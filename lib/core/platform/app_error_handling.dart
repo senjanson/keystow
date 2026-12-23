@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../locale/locale_matcher.dart';
 import '../locale/user_error.dart';
 
 /// 全局错误兜底（B5）：未捕获的异常只进日志，不接第三方上报；release 下界面出错时
@@ -86,7 +87,9 @@ class FriendlyErrorWidget extends StatelessWidget {
 
   /// 树上还没有本地化时按系统语言取文案
   static AppLocalizations _fallbackLocalizations() {
-    final code = PlatformDispatcher.instance.locale.languageCode;
-    return lookupAppLocalizations(Locale(code == 'zh' ? 'zh' : 'en'));
+    return lookupAppLocalizations(matchLocale(
+      PlatformDispatcher.instance.locales,
+      AppLocalizations.supportedLocales,
+    ));
   }
 }

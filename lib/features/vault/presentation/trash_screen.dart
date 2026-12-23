@@ -1,13 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/glass_dialog.dart';
+import '../../../core/theme/keys/key_art.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../domain/vault_item_model.dart';
 import '../providers/vault_providers.dart';
-import 'widgets/vault_item_icon.dart';
 
 class TrashScreen extends ConsumerWidget {
   const TrashScreen({super.key});
@@ -17,148 +19,61 @@ class TrashScreen extends ConsumerWidget {
     final loc = AppLocalizations.of(context);
     final trashAsync = ref.watch(trashListProvider);
     final skin = context.skin;
+    final hasItems = trashAsync.valueOrNull?.isNotEmpty ?? false;
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: GlassBackground(
-        child: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              // 顶栏
-              Padding(
-                padding: const EdgeInsets.fromLTRB(kHPadding, 8, kHPadding, 6),
-                child: Row(
-                  children: [
-                    GlassPill(
-                      onTap: () => context.canPop()
-                          ? context.pop()
-                          : context.go('/vault'),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.arrow_back_rounded,
-                            size: 16,
-                            color: skin.textSecondary,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            loc.vaultTrashNavBack,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: skin.textSecondary,
-                            ),
-                          ),
-                        ],
+      backgroundColor: skin.bg,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            GlassPageHeader(
+              title: loc.vaultTrashTitle,
+              subtitle: loc.vaultTrashBannerText,
+              onBack: () =>
+                  context.canPop() ? context.pop() : context.go('/vault'),
+              actions: [
+                if (hasItems)
+                  Semantics(
+                    button: true,
+                    child: GlassPill(
+                      onTap: () => _confirmEmptyTrash(context, ref),
+                      child: Text(
+                        loc.vaultTrashEmpty,
+                        style: context.appTitle(15, color: skin.danger),
                       ),
                     ),
-                    const Spacer(),
-                    Text(
-                      loc.vaultTrashTitle,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: skin.textPrimary,
-                      ),
-                    ),
-                    const Spacer(),
-                    trashAsync.maybeWhen(
-                      data: (items) => items.isEmpty
-                          ? const _GhostPill()
-                          : GlassPill(
-                              onTap: () =>
-                                  _confirmEmptyTrash(context, ref),
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 12),
-                              child: Text(
-                                loc.vaultTrashEmpty,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w500,
-                                  color: skin.danger,
-                                ),
-                              ),
-                            ),
-                      orElse: () => const _GhostPill(),
-                    ),
-                  ],
-                ),
-              ),
-
-              // 30 天提示 banner
-              Padding(
-                padding: const EdgeInsets.fromLTRB(0, 14, 0, 0),
-                child: GlassCard(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
                   ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.info_outline_rounded,
-                        size: 18,
-                        color: skin.textTertiary,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          loc.vaultTrashBannerText,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: skin.textSecondary,
-                            height: 1.5,
-                          ),
-                        ),
-                      ),
-                    ],
+              ],
+            ),
+            Expanded(
+              child: trashAsync.when(
+                loading: () => Center(
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    color: skin.textPrimary,
                   ),
                 ),
-              ),
-
-              const SizedBox(height: 14),
-
-              // 列表
-              Expanded(
-                child: trashAsync.when(
-                  loading: () => Center(
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: skin.textPrimary,
-                    ),
-                  ),
-                  error: (e, _) => Center(
+                error: (e, _) => Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: kHPadding),
                     child: Text(
                       loc.vaultTrashLoadError(e.toString()),
-                      style: TextStyle(color: skin.textSecondary),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 15,
+                        height: 1.45,
+                        color: skin.textSecondary,
+                      ),
                     ),
                   ),
-                  data: (items) {
-                    if (items.isEmpty) return const _EmptyState();
-                    return ListView(
-                      padding: const EdgeInsets.fromLTRB(0, 0, 0, 24),
-                      children: [
-                        GlassCard(
-                          padding: EdgeInsets.zero,
-                          child: Column(
-                            children: [
-                              for (int i = 0; i < items.length; i++)
-                                _TrashItem(
-                                  item: items[i],
-                                  isLast: i == items.length - 1,
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    );
-                  },
                 ),
+                data: (items) => items.isEmpty
+                    ? const _EmptyState()
+                    : _TrashList(items: items),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -177,6 +92,12 @@ class TrashScreen extends ConsumerWidget {
       confirmLabel: loc.vaultTrashConfirmEmptyAction,
       destructive: true,
       icon: GlassDialogIcon.trash,
+      art: _DialogArt(
+        itemIds: [
+          for (final i in ref.read(trashListProvider).valueOrNull ?? const [])
+            i.id,
+        ],
+      ),
     );
     if (!confirmed) return;
     final repo = ref.read(vaultRepositoryProvider);
@@ -184,14 +105,136 @@ class TrashScreen extends ConsumerWidget {
   }
 }
 
-// ── 占位 pill（保持顶栏对齐） ────────────────────────────────────────
+// ── 列表 ─────────────────────────────────────────────────────────────
 
-class _GhostPill extends StatelessWidget {
-  const _GhostPill();
+class _TrashList extends StatelessWidget {
+  final List<VaultItemModel> items;
+  const _TrashList({required this.items});
 
   @override
   Widget build(BuildContext context) {
-    return const SizedBox(width: 56, height: 32);
+    final textScale = math.max(1.0, MediaQuery.textScalerOf(context).scale(1));
+    return LayoutBuilder(
+      builder: (context, c) {
+        // 列表短、底下空着时才画，不能垫在文字后面
+        final free = c.maxHeight - items.length * 74 * textScale;
+        return Stack(
+          children: [
+            if (free >= _FadedKeys.height)
+              const PositionedDirectional(
+                start: 0,
+                bottom: 0,
+                child: _FadedKeys(),
+              ),
+            ListView.builder(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.paddingOf(context).bottom + 24,
+              ),
+              itemCount: items.length,
+              itemBuilder: (context, i) => Column(
+                key: ValueKey(items[i].id),
+                children: [
+                  if (i > 0)
+                    Divider(
+                      height: 1,
+                      thickness: 1,
+                      indent: kHPadding,
+                      endIndent: kHPadding,
+                      color: context.skin.divider,
+                    ),
+                  _TrashItem(item: items[i]),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// 两把扔在一起的灰钥匙，纯装饰。
+class _FadedKeys extends StatelessWidget {
+  const _FadedKeys();
+
+  static const height = 230.0;
+
+  static final _first = KeyShape.build(KeyBow.clover, 'tr');
+  static final _second = KeyShape.build(KeyBow.hex, 'tr2');
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = KeyPalette.faded(context.skin.brightness);
+    const size = Size(402, height);
+    // 整幅水平翻转后和设计稿的朝向一致
+    return Transform.flip(
+      flipX: true,
+      child: Stack(
+        children: [
+          Opacity(
+            opacity: .7,
+            child: KeyArt(
+              shape: _first,
+              palette: palette,
+              pose: const KeyPose(310, 100, 84, .92),
+              size: size,
+              shadowOpacity: 0,
+            ),
+          ),
+          Opacity(
+            opacity: .5,
+            child: KeyArt(
+              shape: _second,
+              palette: palette,
+              pose: const KeyPose(102, 146, -74, .8),
+              size: size,
+              shadowOpacity: 0,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 彻底删除和清空的确认头图：褪色的钥匙挂成一排，最多三把。
+class _DialogArt extends StatelessWidget {
+  final List<String> itemIds;
+  const _DialogArt({required this.itemIds});
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = KeyPalette.faded(context.skin.brightness);
+    final ids = itemIds.take(3).toList();
+    return Container(
+      height: 150,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: palette.ground,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: LayoutBuilder(
+        builder: (context, c) => Stack(
+          children: [
+            for (final (i, id) in ids.indexed)
+              KeyArt(
+                shape: KeyShape.forId(id),
+                palette: palette,
+                pose: ids.length == 1
+                    ? const KeyPose(128, 66, -72, .86)
+                    : KeyPose(
+                        c.maxWidth / 2 + (i - (ids.length - 1) / 2) * 84,
+                        40,
+                        const [-4.0, 3.0, -2.0][i],
+                        .54,
+                      ),
+                size: Size(c.maxWidth, 150),
+                shadowOpacity: .12,
+              ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -202,38 +245,33 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final loc = AppLocalizations.of(context);
-    final skin = context.skin;
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.delete_outline_rounded,
-            size: 56,
-            color: skin.textDisabled,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            loc.vaultTrashEmptyTitle,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
-              color: skin.textSecondary,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 48),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const FittedBox(fit: BoxFit.scaleDown, child: _FadedKeys()),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: Text(
+                AppLocalizations.of(context).vaultTrashEmptyTitle,
+                textAlign: TextAlign.center,
+                style: context.appTitle(24, color: context.skin.textPrimary),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-// ── 行：灰度品牌图标 + 标题 + 副标题 + 剩余天数 + 操作按钮 ─────────
+// ── 行：褪色的钥匙 + 标题 + 副标题 + 剩余天数 + 操作按钮 ───────────
 
 class _TrashItem extends ConsumerWidget {
   final VaultItemModel item;
-  final bool isLast;
-  const _TrashItem({required this.item, required this.isLast});
+  const _TrashItem({required this.item});
 
   int get _daysLeft {
     if (item.deletedAt == null) return 30;
@@ -246,33 +284,18 @@ class _TrashItem extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final loc = AppLocalizations.of(context);
     final skin = context.skin;
+    final daysLeft = _daysLeft;
     return Container(
-      decoration: BoxDecoration(
-        border: isLast
-            ? null
-            : Border(
-                bottom: BorderSide(color: skin.divider, width: 0.5),
-              ),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      constraints: const BoxConstraints(minHeight: 74),
+      // 菜单按钮四周有留白，往边上靠，三个点才和上面的“清空”对齐
+      padding: const EdgeInsetsDirectional.fromSTEB(kHPadding, 10, 8, 10),
       child: Row(
         children: [
-          // 灰度品牌图标（用 ColorFiltered 模拟 grayscale + opacity）
-          ColorFiltered(
-            colorFilter: const ColorFilter.matrix([
-              0.2126, 0.7152, 0.0722, 0, 0,
-              0.2126, 0.7152, 0.0722, 0, 0,
-              0.2126, 0.7152, 0.0722, 0, 0,
-              0,      0,      0,      0.7, 0,
-            ]),
-            child: VaultItemIcon(
-              iconType: item.iconType,
-              iconValue: item.iconValue,
-              itemType: item.type,
-              size: 36,
-            ),
+          KeyChip(
+            itemId: item.id,
+            palette: KeyPalette.faded(skin.brightness),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 13),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -282,7 +305,9 @@ class _TrashItem extends ConsumerWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 14.5,
+                    fontSize: 17,
+                    height: 1.35,
+                    fontWeight: FontWeight.w700,
                     color: skin.textPrimary,
                   ),
                 ),
@@ -291,30 +316,44 @@ class _TrashItem extends ConsumerWidget {
                     item.subtitle!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    // 用户名、邮箱在从右往左的语言里也按原样显示
+                    textDirection: TextDirection.ltr,
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 13.5,
+                      height: 1.33,
+                      fontWeight: FontWeight.w500,
                       color: skin.textTertiary,
-                      fontFamily: kMonoFamily,
                     ),
                   ),
               ],
             ),
           ),
-          // 剩余天数
+          const SizedBox(width: 10),
+          // 剩余天数，最后三天标红
           Text(
-            loc.vaultTrashDaysLeft(_daysLeft),
+            loc.vaultTrashDaysLeft(daysLeft),
+            maxLines: 1,
             style: TextStyle(
-              fontSize: 11,
-              color: skin.textTertiary,
-              fontFamily: kMonoFamily,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: daysLeft <= 3 ? skin.danger : skin.textTertiary,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
           // 操作菜单（恢复 / 彻底删除）
           PopupMenuButton<String>(
+            padding: EdgeInsets.zero,
+            style: IconButton.styleFrom(
+              fixedSize: const Size.square(44),
+              minimumSize: const Size.square(44),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
             icon: Icon(
-              Icons.more_vert_rounded,
-              size: 18,
+              Icons.more_horiz_rounded,
+              size: 21,
               color: skin.textTertiary,
             ),
             tooltip: loc.vaultTrashMenuTooltip,
@@ -365,6 +404,7 @@ class _TrashItem extends ConsumerWidget {
       confirmLabel: loc.commonDelete,
       destructive: true,
       icon: GlassDialogIcon.trash,
+      art: _DialogArt(itemIds: [item.id]),
     );
     if (!confirmed) return;
     final repo = ref.read(vaultRepositoryProvider);
