@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 /// 品牌图标分类
 ///
 /// 实际显示文案由 i18n 提供（见 `loc.brandCat*`）。
@@ -22,7 +24,7 @@ enum BrandCategory {
 /// 内置品牌图标目录
 class BrandIconInfo {
   final String key;          // 与 assets/icons/brands/{key}.png 对应
-  final String label;        // 展示名称（品牌名，不需要翻译）
+  final String label;        // 展示名称（品牌名）；中国品牌是中文名，界面上用 [labelFor]
   final BrandCategory category;
 
   const BrandIconInfo({
@@ -32,7 +34,73 @@ class BrandIconInfo {
   });
 
   String get assetPath => 'assets/icons/brands/$key.png';
+
+  /// 按界面语言显示的名字：中国品牌在简中显示 [label]，繁中显示繁体名，其他语言显示国际名。
+  String labelFor(Locale? locale) {
+    if (locale?.languageCode == 'zh') {
+      return locale!.scriptCode == 'Hant' ? (_kHantNames[key] ?? label) : label;
+    }
+    return _kIntlNames[key] ?? label;
+  }
+
+  /// 搜索时中文名和国际名都能搜到
+  bool matches(String lowerQuery) =>
+      key.contains(lowerQuery) ||
+      label.toLowerCase().contains(lowerQuery) ||
+      (_kIntlNames[key]?.toLowerCase().contains(lowerQuery) ?? false) ||
+      (_kHantNames[key]?.contains(lowerQuery) ?? false);
 }
+
+/// 只有中文名的品牌在非中文界面显示的名字（品牌官方英文名）
+const _kIntlNames = {
+  '163mail': 'NetEase Mail',
+  'alipay': 'Alipay',
+  'baidu': 'Baidu',
+  'bilibili': 'Bilibili',
+  'ccb': 'China Construction Bank',
+  'cmb': 'China Merchants Bank',
+  'didi': 'DiDi',
+  'dingding': 'DingTalk',
+  'douyin': 'Douyin',
+  'feishu': 'Feishu',
+  'icbc': 'ICBC',
+  'iqiyi': 'iQIYI',
+  'jd': 'JD.com',
+  'jike': 'Jike',
+  'meituan': 'Meituan',
+  'netease': 'NetEase',
+  'pinduoduo': 'Pinduoduo',
+  'qqmail': 'QQ Mail',
+  'spdb': 'SPD Bank',
+  'taobao': 'Taobao',
+  'tmall': 'Tmall',
+  'wechat': 'WeChat',
+  'weibo': 'Weibo',
+  'xiaohongshu': 'Xiaohongshu',
+  'youku': 'Youku',
+  'zhihu': 'Zhihu',
+};
+
+/// 繁中界面的写法（只列和简体不同的）
+const _kHantNames = {
+  '163mail': '網易郵箱',
+  'alipay': '支付寶',
+  'ccb': '建設銀行',
+  'cmb': '招商銀行',
+  'dingding': '釘釘',
+  'feishu': '飛書',
+  'icbc': '工商銀行',
+  'iqiyi': '愛奇藝',
+  'jd': '京東',
+  'meituan': '美團',
+  'netease': '網易',
+  'qqmail': 'QQ郵箱',
+  'spdb': '浦發銀行',
+  'taobao': '淘寶',
+  'tmall': '天貓',
+  'xiaohongshu': '小紅書',
+  'youku': '優酷',
+};
 
 /// 分类显示顺序（picker 按此顺序分组）
 const kBrandIconCategoryOrder = [

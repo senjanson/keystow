@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Keystow</string>
+    <string name="autofill_auth_title">填入密碼</string>
+    <string name="autofill_auth_title_code">填入驗證碼</string>
+    <string name="autofill_auth_requester">要求來源：%1$s</string>
+    <string name="autofill_auth_website">網站：%1$s</string>
+    <string name="autofill_needs_biometric">請先在系統設定中新增指紋或臉孔，才能使用自動填入</string>
+    <string name="autofill_load_failed">無法讀取這個項目。請打開 Keystow 再試一次。</string>
+</resources>

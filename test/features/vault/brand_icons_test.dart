@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:password_vault/features/vault/data/brand_icons.dart';
@@ -47,5 +48,26 @@ void main() {
         RegExp(r'^    "([^"]+)": \.\w+,$', multiLine: true));
     expect(keys.difference(dart), isEmpty);
     expect(keys.difference(swift), isEmpty);
+  });
+
+  test('中文名品牌按界面语言显示，中文名和国际名都能搜到', () {
+    final wechat = kBrandIcons.firstWhere((b) => b.key == 'wechat');
+    final alipay = kBrandIcons.firstWhere((b) => b.key == 'alipay');
+    const hant = Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant');
+    expect(wechat.labelFor(const Locale('zh')), '微信');
+    expect(wechat.labelFor(const Locale('de')), 'WeChat');
+    expect(alipay.labelFor(hant), '支付寶');
+    expect(alipay.labelFor(const Locale('ja')), 'Alipay');
+    expect(alipay.matches('alipay'), isTrue);
+    expect(alipay.matches('支付宝'), isTrue);
+    expect(alipay.matches('支付寶'), isTrue);
+
+    // 名字里有汉字的品牌在非中文界面不能再显示汉字
+    final han = RegExp(r'[\u4e00-\u9fff]');
+    for (final b in kBrandIcons) {
+      expect(b.labelFor(const Locale('en')), isNot(contains(han)), reason: b.key);
+    }
+    final github = kBrandIcons.firstWhere((b) => b.key == 'github');
+    expect(github.labelFor(const Locale('ar')), github.label);
   });
 }

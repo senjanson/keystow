@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Keystow</string>
+    <string name="autofill_auth_title">Rellenar contraseña</string>
+    <string name="autofill_auth_title_code">Rellenar código de verificación</string>
+    <string name="autofill_auth_requester">Solicitado por: %1$s</string>
+    <string name="autofill_auth_website">Sitio web: %1$s</string>
+    <string name="autofill_needs_biometric">Añade una huella digital o un rostro en los ajustes del sistema para usar el autocompletado</string>
+    <string name="autofill_load_failed">No se ha podido leer este elemento. Abre Keystow e inténtalo de nuevo.</string>
+</resources>

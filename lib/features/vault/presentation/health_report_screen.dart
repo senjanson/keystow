@@ -644,12 +644,16 @@ class _Verdict extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        // 右边是钥匙插图，留给结论的宽度很窄，德语的长词要缩小，不能从中间拆开
+        FitTitle(
           _headline(loc),
+          // 能折行就保持原字号，只有长词放不下时才缩小
+          shrink: 1,
+          maxLines: 3,
           style: context.appTitle(size, color: look.ink, height: 28 / 22),
         ),
         const SizedBox(height: 2),
-        Text(
+        BalancedText(
           loc.vaultHealthNeedsAttentionDetail(
             report.totalIssues,
             report.total,
@@ -750,8 +754,10 @@ class _Hero extends StatelessWidget {
                   children: [
                     Semantics(
                       header: true,
-                      child: Text(
+                      child: FitTitle(
                         loc.vaultHealthTitle,
+                        shrink: 1,
+                        maxLines: 3,
                         style: context.appTitle(
                           18,
                           color: look.ink,

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Keystow</string>
+    <string name="autofill_auth_title">Parolayı doldur</string>
+    <string name="autofill_auth_title_code">Doğrulama kodunu doldur</string>
+    <string name="autofill_auth_requester">İsteyen: %1$s</string>
+    <string name="autofill_auth_website">Web sitesi: %1$s</string>
+    <string name="autofill_needs_biometric">Otomatik doldurmayı kullanmak için sistem ayarlarından bir parmak izi veya yüz ekleyin</string>
+    <string name="autofill_load_failed">Bu öğe okunamadı. Keystow\'u açıp tekrar deneyin.</string>
+</resources>

@@ -13,7 +13,8 @@ import 'app_text.dart';
 class AppTheme {
   AppTheme._();
 
-  static ThemeData fromSkin(AppSkin skin) {
+  /// [family] 是正文字体，俄语、越南语界面传 [kCyrVietFamily]（见 [uiFamilyFor]）。
+  static ThemeData fromSkin(AppSkin skin, {String family = kUiFamily}) {
     final brightness = skin.brightness;
     final isDark = skin.isDark;
     final surface = skin.surfaceOpaque;
@@ -47,7 +48,7 @@ class AppTheme {
       tall: tight(Typography.tall2021),
     );
     final baseText = (isDark ? typography.white : typography.black).apply(
-      fontFamily: kUiFamily,
+      fontFamily: family,
       bodyColor: skin.textPrimary,
       displayColor: skin.textPrimary,
     );
@@ -55,7 +56,7 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
-      fontFamily: kUiFamily,
+      fontFamily: family,
       colorScheme: colorScheme,
       extensions: <ThemeExtension<dynamic>>[skin],
       scaffoldBackgroundColor: skin.bg,
@@ -111,7 +112,7 @@ class AppTheme {
       snackBarTheme: SnackBarThemeData(
         backgroundColor: skin.textPrimary,
         contentTextStyle: TextStyle(
-          fontFamily: kUiFamily,
+          fontFamily: family,
           color: skin.bg,
           fontSize: 15,
           fontWeight: FontWeight.w600,

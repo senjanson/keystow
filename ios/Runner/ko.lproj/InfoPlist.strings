@@ -1,0 +1,5 @@
+/* ko：主 App 的名称和权限说明 */
+"CFBundleDisplayName" = "Keystow";
+"NSFaceIDUsageDescription" = "Face ID로 보관함의 잠금을 해제해요";
+"NSPhotoLibraryUsageDescription" = "보관함 항목의 아이콘으로 쓸 사진을 선택해요";
+"NSCameraUsageDescription" = "QR 코드를 스캔해 이중 인증(TOTP) 키를 가져와요";

@@ -16,6 +16,7 @@ import 'package:password_vault/core/crypto/key_derivation.dart';
 import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/platform/autofill_status_service.dart';
 import 'package:password_vault/core/platform/screen_security_service.dart';
+import 'package:password_vault/core/router/main_shell.dart';
 import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/core/theme/app_theme.dart';
 import 'package:password_vault/core/theme/glass.dart';
@@ -29,12 +30,14 @@ import 'package:password_vault/features/settings/data/cloud_backup_service.dart'
 import 'package:password_vault/features/vault/data/vault_repository.dart';
 import 'package:password_vault/features/vault/domain/vault_item_model.dart';
 import 'package:password_vault/features/settings/presentation/appearance_screen.dart';
+import 'package:password_vault/features/settings/presentation/settings_duo.dart';
 import 'package:password_vault/features/settings/presentation/settings_screen.dart';
 import 'package:password_vault/features/settings/presentation/settings_widgets.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
 
 const _pathProvider = MethodChannel('plugins.flutter.io/path_provider');
 const _packageInfo = MethodChannel('dev.fluttercommunity.plus/package_info');
+const _share = MethodChannel('dev.fluttercommunity.plus/share');
 const _googleSignIn = MethodChannel('plugins.flutter.io/google_sign_in');
 
 class _UnlockedManager extends SessionManager {
@@ -717,6 +720,58 @@ void main() {
     expect(find.text(loc.settingsBiometricDisabled), findsOneWidget);
   });
 
+  // local_auth 的约定：getAvailableBiometrics 返回 'undefined' 表示有硬件但没录入；
+  // isDeviceSupported 在 iOS 要求设了锁屏密码，在 Android 要求设了安全锁屏或已录入。
+  group('生物识别开关的显示规则', () {
+    const localAuth = MethodChannel('plugins.flutter.io/local_auth');
+    tearDown(() => messenger.setMockMethodCallHandler(localAuth, null));
+
+    void mockLocalAuth({
+      required List<String> biometrics,
+      required bool deviceSupported,
+    }) {
+      messenger.setMockMethodCallHandler(
+        localAuth,
+        (call) async => switch (call.method) {
+          'getAvailableBiometrics' => biometrics,
+          'isDeviceSupported' => deviceSupported,
+          _ => null,
+        },
+      );
+    }
+
+    testWidgets('有硬件但没录入、设了锁屏：显示开关（点了由系统提示去录入）', (tester) async {
+      mockLocalAuth(biometrics: ['undefined'], deviceSupported: true);
+      await pumpSettings(tester);
+      expect(find.text(loc.settingsBiometricUnlock), findsOneWidget);
+    });
+
+    testWidgets('已录入：显示开关', (tester) async {
+      mockLocalAuth(biometrics: ['fingerprint'], deviceSupported: true);
+      await pumpSettings(tester);
+      expect(find.text(loc.settingsBiometricUnlock), findsOneWidget);
+    });
+
+    testWidgets('没设安全锁屏：不显示（这时系统也不让录入生物识别）', (tester) async {
+      mockLocalAuth(biometrics: ['undefined'], deviceSupported: false);
+      await pumpSettings(tester);
+      expect(find.text(loc.settingsBiometricUnlock), findsNothing);
+    });
+
+    testWidgets('没有硬件：不显示', (tester) async {
+      mockLocalAuth(biometrics: [], deviceSupported: true);
+      await pumpSettings(tester);
+      expect(find.text(loc.settingsBiometricUnlock), findsNothing);
+    });
+
+    testWidgets('已开启但现在不可用：仍显示，好让用户关掉', (tester) async {
+      manager.biometricKey = true;
+      mockLocalAuth(biometrics: [], deviceSupported: false);
+      await pumpSettings(tester);
+      expect(find.text(loc.settingsBiometricUnlock), findsOneWidget);
+    });
+  });
+
   group('只有 Android 有的入口', () {
     tearDown(() {
       SettingsScreen.screenSecuritySupported =
@@ -989,6 +1044,59 @@ void main() {
     }
   });
 
+  // iOS 上设置页被二级页盖住时会左移一截，直接拿它的位置当分享面板的锚点会超出屏幕，
+  // share_plus 要求锚点整个在屏幕内，否则报错，导出就全部失败
+  for (final name in ['CSV', 'JSON', '加密备份']) {
+    testWidgets('从导入与导出页导出$name，分享面板的锚点在屏幕内', (tester) async {
+      const size = Size(402, 2400);
+      final calls = <MethodCall>[];
+      messenger.setMockMethodCallHandler(_share, (call) async {
+        calls.add(call);
+        return 'dev.fluttercommunity.plus/share/unavailable';
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(_share, null));
+      final (item, confirm) = switch (name) {
+        'CSV' => (loc.settingsExportCsv, loc.settingsExportCsvConfirm),
+        'JSON' => (loc.settingsExportJson, loc.settingsExportCsvConfirm),
+        _ => (
+            loc.settingsExportEncryptedBackup,
+            loc.settingsExportBackupContinue
+          ),
+      };
+
+      await pumpSettings(tester, size: size);
+      await openDataTransfer(tester);
+      await tester.tap(find.text(item));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(confirm));
+      // 写临时文件是真的读写磁盘，要让出真实时间
+      for (var i = 0; i < 100 && calls.isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+
+      expect(calls, hasLength(1));
+      final args = calls.single.arguments as Map;
+      final origin = Rect.fromLTWH(
+        args['originX'] as double,
+        args['originY'] as double,
+        args['originWidth'] as double,
+        args['originHeight'] as double,
+      );
+      expect(origin.isEmpty, isFalse);
+      expect(origin.left, greaterThanOrEqualTo(0));
+      expect(origin.top, greaterThanOrEqualTo(0));
+      expect(origin.right, lessThanOrEqualTo(size.width));
+      expect(origin.bottom, lessThanOrEqualTo(size.height));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+  }
+
   testWidgets('导入与导出二级页列出四项，返回回到设置页', (tester) async {
     await pumpSettings(tester);
     await openDataTransfer(tester);
@@ -1018,7 +1126,88 @@ void main() {
 
     await tester.tap(find.text(loc.settingsLicenses));
     await tester.pumpAndSettle();
+    expect(find.byType(SettingsLicensesPage), findsOneWidget);
     expect(find.byType(LicensePage), findsOneWidget);
+  });
+
+  testWidgets('开源许可页盖住底部悬浮导航，最后几行不被挡住', (tester) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final router = GoRouter(
+      initialLocation: '/settings',
+      routes: [
+        ShellRoute(
+          builder: (_, __, child) => MainShell(child: child),
+          routes: [
+            GoRoute(
+              path: '/settings',
+              builder: (_, __) => const SettingsScreen(),
+            ),
+          ],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [sessionManagerProvider.overrideWithValue(manager)],
+        child: MaterialApp.router(
+          routerConfig: router,
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      ),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+    // 设置页上能看到导航的“+”
+    expect(find.bySemanticsLabel(loc.vaultA11yNewItem), findsOneWidget);
+
+    await tester.tap(find.text(loc.settingsLicenses));
+    // 许可列表在加载时转圈，pumpAndSettle 等不到停；只等转场动画走完
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    final page = find.byType(LicensePage);
+    expect(page, findsOneWidget);
+    // 推在根导航器上，不在 Shell 里面，导航整个被盖住
+    expect(
+      find.ancestor(of: page, matching: find.byType(MainShell)),
+      findsNothing,
+    );
+    expect(find.bySemanticsLabel(loc.vaultA11yNewItem), findsNothing);
+    expect(find.bySemanticsLabel(loc.navSettings), findsNothing);
+    // 页面铺到屏幕底，下边没有给导航留的空当，也没有东西压在上面
+    expect(tester.getBottomLeft(page).dy, 2400);
+  });
+
+  testWidgets('阿拉伯语下开源许可页从左往右排，下划线开头的包名不被挪位', (tester) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ar'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const SettingsLicensesPage(version: '1.2.0+12'),
+      ),
+    );
+    await tester.pump();
+
+    final page = find.byType(LicensePage);
+    expect(page, findsOneWidget);
+    // 外面的 App 是从右往左
+    expect(
+      Directionality.of(tester.element(find.byType(SettingsLicensesPage))),
+      TextDirection.rtl,
+    );
+    // 许可页里面（包名列表、许可正文）从左往右
+    expect(Directionality.of(tester.element(page)), TextDirection.ltr);
   });
 
   testWidgets('通用组有外观入口，显示当前明暗，点了打开外观页', (tester) async {

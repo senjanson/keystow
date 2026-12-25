@@ -1,0 +1,2 @@
+/* ja：自动填充扩展的权限说明 */
+"NSFaceIDUsageDescription" = "Face ID を使用して保管庫のロックを解除します";

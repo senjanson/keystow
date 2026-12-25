@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Keystow</string>
+    <string name="autofill_auth_title">ملء كلمة المرور</string>
+    <string name="autofill_auth_title_code">ملء رمز التحقق</string>
+    <string name="autofill_auth_requester">الجهة الطالبة: %1$s</string>
+    <string name="autofill_auth_website">موقع الويب: %1$s</string>
+    <string name="autofill_needs_biometric">أضف بصمة إصبع أو وجهًا في إعدادات النظام لاستخدام الملء التلقائي</string>
+    <string name="autofill_load_failed">تعذّرت قراءة هذا العنصر. افتح Keystow وحاول مرة أخرى.</string>
+</resources>

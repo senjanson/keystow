@@ -337,7 +337,7 @@ class _RestoreListState extends ConsumerState<_RestoreList>
   String _sourceTitle(AppLocalizations loc, BackupSource source) =>
       switch (source) {
         BackupSource.local => loc.restoreSectionLocal,
-        BackupSource.iCloud => 'iCloud Drive',
+        BackupSource.iCloud => loc.restoreSectionICloud,
         BackupSource.googleDrive => 'Google Drive',
       };
 
@@ -346,8 +346,8 @@ class _RestoreListState extends ConsumerState<_RestoreList>
       // 隔离符让“46 KB”在从右往左的语言里不会变成“KB 46”
       if (e.size != null)
         Directionality.of(context) == TextDirection.rtl
-            ? '\u2066${formatBackupSize(e.size!)}\u2069'
-            : formatBackupSize(e.size!),
+            ? '\u2066${formatBackupSize(e.size!, Localizations.localeOf(context))}\u2069'
+            : formatBackupSize(e.size!, Localizations.localeOf(context)),
       if (e.vaultId != null)
         e.vaultId == _vaultId ? loc.restoreThisVault : loc.restoreOtherVault,
       if (!e.isAutoBackup) e.name,

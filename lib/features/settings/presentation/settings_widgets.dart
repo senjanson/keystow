@@ -369,7 +369,7 @@ class DialogPasswordField extends StatelessWidget {
             fontSize: 16,
             fontWeight: FontWeight.w500,
             color: skin.isDark ? skin.textSecondary : skin.textTertiary,
-            fontFamily: kUiFamily,
+            fontFamily: context.uiFamily,
           ),
         ),
       ),

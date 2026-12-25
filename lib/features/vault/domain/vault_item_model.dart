@@ -23,18 +23,6 @@ enum VaultItemType { login, card, identity, secureNote }
 extension VaultItemTypeX on VaultItemType {
   int get dbValue => index;
   static VaultItemType fromDb(int v) => VaultItemType.values[v];
-  String get label {
-    switch (this) {
-      case VaultItemType.login:
-        return '登录';
-      case VaultItemType.card:
-        return '银行卡';
-      case VaultItemType.identity:
-        return '身份';
-      case VaultItemType.secureNote:
-        return '安全备注';
-    }
-  }
 }
 
 /// 密码条目列表展示模型（不含解密内容）

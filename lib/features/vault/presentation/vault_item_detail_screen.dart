@@ -1158,12 +1158,22 @@ class _SecretBlockState extends State<_SecretBlock> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Expanded(child: _FieldLabel(widget.label)),
-                  if (widget.showStrength)
-                    _Strength(PasswordGenerator.evaluate(widget.value)),
-                ],
+              // 窄栏里放不下“Пароль”和“Очень надёжный”时，强度换到下一行，
+              // 不把标签挤到从中间拆开
+              SizedBox(
+                // Wrap 默认只有内容那么宽，撑满才能把强度推到行尾
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    _FieldLabel(widget.label),
+                    if (widget.showStrength)
+                      _Strength(PasswordGenerator.evaluate(widget.value)),
+                  ],
+                ),
               ),
               const SizedBox(height: 8),
               _text(context),
@@ -1338,13 +1348,20 @@ class _Tile extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          label,
-                          style: TextStyle(
-                            fontSize: 13,
-                            height: 1.3,
-                            fontWeight: FontWeight.w700,
-                            color: ink,
+                        // 两格并排很窄，德语“Ablaufdatum”要整词缩小，不从中间拆。
+                        // 外面有 IntrinsicHeight，不能用 FitTitle（LayoutBuilder）
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.3,
+                              fontWeight: FontWeight.w700,
+                              color: ink,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -1580,36 +1597,45 @@ class _SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final style = context.appTitle(20, color: context.skin.textPrimary);
+    final title = Semantics(
+      header: true,
+      child: FitTitle(label, style: style, maxLines: 3),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(_kSide, 12, _kSide, 0),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: kMinTapTarget),
-        child: Row(
-          children: [
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: Text(
-                  label,
-                  style: context.appTitle(
-                    20,
-                    color: context.skin.textPrimary,
+        child: trailing == null
+            ? Align(alignment: AlignmentDirectional.centerStart, child: title)
+            : LayoutBuilder(builder: (context, c) {
+                // 标题先按一行的宽度排（最多占六成），右边的说明换行就好。
+                // 平分宽度时“Passwortverlauf”“パスワードの履歴”会被拆开
+                final painter = TextPainter(
+                  text: TextSpan(
+                    text: label,
+                    style: DefaultTextStyle.of(context).style.merge(style),
                   ),
-                ),
-              ),
-            ),
-            if (trailing != null) ...[
-              const SizedBox(width: 12),
-              Expanded(
-                child: Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  heightFactor: 1,
-                  child: trailing!,
-                ),
-              ),
-            ],
-          ],
-        ),
+                  textDirection: Directionality.of(context),
+                  textScaler: MediaQuery.textScalerOf(context),
+                  maxLines: 1,
+                )..layout();
+                final width = math.min(painter.width + 1, c.maxWidth * .6);
+                painter.dispose();
+                return Row(
+                  children: [
+                    SizedBox(width: width, child: title),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        heightFactor: 1,
+                        child: trailing!,
+                      ),
+                    ),
+                  ],
+                );
+              }),
       ),
     );
   }
@@ -2080,11 +2106,13 @@ class _PasswordHistoryState extends State<_PasswordHistory> {
                   alignment: AlignmentDirectional.centerEnd,
                   widthFactor: 1,
                   heightFactor: 1,
-                  child: Text(
+                  child: FitTitle(
                     _expanded
                         ? loc.vaultDetailPasswordHistoryHide
                         : loc.vaultDetailPasswordHistoryShow(history.length),
                     textAlign: TextAlign.end,
+                    shrink: 1,
+                    maxLines: 6,
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
@@ -2148,51 +2176,106 @@ class _TimesCard extends StatelessWidget {
         color: skin.fillSubtle,
         borderRadius: BorderRadius.circular(kCardRadius),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final (i, (label, ms)) in [
-            (loc.vaultDetailHistoryCreated, item.createdAt),
-            (loc.vaultDetailHistoryModified, item.updatedAt),
-            (loc.vaultDetailHistoryLastUsed, item.lastUsedAt),
-          ].indexed) ...[
-            if (i > 0) const SizedBox(width: 12),
-            Expanded(
-              child: MergeSemantics(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 13,
-                        height: 1.35,
-                        fontWeight: FontWeight.w500,
-                        color: skin.textTertiary,
-                      ),
+      child: LayoutBuilder(builder: (context, c) {
+        final entries = [
+          (loc.vaultDetailHistoryCreated, item.createdAt),
+          (loc.vaultDetailHistoryModified, item.updatedAt),
+          (loc.vaultDetailHistoryLastUsed, item.lastUsedAt),
+        ];
+        final labelStyle = TextStyle(
+          fontSize: 13,
+          height: 1.35,
+          fontWeight: FontWeight.w500,
+          color: skin.textTertiary,
+        );
+        final valueStyle = TextStyle(
+          fontSize: 15,
+          height: 1.35,
+          fontWeight: FontWeight.w700,
+          color: skin.textPrimary,
+        );
+        // 每列放不下最长的标签词时（Duo 窄栏、大字号的俄语“использование”），
+        // 改成三行：标签在前、时间在后
+        final painter = TextPainter(
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        );
+        var longest = 0.0;
+        for (final (label, _) in entries) {
+          for (final w in label.split(RegExp(r'\s+'))) {
+            painter
+              ..text = TextSpan(
+                text: w,
+                style: DefaultTextStyle.of(context).style.merge(labelStyle),
+              )
+              ..layout();
+            longest = math.max(longest, painter.width);
+          }
+        }
+        painter.dispose();
+        final column = (c.maxWidth - 24) / 3;
+        if (longest * .8 > column) {
+          return Column(
+            children: [
+              for (final (i, (label, ms)) in entries.indexed)
+                Padding(
+                  padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+                  child: MergeSemantics(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: FitTitle(
+                            label,
+                            shrink: 1,
+                            maxLines: 3,
+                            style: labelStyle,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(_format(context, ms), style: valueStyle),
+                      ],
                     ),
-                    const SizedBox(height: 2),
-                    // 日期放不下就缩小，不把“日”折到下一行
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        _format(context, ms),
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 15,
-                          height: 1.35,
-                          fontWeight: FontWeight.w700,
-                          color: skin.textPrimary,
+                  ),
+                ),
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final (i, (label, ms)) in entries.indexed) ...[
+              if (i > 0) const SizedBox(width: 12),
+              Expanded(
+                child: MergeSemantics(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // 俄语“Последнее”、土耳其语“Oluşturulma”放大字号后一个词
+                      // 就放不下一列，缩小这个词，不从中间拆开
+                      FitTitle(
+                        label,
+                        shrink: 1,
+                        maxLines: 3,
+                        style: labelStyle,
+                      ),
+                      const SizedBox(height: 2),
+                      // 日期放不下就缩小，不把“日”折到下一行
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          _format(context, ms),
+                          maxLines: 1,
+                          style: valueStyle,
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
-        ],
-      ),
+        );
+      }),
     );
   }
 }

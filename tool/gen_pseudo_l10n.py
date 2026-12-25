@@ -20,6 +20,7 @@ lines = [
     "import 'package:intl/intl.dart' as intl;" if any('intl.' in p for _, p in methods) else None,
     "import 'package:password_vault/l10n/generated/app_localizations.dart';",
     "import 'package:password_vault/l10n/generated/app_localizations_en.dart';",
+    "import 'package:password_vault/l10n/line_break.dart';",
     '',
     '/// 拉长 40%：重复原文里的词，保留空格，能正常折行。',
     '///',
@@ -28,6 +29,21 @@ lines = [
     '',
     '/// 拉长过的文案，用来区分界面文案和用户自己的内容。',
     'final Set<String> pseudoTexts = {};',
+    '',
+    '/// 设了就改用这种真实语言的文案（[pseudoOn] 关着时才生效），检查真实译文排不排得下。',
+    'Locale? realLocale;',
+    '',
+    '/// 和 App 一样给韩文、日文加上断行处理',
+    'final Map<Locale, AppLocalizations> _realCache = {};',
+    '',
+    'String _real(String original, String Function(AppLocalizations) pick) {',
+    '  final locale = realLocale;',
+    '  if (locale == null) return original;',
+    '  final r = pick(_realCache.putIfAbsent(',
+    '      locale, () => wrapLineBreak(lookupAppLocalizations(locale))));',
+    '  if (r.isNotEmpty) pseudoTexts.add(r);',
+    '  return r;',
+    '}',
     '',
     'String _long(String s, String original) {',
     '  if (!pseudoOn) return original;',
@@ -56,12 +72,14 @@ lines = [
 for g in getters:
     if g == 'localeName':
         continue
-    lines += ['  @override', f'  String get {g} => _long(super.{g}, original.{g});']
+    lines += ['  @override', f'  String get {g} =>',
+              f'      _real(_long(super.{g}, original.{g}), (l) => l.{g});']
 for name, params in methods:
     params = re.sub(r'\s+', ' ', params).strip()
     args = ', '.join(p.split()[-1] for p in params.rstrip(',').split(',') if p.strip())
     lines += ['  @override', f'  String {name}({params}) =>',
-              f'      _long(super.{name}({args}), original.{name}({args}));']
+              f'      _real(_long(super.{name}({args}), original.{name}({args})),',
+              f'          (l) => l.{name}({args}));']
 lines += [
     '}',
     '',
@@ -73,7 +91,8 @@ lines += [
     '  @override',
     '  Future<AppLocalizations> load(Locale locale) => AppLocalizations.delegate',
     '      .load(locale)',
-    '      .then((l) => PseudoLocalizations(l));',
+    # 和 App 一样给韩文、日文加上断行处理，截图检查才看得到真实的换行
+    '      .then((l) => PseudoLocalizations(wrapLineBreak(l)));',
     '  @override',
     '  bool shouldReload(PseudoDelegate old) => false;',
     '}',

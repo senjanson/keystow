@@ -1,0 +1,2090 @@
+// ignore_for_file: text_direction_code_point_in_literal
+
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Portuguese (`pt`).
+class AppLocalizationsPt extends AppLocalizations {
+  AppLocalizationsPt([String locale = 'pt']) : super(locale);
+
+  @override
+  String get commonSave => 'Salvar';
+
+  @override
+  String get commonCancel => 'Cancelar';
+
+  @override
+  String get commonConfirm => 'Confirmar';
+
+  @override
+  String get commonDelete => 'Apagar';
+
+  @override
+  String get commonDone => 'OK';
+
+  @override
+  String get commonCopy => 'Copiar';
+
+  @override
+  String get commonEdit => 'Editar';
+
+  @override
+  String get commonNotNow => 'Agora não';
+
+  @override
+  String snackCopyFailed(String error) {
+    return 'Falha ao copiar: $error';
+  }
+
+  @override
+  String get navVault => 'Cofre';
+
+  @override
+  String get navGenerator => 'Gerador';
+
+  @override
+  String get navSettings => 'Ajustes';
+
+  @override
+  String get localeSystem => 'Igual ao sistema';
+
+  @override
+  String get localeChooseDialogTitle => 'Escolher idioma';
+
+  @override
+  String get settingsTitle => 'Ajustes';
+
+  @override
+  String get settingsSectionGeneral => 'Geral';
+
+  @override
+  String get settingsSectionSecurity => 'Segurança';
+
+  @override
+  String get settingsSectionData => 'Dados';
+
+  @override
+  String get settingsSectionAbout => 'Sobre';
+
+  @override
+  String get settingsLanguageTitle => 'Idioma';
+
+  @override
+  String get authSetupTitle => 'Definir senha mestra';
+
+  @override
+  String get authSetupHelp =>
+      'Esta senha desbloqueia todo o seu cofre. Ela não pode ser recuperada.';
+
+  @override
+  String get authSetupMasterPasswordLabel => 'Senha mestra';
+
+  @override
+  String get authSetupConfirmPasswordLabel => 'Confirmar senha';
+
+  @override
+  String get authSetupPasswordTooShort =>
+      'A senha deve ter pelo menos 8 caracteres';
+
+  @override
+  String get authSetupPasswordRequired => 'Digite uma senha';
+
+  @override
+  String get authSetupPasswordMismatch => 'As senhas não coincidem';
+
+  @override
+  String get authSetupStrengthLabel => 'Força';
+
+  @override
+  String get authSetupStrengthUnknown => 'Não digitada';
+
+  @override
+  String get authSetupStrengthWeak => 'Fraca';
+
+  @override
+  String get authSetupStrengthFair => 'Razoável';
+
+  @override
+  String get authSetupStrengthStrong => 'Forte';
+
+  @override
+  String get authSetupStrengthVeryStrong => 'Muito forte';
+
+  @override
+  String get authSetupBiometricUnlock => 'Desbloqueio biométrico';
+
+  @override
+  String get authSetupBiometricReason =>
+      'Confirme sua identidade para ativar o desbloqueio biométrico';
+
+  @override
+  String get authSetupBiometricSkipped =>
+      'Verificação biométrica cancelada; o desbloqueio biométrico não foi ativado.';
+
+  @override
+  String get authSetupCreateButton => 'Criar cofre';
+
+  @override
+  String get authLockSubtitle => 'Digite a senha mestra';
+
+  @override
+  String get authLockPasswordHint => 'Senha mestra';
+
+  @override
+  String get authLockWrongPassword => 'Senha incorreta. Tente novamente';
+
+  @override
+  String authLockWrongPasswordCount(int count) {
+    return 'Senha incorreta (tentativas com falha: $count)';
+  }
+
+  @override
+  String authLockThrottled(String wait) {
+    return 'Tentativas incorretas demais. Tente novamente em $wait';
+  }
+
+  @override
+  String authLockWaitSeconds(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count segundos',
+      one: '$count segundo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String authLockWaitMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count minutos',
+      one: '$count minuto',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get authLockUnlockButton => 'Desbloquear';
+
+  @override
+  String get authLockFaceId => 'Face ID';
+
+  @override
+  String get authLockTouchId => 'Touch ID';
+
+  @override
+  String get vaultListTitle => 'Cofre';
+
+  @override
+  String vaultListItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count itens',
+      one: '$count item',
+      zero: '0 itens',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get vaultListSortGrouped => 'Agrupados';
+
+  @override
+  String get vaultListSortAlphabetical => 'A → Z';
+
+  @override
+  String get vaultListSortRecentlyUsed => 'Recentes';
+
+  @override
+  String get vaultListSortAddedTime => 'Mais novos';
+
+  @override
+  String get vaultListSortSheetTitle => 'Ordenar';
+
+  @override
+  String get vaultListSortLabelGrouped => 'Agrupados';
+
+  @override
+  String get vaultListSortLabelAlphabetical => 'Ordem alfabética';
+
+  @override
+  String get vaultListSortLabelRecentlyUsed => 'Usados recentemente';
+
+  @override
+  String get vaultListSortLabelNewest => 'Mais novos primeiro';
+
+  @override
+  String get vaultListFilterAll => 'Todos';
+
+  @override
+  String get vaultListOverflowCategories => 'Categorias';
+
+  @override
+  String get vaultListOverflowTrash => 'Lixeira';
+
+  @override
+  String get vaultListSearchHint => 'Buscar título, usuário ou URL…';
+
+  @override
+  String get vaultListSearchEmpty => 'Digite para começar a buscar';
+
+  @override
+  String get vaultListSearchNoResult => 'Nenhum item encontrado';
+
+  @override
+  String vaultListSearchError(String error) {
+    return 'Falha na busca: $error';
+  }
+
+  @override
+  String get vaultListSectionFavorites => 'Favoritos';
+
+  @override
+  String get vaultListSectionOther => 'Outros';
+
+  @override
+  String vaultListErrorLoading(String error) {
+    return 'Erro: $error';
+  }
+
+  @override
+  String get vaultListTrashDialogTitle => 'Mover para a Lixeira';
+
+  @override
+  String vaultListTrashDialogContent(String title) {
+    return '“$title” será movido para a Lixeira. Lá você pode restaurá-lo ou apagá-lo permanentemente.';
+  }
+
+  @override
+  String get vaultListTrashConfirm => 'Mover para a Lixeira';
+
+  @override
+  String vaultListQuickCopyCopied(String label) {
+    return 'Copiado: $label (apagado em 30 s)';
+  }
+
+  @override
+  String vaultListQuickCopyLoadError(String error) {
+    return 'Falha ao carregar: $error';
+  }
+
+  @override
+  String get vaultListQuickCopyNoData => 'Não foi possível carregar os dados';
+
+  @override
+  String get vaultListQuickCopyNoFields =>
+      'Este tipo de item não tem campos de cópia rápida';
+
+  @override
+  String get vaultListQuickCopyCopyUsername => 'Copiar nome de usuário';
+
+  @override
+  String get vaultListQuickCopyCopyPassword => 'Copiar senha';
+
+  @override
+  String get vaultListQuickCopyCopyTotpSecret => 'Copiar chave TOTP';
+
+  @override
+  String get vaultListQuickCopyCopyCardNumber => 'Copiar número do cartão';
+
+  @override
+  String get vaultListQuickCopyCopyCvv => 'Copiar CVV';
+
+  @override
+  String get vaultListQuickCopyLabelUsername => 'nome de usuário';
+
+  @override
+  String get vaultListQuickCopyLabelPassword => 'senha';
+
+  @override
+  String get vaultListQuickCopyLabelTotpSecret => 'chave TOTP';
+
+  @override
+  String get vaultListQuickCopyLabelCardNumber => 'número do cartão';
+
+  @override
+  String get vaultListQuickCopyLabelCvv => 'CVV';
+
+  @override
+  String get vaultListEmptyTitle => 'Nenhum item ainda';
+
+  @override
+  String get vaultListEmptySubtitle =>
+      'Toque em + para adicionar seu primeiro item';
+
+  @override
+  String get vaultListDbIntegrityTitle =>
+      'Falha na verificação de integridade do banco de dados';
+
+  @override
+  String get vaultListDbIntegrityContent =>
+      'O banco de dados pode estar corrompido.\n\nRecomendamos restaurar a partir de um backup imediatamente ou entrar em contato com o desenvolvedor para obter ajuda.';
+
+  @override
+  String get vaultListDbIntegrityIgnore => 'Ignorar';
+
+  @override
+  String get vaultListDbIntegrityRestore => 'Restaurar backup';
+
+  @override
+  String get vaultListIosBackupTitle => 'Configurar backup automático';
+
+  @override
+  String get vaultListIosBackupContent =>
+      'Para evitar perda de dados caso o app trave ou seja apagado, recomendamos muito ativar o backup automático agora: escolha uma pasta no app Arquivos (de preferência uma pasta no iCloud Drive ou em um serviço de nuvem de terceiros), e os backups criptografados serão gravados lá automaticamente.\n\nVocê pode mudar isso depois em Ajustes.';
+
+  @override
+  String get vaultListIosBackupLater => 'Mais tarde';
+
+  @override
+  String get vaultListIosBackupIcloud => 'Ativar iCloud';
+
+  @override
+  String get vaultListIosBackupChooseDir => 'Escolher pasta';
+
+  @override
+  String get vaultListIosIcloudUnavailable =>
+      'O iCloud não está disponível neste dispositivo. Escolha uma pasta externa.';
+
+  @override
+  String get vaultListIosIcloudSignIn =>
+      'O iCloud não está disponível. Verifique se você iniciou sessão no iCloud com o iCloud Drive ativado. Se ainda assim não funcionar, esta versão do app não tem acesso ao iCloud; escolha uma pasta.';
+
+  @override
+  String get vaultListIosIcloudEnabled => 'Backup no iCloud Drive ativado';
+
+  @override
+  String get vaultListIosNoDirSelected =>
+      'Nenhuma pasta selecionada. Vamos lembrar você na próxima vez que abrir o app.';
+
+  @override
+  String vaultListIosDirEnabled(String dir) {
+    return 'Backup automático ativado: $dir';
+  }
+
+  @override
+  String get vaultEditNavCancel => 'Cancelar';
+
+  @override
+  String get vaultEditNavSave => 'Salvar';
+
+  @override
+  String get vaultEditNavTitleNew => 'Novo item';
+
+  @override
+  String get vaultEditNavTitleEdit => 'Editar';
+
+  @override
+  String get vaultEditDiscardTitle => 'Descartar alterações?';
+
+  @override
+  String get vaultEditDiscardContent =>
+      'Você tem alterações não salvas.\nO descarte não pode ser desfeito.';
+
+  @override
+  String get vaultEditDiscardKeepEditing => 'Continuar editando';
+
+  @override
+  String get vaultEditDiscardConfirm => 'Descartar';
+
+  @override
+  String vaultEditSaveFailed(String error) {
+    return 'Falha ao salvar: $error';
+  }
+
+  @override
+  String get vaultEditFieldTitle => 'Título';
+
+  @override
+  String get vaultEditFieldTitleHint => 'ex.: GitHub';
+
+  @override
+  String get vaultEditFieldTitleRequired => 'Digite um título';
+
+  @override
+  String get vaultEditTypeLogin => 'Login';
+
+  @override
+  String get vaultEditTypeCard => 'Cartão';
+
+  @override
+  String get vaultEditTypeIdentity => 'Identidade';
+
+  @override
+  String get vaultEditTypeNote => 'Nota';
+
+  @override
+  String get vaultEditSectionCredentials => 'Credenciais';
+
+  @override
+  String get vaultEditSectionNotes => 'Notas';
+
+  @override
+  String get vaultEditSectionCard => 'Cartão';
+
+  @override
+  String get vaultEditSectionIdentity => 'Identidade';
+
+  @override
+  String get vaultEditSectionAddress => 'Endereço';
+
+  @override
+  String get vaultEditSectionNoteContent => 'Nota';
+
+  @override
+  String get vaultEditSectionOrganise => 'Organizar';
+
+  @override
+  String get vaultEditFieldUsername => 'Nome de usuário';
+
+  @override
+  String get vaultEditFieldPassword => 'Senha';
+
+  @override
+  String get vaultEditFieldTotp => 'TOTP';
+
+  @override
+  String get vaultEditFieldNote => 'Nota';
+
+  @override
+  String get vaultEditFieldCardholder => 'Titular';
+
+  @override
+  String get vaultEditFieldCardNumber => 'Número';
+
+  @override
+  String get vaultEditFieldCardBrand => 'Bandeira';
+
+  @override
+  String get vaultEditFieldExpMonth => 'Mês de validade';
+
+  @override
+  String get vaultEditFieldExpYear => 'Ano de validade';
+
+  @override
+  String get vaultEditFieldCvv => 'CVV';
+
+  @override
+  String get vaultEditFieldFirstName => 'Nome';
+
+  @override
+  String get vaultEditFieldLastName => 'Sobrenome';
+
+  @override
+  String get vaultEditFieldEmail => 'E-mail';
+
+  @override
+  String get vaultEditFieldPhone => 'Telefone';
+
+  @override
+  String get vaultEditFieldAddress => 'Endereço';
+
+  @override
+  String get vaultEditHintOptional => 'Opcional';
+
+  @override
+  String get vaultEditHintCardholderName => 'Nome no cartão';
+
+  @override
+  String get vaultEditHintCardNumber => '0000 0000 0000 0000';
+
+  @override
+  String get vaultEditHintCardBrand => 'Visa / Mastercard…';
+
+  @override
+  String get vaultEditHintExpMonth => 'MM';
+
+  @override
+  String get vaultEditHintExpYear => 'AAAA';
+
+  @override
+  String get vaultEditHintCvv => '•••';
+
+  @override
+  String get vaultEditHintSecureNote => 'Digite a nota criptografada aqui…';
+
+  @override
+  String get vaultEditNoteRequired => 'Digite um conteúdo';
+
+  @override
+  String get vaultEditPasswordHintAutoGenerate => 'Toque no botão para gerar';
+
+  @override
+  String get vaultEditTotpHint => 'Escaneie o QR ou digite manualmente';
+
+  @override
+  String get vaultEditNotesHint => 'Adicionar notas…';
+
+  @override
+  String get vaultEditAddUrl => 'Adicionar URL';
+
+  @override
+  String get vaultEditFieldCategory => 'Categoria';
+
+  @override
+  String get vaultEditFieldFavorite => 'Favorito';
+
+  @override
+  String get vaultEditCategoryNone => 'Nenhuma';
+
+  @override
+  String get vaultEditCategoryPickerTitle => 'Escolher categoria';
+
+  @override
+  String get vaultEditCategoryPickerNone => 'Nenhuma';
+
+  @override
+  String vaultDetailLoadError(String error) {
+    return 'Falha ao carregar: $error';
+  }
+
+  @override
+  String get vaultDetailNotFound => 'Item não encontrado';
+
+  @override
+  String get vaultDetailSectionCustom => 'Personalizado';
+
+  @override
+  String get vaultDetailSectionHistory => 'Histórico';
+
+  @override
+  String get vaultDetailFieldWebsite => 'Site';
+
+  @override
+  String get vaultDetailFieldExpiry => 'Validade';
+
+  @override
+  String get vaultDetailFieldName => 'Nome';
+
+  @override
+  String get vaultDetailFieldContent => 'Conteúdo';
+
+  @override
+  String get vaultDetailTotpInvalidKey => 'Chave inválida';
+
+  @override
+  String vaultDetailCopiedAutoClear(String label) {
+    return 'Copiado: $label (apagado em 30 s)';
+  }
+
+  @override
+  String get vaultDetailHistoryLastUsed => 'Último uso';
+
+  @override
+  String get vaultDetailHistoryModified => 'Modificado';
+
+  @override
+  String get vaultDetailHistoryCreated => 'Criado';
+
+  @override
+  String get vaultDetailTimeJustNow => 'agora mesmo';
+
+  @override
+  String get vaultDetailMoreTooltip => 'Mais';
+
+  @override
+  String get vaultTrashTitle => 'Lixeira';
+
+  @override
+  String get vaultTrashEmpty => 'Esvaziar';
+
+  @override
+  String get vaultTrashBannerText =>
+      'Os itens são apagados automaticamente após 30 dias.';
+
+  @override
+  String get vaultTrashEmptyTitle => 'A Lixeira está vazia';
+
+  @override
+  String vaultTrashDaysLeft(int days) {
+    return 'Dias restantes: $days';
+  }
+
+  @override
+  String get vaultTrashMenuRestore => 'Restaurar';
+
+  @override
+  String get vaultTrashMenuDelete => 'Apagar permanentemente';
+
+  @override
+  String get vaultTrashMenuTooltip => 'Ações';
+
+  @override
+  String get vaultTrashConfirmEmptyTitle => 'Esvaziar Lixeira';
+
+  @override
+  String get vaultTrashConfirmEmptyContent =>
+      'Todos os itens da Lixeira serão apagados permanentemente e não poderão ser recuperados.';
+
+  @override
+  String get vaultTrashConfirmEmptyAction => 'Esvaziar';
+
+  @override
+  String get vaultTrashConfirmDeleteTitle => 'Apagar permanentemente';
+
+  @override
+  String vaultTrashConfirmDeleteContent(String title) {
+    return '“$title” será apagado permanentemente e não poderá ser recuperado.';
+  }
+
+  @override
+  String vaultTrashRestoredSnack(String title) {
+    return '“$title” restaurado';
+  }
+
+  @override
+  String vaultTrashDeletedSnack(String title) {
+    return '“$title” apagado permanentemente';
+  }
+
+  @override
+  String vaultTrashLoadError(String error) {
+    return 'Falha ao carregar: $error';
+  }
+
+  @override
+  String get vaultHealthTitle => 'Saúde das senhas';
+
+  @override
+  String vaultHealthScanError(String error) {
+    return 'Falha na verificação: $error';
+  }
+
+  @override
+  String get vaultHealthScanning => 'Verificando o cofre…';
+
+  @override
+  String get vaultHealthHeadlineAllClear => 'Tudo certo';
+
+  @override
+  String get vaultHealthHeadlineGood => 'Bom, mas…';
+
+  @override
+  String get vaultHealthHeadlineNeedsAttention => 'Requer atenção';
+
+  @override
+  String get vaultHealthScoreOf100 => 'DE 100';
+
+  @override
+  String vaultHealthIssuesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count itens',
+      one: '$count item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultHealthNeedsAttentionDetail(int issues, int total) {
+    return 'Itens que requerem atenção: $issues de $total.';
+  }
+
+  @override
+  String get vaultHealthStatWeak => 'Fracas';
+
+  @override
+  String get vaultHealthStatReused => 'Reutilizadas';
+
+  @override
+  String get vaultHealthKindWeak => 'Fraca';
+
+  @override
+  String get vaultHealthKindReused => 'Reutilizada';
+
+  @override
+  String get vaultHealthKindUnreadable => 'Ilegível';
+
+  @override
+  String get vaultHealthAllClearTitle => 'Tudo certo';
+
+  @override
+  String get vaultHealthAllClearSubtitle =>
+      'Nenhuma senha fraca ou reutilizada encontrada';
+
+  @override
+  String get vaultTotpNavCancel => 'Cancelar';
+
+  @override
+  String get vaultTotpTitle => 'Escanear QR';
+
+  @override
+  String get vaultTotpFrameHint => 'Posicione o código dentro do quadro';
+
+  @override
+  String get vaultTotpEnterManually => 'Digitar chave manualmente';
+
+  @override
+  String get vaultIconTitle => 'Escolher ícone';
+
+  @override
+  String get vaultIconSearchHint => 'Buscar';
+
+  @override
+  String get vaultIconTabBrands => 'Marcas';
+
+  @override
+  String get vaultIconTabUpload => 'Enviar';
+
+  @override
+  String get vaultIconCurrentLabel => 'Atual';
+
+  @override
+  String get vaultIconPickFromGallery => 'Escolher da fototeca';
+
+  @override
+  String get vaultIconAutoCrop => 'Recortado automaticamente em quadrado';
+
+  @override
+  String get vaultIconSelectButton => 'Selecionar foto';
+
+  @override
+  String vaultIconUploadError(String error) {
+    return 'Falha ao processar a imagem: $error';
+  }
+
+  @override
+  String get vaultIconResetToAuto => 'Voltar ao ícone automático';
+
+  @override
+  String get vaultIconNoMatch => 'Nenhuma marca encontrada';
+
+  @override
+  String get vaultIconCropTitle => 'Recortar ícone';
+
+  @override
+  String get catTitle => 'Categorias';
+
+  @override
+  String catCountLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count categorias',
+      one: '$count categoria',
+      zero: '0 categorias',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String catItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count itens',
+      one: '$count item',
+      zero: '0 itens',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get catEmptyTitle => 'Nenhuma categoria ainda';
+
+  @override
+  String get catEmptyAddFirst => 'Adicionar primeira categoria';
+
+  @override
+  String get catDialogTitleNew => 'Nova categoria';
+
+  @override
+  String get catDialogTitleEdit => 'Editar categoria';
+
+  @override
+  String get catFieldNameLabel => 'Nome da categoria';
+
+  @override
+  String get catFieldNameHint => 'ex.: Trabalho';
+
+  @override
+  String get catSectionIcon => 'Ícone';
+
+  @override
+  String get catSectionColor => 'Cor';
+
+  @override
+  String get catDeleteTitle => 'Apagar categoria';
+
+  @override
+  String catDeleteContent(String name) {
+    return 'Apagar a categoria “$name”? Os itens desta categoria ficarão sem categoria.';
+  }
+
+  @override
+  String get genTitle => 'Gerador';
+
+  @override
+  String get genCopiedSnack => 'Copiado · apagado em 30 s';
+
+  @override
+  String get genGeneratedLabel => 'Gerada';
+
+  @override
+  String genWordCount(int count) {
+    return '$count palavras';
+  }
+
+  @override
+  String genEntropyHint(int chars, int bits) {
+    return '$chars caracteres · entropia de $bits bits';
+  }
+
+  @override
+  String get genStrengthLabel => 'Força';
+
+  @override
+  String get genModeRandom => 'Aleatória';
+
+  @override
+  String get genModePassphrase => 'Frase secreta';
+
+  @override
+  String get genModePassword => 'Senha';
+
+  @override
+  String get genModePin => 'PIN';
+
+  @override
+  String get genLength => 'Comprimento';
+
+  @override
+  String get genWords => 'Palavras';
+
+  @override
+  String get genUppercase => 'Maiúsculas';
+
+  @override
+  String get genLowercase => 'Minúsculas';
+
+  @override
+  String get genDigits => 'Números';
+
+  @override
+  String get genSymbols => 'Símbolos';
+
+  @override
+  String get genSeparatorLabel => 'Separador';
+
+  @override
+  String get genSepHyphen => 'Hífen';
+
+  @override
+  String get genSepUnderscore => 'Sublinhado';
+
+  @override
+  String get genSepDot => 'Ponto';
+
+  @override
+  String get genSepSpace => 'Espaço';
+
+  @override
+  String genHistoryTitle(int count) {
+    return 'Recentes · $count';
+  }
+
+  @override
+  String get genClearHistory => 'Limpar histórico';
+
+  @override
+  String get genUsePassword => 'Usar';
+
+  @override
+  String get genUseTooltip => 'Usar esta senha';
+
+  @override
+  String get genSheetTitle => 'Gerar senha';
+
+  @override
+  String get settingsAutoLockPickerTitle => 'BLOQUEIO AUTOMÁTICO';
+
+  @override
+  String get settingsTimeout30s => '30 segundos';
+
+  @override
+  String get settingsTimeout1m => '1 minuto';
+
+  @override
+  String get settingsTimeout5m => '5 minutos';
+
+  @override
+  String get settingsTimeout15m => '15 minutos';
+
+  @override
+  String get settingsTimeoutNever => 'Nunca';
+
+  @override
+  String get settingsAutoLock => 'Bloqueio automático';
+
+  @override
+  String get settingsHealthReport => 'Relatório de saúde';
+
+  @override
+  String get settingsChangeMasterPassword => 'Alterar senha mestra';
+
+  @override
+  String get settingsRebindBiometrics => 'Reconfigurar biometria';
+
+  @override
+  String get settingsChangePwdTitle => 'Alterar senha mestra';
+
+  @override
+  String get settingsChangePwdCurrentLabel => 'Senha atual';
+
+  @override
+  String get settingsChangePwdCurrentRequired => 'Digite a senha atual';
+
+  @override
+  String get settingsChangePwdNewLabel => 'Nova senha';
+
+  @override
+  String get settingsChangePwdConfirmLabel => 'Confirmar nova senha';
+
+  @override
+  String get settingsChangePwdInputHint => 'Digite a senha';
+
+  @override
+  String get settingsChangePwdSuccess => 'Senha mestra atualizada';
+
+  @override
+  String get settingsBackupFolder => 'Pasta de backup';
+
+  @override
+  String get settingsBackupNow => 'Fazer backup agora';
+
+  @override
+  String get settingsResetToDefaultFolder => 'Redefinir para a pasta padrão';
+
+  @override
+  String get settingsCompleteIosSetup => 'Concluir configuração do iOS';
+
+  @override
+  String get settingsBackupNowUnlockFirst => 'Desbloqueie o cofre primeiro';
+
+  @override
+  String get settingsBackupSuccess => 'Backup concluído';
+
+  @override
+  String get settingsBackupFailed =>
+      'Falha no backup. Verifique as permissões da pasta ou a conexão com a nuvem';
+
+  @override
+  String get settingsAutoBackupDirSet =>
+      'Pasta de backup definida. Backup automático do iOS ativado';
+
+  @override
+  String get settingsAutoBackupDirSetGeneric => 'Pasta de backup definida';
+
+  @override
+  String get settingsPickFolderDialogTitle => 'Selecionar pasta de backup';
+
+  @override
+  String get settingsBackupDirCleared =>
+      'Pasta padrão restaurada. O backup automático do iOS precisa ser configurado novamente';
+
+  @override
+  String get settingsBackupDirClearedGeneric =>
+      'Pasta de backup padrão restaurada';
+
+  @override
+  String get settingsSandboxWarningTitle =>
+      'Atenção: a pasta está dentro do sandbox do app';
+
+  @override
+  String get settingsSandboxWarningContent =>
+      'A pasta selecionada está dentro do sandbox deste app. Desinstalar ou reinstalar o app apagará permanentemente todos os arquivos de backup.\n\nEscolha uma pasta fora do app, por exemplo:\n• macOS: ~/Documents, disco externo, iCloud Drive\n• Android: Downloads, Documents ou uma pasta pública no cartão SD\n• iOS: use o app Arquivos para escolher uma pasta no iCloud Drive ou fora do app\n\nUsar esta pasta mesmo assim?';
+
+  @override
+  String get settingsSandboxWarningUseAnyway => 'Usar mesmo assim';
+
+  @override
+  String get settingsIosAutoBackupSetupTitle =>
+      'Ativar backup automático do iOS';
+
+  @override
+  String get settingsIosAutoBackupSetupContent =>
+      'Para evitar que o sistema limpe a pasta Documentos padrão quando o app for desinstalado ou reinstalado, o backup automático do iOS exige uma configuração única.\n\nEscolha uma das opções:\n1. Selecionar uma pasta fora do sandbox do app (recomendado: iCloud Drive)\n2. Ativar o backup no iCloud Drive';
+
+  @override
+  String get settingsIosAutoBackupSetupEnableIcloud => 'Ativar iCloud';
+
+  @override
+  String get settingsIosAutoBackupSetupChooseFolder => 'Escolher pasta';
+
+  @override
+  String get iosBackupWirelessDataNote =>
+      'Depois de escolher uma pasta, o iOS pode perguntar se você quer permitir dados sem fio. O sistema mostra isso quando a pasta é acessada; o backup é gravado apenas na pasta que você escolheu, e esta etapa não precisa de conexão de rede.';
+
+  @override
+  String get settingsBannerIosNotConfigured =>
+      'O backup automático do iOS não está ativado. Primeiro, selecione uma pasta fora do sandbox do app ou ative o backup na nuvem.';
+
+  @override
+  String get settingsBannerAndroidDefault =>
+      'Quando nenhuma pasta está configurada, o backup automático é gravado em “PasswordVault Backups” na pasta Downloads do sistema, que é mantida após a desinstalação. Ele se perde se o celular for perdido ou restaurado para as configurações de fábrica; por isso, copie os arquivos de backup para um computador ou para a nuvem de vez em quando.';
+
+  @override
+  String get settingsBannerIosCloudOnly =>
+      'No iOS, o backup automático local exige selecionar uma pasta externa pelo app Arquivos. No momento, só o backup na nuvem está ativado; considere também selecionar uma pasta externa como segunda camada de proteção.';
+
+  @override
+  String get settingsBannerDefault =>
+      'Quando nenhuma pasta está configurada, o backup é gravado no local padrão. Recomendamos ativar também o backup na nuvem ou escolher uma pasta fora do app.';
+
+  @override
+  String get settingsBannerSandboxWarning =>
+      '⚠ A pasta de backup atual está dentro do sandbox do app. Desinstalar ou reinstalar o app apagará todos os backups. Mude para uma pasta fora do sandbox ou ative o backup na nuvem.';
+
+  @override
+  String get settingsBackupDirDetailNotConfigured => 'Não configurada';
+
+  @override
+  String get settingsBackupDirDetailNoLocalFolder =>
+      'Nenhuma pasta local selecionada';
+
+  @override
+  String get settingsBackupDirDetailDefault => 'Padrão';
+
+  @override
+  String get settingsBackupDirDetailLoading => 'Carregando…';
+
+  @override
+  String get settingsICloudUploaded => 'O backup mais recente está no iCloud';
+
+  @override
+  String get settingsICloudUploading =>
+      'Salvo neste dispositivo, aguardando envio';
+
+  @override
+  String get settingsICloudQuotaExceeded =>
+      'O iCloud está cheio. O backup mais recente não foi enviado';
+
+  @override
+  String get settingsICloudUploadFailed =>
+      'Não foi possível enviar o backup mais recente';
+
+  @override
+  String get settingsICloudBackupMissing =>
+      'O backup mais recente está faltando. Faça backup agora';
+
+  @override
+  String get settingsICloudBackup => 'Backup no iCloud Drive';
+
+  @override
+  String get settingsICloudUnavailableHint =>
+      'Indisponível. Ative o iCloud Drive nos Ajustes do iOS e volte aqui';
+
+  @override
+  String get settingsICloudUnavailable =>
+      'O iCloud não está disponível. Verifique se você iniciou sessão no iCloud com o iCloud Drive ativado. Se ainda assim não funcionar, esta versão do app não tem acesso ao iCloud; use uma pasta de backup.';
+
+  @override
+  String get settingsICloudEnabled => 'Backup no iCloud Drive ativado';
+
+  @override
+  String get settingsICloudDisabledIosWarning =>
+      'Backup no iCloud Drive desativado. O backup automático do iOS está pausado';
+
+  @override
+  String get settingsICloudDisabled => 'Backup no iCloud Drive desativado';
+
+  @override
+  String get settingsGDriveSignInCanceled =>
+      'O início de sessão no Google não foi concluído';
+
+  @override
+  String get settingsGDrivePermissionNeeded =>
+      'O acesso ao Drive não foi concedido. Tente de novo e marque a caixa do Google Drive na página do Google';
+
+  @override
+  String get settingsGDrivePermissionMissing =>
+      'Sem acesso ao Drive. Toque para permitir novamente';
+
+  @override
+  String get settingsGDriveQuotaExceeded =>
+      'O Google Drive está cheio. O backup mais recente não foi enviado';
+
+  @override
+  String get settingsGDriveOffline =>
+      'Não foi possível acessar o Google. Verifique sua rede';
+
+  @override
+  String get settingsGDriveUploadFailed =>
+      'A última solicitação ao Google Drive falhou. Toque em “Fazer backup agora” para tentar novamente';
+
+  @override
+  String get settingsGDriveDisabledIosWarning =>
+      'Backup no Google Drive desativado. O backup automático do iOS está pausado';
+
+  @override
+  String get settingsGDriveBackup => 'Backup no Google Drive';
+
+  @override
+  String get settingsGDriveConnected => 'Conectado';
+
+  @override
+  String get settingsGDriveSignInRequired =>
+      'É necessário iniciar sessão no Google';
+
+  @override
+  String get settingsGDriveSignInFailed =>
+      'Falha ao iniciar sessão no Google. Tente novamente';
+
+  @override
+  String get settingsGDriveEnabled => 'Backup no Google Drive ativado';
+
+  @override
+  String get settingsGDriveDisabled => 'Backup no Google Drive desativado';
+
+  @override
+  String get settingsExportEncryptedBackup => 'Exportar backup criptografado';
+
+  @override
+  String get settingsImportBackup => 'Importar de arquivo .pvbak';
+
+  @override
+  String get settingsExportBackupHint =>
+      'Protegido pela sua senha mestra atual';
+
+  @override
+  String get settingsImportBackupHint =>
+      'Digite a senha mestra usada na época do backup';
+
+  @override
+  String get settingsImportBitwarden => 'Importar de CSV do Bitwarden';
+
+  @override
+  String get settingsExportCsv => 'Exportar como CSV';
+
+  @override
+  String get settingsExportCsvTitle => 'Exportar CSV em texto simples';
+
+  @override
+  String get settingsExportCsvContent =>
+      'O arquivo CSV conterá todas as senhas em texto simples (incluindo nome de usuário, senha e chave TOTP).\n\nFaça isso apenas em um ambiente seguro. Apague o arquivo logo após a exportação e não o transmita por canais inseguros.';
+
+  @override
+  String get settingsExportCsvConfirm => 'Exportar';
+
+  @override
+  String get settingsExportSubject => 'Exportação CSV do Keystow';
+
+  @override
+  String get settingsExportJson => 'Exportar como JSON';
+
+  @override
+  String get settingsExportJsonSubtitle =>
+      'Inclui cartões e identidades; pode ser importado de volta';
+
+  @override
+  String get settingsExportJsonContent =>
+      'O arquivo JSON conterá todos os itens em texto simples: nomes de usuário, senhas, chaves TOTP, números e códigos de segurança de cartões, identidades e notas.\n\nFaça isso apenas em um ambiente seguro. Apague o arquivo logo após a exportação e não o transmita por canais inseguros.';
+
+  @override
+  String get settingsExportJsonNotIncluded =>
+      'Itens da Lixeira e ícones personalizados não são incluídos. Para levar tudo para um novo dispositivo, use um backup criptografado.';
+
+  @override
+  String get settingsExportJsonSubject => 'Exportação JSON do Keystow';
+
+  @override
+  String settingsExportFailed(String error) {
+    return 'Falha na exportação: $error';
+  }
+
+  @override
+  String get settingsImportModeTitle => 'Escolher modo de importação';
+
+  @override
+  String get settingsImportModeContent =>
+      'Restaurar sobrescrevendo: os itens do backup sobrescrevem os dados existentes; os itens que só existem no cofre atual são mantidos.\n\nMesclar adicionando: só são importados os itens que ainda não estão no cofre; os itens existentes são ignorados.';
+
+  @override
+  String get settingsImportModeAppend => 'Mesclar adicionando';
+
+  @override
+  String get settingsImportModeOverwrite => 'Restaurar sobrescrevendo';
+
+  @override
+  String get settingsImportPasswordTitle => 'Digite a senha mestra do backup';
+
+  @override
+  String get settingsImportPasswordLabel => 'Senha mestra';
+
+  @override
+  String get settingsImportOk => 'OK';
+
+  @override
+  String get settingsImportReadFileFailed => 'Não foi possível ler o arquivo';
+
+  @override
+  String get settingsImportUnlockFirst => 'Desbloqueie o cofre primeiro';
+
+  @override
+  String get settingsImportProgress => 'Importando…';
+
+  @override
+  String settingsImportProgressCount(int current, int total) {
+    return '$current / $total itens';
+  }
+
+  @override
+  String get settingsImportAnalyzing => 'Analisando arquivo…';
+
+  @override
+  String settingsImportBitwardenFailed(String error) {
+    return 'Falha na importação: $error';
+  }
+
+  @override
+  String settingsImportSuccess(
+      int added, String replaced, String skipped, String errors) {
+    return 'Backup restaurado: $added adicionados$replaced$skipped$errors';
+  }
+
+  @override
+  String settingsImportSuccessReplaced(int n) {
+    return ', $n substituídos';
+  }
+
+  @override
+  String settingsImportSuccessSkipped(int n) {
+    return ', $n ignorados';
+  }
+
+  @override
+  String settingsImportSuccessErrors(int n) {
+    return ', $n com falha';
+  }
+
+  @override
+  String settingsImportBitwardenSuccess(
+      int imported, String skipped, String errors) {
+    String _temp0 = intl.Intl.pluralLogic(
+      imported,
+      locale: localeName,
+      other: '$imported itens importados$skipped$errors',
+      one: '$imported item importado$skipped$errors',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsVersionTitle => 'Versão';
+
+  @override
+  String vaultDetailTimeMinutesAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'há $count min',
+      one: 'há $count min',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultDetailTimeHoursAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'há $count h',
+      one: 'há $count h',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String routerLoadFailed(String error) {
+    return 'Falha ao carregar: $error';
+  }
+
+  @override
+  String get routerItemNotFound => 'O item não existe ou foi apagado';
+
+  @override
+  String routerPageNotFound(String error) {
+    return 'Página não encontrada: $error';
+  }
+
+  @override
+  String get brandCatPopular => 'Populares';
+
+  @override
+  String get brandCatCnSocial => 'Redes sociais e mensagens (China)';
+
+  @override
+  String get brandCatCnShopping => 'Compras e serviços (China)';
+
+  @override
+  String get brandCatCnFinance => 'Finanças (China)';
+
+  @override
+  String get brandCatGlobalTech => 'Tecnologia global';
+
+  @override
+  String get brandCatGlobalSocial => 'Mensagens globais';
+
+  @override
+  String get brandCatGlobalFinance => 'Finanças globais';
+
+  @override
+  String get brandCatGlobalShopping => 'Compras globais';
+
+  @override
+  String get brandCatGlobalMedia => 'Streaming e notícias';
+
+  @override
+  String get brandCatTravel => 'Viagens';
+
+  @override
+  String get brandCatFood => 'Comida e delivery';
+
+  @override
+  String get brandCatCloud => 'Nuvem';
+
+  @override
+  String get brandCatEmail => 'E-mail';
+
+  @override
+  String get brandCatGaming => 'Jogos';
+
+  @override
+  String get brandCatSecurity => 'Segurança e ferramentas';
+
+  @override
+  String get vaultErrorSetupFailed =>
+      'Falha ao inicializar o cofre. Tente novamente';
+
+  @override
+  String get vaultErrorUnlockUnknown =>
+      'Erro no cofre. Tente novamente mais tarde';
+
+  @override
+  String get vaultErrorBiometricFailed =>
+      'Falha no desbloqueio biométrico. Use a senha mestra';
+
+  @override
+  String get vaultEditDraftRestored =>
+      'As edições não salvas antes do bloqueio do cofre foram restauradas';
+
+  @override
+  String get vaultErrorBiometricNeedsPassword =>
+      'Esta atualização exige um desbloqueio com a sua senha mestra. Depois disso, o desbloqueio biométrico voltará a funcionar.';
+
+  @override
+  String get vaultErrorOldPasswordWrong => 'A senha atual está incorreta';
+
+  @override
+  String get vaultErrorSaveNewMasterFailed =>
+      'Falha ao salvar a nova senha mestra';
+
+  @override
+  String get vaultErrorChangeMasterRollbackFailed =>
+      'Falha ao alterar a senha mestra e a reversão ficou incompleta. Verifique os dados imediatamente';
+
+  @override
+  String get vaultErrorChangeMasterRolledBack =>
+      'Falha ao alterar a senha mestra. Os dados foram revertidos ao estado anterior';
+
+  @override
+  String get vaultErrorBackupCorrupted =>
+      'O arquivo de backup está corrompido ou não é um backup compatível';
+
+  @override
+  String get authLockBiometricReason =>
+      'Confirme sua identidade para desbloquear o cofre';
+
+  @override
+  String get settingsExportShareSubject => 'Backup do Keystow';
+
+  @override
+  String get vaultDetailOpenUrlFailed => 'Não foi possível abrir este link';
+
+  @override
+  String get vaultEditLabelUrl => 'URL';
+
+  @override
+  String get vaultEditLabelTotp => 'TOTP';
+
+  @override
+  String get vaultEditLabelCvv => 'CVV';
+
+  @override
+  String get vaultTotpUnsupportedCode =>
+      'Este código QR não é compatível. Escaneie um código TOTP de autenticação de dois fatores.';
+
+  @override
+  String get catNameRequired => 'Digite um nome para a categoria';
+
+  @override
+  String get catNameDuplicate => 'Já existe uma categoria com este nome';
+
+  @override
+  String catDeleteFailed(String error) {
+    return 'Falha ao apagar: $error';
+  }
+
+  @override
+  String settingsBannerLastBackupFailed(String targets) {
+    return '⚠ O último backup falhou ($targets), então as alterações recentes podem não estar em nenhum backup. Verifique a permissão da pasta de backup ou a conexão com a nuvem e toque em “Fazer backup agora” para tentar novamente.';
+  }
+
+  @override
+  String get settingsExportCsvNotIncluded =>
+      'Cartões, identidades e itens da Lixeira não são incluídos, porque o formato CSV do Bitwarden não oferece suporte a eles.';
+
+  @override
+  String get settingsBackupDirInsideApp =>
+      'Não é possível usar a pasta do próprio app: os backups nela são apagados quando o app é desinstalado. Escolha o iCloud Drive ou outra pasta em No Meu iPhone.';
+
+  @override
+  String settingsImportInterrupted(int imported, int total) {
+    return 'A importação foi interrompida pelo bloqueio automático: $imported de $total linhas importadas. Importe o mesmo arquivo de novo para concluir; os itens já importados serão ignorados.';
+  }
+
+  @override
+  String get settingsImportBackupInterrupted =>
+      'A restauração foi interrompida pelo bloqueio automático e não foi concluída. Importe novamente.';
+
+  @override
+  String get vaultEditAddCustomField => 'Adicionar campo personalizado';
+
+  @override
+  String get vaultEditCustomFieldNameHint => 'Nome do campo';
+
+  @override
+  String get vaultEditCustomFieldValueHint => 'Valor';
+
+  @override
+  String get vaultEditExpMonthInvalid =>
+      'O mês de validade deve estar entre 1 e 12';
+
+  @override
+  String get vaultEditExpYearInvalid =>
+      'O ano de validade deve ter 2 ou 4 dígitos';
+
+  @override
+  String get vaultEditKeyboardNext => 'Próximo';
+
+  @override
+  String get vaultEditKeyboardDone => 'OK';
+
+  @override
+  String get settingsRebindBiometricsDone =>
+      'O desbloqueio biométrico foi configurado novamente';
+
+  @override
+  String get bioPromptTitle => 'Confirme sua identidade';
+
+  @override
+  String get bioPromptHint => 'Verifique sua biometria';
+
+  @override
+  String get bioNotRecognized => 'Não reconhecido. Tente novamente.';
+
+  @override
+  String get bioSuccess => 'Verificado';
+
+  @override
+  String get bioRequiredTitle => 'Biometria necessária';
+
+  @override
+  String get bioScreenLockRequiredTitle => 'Bloqueio de tela necessário';
+
+  @override
+  String get bioScreenLockSetupDescription =>
+      'Configure primeiro um bloqueio de tela nas configurações do sistema.';
+
+  @override
+  String get bioGoToSettings => 'Ir para as configurações';
+
+  @override
+  String get bioGoToSettingsDescription =>
+      'Nenhuma biometria está cadastrada neste dispositivo. Adicione nas configurações do sistema.';
+
+  @override
+  String get bioLockedOut =>
+      'A biometria foi bloqueada após muitas tentativas sem sucesso. Bloqueie o dispositivo e desbloqueie com o código para usar de novo.';
+
+  @override
+  String get commonErrorGeneric => 'Algo deu errado. Tente novamente.';
+
+  @override
+  String get vaultErrorBackupWrongPassword => 'Senha do backup incorreta';
+
+  @override
+  String get vaultErrorBackupNewerVersion =>
+      'Este backup foi feito por uma versão mais recente do app. Atualize o app primeiro.';
+
+  @override
+  String get lockForgotPasswordLink => 'Esqueceu a senha mestra?';
+
+  @override
+  String get lockForgotTitle => 'Esqueceu sua senha mestra';
+
+  @override
+  String get lockForgotNoRecoveryTitle =>
+      'Sua senha mestra não pode ser recuperada';
+
+  @override
+  String get lockForgotNoRecoveryBody =>
+      'Só você sabe sua senha mestra. O app não a armazena nem a envia, e o desenvolvedor não pode vê-la nem redefini-la. Sem ela, o cofre neste dispositivo não pode ser aberto.';
+
+  @override
+  String get lockForgotRestoreTitle =>
+      'Você pode apagar os dados e restaurar a partir de um backup';
+
+  @override
+  String get lockForgotRestoreBody =>
+      'Se você fez um backup, apague os dados deste dispositivo (desinstale e reinstale o app; no Android, você também pode limpar os dados do app nas configurações do sistema), crie um novo cofre e restaure a partir do backup. Tudo o que estiver neste dispositivo e não tiver backup será perdido.';
+
+  @override
+  String get lockForgotBackupTitle =>
+      'Restaurar um backup exige a senha mestra com que ele foi feito';
+
+  @override
+  String get lockForgotBackupBody =>
+      'Um backup é criptografado com a senha mestra em uso quando ele foi feito, e você precisa dessa senha para restaurá-lo. Se o backup foi feito com a senha que você esqueceu, ele também não poderá ser restaurado.';
+
+  @override
+  String get lockForgotBack => 'Voltar ao desbloqueio';
+
+  @override
+  String get lockShowPassword => 'Mostrar senha';
+
+  @override
+  String get lockHidePassword => 'Ocultar senha';
+
+  @override
+  String get setupNoRecoveryTitle => 'Lembre-se da sua senha mestra';
+
+  @override
+  String get setupNoRecoveryBody =>
+      'Sua senha mestra não pode ser recuperada nem redefinida. Se você a esquecer, não será possível abrir nem o cofre nem os backups criptografados com ela. Anote-a e guarde em um lugar seguro.';
+
+  @override
+  String get setupWeakTitle => 'Esta senha mestra é fraca';
+
+  @override
+  String get setupWeakBody =>
+      'Esta senha mestra é fácil de adivinhar: qualquer pessoa que pegue seu dispositivo ou um arquivo de backup pode testar senhas offline quantas vezes quiser. Use 12 ou mais caracteres misturando letras maiúsculas e minúsculas, números e símbolos, ou algumas palavras aleatórias.';
+
+  @override
+  String get setupWeakUseAnyway => 'Usar mesmo assim';
+
+  @override
+  String get setupWeakChange => 'Trocar senha';
+
+  @override
+  String get setupHaveBackup => 'Tem um backup? Restaure-o';
+
+  @override
+  String get appErrorTitle => 'Algo deu errado aqui';
+
+  @override
+  String get appErrorBody =>
+      'Não foi possível mostrar esta parte da tela. Volte e tente novamente; se continuar acontecendo, reinicie o app.';
+
+  @override
+  String get settingsLastBackupLocal => 'Último backup local';
+
+  @override
+  String get settingsLastBackupICloud => 'Último backup no iCloud';
+
+  @override
+  String get settingsLastBackupGDrive => 'Último backup no Google Drive';
+
+  @override
+  String get settingsLastBackupNever => 'Nunca';
+
+  @override
+  String get settingsBackupLocalFailed =>
+      'Falha no backup local. Verifique as permissões da pasta de backup.';
+
+  @override
+  String get settingsBackupICloudFailed =>
+      'Falha no backup do iCloud. Verifique o início de sessão e o armazenamento do iCloud.';
+
+  @override
+  String get settingsBackupGDriveFailed =>
+      'Falha no backup do Google Drive. Veja o motivo na linha do Google Drive em Ajustes.';
+
+  @override
+  String get settingsBackupTargetLocal => 'local';
+
+  @override
+  String get settingsBackupTargetSeparator => ', ';
+
+  @override
+  String get settingsBackupUpToDate =>
+      'Nada mudou desde o último backup. Ele está atualizado.';
+
+  @override
+  String get settingsBackupInProgress => 'Fazendo backup…';
+
+  @override
+  String get settingsGDriveSessionExpired =>
+      'Sessão encerrada. Toque para iniciar sessão novamente';
+
+  @override
+  String get settingsGDriveChecking => 'Verificando…';
+
+  @override
+  String settingsBackupAfterSetup(String setting, String result) {
+    return '$setting. $result';
+  }
+
+  @override
+  String restoreBackupInfo(String time, int count) {
+    return 'Backup de $time\n$count itens';
+  }
+
+  @override
+  String restoreBackupInfoTrash(int n) {
+    return ' ($n na Lixeira)';
+  }
+
+  @override
+  String get restoreBackupTimeUnknown => 'data desconhecida';
+
+  @override
+  String get restoreWrongPasswordRetry =>
+      'Senha incorreta. Digite a senha mestra em uso quando este backup foi feito.';
+
+  @override
+  String restoreFailedTitlesTitle(int n) {
+    return 'Itens não restaurados: $n';
+  }
+
+  @override
+  String restoreFailedTitlesMore(int n) {
+    return '…e mais $n';
+  }
+
+  @override
+  String get restoreTitle => 'Restaurar de um backup';
+
+  @override
+  String get restoreIntro =>
+      'Escolha um backup para restaurar. Você vai precisar da senha mestra em uso quando o backup foi feito.';
+
+  @override
+  String get restoreNoVaultTitle => 'Crie um cofre primeiro';
+
+  @override
+  String get restoreNoVaultBody =>
+      'Para restaurar, é preciso um cofre para onde restaurar. Defina primeiro uma senha mestra e depois vá em Ajustes › Restaurar de um backup e escolha seu backup.\n\nAo restaurar, você vai digitar a senha mestra em uso quando o backup foi feito. O novo cofre pode usar a mesma senha mestra ou uma nova.';
+
+  @override
+  String get restoreNoVaultAction => 'Definir senha mestra';
+
+  @override
+  String get restoreSectionLocal => 'Pasta de backup';
+
+  @override
+  String get restoreSectionICloud => 'iCloud Drive';
+
+  @override
+  String get restoreEmpty => 'Nenhum backup encontrado';
+
+  @override
+  String get restoreEmptyReinstallHint =>
+      'Se você reinstalou o app, seus backups anteriores ainda estão neste celular — o Android só não deixa o app listá-los. Toque em “Escolher outro arquivo de backup…” abaixo e selecione o arquivo mais recente em Downloads › PasswordVault Backups.';
+
+  @override
+  String get restoreLoadFailed => 'Não foi possível carregar os backups';
+
+  @override
+  String get restoreSignInRequired =>
+      'Inicie sessão no Google Drive novamente para ver os backups';
+
+  @override
+  String get restoreGoogleSignIn =>
+      'Inicie sessão no Google para ver os backups no Drive';
+
+  @override
+  String get restoreTapToSignIn => 'Toque para iniciar sessão';
+
+  @override
+  String get restoreTapToRetry => 'Toque para tentar novamente';
+
+  @override
+  String get restoreICloudEmptyHint =>
+      'Em um celular novo ou restaurado, o iCloud pode demorar um pouco para mostrá-los. Toque para verificar novamente';
+
+  @override
+  String get restoreThisVault => 'Este cofre';
+
+  @override
+  String get restoreOtherVault => 'Outro cofre';
+
+  @override
+  String get restorePickFile => 'Escolher outro arquivo de backup…';
+
+  @override
+  String get restoreReadFailed => 'Não foi possível ler este backup';
+
+  @override
+  String get settingsRestoreFromBackup => 'Restaurar de um backup';
+
+  @override
+  String get settingsTimeoutImmediate => 'Imediatamente';
+
+  @override
+  String get settingsBiometricUnlock => 'Desbloqueio biométrico';
+
+  @override
+  String get settingsBiometricEnabled => 'Desbloqueio biométrico ativado';
+
+  @override
+  String get settingsBiometricDisabled => 'Desbloqueio biométrico desativado';
+
+  @override
+  String get settingsAllowScreenshots => 'Permitir capturas de tela';
+
+  @override
+  String get settingsAllowScreenshotsDetail =>
+      'Quando desativado, o app não pode aparecer em capturas de tela nem em gravações de tela';
+
+  @override
+  String get settingsAutofill => 'Preenchimento automático';
+
+  @override
+  String get settingsAutofillOn => 'Ativado';
+
+  @override
+  String get settingsAutofillOff => 'Desativado';
+
+  @override
+  String get settingsAutofillCopyCode => 'Copiar código de verificação';
+
+  @override
+  String get settingsAutofillCopyCodeDetail =>
+      'Copia o código atual do login quando o preenchimento automático preenche a senha';
+
+  @override
+  String get settingsAutofillDialogTitle =>
+      'Preenchimento automático de senhas';
+
+  @override
+  String get settingsAutofillStatusOn =>
+      'Este app é o seu serviço de preenchimento automático.';
+
+  @override
+  String get settingsAutofillStatusOff =>
+      'Este app ainda não é o seu serviço de preenchimento automático. Escolha-o nas configurações do sistema.';
+
+  @override
+  String get settingsAutofillRequirements =>
+      'Antes de funcionar:\n1. Ative o desbloqueio biométrico aqui em Ajustes — você vai confirmar com ele antes de qualquer preenchimento.\n2. Para um app (não um site), adicione o endereço dele ao item como androidapp://nome do pacote, por exemplo androidapp://com.example.app.\n3. No Chrome, abra Configurações › Serviços de preenchimento automático e escolha “Preencher automaticamente usando outro serviço”.\n\nQuando uma página marca o campo do código de verificação, o Keystow também pode preencher o código.';
+
+  @override
+  String get settingsAutofillStatusOnIos =>
+      'O Keystow está ativado em Preenchimento Automático e Senhas.';
+
+  @override
+  String get settingsAutofillStatusOffIos =>
+      'Ainda não ativado. Vá em Ajustes › Geral › Preenchimento Automático e Senhas e ative o Keystow.';
+
+  @override
+  String get settingsAutofillRequirementsIos =>
+      'Como usar: em um formulário de início de sessão no Safari ou em outro app, toque na sugestão acima do teclado ou toque em Senhas e escolha Keystow; depois desbloqueie com Face ID ou com sua senha mestra.\nAdicione o endereço do site a um login para que ele apareça como sugestão para esse site.\nNo iOS 18 ou posterior, o Keystow também pode preencher códigos de verificação dos logins que tiverem um.';
+
+  @override
+  String get settingsAutofillOpenSettings => 'Abrir configurações do sistema';
+
+  @override
+  String get settingsExportBackupNote =>
+      'Este backup é protegido com a sua senha mestra atual. Você vai precisar dessa senha para restaurá-lo — mesmo que altere sua senha mestra depois.';
+
+  @override
+  String get settingsExportBackupContinue => 'Exportar';
+
+  @override
+  String get settingsChangePwdSuccessOldBackups =>
+      'Senha mestra atualizada. Os backups feitos antes de agora ainda precisam da senha antiga para serem restaurados.';
+
+  @override
+  String get settingsImportCsv => 'Importar de outro gerenciador de senhas';
+
+  @override
+  String get settingsImportCsvSources =>
+      'Exportações do Bitwarden, 1Password, KeePass, LastPass, Enpass, Chrome, Safari e outros';
+
+  @override
+  String get settingsImportCsvUnrecognized =>
+      'Este arquivo não foi reconhecido. Compatíveis: Bitwarden (CSV ou JSON, incluindo JSON protegido por senha); 1Password (.1pux ou CSV); KeePass / KeePassXC (.kdbx, XML ou CSV); Enpass (JSON); Dashlane (o zip exportado ou seus arquivos CSV); e exportações CSV do LastPass, Proton Pass, NordPass, RoboForm, Chrome, Edge, Firefox e Safari.';
+
+  @override
+  String get settingsImportEncryptedFile =>
+      'Esta exportação do Bitwarden é criptografada com a chave da sua conta e só pode ser aberta por essa conta do Bitwarden. Exporte novamente do Bitwarden como .json, ou como .json criptografado com uma senha de arquivo.';
+
+  @override
+  String get settingsImportFilePasswordBitwarden =>
+      'Digite a senha do arquivo exportado';
+
+  @override
+  String get settingsImportFilePasswordKeePass =>
+      'Digite a senha mestra do KeePass';
+
+  @override
+  String get settingsImportFilePasswordLabel => 'Senha do arquivo';
+
+  @override
+  String get settingsImportFileWrongPassword =>
+      'Senha incorreta. Tente novamente.';
+
+  @override
+  String get settingsImportKeePassWrongPassword =>
+      'Senha mestra ou arquivo de chave incorretos. Tente novamente.';
+
+  @override
+  String get settingsImportKeyFile => 'Arquivo de chave';
+
+  @override
+  String get settingsImportKeyFileNone => 'Nenhum (opcional)';
+
+  @override
+  String get settingsImportKeyFileChoose => 'Escolher';
+
+  @override
+  String get settingsImportKeyFileRemove => 'Não usar arquivo de chave';
+
+  @override
+  String settingsImportUnsupportedFile(String detail) {
+    return 'Este arquivo usa uma versão ou um método de criptografia ainda não compatível ($detail). Exporte como XML ou CSV no app original e importe esse arquivo.';
+  }
+
+  @override
+  String get settingsBackupDirNotWritable =>
+      'Não é possível gravar nesta pasta. Escolha outra.';
+
+  @override
+  String get settingsIosStopLocalBackup => 'Parar de fazer backup nesta pasta';
+
+  @override
+  String get settingsIosStopLocalBackupTitle => 'Parar backup local?';
+
+  @override
+  String get settingsIosStopLocalBackupContent =>
+      'Os backups automáticos não serão mais gravados nesta pasta. Os arquivos de backup que já estão lá serão mantidos.';
+
+  @override
+  String get settingsIosStopLocalBackupNoCloud =>
+      'O backup no iCloud está desativado, então os backups automáticos vão parar até você configurá-los novamente.';
+
+  @override
+  String get settingsIosStopLocalBackupConfirm => 'Parar';
+
+  @override
+  String get settingsLicenses => 'Licenças de código aberto';
+
+  @override
+  String get settingsFeedback => 'Enviar feedback';
+
+  @override
+  String get settingsPrivacyPolicy => 'Política de privacidade';
+
+  @override
+  String get settingsComingSoon => 'Em breve';
+
+  @override
+  String get settingsOpenLinkFailed => 'Não foi possível abrir o link';
+
+  @override
+  String get vaultDetailSectionPasswordHistory => 'Histórico de senhas';
+
+  @override
+  String vaultDetailPasswordHistoryShow(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mostrar $count senhas anteriores',
+      one: 'Mostrar $count senha anterior',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get vaultDetailPasswordHistoryHide => 'Ocultar senhas anteriores';
+
+  @override
+  String vaultDetailPasswordHistoryEntry(String date) {
+    return 'Substituída: $date';
+  }
+
+  @override
+  String get vaultListQuickCopyCopyTotpCode => 'Copiar código de verificação';
+
+  @override
+  String get vaultListQuickCopyLabelTotpCode => 'Código de verificação';
+
+  @override
+  String get vaultListEmptyRestoreHint => 'Tem um backup? Restaure-o';
+
+  @override
+  String vaultHealthReusedGroup(int count) {
+    return '$count itens usam esta senha';
+  }
+
+  @override
+  String get vaultTotpPermissionDeniedTitle =>
+      'O acesso à câmera está desativado';
+
+  @override
+  String get vaultTotpPermissionDeniedBody =>
+      'Para escanear, é preciso usar a câmera. Permita o acesso à câmera para este app nas configurações do sistema ou digite a chave manualmente.';
+
+  @override
+  String get vaultTotpCameraErrorTitle => 'Câmera indisponível';
+
+  @override
+  String get vaultTotpCameraErrorBody =>
+      'Não foi possível iniciar a câmera. Você pode digitar a chave manualmente.';
+
+  @override
+  String get vaultTotpOpenSettings => 'Abrir Ajustes';
+
+  @override
+  String get vaultTotpOpenSettingsFailed =>
+      'Não foi possível abrir as configurações do sistema. Ative o acesso à câmera para este app nas configurações do sistema.';
+
+  @override
+  String get vaultA11yShow => 'Mostrar';
+
+  @override
+  String get vaultA11yHide => 'Ocultar';
+
+  @override
+  String get vaultA11yOpenUrl => 'Abrir site';
+
+  @override
+  String get vaultA11yFavorite => 'Adicionar aos Favoritos';
+
+  @override
+  String get vaultA11yUnfavorite => 'Remover dos Favoritos';
+
+  @override
+  String get vaultA11ySearch => 'Buscar';
+
+  @override
+  String get vaultA11yLock => 'Bloquear cofre';
+
+  @override
+  String get vaultA11yBack => 'Voltar';
+
+  @override
+  String get vaultA11yGeneratePassword => 'Gerar senha';
+
+  @override
+  String get vaultA11yNewItem => 'Novo item';
+
+  @override
+  String get vaultA11yScanQr => 'Escanear código QR';
+
+  @override
+  String get vaultA11yRemove => 'Remover';
+
+  @override
+  String get catA11yReorder => 'Arraste para reordenar';
+
+  @override
+  String vaultListBackupFailingBanner(int count) {
+    return 'O backup falhou $count vezes seguidas. Toque para verificar.';
+  }
+
+  @override
+  String vaultListSearchCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Buscar em $count itens',
+      one: 'Buscar em $count item',
+      zero: 'Buscar',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get vaultListFilterFavorites => 'Favoritos';
+
+  @override
+  String vaultListHealthWeak(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count senhas fracas',
+      one: '$count senha fraca',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultListHealthReused(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count grupos de senhas reutilizadas',
+      one: '$count grupo de senhas reutilizadas',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get vaultListRecentlyUsed => 'Usados recentemente';
+
+  @override
+  String vaultA11yCopyPasswordOf(String title) {
+    return 'Copiar senha de $title';
+  }
+
+  @override
+  String get vaultA11ySort => 'Ordenar';
+
+  @override
+  String get vaultA11yRefresh => 'Atualizar';
+
+  @override
+  String get vaultDetailTotpCode => 'Código de verificação';
+
+  @override
+  String get settingsSectionVault => 'Cofre';
+
+  @override
+  String get settingsSectionBackupSync => 'Backup e sincronização';
+
+  @override
+  String get settingsBackupLocalGroup => 'Neste dispositivo';
+
+  @override
+  String get settingsBackupCloudGroup => 'Nuvem';
+
+  @override
+  String get settingsDataTransfer => 'Importar e exportar';
+
+  @override
+  String get genA11yHistory => 'Histórico de geração';
+
+  @override
+  String get settingsAppearance => 'Aparência';
+
+  @override
+  String get appearanceTitle => 'Aparência';
+
+  @override
+  String get themeModeSystem => 'Igual ao sistema';
+
+  @override
+  String get themeModeLight => 'Claro';
+
+  @override
+  String get themeModeDark => 'Escuro';
+}

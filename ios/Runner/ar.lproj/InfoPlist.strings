@@ -1,0 +1,5 @@
+/* ar：主 App 的名称和权限说明 */
+"CFBundleDisplayName" = "Keystow";
+"NSFaceIDUsageDescription" = "استخدم Face ID لفتح قفل خزنتك";
+"NSPhotoLibraryUsageDescription" = "اختر صورة لتكون أيقونة لعنصر في الخزنة";
+"NSCameraUsageDescription" = "امسح رمز QR لاستيراد مفتاح المصادقة الثنائية (TOTP)";

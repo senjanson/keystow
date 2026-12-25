@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Keystow</string>
+    <string name="autofill_auth_title">Điền mật khẩu</string>
+    <string name="autofill_auth_title_code">Điền mã xác minh</string>
+    <string name="autofill_auth_requester">Yêu cầu bởi: %1$s</string>
+    <string name="autofill_auth_website">Trang web: %1$s</string>
+    <string name="autofill_needs_biometric">Hãy thêm vân tay hoặc khuôn mặt trong cài đặt hệ thống để dùng tự động điền</string>
+    <string name="autofill_load_failed">Không thể đọc mục này. Hãy mở Keystow rồi thử lại.</string>
+</resources>

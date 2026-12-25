@@ -797,6 +797,10 @@ void main() {
       await settle(tester);
 
       expect(find.text(loc.vaultEditDiscardTitle), findsOneWidget);
+      // 正文只说明后果，下面不再重复问一遍“放弃未保存的更改？”
+      expect(find.text(loc.vaultEditDiscardContent), findsOneWidget);
+      expect(find.textContaining('UNSAVED CHANGES'), findsNothing);
+      expect(find.textContaining('未保存的更改'), findsNothing);
       await disposeAll(tester);
       await tester.runAsync(db.close);
     });

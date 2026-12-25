@@ -129,7 +129,6 @@
   "vaultEditNavTitleEdit": "编辑",
 
   "vaultEditDiscardTitle": "放弃更改？",
-  "vaultEditDiscardSubtitle": "放弃未保存的更改？",
   "vaultEditDiscardContent": "您有未保存的内容，\n放弃后无法恢复。",
   "vaultEditDiscardKeepEditing": "继续编辑",
   "vaultEditDiscardConfirm": "放弃",
@@ -277,7 +276,7 @@
   "catSectionIcon": "图标",
   "catSectionColor": "颜色",
   "catDeleteTitle": "删除分类",
-  "catDeleteContent": "确定删除分类\"{name}\"？已归入该分类的条目将变为无分类。",
+  "catDeleteContent": "确定删除分类「{name}」？已归入该分类的条目将变为无分类。",
   "@catDeleteContent": {
     "placeholders": {"name": {"type": "String"}}
   },
@@ -289,7 +288,7 @@
   "@genWordCount": {
     "placeholders": {"count": {"type": "int"}}
   },
-  "genEntropyHint": "{chars} 位 · 熵 {bits} bits",
+  "genEntropyHint": "{chars} 位 · 熵 {bits} 比特",
   "@genEntropyHint": {
     "placeholders": {
       "chars": {"type": "int"},
@@ -367,7 +366,7 @@
   "iosBackupWirelessDataNote": "选好目录后，iOS 可能会询问是否允许使用无线数据。这是系统访问该目录时弹出的；备份文件只写入你选的目录，这一步不需要联网。",
 
   "settingsBannerIosNotConfigured": "iOS 自动备份尚未启用。首次启用必须先选择 APP 沙盒外目录或开启云备份，否则不会执行。",
-  "settingsBannerAndroidDefault": "未手动配置目录时，自动备份会写入系统 Downloads 下的 \"PasswordVault Backups\"，APP 卸载后仍可保留。手机丢失或恢复出厂设置时这份备份也会没有，建议定期把备份文件另存到电脑或网盘。",
+  "settingsBannerAndroidDefault": "未手动配置目录时，自动备份会写入系统 Downloads 下的「PasswordVault Backups」，APP 卸载后仍可保留。手机丢失或恢复出厂设置时这份备份也会没有，建议定期把备份文件另存到电脑或网盘。",
   "settingsBannerIosCloudOnly": "iOS 上本地自动备份必须通过「文件」App 选择外部目录。当前仅开启了云备份；建议再选择一个外部目录做双保险。",
   "settingsBannerDefault": "未手动配置目录时，备份会写入默认位置；建议同时开启云备份或选择 APP 之外的目录。",
   "settingsBannerSandboxWarning": "⚠ 当前备份目录位于 APP 沙盒内，卸载或重装会导致备份全部丢失，请尽快切换到沙盒以外的目录或开启云备份。",
@@ -516,6 +515,7 @@
   "bioScreenLockSetupDescription": "请先在系统设置中设置锁屏密码",
   "bioGoToSettings": "去设置",
   "bioGoToSettingsDescription": "设备上还没有录入生物识别信息，请到系统设置中添加",
+  "bioLockedOut": "尝试次数过多，生物识别已被锁定。请锁定设备后用锁屏密码解锁，再重新使用",
   "commonErrorGeneric": "出了点问题，请重试。",
   "vaultErrorBackupWrongPassword": "备份密码错误",
   "vaultErrorBackupNewerVersion": "这个备份由更新版本的 App 生成，请先升级 App",
@@ -566,6 +566,7 @@
   "restoreNoVaultBody": "恢复备份要先有一个密码库。请先设置主密码建库，建好后到「设置 › 从备份恢复」选择备份。\n\n恢复时要输入生成那份备份时的主密码。新库可以用同一个主密码，也可以用新的。",
   "restoreNoVaultAction": "去设置主密码",
   "restoreSectionLocal": "备份目录",
+  "restoreSectionICloud": "iCloud Drive",
   "restoreEmpty": "没有找到备份",
   "restoreEmptyReinstallHint": "如果重装过 App：以前的备份文件还在手机里，只是系统不让 App 直接列出来。点下面的「选择其他备份文件…」，到「下载 › PasswordVault Backups」里选最新的一份。",
   "restoreLoadFailed": "读取备份列表失败",

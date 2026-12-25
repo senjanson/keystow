@@ -1,0 +1,5 @@
+/* it：主 App 的名称和权限说明 */
+"CFBundleDisplayName" = "Keystow";
+"NSFaceIDUsageDescription" = "Usa Face ID per sbloccare la tua cassaforte";
+"NSPhotoLibraryUsageDescription" = "Scegli un’immagine come icona di un elemento della cassaforte";
+"NSCameraUsageDescription" = "Scansiona un codice QR per importare una chiave di autenticazione a due fattori (TOTP)";

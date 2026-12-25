@@ -290,10 +290,10 @@ class _TotpScannerScreenState extends State<TotpScannerScreen> {
   Widget _title(BuildContext context, TextStyle style) => Semantics(
         container: true,
         header: true,
-        child: Text(
+        // 俄语“Сканировать”一个词就占满一行，要整词缩小，不从中间拆
+        child: FitTitle(
           AppLocalizations.of(context).vaultTotpTitle,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
+          shrink: 1,
           style: style,
         ),
       );

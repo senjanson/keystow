@@ -14,6 +14,33 @@ void main() {
     expect(AppLocale.system.locale, isNull);
   });
 
+  test('14 种语言的存储值和名字', () {
+    const expected = {
+      'en': ('en', null, 'English'),
+      'zh': ('zh', null, '简体中文'),
+      'zh-Hant': ('zh', 'Hant', '繁體中文'),
+      'ja': ('ja', null, '日本語'),
+      'ko': ('ko', null, '한국어'),
+      'de': ('de', null, 'Deutsch'),
+      'fr': ('fr', null, 'Français'),
+      'es': ('es', null, 'Español'),
+      'it': ('it', null, 'Italiano'),
+      'pt-BR': ('pt', null, 'Português (Brasil)'),
+      'tr': ('tr', null, 'Türkçe'),
+      'ru': ('ru', null, 'Русский'),
+      'vi': ('vi', null, 'Tiếng Việt'),
+      'ar': ('ar', null, 'العربية'),
+    };
+    expect(AppLocale.supported.map((l) => l.storageValue), expected.keys);
+    expected.forEach((stored, value) {
+      final (language, script, name) = value;
+      final l = AppLocale.fromStorage(stored);
+      expect(l.locale!.languageCode, language, reason: stored);
+      expect(l.locale!.scriptCode, script, reason: stored);
+      expect(l.nativeName, name, reason: stored);
+    });
+  });
+
   test('没存过或不认识的值跟随系统', () {
     expect(AppLocale.fromStorage(null), AppLocale.system);
     expect(AppLocale.fromStorage('xx'), AppLocale.system);

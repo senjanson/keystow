@@ -8,7 +8,11 @@ import 'glass.dart';
 /// 弹窗外壳：贴着屏幕底部的大圆角卡片，标题靠行首，按钮是整块的。
 ///
 /// 从上到下：[art] 或头部图标、标题、副标题、[body]（放不下时滚动）、[footer]、按钮。
+/// body 放不下时显示滚动条，下面还有内容时下沿淡出，看得出能往下滚。
 class GlassDialog extends StatefulWidget {
+  /// body 下沿的淡出层，测试用
+  static const moreBelowKey = ValueKey('glass-dialog-more-below');
+
   final Widget headerIcon;
   final Color headerIconBg;
   final double headerIconRadius;
@@ -131,9 +135,10 @@ class _GlassDialogState extends State<GlassDialog> {
     final actions = widget.actions.isEmpty
         ? null
         : _DialogActions(key: _actionsKey, actions: widget.actions);
+    final dialogBg = skin.isDark ? skin.surface : skin.bg;
     final dialog = Dialog(
       alignment: Alignment.bottomCenter,
-      backgroundColor: skin.isDark ? skin.surface : skin.bg,
+      backgroundColor: dialogBg,
       elevation: 0,
       insetPadding: const EdgeInsets.all(10) + _duoInsets(context),
       // 折叠、转屏时窗口马上变窄，边距还慢慢收的话，中间几帧弹窗会被挤扁
@@ -145,7 +150,7 @@ class _GlassDialogState extends State<GlassDialog> {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: low ? 580 : 420),
         child: low
-            ? _lowBody(header, body!, footer, actions)
+            ? _lowBody(header, body!, footer, actions, dialogBg)
             : Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -158,7 +163,8 @@ class _GlassDialogState extends State<GlassDialog> {
                   header,
                   if (body != null)
                     Flexible(
-                      child: SingleChildScrollView(
+                      child: _FadingScroll(
+                        color: dialogBg,
                         padding: const EdgeInsets.symmetric(horizontal: side),
                         child: body,
                       ),
@@ -195,6 +201,7 @@ class _GlassDialogState extends State<GlassDialog> {
     Widget body,
     Widget? footer,
     Widget? actions,
+    Color background,
   ) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -222,7 +229,8 @@ class _GlassDialogState extends State<GlassDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Flexible(
-                child: SingleChildScrollView(
+                child: _FadingScroll(
+                  color: background,
                   padding: const EdgeInsetsDirectional.fromSTEB(0, 16, 20, 0),
                   child: body,
                 ),
@@ -242,6 +250,114 @@ class _GlassDialogState extends State<GlassDialog> {
 }
 
 const _darkDialogFill = Color(0xFF2E2B38);
+
+/// 弹窗里放不下时滚动的内容：一直显示滚动条，上下还有内容的那一边淡出到 [color]。
+/// 不然长说明（俄语“完成 iOS 设置”）最后几行刚好停在按钮上沿，像是被按钮挡住。
+class _FadingScroll extends StatefulWidget {
+  final Color color;
+  final EdgeInsetsGeometry padding;
+  final Widget child;
+
+  const _FadingScroll({
+    required this.color,
+    required this.padding,
+    required this.child,
+  });
+
+  @override
+  State<_FadingScroll> createState() => _FadingScrollState();
+}
+
+class _FadingScrollState extends State<_FadingScroll> {
+  static const double _fade = 28;
+
+  final _controller = ScrollController();
+  bool _above = false;
+  bool _below = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _sync(ScrollMetrics m) {
+    final above = m.extentBefore > 1;
+    final below = m.extentAfter > 1;
+    if (above == _above && below == _below) return;
+    setState(() {
+      _above = above;
+      _below = below;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // 第一次排好后才知道放不放得下
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_controller.hasClients) return;
+      final p = _controller.position;
+      if (p.hasContentDimensions && p.hasViewportDimension) _sync(p);
+    });
+    Widget edge(Alignment from, Alignment to, {Key? key}) => IgnorePointer(
+          key: key,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: from,
+                end: to,
+                colors: [widget.color.withValues(alpha: 0), widget.color],
+              ),
+            ),
+          ),
+        );
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (n) {
+        _sync(n.metrics);
+        return false;
+      },
+      child: NotificationListener<ScrollUpdateNotification>(
+        onNotification: (n) {
+          _sync(n.metrics);
+          return false;
+        },
+        child: Scrollbar(
+          controller: _controller,
+          thumbVisibility: _above || _below,
+          child: Stack(
+            children: [
+              SingleChildScrollView(
+                controller: _controller,
+                padding: widget.padding,
+                child: widget.child,
+              ),
+              if (_above)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: _fade,
+                  child: edge(Alignment.bottomCenter, Alignment.topCenter),
+                ),
+              if (_below)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: _fade,
+                  child: edge(
+                    Alignment.topCenter,
+                    Alignment.bottomCenter,
+                    key: GlassDialog.moreBelowKey,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// 两个按钮的文字都放得下时并排，否则上下排、主操作在上。
 class _DialogActions extends StatelessWidget {

@@ -4,11 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:password_vault/app.dart';
 import 'package:password_vault/core/layout/duo_layout.dart';
 import 'package:password_vault/core/router/main_shell.dart';
 import 'package:password_vault/core/theme/glass_dialog.dart';
 import 'package:password_vault/core/theme/key_controls.dart';
 import 'package:password_vault/core/theme/screen_adapter.dart';
+import 'package:password_vault/l10n/generated/app_localizations.dart';
 
 import '../../support/duo.dart';
 import '../../support/shot.dart';
@@ -112,7 +114,9 @@ void main() {
 
   late BuildContext pageContext;
   Future<void> pump(WidgetTester tester, DuoPose pose,
-      {bool dark = false}) async {
+      {bool dark = false,
+      Locale locale = const Locale('zh'),
+      TransitionBuilder builder = duoBuilder}) async {
     await setDuoPose(tester, pose);
     final router = GoRouter(
       initialLocation: '/vault',
@@ -140,10 +144,10 @@ void main() {
           routerConfig: router,
           debugShowCheckedModeBanner: false,
           theme: shotTheme(dark: dark),
-          locale: const Locale('zh'),
-          supportedLocales: const [Locale('en'), Locale('zh')],
+          locale: locale,
+          supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: shotLocalizations,
-          builder: duoBuilder,
+          builder: builder,
         ),
       ),
     );
@@ -278,6 +282,37 @@ void main() {
     expect(bar.right, lessThanOrEqualTo(867));
     await tester.pump(const Duration(seconds: 5));
     await tester.pump(const Duration(seconds: 1));
+  });
+
+  // 俄语、越南语换字体时多包的一层主题曾盖掉 DuoScope 的弹层设置，
+  // 弹层被限成 640 宽再按右页缩进，只剩一条竖线
+  testDuo('换正文字体的语言，展开时弹层照样占满右页', (tester) async {
+    for (final code in ['en', 'ru', 'vi']) {
+      await pump(tester, DuoPose.open,
+          locale: Locale(code), builder: appFrame);
+      showModalBottomSheet<void>(
+        context: pageContext,
+        useRootNavigator: true,
+        isScrollControlled: true,
+        elevation: 0,
+        backgroundColor: Colors.transparent,
+        builder: (_) => const KeySheet(
+          child: SizedBox(
+            key: ValueKey('sheet'),
+            height: 200,
+            width: double.infinity,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      final r = tester.getRect(find.byKey(const ValueKey('sheet')));
+      expect(r.left, greaterThan(475.5), reason: code);
+      expect(r.right, lessThanOrEqualTo(867), reason: code);
+      expect(r.width, greaterThan(300), reason: '$code $r');
+      Navigator.of(pageContext, rootNavigator: true).pop();
+      await tester.pump(const Duration(seconds: 1));
+    }
   });
 
   testDuo('半开立着弹出键盘时，弹窗和弹层挪到上半屏', (tester) async {

@@ -46,6 +46,11 @@ class ThirdPartyLicenses {
   /// 内置字体：许可页上的名字 → OFL 文本
   static const fontLicenses = {
     'Noto Sans SC (KeystowTitleSC)': 'assets/fonts/licenses/NotoSansSC-OFL.txt',
+    'Noto Sans TC (KeystowTitleTC)': 'assets/fonts/licenses/NotoSansTC-OFL.txt',
+    'Noto Sans JP (KeystowTitleJP)': 'assets/fonts/licenses/NotoSansJP-OFL.txt',
+    'Noto Sans KR (KeystowTitleKR)': 'assets/fonts/licenses/NotoSansKR-OFL.txt',
+    'Rubik (KeystowTitleAR)': 'assets/fonts/licenses/Rubik-OFL.txt',
+    'Geologica': 'assets/fonts/licenses/Geologica-OFL.txt',
     'Figtree': 'assets/fonts/licenses/Figtree-OFL.txt',
     'JetBrains Mono': 'assets/fonts/licenses/JetBrainsMono-OFL.txt',
   };

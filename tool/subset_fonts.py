@@ -7,8 +7,9 @@
 源字体目录放 Google Fonts 仓库（github.com/google/fonts 的 ofl/）里的原文件，
 文件名见下面配置的 source 和 license。OFL 文本改名为 <字体名>-OFL.txt。
 
-app_zh.arb 有新字时要重跑；test/core/l10n/title_font_coverage_test.dart 会提示缺字。
-标题字体加语言：在 TITLE_FONTS 加一行，再在 pubspec.yaml 注册。
+任何 ARB 改了文案都要重跑；test/core/l10n/title_font_coverage_test.dart 会提示缺字。
+标题字体加语言：在 TITLE_FONTS 加一行，再在 pubspec.yaml 注册、在 app_text.dart 的
+titleFamilyFor 里对应上。
 依赖：fontTools（pip install fonttools）。
 """
 
@@ -34,13 +35,19 @@ WEIGHT_NAMES = {
 
 @dataclass(frozen=True)
 class TitleFont:
-    """只含某个 ARB 用到的字的粗标题字体。"""
+    """只含某个 ARB 用到的字的粗标题字体。
+
+    ranges 里的码位不管 ARB 用没用到都保留（阿拉伯字母要连写，整块保留更稳）；
+    features 是要保留的 OpenType 特性。
+    """
 
     arb: str
     family: str
     source: str
     license: str
     weight: int = 900
+    ranges: tuple = ()
+    features: tuple = ("kern", "ccmp", "mark", "mkmk")
 
 
 @dataclass(frozen=True)
@@ -53,11 +60,26 @@ class LatinFont:
     weights: tuple
     ranges: tuple = None
     drop_features: tuple = ()
+    axes: tuple = ()  # 除字重外要固定的可变轴，例如 (("CRSV", 0),)
 
+
+# 阿拉伯文连写、合字、标音符号需要的特性
+ARABIC_FEATURES = ("kern", "ccmp", "mark", "mkmk", "init", "medi", "fina", "isol",
+                   "rlig", "liga", "calt", "curs")
+ARABIC = ((0x600, 0x6FF), (0x750, 0x77F), (0xFB50, 0xFDFF), (0xFE70, 0xFEFF))
 
 TITLE_FONTS = [
     TitleFont("app_zh.arb", "KeystowTitleSC", "NotoSansSC[wght].ttf", "NotoSansSC-OFL.txt"),
+    TitleFont("app_zh_Hant.arb", "KeystowTitleTC", "NotoSansTC[wght].ttf", "NotoSansTC-OFL.txt"),
+    TitleFont("app_ja.arb", "KeystowTitleJP", "NotoSansJP[wght].ttf", "NotoSansJP-OFL.txt"),
+    TitleFont("app_ko.arb", "KeystowTitleKR", "NotoSansKR[wght].ttf", "NotoSansKR-OFL.txt"),
+    TitleFont("app_ar.arb", "KeystowTitleAR", "Rubik[wght].ttf", "Rubik-OFL.txt",
+              ranges=ARABIC, features=ARABIC_FEATURES),
 ]
+
+# 设置页语言列表里的各语言名字，每个标题字体都带上自己有的那部分字
+LANGUAGE_NAMES = ("English 简体中文 繁體中文 日本語 한국어 Deutsch Français Español Italiano "
+                  "Português (Brasil) Türkçe Русский Tiếng Việt العربية")
 
 # 基本拉丁、扩展拉丁、组合符号、标点、货币、字母式符号、箭头、数学符号、连字形
 LATIN = (
@@ -66,8 +88,14 @@ LATIN = (
     (0x2200, 0x22FF), (0xFFFD, 0xFFFD),
 )
 
+CYRILLIC = ((0x400, 0x4FF), (0x2116, 0x2116))
+
 LATIN_FONTS = [
     LatinFont("Figtree", "Figtree[wght].ttf", "Figtree-OFL.txt", (500, 600, 700, 800, 900)),
+    # 俄语、越南语界面的正文和标题：拉丁（含越南文）+ 西里尔
+    LatinFont("Geologica", "Geologica[CRSV,SHRP,slnt,wght].ttf", "Geologica-OFL.txt",
+              (500, 600, 700, 800, 900), LATIN + CYRILLIC,
+              axes=(("CRSV", 0), ("SHRP", 0), ("slnt", 0))),
     # 密码要逐字符看清，不能连字
     LatinFont("JetBrainsMono", "JetBrainsMono[wght].ttf", "JetBrainsMono-OFL.txt",
               (500, 700), LATIN, ("calt", "liga", "clig", "dlig")),
@@ -95,6 +123,58 @@ def subset_font(font, codepoints, features):
     subsetter.subset(font)
 
 
+# 方向控制符和零宽字符。字体里没有时 iOS 会去系统里找，最后落到显示方框的兜底字体上，
+# 阿语文案里的 U+200E（让“.pvbak”的点留在左边）就显示成了方框。补一个零宽的空字形
+INVISIBLE = (0x061C, 0x200B, 0x200C, 0x200D, 0x200E, 0x200F, 0x202A, 0x202B, 0x202C,
+             0x202D, 0x202E, 0x2060, 0x2066, 0x2067, 0x2068, 0x2069, 0xFEFF)
+
+
+def add_invisible(font):
+    """把 INVISIBLE 里字体还没有的码位都映射到一个零宽空字形。"""
+    from fontTools.ttLib.tables._g_l_y_f import Glyph
+
+    cmap = font.getBestCmap()
+    missing = [c for c in INVISIBLE if c not in cmap]
+    if not missing:
+        return
+    name = "keystow.invisible"
+    order = font.getGlyphOrder()
+    if name not in order:
+        font["glyf"].glyphs[name] = Glyph()
+        font["hmtx"].metrics[name] = (0, 0)
+        font.setGlyphOrder(order + [name])
+        font["glyf"].glyphOrder = font.getGlyphOrder()
+    for table in font["cmap"].tables:
+        if table.isUnicode():
+            for c in missing:
+                if table.format != 4 or c <= 0xFFFF:
+                    table.cmap[c] = name
+
+
+# Figtree Black 的空格宽度（占字号的比例）
+SPACE_ADVANCE = 0.23
+
+
+def add_space(font):
+    """标题字体不含英文，也就没有空格；补一个，宽度和正文字体一样。
+
+    没有空格字形时，HarfBuzz 不是把控制符藏起来，而是删掉并和后面的字并成一组，
+    “U+200E.pvbak”的点就找不到字形，画成方框。"""
+    from fontTools.ttLib.tables._g_l_y_f import Glyph
+
+    if 0x20 in font.getBestCmap():
+        return
+    name = "keystow.space"
+    font["glyf"].glyphs[name] = Glyph()
+    font["hmtx"].metrics[name] = (
+        round(SPACE_ADVANCE * font["head"].unitsPerEm), 0)
+    font.setGlyphOrder(font.getGlyphOrder() + [name])
+    font["glyf"].glyphOrder = font.getGlyphOrder()
+    for table in font["cmap"].tables:
+        if table.isUnicode():
+            table.cmap[0x20] = name
+
+
 def set_names(font, family, weight):
     style = WEIGHT_NAMES[weight]
     name = font["name"]
@@ -115,13 +195,13 @@ def set_names(font, family, weight):
     font["head"].macStyle = 0
 
 
-def build(source, family, weight, codepoints, drop_features, title):
+def build(source, family, weight, codepoints, drop_features, title, axes=()):
     # 不更新 head.modified，重跑得到相同的文件
     font = TTFont(source, recalcTimestamp=False)
     if codepoints is None:
         codepoints = set(font.getBestCmap())
     if title:
-        features = ["kern", "ccmp", "mark", "mkmk"]
+        features = list(title)
     else:
         tags = {
             r.FeatureTag
@@ -130,9 +210,11 @@ def build(source, family, weight, codepoints, drop_features, title):
         }
         features = sorted(tags - set(drop_features))
     subset_font(font, codepoints, features)
-    font = instancer.instantiateVariableFont(font, {"wght": weight})
+    font = instancer.instantiateVariableFont(font, {"wght": weight, **dict(axes)})
     if "STAT" in font:
         del font["STAT"]
+    add_invisible(font)
+    add_space(font)
     set_names(font, family, weight)
     out = OUT / f"{family}-{WEIGHT_NAMES[weight]}.ttf"
     font.save(out)
@@ -154,19 +236,23 @@ def main():
     licenses = OUT / "licenses"
     licenses.mkdir(parents=True, exist_ok=True)
     outputs = []
+    names = {ord(ch) for ch in LANGUAGE_NAMES if ord(ch) > 0x7F}
     for c in TITLE_FONTS:
         chars = arb_chars(L10N / c.arb)
-        lacking = chars - set(TTFont(src / c.source, lazy=True).getBestCmap())
+        cmap = set(TTFont(src / c.source, lazy=True).getBestCmap())
+        lacking = chars - cmap - set(INVISIBLE)
         if lacking:
             print(f"注意：{c.source} 没有这些字符，会用系统字体："
                   f"{' '.join(f'{chr(x)}(U+{x:04X})' for x in sorted(lacking))}")
-        outputs.append(build(src / c.source, c.family, c.weight, chars, (), True))
+        extra = {x for lo, hi in c.ranges for x in range(lo, hi + 1)}
+        chars = (chars | ((names | extra) & cmap))
+        outputs.append(build(src / c.source, c.family, c.weight, chars, (), c.features))
     for c in LATIN_FONTS:
         chars = None if c.ranges is None else {
             x for lo, hi in c.ranges for x in range(lo, hi + 1)}
         for weight in c.weights:
-            outputs.append(
-                build(src / c.source, c.family, weight, chars, c.drop_features, False))
+            outputs.append(build(src / c.source, c.family, weight, chars,
+                                 c.drop_features, False, c.axes))
     for c in (*TITLE_FONTS, *LATIN_FONTS):
         shutil.copyfile(src / c.license, licenses / c.license)
     print(f"共 {sum(p.stat().st_size for p in outputs) / 1024:.1f} KB")

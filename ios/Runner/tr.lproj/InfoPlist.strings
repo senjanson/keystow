@@ -1,0 +1,5 @@
+/* tr：主 App 的名称和权限说明 */
+"CFBundleDisplayName" = "Keystow";
+"NSFaceIDUsageDescription" = "Kasanızın kilidini açmak için Face ID'yi kullanın";
+"NSPhotoLibraryUsageDescription" = "Bir kasa öğesinin simgesi olarak bir resim seçin";
+"NSCameraUsageDescription" = "İki faktörlü kimlik doğrulama (TOTP) anahtarını içe aktarmak için QR kodu tarayın";

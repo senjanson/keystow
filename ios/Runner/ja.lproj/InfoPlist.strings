@@ -1,0 +1,5 @@
+/* ja：主 App 的名称和权限说明 */
+"CFBundleDisplayName" = "Keystow";
+"NSFaceIDUsageDescription" = "Face ID を使用して保管庫のロックを解除します";
+"NSPhotoLibraryUsageDescription" = "保管庫の項目のアイコンにする画像を選択します";
+"NSCameraUsageDescription" = "QR コードをスキャンして2ファクタ認証（TOTP）のキーを読み込みます";

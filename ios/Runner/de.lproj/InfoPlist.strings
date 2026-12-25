@@ -1,0 +1,5 @@
+/* de：主 App 的名称和权限说明 */
+"CFBundleDisplayName" = "Keystow";
+"NSFaceIDUsageDescription" = "Mit Face ID deinen Tresor entsperren";
+"NSPhotoLibraryUsageDescription" = "Ein Bild als Symbol für einen Tresoreintrag auswählen";
+"NSCameraUsageDescription" = "Einen QR-Code scannen, um einen Schlüssel für die Zwei-Faktor-Authentifizierung (TOTP) zu importieren";

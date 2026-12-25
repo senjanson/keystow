@@ -1,3 +1,4 @@
+// ignore_for_file: text_direction_code_point_in_literal
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -5,7 +6,18 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
+import 'app_localizations_ar.dart';
+import 'app_localizations_de.dart';
 import 'app_localizations_en.dart';
+import 'app_localizations_es.dart';
+import 'app_localizations_fr.dart';
+import 'app_localizations_it.dart';
+import 'app_localizations_ja.dart';
+import 'app_localizations_ko.dart';
+import 'app_localizations_pt.dart';
+import 'app_localizations_ru.dart';
+import 'app_localizations_tr.dart';
+import 'app_localizations_vi.dart';
 import 'app_localizations_zh.dart';
 
 // ignore_for_file: type=lint
@@ -94,8 +106,20 @@ abstract class AppLocalizations {
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
+    Locale('ar'),
+    Locale('de'),
     Locale('en'),
-    Locale('zh')
+    Locale('es'),
+    Locale('fr'),
+    Locale('it'),
+    Locale('ja'),
+    Locale('ko'),
+    Locale('pt'),
+    Locale('ru'),
+    Locale('tr'),
+    Locale('vi'),
+    Locale('zh'),
+    Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')
   ];
 
   /// No description provided for @commonSave.
@@ -311,7 +335,7 @@ abstract class AppLocalizations {
   /// No description provided for @authSetupBiometricSkipped.
   ///
   /// In en, this message translates to:
-  /// **'Biometric verification cancelled; biometric unlock not enabled.'**
+  /// **'Biometric verification canceled; biometric unlock not enabled.'**
   String get authSetupBiometricSkipped;
 
   /// No description provided for @authSetupCreateButton.
@@ -467,7 +491,7 @@ abstract class AppLocalizations {
   /// No description provided for @vaultListSearchHint.
   ///
   /// In en, this message translates to:
-  /// **'Search title, username, URL or notes…'**
+  /// **'Search title, username, URL…'**
   String get vaultListSearchHint;
 
   /// No description provided for @vaultListSearchEmpty.
@@ -734,12 +758,6 @@ abstract class AppLocalizations {
   /// **'Discard changes?'**
   String get vaultEditDiscardTitle;
 
-  /// No description provided for @vaultEditDiscardSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'DISCARD UNSAVED CHANGES?'**
-  String get vaultEditDiscardSubtitle;
-
   /// No description provided for @vaultEditDiscardContent.
   ///
   /// In en, this message translates to:
@@ -845,7 +863,7 @@ abstract class AppLocalizations {
   /// No description provided for @vaultEditSectionOrganise.
   ///
   /// In en, this message translates to:
-  /// **'Organise'**
+  /// **'Organize'**
   String get vaultEditSectionOrganise;
 
   /// No description provided for @vaultEditFieldUsername.
@@ -2662,6 +2680,12 @@ abstract class AppLocalizations {
   /// **'No biometrics are enrolled on this device. Add them in system settings.'**
   String get bioGoToSettingsDescription;
 
+  /// iOS 系统弹窗：生物识别因失败次数过多被锁定时的说明
+  ///
+  /// In en, this message translates to:
+  /// **'Biometrics are locked after too many failed attempts. Lock your device and unlock it with its passcode to use them again.'**
+  String get bioLockedOut;
+
   /// No description provided for @commonErrorGeneric.
   ///
   /// In en, this message translates to:
@@ -2955,6 +2979,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Backup folder'**
   String get restoreSectionLocal;
+
+  /// No description provided for @restoreSectionICloud.
+  ///
+  /// In en, this message translates to:
+  /// **'iCloud Drive'**
+  String get restoreSectionICloud;
 
   /// No description provided for @restoreEmpty.
   ///
@@ -3615,18 +3645,65 @@ class _AppLocalizationsDelegate
   }
 
   @override
-  bool isSupported(Locale locale) =>
-      <String>['en', 'zh'].contains(locale.languageCode);
+  bool isSupported(Locale locale) => <String>[
+        'ar',
+        'de',
+        'en',
+        'es',
+        'fr',
+        'it',
+        'ja',
+        'ko',
+        'pt',
+        'ru',
+        'tr',
+        'vi',
+        'zh'
+      ].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
 }
 
 AppLocalizations lookupAppLocalizations(Locale locale) {
+  // Lookup logic when language+script codes are specified.
+  switch (locale.languageCode) {
+    case 'zh':
+      {
+        switch (locale.scriptCode) {
+          case 'Hant':
+            return AppLocalizationsZhHant();
+        }
+        break;
+      }
+  }
+
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
+    case 'ar':
+      return AppLocalizationsAr();
+    case 'de':
+      return AppLocalizationsDe();
     case 'en':
       return AppLocalizationsEn();
+    case 'es':
+      return AppLocalizationsEs();
+    case 'fr':
+      return AppLocalizationsFr();
+    case 'it':
+      return AppLocalizationsIt();
+    case 'ja':
+      return AppLocalizationsJa();
+    case 'ko':
+      return AppLocalizationsKo();
+    case 'pt':
+      return AppLocalizationsPt();
+    case 'ru':
+      return AppLocalizationsRu();
+    case 'tr':
+      return AppLocalizationsTr();
+    case 'vi':
+      return AppLocalizationsVi();
     case 'zh':
       return AppLocalizationsZh();
   }

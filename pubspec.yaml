@@ -2,7 +2,7 @@ name: password_vault
 description: "本地密码管理器，数据加密存储在设备上"
 publish_to: 'none'
 
-version: 1.1.0+11
+version: 1.2.0+12
 
 environment:
   sdk: ^3.6.2
@@ -40,6 +40,8 @@ dependencies:
   local_auth: ^2.3.0
   # 只为 AndroidAuthMessages（Android 弹窗文案本地化），版本跟 local_auth 解析出来的一致
   local_auth_android: ^1.0.51
+  # 只为 IOSAuthMessages（iOS 插件弹窗文案本地化），版本跟 local_auth 解析出来的一致
+  local_auth_darwin: ^1.6.0
 
   # 工具
   uuid: ^4.5.1
@@ -95,6 +97,34 @@ flutter:
     - family: KeystowTitleSC
       fonts:
         - asset: assets/fonts/KeystowTitleSC-Black.ttf
+          weight: 900
+    - family: KeystowTitleTC
+      fonts:
+        - asset: assets/fonts/KeystowTitleTC-Black.ttf
+          weight: 900
+    - family: KeystowTitleJP
+      fonts:
+        - asset: assets/fonts/KeystowTitleJP-Black.ttf
+          weight: 900
+    - family: KeystowTitleKR
+      fonts:
+        - asset: assets/fonts/KeystowTitleKR-Black.ttf
+          weight: 900
+    - family: KeystowTitleAR
+      fonts:
+        - asset: assets/fonts/KeystowTitleAR-Black.ttf
+          weight: 900
+    - family: Geologica
+      fonts:
+        - asset: assets/fonts/Geologica-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Geologica-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Geologica-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Geologica-ExtraBold.ttf
+          weight: 800
+        - asset: assets/fonts/Geologica-Black.ttf
           weight: 900
     - family: Figtree
       fonts:

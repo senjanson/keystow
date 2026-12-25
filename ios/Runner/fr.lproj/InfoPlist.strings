@@ -1,0 +1,5 @@
+/* fr：主 App 的名称和权限说明 */
+"CFBundleDisplayName" = "Keystow";
+"NSFaceIDUsageDescription" = "Utilisez Face ID pour déverrouiller votre coffre-fort";
+"NSPhotoLibraryUsageDescription" = "Choisissez une image comme icône d’un élément du coffre-fort";
+"NSCameraUsageDescription" = "Scannez un QR code pour importer une clé d’identification à deux facteurs (TOTP)";

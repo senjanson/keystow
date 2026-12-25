@@ -1,3 +1,5 @@
+// ignore_for_file: text_direction_code_point_in_literal
+
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
 import 'app_localizations.dart';
@@ -120,7 +122,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get authSetupBiometricSkipped =>
-      'Biometric verification cancelled; biometric unlock not enabled.';
+      'Biometric verification canceled; biometric unlock not enabled.';
 
   @override
   String get authSetupCreateButton => 'Create vault';
@@ -227,7 +229,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultListOverflowTrash => 'Trash';
 
   @override
-  String get vaultListSearchHint => 'Search title, username, URL or notes…';
+  String get vaultListSearchHint => 'Search title, username, URL…';
 
   @override
   String get vaultListSearchEmpty => 'Type to start searching';
@@ -380,9 +382,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultEditDiscardTitle => 'Discard changes?';
 
   @override
-  String get vaultEditDiscardSubtitle => 'DISCARD UNSAVED CHANGES?';
-
-  @override
   String get vaultEditDiscardContent =>
       'You have unsaved changes.\nDiscarding cannot be undone.';
 
@@ -437,7 +436,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultEditSectionNoteContent => 'Note';
 
   @override
-  String get vaultEditSectionOrganise => 'Organise';
+  String get vaultEditSectionOrganise => 'Organize';
 
   @override
   String get vaultEditFieldUsername => 'Username';
@@ -1502,6 +1501,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'No biometrics are enrolled on this device. Add them in system settings.';
 
   @override
+  String get bioLockedOut =>
+      'Biometrics are locked after too many failed attempts. Lock your device and unlock it with its passcode to use them again.';
+
+  @override
   String get commonErrorGeneric => 'Something went wrong. Please try again.';
 
   @override
@@ -1674,6 +1677,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restoreSectionLocal => 'Backup folder';
+
+  @override
+  String get restoreSectionICloud => 'iCloud Drive';
 
   @override
   String get restoreEmpty => 'No backups found';

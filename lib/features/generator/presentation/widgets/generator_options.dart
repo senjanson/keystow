@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/crypto/password_generator.dart';
+import '../../../../core/theme/fit_label.dart';
 import '../../../../core/theme/glass.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 
@@ -178,8 +179,11 @@ class _OptionTile extends StatelessWidget {
                   textDirection: TextDirection.ltr,
                   style: context.userTitle(17, color: fg),
                 ),
-                Text(
+                // 字号调大后“Großbuchstaben”“Подчёркивание”一行放不下：整词缩小，
+                // 不从中间拆开
+                FitLabel(
                   label,
+                  textAlign: TextAlign.start,
                   style: TextStyle(
                     fontSize: 13,
                     height: 1.25,

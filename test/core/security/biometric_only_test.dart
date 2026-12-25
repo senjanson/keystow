@@ -1,7 +1,10 @@
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:password_vault/core/security/biometric_service.dart';
+import 'package:password_vault/l10n/generated/app_localizations.dart';
+import 'package:password_vault/l10n/line_break.dart';
 
 /// B2：生物识别不降级到手机锁屏密码。
 void main() {
@@ -43,5 +46,18 @@ void main() {
   test('平台报错（比如没录入生物识别）时返回 false，不抛出', () async {
     result = PlatformException(code: 'NotEnrolled');
     expect(await BiometricService.authenticate(reason: 'unlock'), isFalse);
+  });
+
+  test('交给系统弹窗的文字不带断行控制符', () async {
+    for (final code in ['ko', 'ja']) {
+      final loc = wrapLineBreak(lookupAppLocalizations(Locale(code)));
+      expect(loc.bioPromptTitle, contains(wordJoiner), reason: code);
+      BiometricService.localize(loc);
+      calls.clear();
+      await BiometricService.authenticate(reason: loc.authLockBiometricReason);
+      final call = calls.singleWhere((c) => c.method == 'authenticate');
+      expect(call.arguments.toString(), isNot(contains(wordJoiner)),
+          reason: code);
+    }
   });
 }

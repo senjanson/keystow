@@ -1,8 +1,10 @@
 import 'package:local_auth/local_auth.dart';
 import 'package:local_auth_android/local_auth_android.dart';
+import 'package:local_auth_darwin/local_auth_darwin.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../l10n/line_break.dart';
 
 /// 生物识别服务封装
 class BiometricService {
@@ -11,19 +13,31 @@ class BiometricService {
   /// Android 弹窗上的文案。插件默认只有英文，按当前语言替换。
   static AndroidAuthMessages? _androidMessages;
 
+  /// iOS 上“没录入 → 去设置”“失败太多次被锁定”两个弹窗是插件自己弹的，
+  /// 默认只有英文（Face ID / Touch ID 的系统弹窗才由系统按语言给出）。
+  static IOSAuthMessages? _iosMessages;
+
   /// 语言变化时由 App 调用。
   static void localize(AppLocalizations loc) {
+    // 弹窗由系统排版，不需要 App 文案里的断行控制符
+    const f = stripLineBreakHints;
     _androidMessages = AndroidAuthMessages(
-      signInTitle: loc.bioPromptTitle,
-      biometricHint: loc.bioPromptHint,
-      biometricNotRecognized: loc.bioNotRecognized,
-      biometricSuccess: loc.bioSuccess,
-      biometricRequiredTitle: loc.bioRequiredTitle,
-      cancelButton: loc.commonCancel,
-      deviceCredentialsRequiredTitle: loc.bioScreenLockRequiredTitle,
-      deviceCredentialsSetupDescription: loc.bioScreenLockSetupDescription,
-      goToSettingsButton: loc.bioGoToSettings,
-      goToSettingsDescription: loc.bioGoToSettingsDescription,
+      signInTitle: f(loc.bioPromptTitle),
+      biometricHint: f(loc.bioPromptHint),
+      biometricNotRecognized: f(loc.bioNotRecognized),
+      biometricSuccess: f(loc.bioSuccess),
+      biometricRequiredTitle: f(loc.bioRequiredTitle),
+      cancelButton: f(loc.commonCancel),
+      deviceCredentialsRequiredTitle: f(loc.bioScreenLockRequiredTitle),
+      deviceCredentialsSetupDescription: f(loc.bioScreenLockSetupDescription),
+      goToSettingsButton: f(loc.bioGoToSettings),
+      goToSettingsDescription: f(loc.bioGoToSettingsDescription),
+    );
+    _iosMessages = IOSAuthMessages(
+      lockOut: f(loc.bioLockedOut),
+      goToSettingsButton: f(loc.bioGoToSettings),
+      goToSettingsDescription: f(loc.bioGoToSettingsDescription),
+      cancelButton: f(loc.commonCancel),
     );
   }
 
@@ -61,12 +75,13 @@ class BiometricService {
     required String reason,
   }) async {
     final androidMessages = _androidMessages;
+    final iosMessages = _iosMessages;
     try {
       return await _auth.authenticate(
-        localizedReason: reason,
-        // iOS 的文案由系统按语言给出，不在这里传，用插件默认值
+        localizedReason: stripLineBreakHints(reason),
         authMessages: [
           if (androidMessages != null) androidMessages,
+          if (iosMessages != null) iosMessages,
         ],
         options: const AuthenticationOptions(
           biometricOnly: true,

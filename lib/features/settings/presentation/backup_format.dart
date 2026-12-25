@@ -8,8 +8,10 @@ import '../data/cloud_backup_service.dart';
 String formatBackupTime(BuildContext context, DateTime time) {
   final local = time.toLocal();
   try {
-    final tag = Localizations.localeOf(context).toLanguageTag();
-    return DateFormat.yMMMd(tag).add_Hm().format(local);
+    return (DateFormat.yMMMd(dateLocaleTag(Localizations.localeOf(context)))
+          ..useNativeDigits = false)
+        .add_Hm()
+        .format(local);
   } catch (_) {
     // 没有这个语言的日期数据时退回固定格式
     String two(int v) => v.toString().padLeft(2, '0');
@@ -18,13 +20,37 @@ String formatBackupTime(BuildContext context, DateTime time) {
   }
 }
 
-/// 文件大小，例如“12.3 KB”。
-String formatBackupSize(int bytes) {
-  if (bytes < 1024) return '$bytes B';
-  final kb = bytes / 1024;
-  if (kb < 1024) return '${kb.toStringAsFixed(kb < 10 ? 1 : 0)} KB';
-  final mb = kb / 1024;
-  return '${mb.toStringAsFixed(mb < 10 ? 1 : 0)} MB';
+/// 界面语言对应的日期数据名。intl 没有 `zh_Hant`，繁中用台湾的格式；葡语界面是巴西葡语。
+/// 阿拉伯语和 App 其他地方一样用西文数字（调用方关掉 useNativeDigits）。
+String dateLocaleTag(Locale locale) => switch (locale) {
+      Locale(languageCode: 'zh', scriptCode: 'Hant') => 'zh_TW',
+      Locale(languageCode: 'pt') => 'pt_BR',
+      _ => locale.toLanguageTag(),
+    };
+
+/// 文件大小，例如“12.3 KB”“12,3 KB”“12,3 Ko”：小数点按界面语言，数字一律西文数字。
+String formatBackupSize(int bytes, [Locale? locale]) {
+  final (b, kb, mb) = switch (locale?.languageCode) {
+    'fr' => ('o', 'Ko', 'Mo'), // 法语的字节单位是 octet
+    'ru' => ('Б', 'КБ', 'МБ'),
+    _ => ('B', 'KB', 'MB'),
+  };
+  if (bytes < 1024) return '$bytes $b';
+  final sep = _decimalSeparator(locale);
+  String num(double v) => v.toStringAsFixed(v < 10 ? 1 : 0).replaceFirst('.', sep);
+  final k = bytes / 1024;
+  if (k < 1024) return '${num(k)} $kb';
+  return '${num(k / 1024)} $mb';
+}
+
+String _decimalSeparator(Locale? locale) {
+  // 阿拉伯语界面用西文数字，小数点也跟着用“.”
+  if (locale == null || locale.languageCode == 'ar') return '.';
+  try {
+    return NumberFormat.decimalPattern(dateLocaleTag(locale)).symbols.DECIMAL_SEP;
+  } catch (_) {
+    return '.';
+  }
 }
 
 /// 登录 Google 之后提示用户的话。

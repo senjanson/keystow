@@ -19,6 +19,7 @@ import 'core/security/lock_timeout.dart';
 import 'core/security/privacy_shield.dart';
 import 'core/security/session_manager.dart';
 import 'core/theme/app_skin.dart';
+import 'core/theme/app_text.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/keywall_skin.dart';
 import 'core/theme/skin_provider.dart';
@@ -27,6 +28,7 @@ import 'features/auth/providers/auth_provider.dart';
 import 'features/settings/data/auto_backup_service.dart';
 import 'features/vault/providers/vault_providers.dart';
 import 'l10n/generated/app_localizations.dart';
+import 'l10n/line_break.dart';
 
 class App extends ConsumerStatefulWidget {
   const App({super.key});
@@ -356,14 +358,13 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
       locale: appLocale.locale,
       localeListResolutionCallback: matchLocale,
       localizationsDelegates: const [
-        AppLocalizations.delegate,
+        // 包一层 AppLocalizations.delegate：韩文按词换行、日文行首禁则
+        LineBreakLocalizationsDelegate(),
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: AppLocalizations.supportedLocales,
-      // 把 MediaQuery 的 size/padding 同步按 ScreenAdapter scale 缩，
-      // 让业务读到的 MediaQuery 跟 binding 改过的渲染坐标系一致。
       builder: (context, child) {
         // 系统生物识别弹窗不在 widget 树里，语言变化时把文案同步过去
         BiometricService.localize(AppLocalizations.of(context));
@@ -374,20 +375,7 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
           onPointerUp: (_) => _onUserActivity(),
           onPointerSignal: (_) => _onUserActivity(),
           onPointerPanZoomStart: (_) => _onUserActivity(),
-          child: ScreenAdapterMediaQuery(
-            // 状态栏 / 导航栏图标颜色跟当前皮肤的明暗走
-            child: AnnotatedRegion<SystemUiOverlayStyle>(
-              value: AppTheme.overlayStyleFor(context.skin),
-              // 页面都是透明底，键盘弹出时内容缩到键盘上方。垫一层底色，否则键盘
-              // 收起的途中，它原来的位置会露出黑底
-              child: ColoredBox(
-                color: context.skin.bg,
-                child: DuoScope(
-                  child: PrivacyShield(child: child ?? const SizedBox.shrink()),
-                ),
-              ),
-            ),
-          ),
+          child: appFrame(context, child),
         );
       },
     );
@@ -398,4 +386,33 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
 
     return app;
   }
+}
+
+/// 每个页面外面那几层：MediaQuery 缩放、状态栏颜色、底色、Duo 排版、隐私遮罩，
+/// 俄语、越南语再换正文字体。
+@visibleForTesting
+Widget appFrame(BuildContext context, Widget? child) {
+  Widget page = DuoScope(
+    child: PrivacyShield(child: child ?? const SizedBox.shrink()),
+  );
+  // 俄语、越南语整套换正文字体（Figtree 没有这些字母）。
+  // 要包在 DuoScope 外面：放里面会盖掉它给弹层、提示条改的宽度和位置
+  final family = uiFamilyFor(Localizations.localeOf(context));
+  if (family != kUiFamily) {
+    page = Theme(
+      data: AppTheme.fromSkin(context.skin, family: family),
+      child: page,
+    );
+  }
+  // 把 MediaQuery 的 size/padding 同步按 ScreenAdapter scale 缩，
+  // 让业务读到的 MediaQuery 跟 binding 改过的渲染坐标系一致。
+  return ScreenAdapterMediaQuery(
+    // 状态栏 / 导航栏图标颜色跟当前皮肤的明暗走
+    child: AnnotatedRegion<SystemUiOverlayStyle>(
+      value: AppTheme.overlayStyleFor(context.skin),
+      // 页面都是透明底，键盘弹出时内容缩到键盘上方。垫一层底色，否则键盘
+      // 收起的途中，它原来的位置会露出黑底
+      child: ColoredBox(color: context.skin.bg, child: page),
+    ),
+  );
 }

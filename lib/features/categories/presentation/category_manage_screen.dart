@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/layout/duo_cover.dart';
 import '../../../core/layout/duo_layout.dart';
 import '../../../core/locale/user_error.dart';
+import '../../../core/theme/fit_label.dart';
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/glass_dialog.dart';
 import '../../../core/theme/keys/key_art.dart';
@@ -683,9 +684,11 @@ class _CategoryEditSheetState extends ConsumerState<_CategoryEditSheet> {
                     errorBorder: InputBorder.none,
                     focusedErrorBorder: InputBorder.none,
                     contentPadding: EdgeInsets.zero,
-                    hintText: loc.catFieldNameHint,
-                    hintStyle: nameStyle.copyWith(
-                      color: ink.withValues(alpha: .45),
+                    hint: FitHint(
+                      loc.catFieldNameHint,
+                      style: nameStyle.copyWith(
+                        color: ink.withValues(alpha: .45),
+                      ),
                     ),
                   ),
                 ),

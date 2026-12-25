@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:password_vault/core/theme/app_theme.dart';
 import 'package:password_vault/core/theme/app_text.dart';
 import 'package:password_vault/core/theme/keywall_skin.dart';
+import 'package:password_vault/l10n/generated/app_localizations.dart';
 
 import 'pseudo_localizations.dart';
 
@@ -18,8 +19,9 @@ const kDesignSize = Size(402, 874);
 
 /// 给测试加载真实字体，量出来的字宽和真机一致。
 ///
-/// 测试环境没有系统中文字体：设了环境变量 `SHOT_CJK_FONT`（任意中文 ttf 路径）就用它
-/// 顶替，没设时中文显示成方块，字宽仍是 1em。
+/// 测试环境没有系统中文字体：设了环境变量 `SHOT_CJK_FONT`（中日韩 ttf 路径，多个用 `:`
+/// 分隔，例如简中、日、韩各一个）就用它们顶替，没设时中文显示成方块，字宽仍是 1em。
+/// 西里尔、越南文回退到 Geologica，阿拉伯文回退到阿拉伯标题字体，字宽和真机接近。
 Future<void> loadAppFonts() async {
   TestWidgetsFlutterBinding.ensureInitialized();
   Future<void> load(String family, Iterable<String> paths) async {
@@ -42,6 +44,11 @@ Future<void> loadAppFonts() async {
     (kUiFamily, 'Figtree'),
     (kMonoFamily, 'JetBrainsMono'),
     (kTitleScFamily, 'KeystowTitleSC'),
+    (kTitleTcFamily, 'KeystowTitleTC'),
+    (kTitleJpFamily, 'KeystowTitleJP'),
+    (kTitleKrFamily, 'KeystowTitleKR'),
+    (kTitleArFamily, 'KeystowTitleAR'),
+    (kCyrVietFamily, 'Geologica'),
   ]) {
     await load(
         family, fonts.where((p) => p.split('/').last.startsWith(prefix)));
@@ -50,17 +57,27 @@ Future<void> loadAppFonts() async {
   final icons =
       '$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
   if (File(icons).existsSync()) await load('MaterialIcons', [icons]);
-  final cjk = Platform.environment['SHOT_CJK_FONT'];
-  if (cjk != null) await load(_cjkFamily, [cjk]);
+  for (final (i, path) in _cjkFonts.indexed) {
+    await load('$_cjkFamily$i', [path]);
+  }
 }
 
 const _cjkFamily = 'ShotCjk';
 
-/// 截图用的主题：和 App 相同，只多一个中文回退字体。
+final _cjkFonts = (Platform.environment['SHOT_CJK_FONT'] ?? '')
+    .split(':')
+    .where((p) => p.isNotEmpty)
+    .toList();
+
+/// 截图用的主题：和 App 相同，只多几个回退字体（见 [loadAppFonts]）。
 ThemeData shotTheme({required bool dark}) {
   final t = AppTheme.fromSkin(dark ? keywallDark : keywallLight);
   return t.copyWith(
-    textTheme: t.textTheme.apply(fontFamilyFallback: const [_cjkFamily]),
+    textTheme: t.textTheme.apply(fontFamilyFallback: [
+      kCyrVietFamily,
+      kTitleArFamily,
+      for (var i = 0; i < _cjkFonts.length; i++) '$_cjkFamily$i',
+    ]),
   );
 }
 
@@ -90,12 +107,33 @@ TextDirection shotDirection(TextDirection direction) =>
 
 /// 把当前画面过一遍两种假语言，确认没有溢出、文案没有被截断；
 /// 设了环境变量 `SHOT_DIR` 时先存成 `<name>.png`。
+///
+/// 设了 `SHOT_LOCALES`（`all`，或用逗号分隔的语言，如 `de,ru,ar`）时，再用这些真实语言的
+/// 译文各排一遍；`SHOT_PSEUDO` 同时设了就把每种语言存成 `<name>__<语言>.png`。
 Future<void> saveShot(WidgetTester tester, String name) async {
   await _capture(tester, name);
   expect(await brokenBorderCorners(tester), isEmpty, reason: name);
   await _checkPseudo(tester, name, 'long', TextDirection.ltr);
   await _checkPseudo(tester, name, 'long_rtl', TextDirection.rtl);
+  for (final locale in _realLocales) {
+    await _checkPseudo(
+      tester,
+      name,
+      locale.toLanguageTag(),
+      locale.languageCode == 'ar' ? TextDirection.rtl : TextDirection.ltr,
+      real: locale,
+    );
+  }
 }
+
+final List<Locale> _realLocales = () {
+  final want = Platform.environment['SHOT_LOCALES'];
+  if (want == null || want.isEmpty) return const <Locale>[];
+  final all = AppLocalizations.supportedLocales;
+  if (want == 'all') return all;
+  final tags = want.split(',').map((t) => t.trim()).toSet();
+  return all.where((l) => tags.contains(l.toLanguageTag())).toList();
+}();
 
 /// 找出圆角边框缺角的地方：四条边画出来了，拐角却被外层裁掉或盖住。
 ///
@@ -180,8 +218,9 @@ Future<void> _checkPseudo(
   WidgetTester tester,
   String name,
   String suffix,
-  TextDirection direction,
-) async {
+  TextDirection direction, {
+  Locale? real,
+}) async {
   expect(tester.takeException(), isNull, reason: name);
   void rebuildAll() {
     void visit(Element e) {
@@ -193,7 +232,9 @@ Future<void> _checkPseudo(
   }
 
   try {
-    pseudoOn = true;
+    pseudoOn = real == null;
+    realLocale = real;
+    debugTextLocale = real;
     pseudoTexts.clear();
     _forcedDirection = direction;
     rebuildAll();
@@ -203,7 +244,7 @@ Future<void> _checkPseudo(
       if (tester.takeException() case final Object e)
         e.toString().split('\n').take(3).join(' '),
     ];
-    // 输入框里的灰色提示放不下时截断是正常的
+    // 输入框里的灰色提示，假语言放不下时截断是正常的；真实译文不许截断
     final hints = {
       for (final e in find.byType(InputDecorator).evaluate())
         (e.widget as InputDecorator).decoration.hintText,
@@ -215,8 +256,18 @@ Future<void> _checkPseudo(
       if (!o.didExceedMaxLines) continue;
       final text = o.text.toPlainText();
       // 用户自己的标题、用户名允许截断，界面文案不允许
-      if (!hints.contains(text) && pseudoTexts.any(text.contains)) {
+      if ((real != null || !hints.contains(text)) && pseudoTexts.any(text.contains)) {
         problems.add('截断：$text');
+      }
+    }
+    // 真实译文：西文单词不能从中间断开（“Handlungsbeda / rf”）
+    if (real != null) {
+      for (final e in find.byType(RichText).evaluate()) {
+        final o = e.renderObject;
+        if (o is! RenderParagraph || o.debugNeedsLayout) continue;
+        final text = o.text.toPlainText();
+        if (!pseudoTexts.any(text.contains)) continue;
+        if (_brokenWord(o) case final w?) problems.add('单词被拆开：$w 〔${text.length > 40 ? text.substring(0, 40) : text}｜宽 ${o.constraints.maxWidth.toStringAsFixed(1)}｜字号 ${o.text.style?.fontSize}〕');
       }
     }
     if (Platform.environment['SHOT_PSEUDO'] != null) {
@@ -233,11 +284,56 @@ Future<void> _checkPseudo(
     }
   } finally {
     pseudoOn = false;
+    realLocale = null;
+    debugTextLocale = null;
     _forcedDirection = null;
     rebuildAll();
     await tester.pump();
     await tester.pump();
     tester.takeException();
+  }
+}
+
+/// 找出被从中间拆到两行的单词，返回“前半 / 后半”；没有就返回 null。
+/// 中日文、泰文可以在字之间换行，不算；韩文按词换行，算。
+String? _brokenWord(RenderParagraph o) {
+  final painter = TextPainter(
+    text: o.text,
+    textDirection: o.textDirection,
+    textAlign: o.textAlign,
+    textScaler: o.textScaler,
+    maxLines: o.maxLines,
+    locale: o.locale,
+    strutStyle: o.strutStyle,
+    textWidthBasis: o.textWidthBasis,
+    textHeightBehavior: o.textHeightBehavior,
+  )..layout(minWidth: o.constraints.minWidth, maxWidth: o.constraints.maxWidth);
+  try {
+    final plain = o.text.toPlainText(includeSemanticsLabels: false);
+    final letter = RegExp(r'\p{L}', unicode: true);
+    final anywhere = RegExp(
+        r'[\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uF900-\uFAFF]');
+    final lines = painter.computeLineMetrics();
+    var start = 0;
+    for (var i = 0; i < lines.length - 1; i++) {
+      final range = painter.getLineBoundary(TextPosition(offset: start));
+      final end = range.end;
+      if (end <= start || end >= plain.length) break;
+      final before = plain[end - 1], after = plain[end];
+      if (letter.hasMatch(before) &&
+          letter.hasMatch(after) &&
+          !anywhere.hasMatch(before) &&
+          !anywhere.hasMatch(after)) {
+        final from = plain.lastIndexOf(RegExp(r'\s'), end - 1) + 1;
+        final to = plain.indexOf(RegExp(r'\s'), end);
+        return '${plain.substring(from, end)} / '
+            '${plain.substring(end, to < 0 ? plain.length : to)}';
+      }
+      start = end;
+    }
+    return null;
+  } finally {
+    painter.dispose();
   }
 }
 

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Keystow</string>
+    <string name="autofill_auth_title">パスワードを入力</string>
+    <string name="autofill_auth_title_code">確認コードを入力</string>
+    <string name="autofill_auth_requester">リクエスト元：%1$s</string>
+    <string name="autofill_auth_website">Webサイト：%1$s</string>
+    <string name="autofill_needs_biometric">自動入力を使用するには、システム設定で指紋または顔を登録してください</string>
+    <string name="autofill_load_failed">この項目を読み取れませんでした。Keystow を開いてもう一度お試しください。</string>
+</resources>

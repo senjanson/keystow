@@ -1,0 +1,5 @@
+/* ru：主 App 的名称和权限说明 */
+"CFBundleDisplayName" = "Keystow";
+"NSFaceIDUsageDescription" = "Face ID используется для разблокировки хранилища";
+"NSPhotoLibraryUsageDescription" = "Выбор изображения в качестве значка записи в хранилище";
+"NSCameraUsageDescription" = "Сканирование QR-кода для импорта ключа двухфакторной аутентификации (TOTP)";

@@ -13,6 +13,7 @@ import '../../../core/security/auto_lock_hold.dart';
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/keys/key_palette.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../l10n/line_break.dart';
 import '../data/brand_icons.dart';
 import '../data/icon_storage.dart';
 import '../domain/vault_item_model.dart';
@@ -112,9 +113,11 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
     final q = _query.toLowerCase();
     return kBrandIcons
         .where((b) =>
-            b.label.toLowerCase().contains(q) ||
-            b.key.contains(q) ||
-            _brandCategoryLabel(loc, b.category).toLowerCase().contains(q))
+            b.matches(q) ||
+            // 韩文、日文文案里插了看不见的断行控制符，去掉才能和输入比较
+            stripLineBreakHints(_brandCategoryLabel(loc, b.category))
+                .toLowerCase()
+                .contains(q))
         .toList();
   }
 
@@ -682,7 +685,7 @@ class _CurrentIconCard extends StatelessWidget {
                     ),
                     if (brand != null)
                       Text(
-                        brand.label,
+                        brand.labelFor(Localizations.maybeLocaleOf(context)),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: context.userTitle(22, color: ink, height: 1.25),
@@ -802,7 +805,7 @@ class _BrandCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final skin = context.skin;
     return GlassTapTarget(
-      label: brand.label,
+      label: brand.labelFor(Localizations.maybeLocaleOf(context)),
       selected: selected,
       onTap: onTap,
       child: AnimatedContainer(

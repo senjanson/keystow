@@ -3,6 +3,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
 import 'package:password_vault/l10n/generated/app_localizations_en.dart';
+import 'package:password_vault/l10n/line_break.dart';
 
 /// 拉长 40%：重复原文里的词，保留空格，能正常折行。
 ///
@@ -11,6 +12,21 @@ bool pseudoOn = false;
 
 /// 拉长过的文案，用来区分界面文案和用户自己的内容。
 final Set<String> pseudoTexts = {};
+
+/// 设了就改用这种真实语言的文案（[pseudoOn] 关着时才生效），检查真实译文排不排得下。
+Locale? realLocale;
+
+/// 和 App 一样给韩文、日文加上断行处理
+final Map<Locale, AppLocalizations> _realCache = {};
+
+String _real(String original, String Function(AppLocalizations) pick) {
+  final locale = realLocale;
+  if (locale == null) return original;
+  final r = pick(_realCache.putIfAbsent(
+      locale, () => wrapLineBreak(lookupAppLocalizations(locale))));
+  if (r.isNotEmpty) pseudoTexts.add(r);
+  return r;
+}
 
 String _long(String s, String original) {
   if (!pseudoOn) return original;
@@ -36,1851 +52,1819 @@ class PseudoLocalizations extends AppLocalizationsEn {
   final AppLocalizations original;
   PseudoLocalizations(this.original);
   @override
-  String get commonSave => _long(super.commonSave, original.commonSave);
+  String get commonSave =>
+      _real(_long(super.commonSave, original.commonSave), (l) => l.commonSave);
   @override
-  String get commonCancel => _long(super.commonCancel, original.commonCancel);
+  String get commonCancel =>
+      _real(_long(super.commonCancel, original.commonCancel), (l) => l.commonCancel);
   @override
   String get commonConfirm =>
-      _long(super.commonConfirm, original.commonConfirm);
+      _real(_long(super.commonConfirm, original.commonConfirm), (l) => l.commonConfirm);
   @override
-  String get commonDelete => _long(super.commonDelete, original.commonDelete);
+  String get commonDelete =>
+      _real(_long(super.commonDelete, original.commonDelete), (l) => l.commonDelete);
   @override
-  String get commonDone => _long(super.commonDone, original.commonDone);
+  String get commonDone =>
+      _real(_long(super.commonDone, original.commonDone), (l) => l.commonDone);
   @override
-  String get commonCopy => _long(super.commonCopy, original.commonCopy);
+  String get commonCopy =>
+      _real(_long(super.commonCopy, original.commonCopy), (l) => l.commonCopy);
   @override
-  String get commonEdit => _long(super.commonEdit, original.commonEdit);
+  String get commonEdit =>
+      _real(_long(super.commonEdit, original.commonEdit), (l) => l.commonEdit);
   @override
-  String get commonNotNow => _long(super.commonNotNow, original.commonNotNow);
+  String get commonNotNow =>
+      _real(_long(super.commonNotNow, original.commonNotNow), (l) => l.commonNotNow);
   @override
-  String get navVault => _long(super.navVault, original.navVault);
+  String get navVault =>
+      _real(_long(super.navVault, original.navVault), (l) => l.navVault);
   @override
-  String get navGenerator => _long(super.navGenerator, original.navGenerator);
+  String get navGenerator =>
+      _real(_long(super.navGenerator, original.navGenerator), (l) => l.navGenerator);
   @override
-  String get navSettings => _long(super.navSettings, original.navSettings);
+  String get navSettings =>
+      _real(_long(super.navSettings, original.navSettings), (l) => l.navSettings);
   @override
-  String get localeSystem => _long(super.localeSystem, original.localeSystem);
+  String get localeSystem =>
+      _real(_long(super.localeSystem, original.localeSystem), (l) => l.localeSystem);
   @override
   String get localeChooseDialogTitle =>
-      _long(super.localeChooseDialogTitle, original.localeChooseDialogTitle);
+      _real(_long(super.localeChooseDialogTitle, original.localeChooseDialogTitle), (l) => l.localeChooseDialogTitle);
   @override
   String get settingsTitle =>
-      _long(super.settingsTitle, original.settingsTitle);
+      _real(_long(super.settingsTitle, original.settingsTitle), (l) => l.settingsTitle);
   @override
   String get settingsSectionGeneral =>
-      _long(super.settingsSectionGeneral, original.settingsSectionGeneral);
+      _real(_long(super.settingsSectionGeneral, original.settingsSectionGeneral), (l) => l.settingsSectionGeneral);
   @override
   String get settingsSectionSecurity =>
-      _long(super.settingsSectionSecurity, original.settingsSectionSecurity);
+      _real(_long(super.settingsSectionSecurity, original.settingsSectionSecurity), (l) => l.settingsSectionSecurity);
   @override
   String get settingsSectionData =>
-      _long(super.settingsSectionData, original.settingsSectionData);
+      _real(_long(super.settingsSectionData, original.settingsSectionData), (l) => l.settingsSectionData);
   @override
   String get settingsSectionAbout =>
-      _long(super.settingsSectionAbout, original.settingsSectionAbout);
+      _real(_long(super.settingsSectionAbout, original.settingsSectionAbout), (l) => l.settingsSectionAbout);
   @override
   String get settingsLanguageTitle =>
-      _long(super.settingsLanguageTitle, original.settingsLanguageTitle);
+      _real(_long(super.settingsLanguageTitle, original.settingsLanguageTitle), (l) => l.settingsLanguageTitle);
   @override
   String get authSetupTitle =>
-      _long(super.authSetupTitle, original.authSetupTitle);
+      _real(_long(super.authSetupTitle, original.authSetupTitle), (l) => l.authSetupTitle);
   @override
   String get authSetupHelp =>
-      _long(super.authSetupHelp, original.authSetupHelp);
+      _real(_long(super.authSetupHelp, original.authSetupHelp), (l) => l.authSetupHelp);
   @override
-  String get authSetupMasterPasswordLabel => _long(
-      super.authSetupMasterPasswordLabel,
-      original.authSetupMasterPasswordLabel);
+  String get authSetupMasterPasswordLabel =>
+      _real(_long(super.authSetupMasterPasswordLabel, original.authSetupMasterPasswordLabel), (l) => l.authSetupMasterPasswordLabel);
   @override
-  String get authSetupConfirmPasswordLabel => _long(
-      super.authSetupConfirmPasswordLabel,
-      original.authSetupConfirmPasswordLabel);
+  String get authSetupConfirmPasswordLabel =>
+      _real(_long(super.authSetupConfirmPasswordLabel, original.authSetupConfirmPasswordLabel), (l) => l.authSetupConfirmPasswordLabel);
   @override
-  String get authSetupPasswordTooShort => _long(
-      super.authSetupPasswordTooShort, original.authSetupPasswordTooShort);
+  String get authSetupPasswordTooShort =>
+      _real(_long(super.authSetupPasswordTooShort, original.authSetupPasswordTooShort), (l) => l.authSetupPasswordTooShort);
   @override
-  String get authSetupPasswordRequired => _long(
-      super.authSetupPasswordRequired, original.authSetupPasswordRequired);
+  String get authSetupPasswordRequired =>
+      _real(_long(super.authSetupPasswordRequired, original.authSetupPasswordRequired), (l) => l.authSetupPasswordRequired);
   @override
-  String get authSetupPasswordMismatch => _long(
-      super.authSetupPasswordMismatch, original.authSetupPasswordMismatch);
+  String get authSetupPasswordMismatch =>
+      _real(_long(super.authSetupPasswordMismatch, original.authSetupPasswordMismatch), (l) => l.authSetupPasswordMismatch);
   @override
   String get authSetupStrengthLabel =>
-      _long(super.authSetupStrengthLabel, original.authSetupStrengthLabel);
+      _real(_long(super.authSetupStrengthLabel, original.authSetupStrengthLabel), (l) => l.authSetupStrengthLabel);
   @override
   String get authSetupStrengthUnknown =>
-      _long(super.authSetupStrengthUnknown, original.authSetupStrengthUnknown);
+      _real(_long(super.authSetupStrengthUnknown, original.authSetupStrengthUnknown), (l) => l.authSetupStrengthUnknown);
   @override
   String get authSetupStrengthWeak =>
-      _long(super.authSetupStrengthWeak, original.authSetupStrengthWeak);
+      _real(_long(super.authSetupStrengthWeak, original.authSetupStrengthWeak), (l) => l.authSetupStrengthWeak);
   @override
   String get authSetupStrengthFair =>
-      _long(super.authSetupStrengthFair, original.authSetupStrengthFair);
+      _real(_long(super.authSetupStrengthFair, original.authSetupStrengthFair), (l) => l.authSetupStrengthFair);
   @override
   String get authSetupStrengthStrong =>
-      _long(super.authSetupStrengthStrong, original.authSetupStrengthStrong);
+      _real(_long(super.authSetupStrengthStrong, original.authSetupStrengthStrong), (l) => l.authSetupStrengthStrong);
   @override
-  String get authSetupStrengthVeryStrong => _long(
-      super.authSetupStrengthVeryStrong, original.authSetupStrengthVeryStrong);
+  String get authSetupStrengthVeryStrong =>
+      _real(_long(super.authSetupStrengthVeryStrong, original.authSetupStrengthVeryStrong), (l) => l.authSetupStrengthVeryStrong);
   @override
   String get authSetupBiometricUnlock =>
-      _long(super.authSetupBiometricUnlock, original.authSetupBiometricUnlock);
+      _real(_long(super.authSetupBiometricUnlock, original.authSetupBiometricUnlock), (l) => l.authSetupBiometricUnlock);
   @override
   String get authSetupBiometricReason =>
-      _long(super.authSetupBiometricReason, original.authSetupBiometricReason);
+      _real(_long(super.authSetupBiometricReason, original.authSetupBiometricReason), (l) => l.authSetupBiometricReason);
   @override
-  String get authSetupBiometricSkipped => _long(
-      super.authSetupBiometricSkipped, original.authSetupBiometricSkipped);
+  String get authSetupBiometricSkipped =>
+      _real(_long(super.authSetupBiometricSkipped, original.authSetupBiometricSkipped), (l) => l.authSetupBiometricSkipped);
   @override
   String get authSetupCreateButton =>
-      _long(super.authSetupCreateButton, original.authSetupCreateButton);
+      _real(_long(super.authSetupCreateButton, original.authSetupCreateButton), (l) => l.authSetupCreateButton);
   @override
   String get authLockSubtitle =>
-      _long(super.authLockSubtitle, original.authLockSubtitle);
+      _real(_long(super.authLockSubtitle, original.authLockSubtitle), (l) => l.authLockSubtitle);
   @override
   String get authLockPasswordHint =>
-      _long(super.authLockPasswordHint, original.authLockPasswordHint);
+      _real(_long(super.authLockPasswordHint, original.authLockPasswordHint), (l) => l.authLockPasswordHint);
   @override
   String get authLockWrongPassword =>
-      _long(super.authLockWrongPassword, original.authLockWrongPassword);
+      _real(_long(super.authLockWrongPassword, original.authLockWrongPassword), (l) => l.authLockWrongPassword);
   @override
   String get authLockUnlockButton =>
-      _long(super.authLockUnlockButton, original.authLockUnlockButton);
+      _real(_long(super.authLockUnlockButton, original.authLockUnlockButton), (l) => l.authLockUnlockButton);
   @override
   String get authLockFaceId =>
-      _long(super.authLockFaceId, original.authLockFaceId);
+      _real(_long(super.authLockFaceId, original.authLockFaceId), (l) => l.authLockFaceId);
   @override
   String get authLockTouchId =>
-      _long(super.authLockTouchId, original.authLockTouchId);
+      _real(_long(super.authLockTouchId, original.authLockTouchId), (l) => l.authLockTouchId);
   @override
   String get vaultListTitle =>
-      _long(super.vaultListTitle, original.vaultListTitle);
+      _real(_long(super.vaultListTitle, original.vaultListTitle), (l) => l.vaultListTitle);
   @override
   String get vaultListSortGrouped =>
-      _long(super.vaultListSortGrouped, original.vaultListSortGrouped);
+      _real(_long(super.vaultListSortGrouped, original.vaultListSortGrouped), (l) => l.vaultListSortGrouped);
   @override
-  String get vaultListSortAlphabetical => _long(
-      super.vaultListSortAlphabetical, original.vaultListSortAlphabetical);
+  String get vaultListSortAlphabetical =>
+      _real(_long(super.vaultListSortAlphabetical, original.vaultListSortAlphabetical), (l) => l.vaultListSortAlphabetical);
   @override
-  String get vaultListSortRecentlyUsed => _long(
-      super.vaultListSortRecentlyUsed, original.vaultListSortRecentlyUsed);
+  String get vaultListSortRecentlyUsed =>
+      _real(_long(super.vaultListSortRecentlyUsed, original.vaultListSortRecentlyUsed), (l) => l.vaultListSortRecentlyUsed);
   @override
   String get vaultListSortAddedTime =>
-      _long(super.vaultListSortAddedTime, original.vaultListSortAddedTime);
+      _real(_long(super.vaultListSortAddedTime, original.vaultListSortAddedTime), (l) => l.vaultListSortAddedTime);
   @override
   String get vaultListSortSheetTitle =>
-      _long(super.vaultListSortSheetTitle, original.vaultListSortSheetTitle);
+      _real(_long(super.vaultListSortSheetTitle, original.vaultListSortSheetTitle), (l) => l.vaultListSortSheetTitle);
   @override
-  String get vaultListSortLabelGrouped => _long(
-      super.vaultListSortLabelGrouped, original.vaultListSortLabelGrouped);
+  String get vaultListSortLabelGrouped =>
+      _real(_long(super.vaultListSortLabelGrouped, original.vaultListSortLabelGrouped), (l) => l.vaultListSortLabelGrouped);
   @override
-  String get vaultListSortLabelAlphabetical => _long(
-      super.vaultListSortLabelAlphabetical,
-      original.vaultListSortLabelAlphabetical);
+  String get vaultListSortLabelAlphabetical =>
+      _real(_long(super.vaultListSortLabelAlphabetical, original.vaultListSortLabelAlphabetical), (l) => l.vaultListSortLabelAlphabetical);
   @override
-  String get vaultListSortLabelRecentlyUsed => _long(
-      super.vaultListSortLabelRecentlyUsed,
-      original.vaultListSortLabelRecentlyUsed);
+  String get vaultListSortLabelRecentlyUsed =>
+      _real(_long(super.vaultListSortLabelRecentlyUsed, original.vaultListSortLabelRecentlyUsed), (l) => l.vaultListSortLabelRecentlyUsed);
   @override
   String get vaultListSortLabelNewest =>
-      _long(super.vaultListSortLabelNewest, original.vaultListSortLabelNewest);
+      _real(_long(super.vaultListSortLabelNewest, original.vaultListSortLabelNewest), (l) => l.vaultListSortLabelNewest);
   @override
   String get vaultListFilterAll =>
-      _long(super.vaultListFilterAll, original.vaultListFilterAll);
+      _real(_long(super.vaultListFilterAll, original.vaultListFilterAll), (l) => l.vaultListFilterAll);
   @override
-  String get vaultListOverflowCategories => _long(
-      super.vaultListOverflowCategories, original.vaultListOverflowCategories);
+  String get vaultListOverflowCategories =>
+      _real(_long(super.vaultListOverflowCategories, original.vaultListOverflowCategories), (l) => l.vaultListOverflowCategories);
   @override
   String get vaultListOverflowTrash =>
-      _long(super.vaultListOverflowTrash, original.vaultListOverflowTrash);
+      _real(_long(super.vaultListOverflowTrash, original.vaultListOverflowTrash), (l) => l.vaultListOverflowTrash);
   @override
   String get vaultListSearchHint =>
-      _long(super.vaultListSearchHint, original.vaultListSearchHint);
+      _real(_long(super.vaultListSearchHint, original.vaultListSearchHint), (l) => l.vaultListSearchHint);
   @override
   String get vaultListSearchEmpty =>
-      _long(super.vaultListSearchEmpty, original.vaultListSearchEmpty);
+      _real(_long(super.vaultListSearchEmpty, original.vaultListSearchEmpty), (l) => l.vaultListSearchEmpty);
   @override
   String get vaultListSearchNoResult =>
-      _long(super.vaultListSearchNoResult, original.vaultListSearchNoResult);
+      _real(_long(super.vaultListSearchNoResult, original.vaultListSearchNoResult), (l) => l.vaultListSearchNoResult);
   @override
-  String get vaultListSectionFavorites => _long(
-      super.vaultListSectionFavorites, original.vaultListSectionFavorites);
+  String get vaultListSectionFavorites =>
+      _real(_long(super.vaultListSectionFavorites, original.vaultListSectionFavorites), (l) => l.vaultListSectionFavorites);
   @override
   String get vaultListSectionOther =>
-      _long(super.vaultListSectionOther, original.vaultListSectionOther);
+      _real(_long(super.vaultListSectionOther, original.vaultListSectionOther), (l) => l.vaultListSectionOther);
   @override
-  String get vaultListTrashDialogTitle => _long(
-      super.vaultListTrashDialogTitle, original.vaultListTrashDialogTitle);
+  String get vaultListTrashDialogTitle =>
+      _real(_long(super.vaultListTrashDialogTitle, original.vaultListTrashDialogTitle), (l) => l.vaultListTrashDialogTitle);
   @override
   String get vaultListTrashConfirm =>
-      _long(super.vaultListTrashConfirm, original.vaultListTrashConfirm);
+      _real(_long(super.vaultListTrashConfirm, original.vaultListTrashConfirm), (l) => l.vaultListTrashConfirm);
   @override
   String get vaultListQuickCopyNoData =>
-      _long(super.vaultListQuickCopyNoData, original.vaultListQuickCopyNoData);
+      _real(_long(super.vaultListQuickCopyNoData, original.vaultListQuickCopyNoData), (l) => l.vaultListQuickCopyNoData);
   @override
-  String get vaultListQuickCopyNoFields => _long(
-      super.vaultListQuickCopyNoFields, original.vaultListQuickCopyNoFields);
+  String get vaultListQuickCopyNoFields =>
+      _real(_long(super.vaultListQuickCopyNoFields, original.vaultListQuickCopyNoFields), (l) => l.vaultListQuickCopyNoFields);
   @override
-  String get vaultListQuickCopyCopyUsername => _long(
-      super.vaultListQuickCopyCopyUsername,
-      original.vaultListQuickCopyCopyUsername);
+  String get vaultListQuickCopyCopyUsername =>
+      _real(_long(super.vaultListQuickCopyCopyUsername, original.vaultListQuickCopyCopyUsername), (l) => l.vaultListQuickCopyCopyUsername);
   @override
-  String get vaultListQuickCopyCopyPassword => _long(
-      super.vaultListQuickCopyCopyPassword,
-      original.vaultListQuickCopyCopyPassword);
+  String get vaultListQuickCopyCopyPassword =>
+      _real(_long(super.vaultListQuickCopyCopyPassword, original.vaultListQuickCopyCopyPassword), (l) => l.vaultListQuickCopyCopyPassword);
   @override
-  String get vaultListQuickCopyCopyTotpSecret => _long(
-      super.vaultListQuickCopyCopyTotpSecret,
-      original.vaultListQuickCopyCopyTotpSecret);
+  String get vaultListQuickCopyCopyTotpSecret =>
+      _real(_long(super.vaultListQuickCopyCopyTotpSecret, original.vaultListQuickCopyCopyTotpSecret), (l) => l.vaultListQuickCopyCopyTotpSecret);
   @override
-  String get vaultListQuickCopyCopyCardNumber => _long(
-      super.vaultListQuickCopyCopyCardNumber,
-      original.vaultListQuickCopyCopyCardNumber);
+  String get vaultListQuickCopyCopyCardNumber =>
+      _real(_long(super.vaultListQuickCopyCopyCardNumber, original.vaultListQuickCopyCopyCardNumber), (l) => l.vaultListQuickCopyCopyCardNumber);
   @override
-  String get vaultListQuickCopyCopyCvv => _long(
-      super.vaultListQuickCopyCopyCvv, original.vaultListQuickCopyCopyCvv);
+  String get vaultListQuickCopyCopyCvv =>
+      _real(_long(super.vaultListQuickCopyCopyCvv, original.vaultListQuickCopyCopyCvv), (l) => l.vaultListQuickCopyCopyCvv);
   @override
-  String get vaultListQuickCopyLabelUsername => _long(
-      super.vaultListQuickCopyLabelUsername,
-      original.vaultListQuickCopyLabelUsername);
+  String get vaultListQuickCopyLabelUsername =>
+      _real(_long(super.vaultListQuickCopyLabelUsername, original.vaultListQuickCopyLabelUsername), (l) => l.vaultListQuickCopyLabelUsername);
   @override
-  String get vaultListQuickCopyLabelPassword => _long(
-      super.vaultListQuickCopyLabelPassword,
-      original.vaultListQuickCopyLabelPassword);
+  String get vaultListQuickCopyLabelPassword =>
+      _real(_long(super.vaultListQuickCopyLabelPassword, original.vaultListQuickCopyLabelPassword), (l) => l.vaultListQuickCopyLabelPassword);
   @override
-  String get vaultListQuickCopyLabelTotpSecret => _long(
-      super.vaultListQuickCopyLabelTotpSecret,
-      original.vaultListQuickCopyLabelTotpSecret);
+  String get vaultListQuickCopyLabelTotpSecret =>
+      _real(_long(super.vaultListQuickCopyLabelTotpSecret, original.vaultListQuickCopyLabelTotpSecret), (l) => l.vaultListQuickCopyLabelTotpSecret);
   @override
-  String get vaultListQuickCopyLabelCardNumber => _long(
-      super.vaultListQuickCopyLabelCardNumber,
-      original.vaultListQuickCopyLabelCardNumber);
+  String get vaultListQuickCopyLabelCardNumber =>
+      _real(_long(super.vaultListQuickCopyLabelCardNumber, original.vaultListQuickCopyLabelCardNumber), (l) => l.vaultListQuickCopyLabelCardNumber);
   @override
-  String get vaultListQuickCopyLabelCvv => _long(
-      super.vaultListQuickCopyLabelCvv, original.vaultListQuickCopyLabelCvv);
+  String get vaultListQuickCopyLabelCvv =>
+      _real(_long(super.vaultListQuickCopyLabelCvv, original.vaultListQuickCopyLabelCvv), (l) => l.vaultListQuickCopyLabelCvv);
   @override
   String get vaultListEmptyTitle =>
-      _long(super.vaultListEmptyTitle, original.vaultListEmptyTitle);
+      _real(_long(super.vaultListEmptyTitle, original.vaultListEmptyTitle), (l) => l.vaultListEmptyTitle);
   @override
   String get vaultListEmptySubtitle =>
-      _long(super.vaultListEmptySubtitle, original.vaultListEmptySubtitle);
+      _real(_long(super.vaultListEmptySubtitle, original.vaultListEmptySubtitle), (l) => l.vaultListEmptySubtitle);
   @override
-  String get vaultListDbIntegrityTitle => _long(
-      super.vaultListDbIntegrityTitle, original.vaultListDbIntegrityTitle);
+  String get vaultListDbIntegrityTitle =>
+      _real(_long(super.vaultListDbIntegrityTitle, original.vaultListDbIntegrityTitle), (l) => l.vaultListDbIntegrityTitle);
   @override
-  String get vaultListDbIntegrityContent => _long(
-      super.vaultListDbIntegrityContent, original.vaultListDbIntegrityContent);
+  String get vaultListDbIntegrityContent =>
+      _real(_long(super.vaultListDbIntegrityContent, original.vaultListDbIntegrityContent), (l) => l.vaultListDbIntegrityContent);
   @override
-  String get vaultListDbIntegrityIgnore => _long(
-      super.vaultListDbIntegrityIgnore, original.vaultListDbIntegrityIgnore);
+  String get vaultListDbIntegrityIgnore =>
+      _real(_long(super.vaultListDbIntegrityIgnore, original.vaultListDbIntegrityIgnore), (l) => l.vaultListDbIntegrityIgnore);
   @override
-  String get vaultListDbIntegrityRestore => _long(
-      super.vaultListDbIntegrityRestore, original.vaultListDbIntegrityRestore);
+  String get vaultListDbIntegrityRestore =>
+      _real(_long(super.vaultListDbIntegrityRestore, original.vaultListDbIntegrityRestore), (l) => l.vaultListDbIntegrityRestore);
   @override
   String get vaultListIosBackupTitle =>
-      _long(super.vaultListIosBackupTitle, original.vaultListIosBackupTitle);
+      _real(_long(super.vaultListIosBackupTitle, original.vaultListIosBackupTitle), (l) => l.vaultListIosBackupTitle);
   @override
-  String get vaultListIosBackupContent => _long(
-      super.vaultListIosBackupContent, original.vaultListIosBackupContent);
+  String get vaultListIosBackupContent =>
+      _real(_long(super.vaultListIosBackupContent, original.vaultListIosBackupContent), (l) => l.vaultListIosBackupContent);
   @override
   String get vaultListIosBackupLater =>
-      _long(super.vaultListIosBackupLater, original.vaultListIosBackupLater);
+      _real(_long(super.vaultListIosBackupLater, original.vaultListIosBackupLater), (l) => l.vaultListIosBackupLater);
   @override
   String get vaultListIosBackupIcloud =>
-      _long(super.vaultListIosBackupIcloud, original.vaultListIosBackupIcloud);
+      _real(_long(super.vaultListIosBackupIcloud, original.vaultListIosBackupIcloud), (l) => l.vaultListIosBackupIcloud);
   @override
-  String get vaultListIosBackupChooseDir => _long(
-      super.vaultListIosBackupChooseDir, original.vaultListIosBackupChooseDir);
+  String get vaultListIosBackupChooseDir =>
+      _real(_long(super.vaultListIosBackupChooseDir, original.vaultListIosBackupChooseDir), (l) => l.vaultListIosBackupChooseDir);
   @override
-  String get vaultListIosIcloudUnavailable => _long(
-      super.vaultListIosIcloudUnavailable,
-      original.vaultListIosIcloudUnavailable);
+  String get vaultListIosIcloudUnavailable =>
+      _real(_long(super.vaultListIosIcloudUnavailable, original.vaultListIosIcloudUnavailable), (l) => l.vaultListIosIcloudUnavailable);
   @override
   String get vaultListIosIcloudSignIn =>
-      _long(super.vaultListIosIcloudSignIn, original.vaultListIosIcloudSignIn);
+      _real(_long(super.vaultListIosIcloudSignIn, original.vaultListIosIcloudSignIn), (l) => l.vaultListIosIcloudSignIn);
   @override
-  String get vaultListIosIcloudEnabled => _long(
-      super.vaultListIosIcloudEnabled, original.vaultListIosIcloudEnabled);
+  String get vaultListIosIcloudEnabled =>
+      _real(_long(super.vaultListIosIcloudEnabled, original.vaultListIosIcloudEnabled), (l) => l.vaultListIosIcloudEnabled);
   @override
-  String get vaultListIosNoDirSelected => _long(
-      super.vaultListIosNoDirSelected, original.vaultListIosNoDirSelected);
+  String get vaultListIosNoDirSelected =>
+      _real(_long(super.vaultListIosNoDirSelected, original.vaultListIosNoDirSelected), (l) => l.vaultListIosNoDirSelected);
   @override
   String get vaultEditNavCancel =>
-      _long(super.vaultEditNavCancel, original.vaultEditNavCancel);
+      _real(_long(super.vaultEditNavCancel, original.vaultEditNavCancel), (l) => l.vaultEditNavCancel);
   @override
   String get vaultEditNavSave =>
-      _long(super.vaultEditNavSave, original.vaultEditNavSave);
+      _real(_long(super.vaultEditNavSave, original.vaultEditNavSave), (l) => l.vaultEditNavSave);
   @override
   String get vaultEditNavTitleNew =>
-      _long(super.vaultEditNavTitleNew, original.vaultEditNavTitleNew);
+      _real(_long(super.vaultEditNavTitleNew, original.vaultEditNavTitleNew), (l) => l.vaultEditNavTitleNew);
   @override
   String get vaultEditNavTitleEdit =>
-      _long(super.vaultEditNavTitleEdit, original.vaultEditNavTitleEdit);
+      _real(_long(super.vaultEditNavTitleEdit, original.vaultEditNavTitleEdit), (l) => l.vaultEditNavTitleEdit);
   @override
   String get vaultEditDiscardTitle =>
-      _long(super.vaultEditDiscardTitle, original.vaultEditDiscardTitle);
-  @override
-  String get vaultEditDiscardSubtitle =>
-      _long(super.vaultEditDiscardSubtitle, original.vaultEditDiscardSubtitle);
+      _real(_long(super.vaultEditDiscardTitle, original.vaultEditDiscardTitle), (l) => l.vaultEditDiscardTitle);
   @override
   String get vaultEditDiscardContent =>
-      _long(super.vaultEditDiscardContent, original.vaultEditDiscardContent);
+      _real(_long(super.vaultEditDiscardContent, original.vaultEditDiscardContent), (l) => l.vaultEditDiscardContent);
   @override
-  String get vaultEditDiscardKeepEditing => _long(
-      super.vaultEditDiscardKeepEditing, original.vaultEditDiscardKeepEditing);
+  String get vaultEditDiscardKeepEditing =>
+      _real(_long(super.vaultEditDiscardKeepEditing, original.vaultEditDiscardKeepEditing), (l) => l.vaultEditDiscardKeepEditing);
   @override
   String get vaultEditDiscardConfirm =>
-      _long(super.vaultEditDiscardConfirm, original.vaultEditDiscardConfirm);
+      _real(_long(super.vaultEditDiscardConfirm, original.vaultEditDiscardConfirm), (l) => l.vaultEditDiscardConfirm);
   @override
   String get vaultEditFieldTitle =>
-      _long(super.vaultEditFieldTitle, original.vaultEditFieldTitle);
+      _real(_long(super.vaultEditFieldTitle, original.vaultEditFieldTitle), (l) => l.vaultEditFieldTitle);
   @override
   String get vaultEditFieldTitleHint =>
-      _long(super.vaultEditFieldTitleHint, original.vaultEditFieldTitleHint);
+      _real(_long(super.vaultEditFieldTitleHint, original.vaultEditFieldTitleHint), (l) => l.vaultEditFieldTitleHint);
   @override
-  String get vaultEditFieldTitleRequired => _long(
-      super.vaultEditFieldTitleRequired, original.vaultEditFieldTitleRequired);
+  String get vaultEditFieldTitleRequired =>
+      _real(_long(super.vaultEditFieldTitleRequired, original.vaultEditFieldTitleRequired), (l) => l.vaultEditFieldTitleRequired);
   @override
   String get vaultEditTypeLogin =>
-      _long(super.vaultEditTypeLogin, original.vaultEditTypeLogin);
+      _real(_long(super.vaultEditTypeLogin, original.vaultEditTypeLogin), (l) => l.vaultEditTypeLogin);
   @override
   String get vaultEditTypeCard =>
-      _long(super.vaultEditTypeCard, original.vaultEditTypeCard);
+      _real(_long(super.vaultEditTypeCard, original.vaultEditTypeCard), (l) => l.vaultEditTypeCard);
   @override
   String get vaultEditTypeIdentity =>
-      _long(super.vaultEditTypeIdentity, original.vaultEditTypeIdentity);
+      _real(_long(super.vaultEditTypeIdentity, original.vaultEditTypeIdentity), (l) => l.vaultEditTypeIdentity);
   @override
   String get vaultEditTypeNote =>
-      _long(super.vaultEditTypeNote, original.vaultEditTypeNote);
+      _real(_long(super.vaultEditTypeNote, original.vaultEditTypeNote), (l) => l.vaultEditTypeNote);
   @override
-  String get vaultEditSectionCredentials => _long(
-      super.vaultEditSectionCredentials, original.vaultEditSectionCredentials);
+  String get vaultEditSectionCredentials =>
+      _real(_long(super.vaultEditSectionCredentials, original.vaultEditSectionCredentials), (l) => l.vaultEditSectionCredentials);
   @override
   String get vaultEditSectionNotes =>
-      _long(super.vaultEditSectionNotes, original.vaultEditSectionNotes);
+      _real(_long(super.vaultEditSectionNotes, original.vaultEditSectionNotes), (l) => l.vaultEditSectionNotes);
   @override
   String get vaultEditSectionCard =>
-      _long(super.vaultEditSectionCard, original.vaultEditSectionCard);
+      _real(_long(super.vaultEditSectionCard, original.vaultEditSectionCard), (l) => l.vaultEditSectionCard);
   @override
   String get vaultEditSectionIdentity =>
-      _long(super.vaultEditSectionIdentity, original.vaultEditSectionIdentity);
+      _real(_long(super.vaultEditSectionIdentity, original.vaultEditSectionIdentity), (l) => l.vaultEditSectionIdentity);
   @override
   String get vaultEditSectionAddress =>
-      _long(super.vaultEditSectionAddress, original.vaultEditSectionAddress);
+      _real(_long(super.vaultEditSectionAddress, original.vaultEditSectionAddress), (l) => l.vaultEditSectionAddress);
   @override
-  String get vaultEditSectionNoteContent => _long(
-      super.vaultEditSectionNoteContent, original.vaultEditSectionNoteContent);
+  String get vaultEditSectionNoteContent =>
+      _real(_long(super.vaultEditSectionNoteContent, original.vaultEditSectionNoteContent), (l) => l.vaultEditSectionNoteContent);
   @override
   String get vaultEditSectionOrganise =>
-      _long(super.vaultEditSectionOrganise, original.vaultEditSectionOrganise);
+      _real(_long(super.vaultEditSectionOrganise, original.vaultEditSectionOrganise), (l) => l.vaultEditSectionOrganise);
   @override
   String get vaultEditFieldUsername =>
-      _long(super.vaultEditFieldUsername, original.vaultEditFieldUsername);
+      _real(_long(super.vaultEditFieldUsername, original.vaultEditFieldUsername), (l) => l.vaultEditFieldUsername);
   @override
   String get vaultEditFieldPassword =>
-      _long(super.vaultEditFieldPassword, original.vaultEditFieldPassword);
+      _real(_long(super.vaultEditFieldPassword, original.vaultEditFieldPassword), (l) => l.vaultEditFieldPassword);
   @override
   String get vaultEditFieldTotp =>
-      _long(super.vaultEditFieldTotp, original.vaultEditFieldTotp);
+      _real(_long(super.vaultEditFieldTotp, original.vaultEditFieldTotp), (l) => l.vaultEditFieldTotp);
   @override
   String get vaultEditFieldNote =>
-      _long(super.vaultEditFieldNote, original.vaultEditFieldNote);
+      _real(_long(super.vaultEditFieldNote, original.vaultEditFieldNote), (l) => l.vaultEditFieldNote);
   @override
   String get vaultEditFieldCardholder =>
-      _long(super.vaultEditFieldCardholder, original.vaultEditFieldCardholder);
+      _real(_long(super.vaultEditFieldCardholder, original.vaultEditFieldCardholder), (l) => l.vaultEditFieldCardholder);
   @override
   String get vaultEditFieldCardNumber =>
-      _long(super.vaultEditFieldCardNumber, original.vaultEditFieldCardNumber);
+      _real(_long(super.vaultEditFieldCardNumber, original.vaultEditFieldCardNumber), (l) => l.vaultEditFieldCardNumber);
   @override
   String get vaultEditFieldCardBrand =>
-      _long(super.vaultEditFieldCardBrand, original.vaultEditFieldCardBrand);
+      _real(_long(super.vaultEditFieldCardBrand, original.vaultEditFieldCardBrand), (l) => l.vaultEditFieldCardBrand);
   @override
   String get vaultEditFieldExpMonth =>
-      _long(super.vaultEditFieldExpMonth, original.vaultEditFieldExpMonth);
+      _real(_long(super.vaultEditFieldExpMonth, original.vaultEditFieldExpMonth), (l) => l.vaultEditFieldExpMonth);
   @override
   String get vaultEditFieldExpYear =>
-      _long(super.vaultEditFieldExpYear, original.vaultEditFieldExpYear);
+      _real(_long(super.vaultEditFieldExpYear, original.vaultEditFieldExpYear), (l) => l.vaultEditFieldExpYear);
   @override
   String get vaultEditFieldCvv =>
-      _long(super.vaultEditFieldCvv, original.vaultEditFieldCvv);
+      _real(_long(super.vaultEditFieldCvv, original.vaultEditFieldCvv), (l) => l.vaultEditFieldCvv);
   @override
   String get vaultEditFieldFirstName =>
-      _long(super.vaultEditFieldFirstName, original.vaultEditFieldFirstName);
+      _real(_long(super.vaultEditFieldFirstName, original.vaultEditFieldFirstName), (l) => l.vaultEditFieldFirstName);
   @override
   String get vaultEditFieldLastName =>
-      _long(super.vaultEditFieldLastName, original.vaultEditFieldLastName);
+      _real(_long(super.vaultEditFieldLastName, original.vaultEditFieldLastName), (l) => l.vaultEditFieldLastName);
   @override
   String get vaultEditFieldEmail =>
-      _long(super.vaultEditFieldEmail, original.vaultEditFieldEmail);
+      _real(_long(super.vaultEditFieldEmail, original.vaultEditFieldEmail), (l) => l.vaultEditFieldEmail);
   @override
   String get vaultEditFieldPhone =>
-      _long(super.vaultEditFieldPhone, original.vaultEditFieldPhone);
+      _real(_long(super.vaultEditFieldPhone, original.vaultEditFieldPhone), (l) => l.vaultEditFieldPhone);
   @override
   String get vaultEditFieldAddress =>
-      _long(super.vaultEditFieldAddress, original.vaultEditFieldAddress);
+      _real(_long(super.vaultEditFieldAddress, original.vaultEditFieldAddress), (l) => l.vaultEditFieldAddress);
   @override
   String get vaultEditHintOptional =>
-      _long(super.vaultEditHintOptional, original.vaultEditHintOptional);
+      _real(_long(super.vaultEditHintOptional, original.vaultEditHintOptional), (l) => l.vaultEditHintOptional);
   @override
-  String get vaultEditHintCardholderName => _long(
-      super.vaultEditHintCardholderName, original.vaultEditHintCardholderName);
+  String get vaultEditHintCardholderName =>
+      _real(_long(super.vaultEditHintCardholderName, original.vaultEditHintCardholderName), (l) => l.vaultEditHintCardholderName);
   @override
   String get vaultEditHintCardNumber =>
-      _long(super.vaultEditHintCardNumber, original.vaultEditHintCardNumber);
+      _real(_long(super.vaultEditHintCardNumber, original.vaultEditHintCardNumber), (l) => l.vaultEditHintCardNumber);
   @override
   String get vaultEditHintCardBrand =>
-      _long(super.vaultEditHintCardBrand, original.vaultEditHintCardBrand);
+      _real(_long(super.vaultEditHintCardBrand, original.vaultEditHintCardBrand), (l) => l.vaultEditHintCardBrand);
   @override
   String get vaultEditHintExpMonth =>
-      _long(super.vaultEditHintExpMonth, original.vaultEditHintExpMonth);
+      _real(_long(super.vaultEditHintExpMonth, original.vaultEditHintExpMonth), (l) => l.vaultEditHintExpMonth);
   @override
   String get vaultEditHintExpYear =>
-      _long(super.vaultEditHintExpYear, original.vaultEditHintExpYear);
+      _real(_long(super.vaultEditHintExpYear, original.vaultEditHintExpYear), (l) => l.vaultEditHintExpYear);
   @override
   String get vaultEditHintCvv =>
-      _long(super.vaultEditHintCvv, original.vaultEditHintCvv);
+      _real(_long(super.vaultEditHintCvv, original.vaultEditHintCvv), (l) => l.vaultEditHintCvv);
   @override
   String get vaultEditHintSecureNote =>
-      _long(super.vaultEditHintSecureNote, original.vaultEditHintSecureNote);
+      _real(_long(super.vaultEditHintSecureNote, original.vaultEditHintSecureNote), (l) => l.vaultEditHintSecureNote);
   @override
   String get vaultEditNoteRequired =>
-      _long(super.vaultEditNoteRequired, original.vaultEditNoteRequired);
+      _real(_long(super.vaultEditNoteRequired, original.vaultEditNoteRequired), (l) => l.vaultEditNoteRequired);
   @override
-  String get vaultEditPasswordHintAutoGenerate => _long(
-      super.vaultEditPasswordHintAutoGenerate,
-      original.vaultEditPasswordHintAutoGenerate);
+  String get vaultEditPasswordHintAutoGenerate =>
+      _real(_long(super.vaultEditPasswordHintAutoGenerate, original.vaultEditPasswordHintAutoGenerate), (l) => l.vaultEditPasswordHintAutoGenerate);
   @override
   String get vaultEditTotpHint =>
-      _long(super.vaultEditTotpHint, original.vaultEditTotpHint);
+      _real(_long(super.vaultEditTotpHint, original.vaultEditTotpHint), (l) => l.vaultEditTotpHint);
   @override
   String get vaultEditNotesHint =>
-      _long(super.vaultEditNotesHint, original.vaultEditNotesHint);
+      _real(_long(super.vaultEditNotesHint, original.vaultEditNotesHint), (l) => l.vaultEditNotesHint);
   @override
   String get vaultEditAddUrl =>
-      _long(super.vaultEditAddUrl, original.vaultEditAddUrl);
+      _real(_long(super.vaultEditAddUrl, original.vaultEditAddUrl), (l) => l.vaultEditAddUrl);
   @override
   String get vaultEditFieldCategory =>
-      _long(super.vaultEditFieldCategory, original.vaultEditFieldCategory);
+      _real(_long(super.vaultEditFieldCategory, original.vaultEditFieldCategory), (l) => l.vaultEditFieldCategory);
   @override
   String get vaultEditFieldFavorite =>
-      _long(super.vaultEditFieldFavorite, original.vaultEditFieldFavorite);
+      _real(_long(super.vaultEditFieldFavorite, original.vaultEditFieldFavorite), (l) => l.vaultEditFieldFavorite);
   @override
   String get vaultEditCategoryNone =>
-      _long(super.vaultEditCategoryNone, original.vaultEditCategoryNone);
+      _real(_long(super.vaultEditCategoryNone, original.vaultEditCategoryNone), (l) => l.vaultEditCategoryNone);
   @override
-  String get vaultEditCategoryPickerTitle => _long(
-      super.vaultEditCategoryPickerTitle,
-      original.vaultEditCategoryPickerTitle);
+  String get vaultEditCategoryPickerTitle =>
+      _real(_long(super.vaultEditCategoryPickerTitle, original.vaultEditCategoryPickerTitle), (l) => l.vaultEditCategoryPickerTitle);
   @override
-  String get vaultEditCategoryPickerNone => _long(
-      super.vaultEditCategoryPickerNone, original.vaultEditCategoryPickerNone);
+  String get vaultEditCategoryPickerNone =>
+      _real(_long(super.vaultEditCategoryPickerNone, original.vaultEditCategoryPickerNone), (l) => l.vaultEditCategoryPickerNone);
   @override
   String get vaultDetailNotFound =>
-      _long(super.vaultDetailNotFound, original.vaultDetailNotFound);
+      _real(_long(super.vaultDetailNotFound, original.vaultDetailNotFound), (l) => l.vaultDetailNotFound);
   @override
   String get vaultDetailSectionCustom =>
-      _long(super.vaultDetailSectionCustom, original.vaultDetailSectionCustom);
+      _real(_long(super.vaultDetailSectionCustom, original.vaultDetailSectionCustom), (l) => l.vaultDetailSectionCustom);
   @override
-  String get vaultDetailSectionHistory => _long(
-      super.vaultDetailSectionHistory, original.vaultDetailSectionHistory);
+  String get vaultDetailSectionHistory =>
+      _real(_long(super.vaultDetailSectionHistory, original.vaultDetailSectionHistory), (l) => l.vaultDetailSectionHistory);
   @override
   String get vaultDetailFieldWebsite =>
-      _long(super.vaultDetailFieldWebsite, original.vaultDetailFieldWebsite);
+      _real(_long(super.vaultDetailFieldWebsite, original.vaultDetailFieldWebsite), (l) => l.vaultDetailFieldWebsite);
   @override
   String get vaultDetailFieldExpiry =>
-      _long(super.vaultDetailFieldExpiry, original.vaultDetailFieldExpiry);
+      _real(_long(super.vaultDetailFieldExpiry, original.vaultDetailFieldExpiry), (l) => l.vaultDetailFieldExpiry);
   @override
   String get vaultDetailFieldName =>
-      _long(super.vaultDetailFieldName, original.vaultDetailFieldName);
+      _real(_long(super.vaultDetailFieldName, original.vaultDetailFieldName), (l) => l.vaultDetailFieldName);
   @override
   String get vaultDetailFieldContent =>
-      _long(super.vaultDetailFieldContent, original.vaultDetailFieldContent);
+      _real(_long(super.vaultDetailFieldContent, original.vaultDetailFieldContent), (l) => l.vaultDetailFieldContent);
   @override
-  String get vaultDetailTotpInvalidKey => _long(
-      super.vaultDetailTotpInvalidKey, original.vaultDetailTotpInvalidKey);
+  String get vaultDetailTotpInvalidKey =>
+      _real(_long(super.vaultDetailTotpInvalidKey, original.vaultDetailTotpInvalidKey), (l) => l.vaultDetailTotpInvalidKey);
   @override
-  String get vaultDetailHistoryLastUsed => _long(
-      super.vaultDetailHistoryLastUsed, original.vaultDetailHistoryLastUsed);
+  String get vaultDetailHistoryLastUsed =>
+      _real(_long(super.vaultDetailHistoryLastUsed, original.vaultDetailHistoryLastUsed), (l) => l.vaultDetailHistoryLastUsed);
   @override
-  String get vaultDetailHistoryModified => _long(
-      super.vaultDetailHistoryModified, original.vaultDetailHistoryModified);
+  String get vaultDetailHistoryModified =>
+      _real(_long(super.vaultDetailHistoryModified, original.vaultDetailHistoryModified), (l) => l.vaultDetailHistoryModified);
   @override
-  String get vaultDetailHistoryCreated => _long(
-      super.vaultDetailHistoryCreated, original.vaultDetailHistoryCreated);
+  String get vaultDetailHistoryCreated =>
+      _real(_long(super.vaultDetailHistoryCreated, original.vaultDetailHistoryCreated), (l) => l.vaultDetailHistoryCreated);
   @override
   String get vaultDetailTimeJustNow =>
-      _long(super.vaultDetailTimeJustNow, original.vaultDetailTimeJustNow);
+      _real(_long(super.vaultDetailTimeJustNow, original.vaultDetailTimeJustNow), (l) => l.vaultDetailTimeJustNow);
   @override
   String get vaultDetailMoreTooltip =>
-      _long(super.vaultDetailMoreTooltip, original.vaultDetailMoreTooltip);
+      _real(_long(super.vaultDetailMoreTooltip, original.vaultDetailMoreTooltip), (l) => l.vaultDetailMoreTooltip);
   @override
   String get vaultTrashTitle =>
-      _long(super.vaultTrashTitle, original.vaultTrashTitle);
+      _real(_long(super.vaultTrashTitle, original.vaultTrashTitle), (l) => l.vaultTrashTitle);
   @override
   String get vaultTrashEmpty =>
-      _long(super.vaultTrashEmpty, original.vaultTrashEmpty);
+      _real(_long(super.vaultTrashEmpty, original.vaultTrashEmpty), (l) => l.vaultTrashEmpty);
   @override
   String get vaultTrashBannerText =>
-      _long(super.vaultTrashBannerText, original.vaultTrashBannerText);
+      _real(_long(super.vaultTrashBannerText, original.vaultTrashBannerText), (l) => l.vaultTrashBannerText);
   @override
   String get vaultTrashEmptyTitle =>
-      _long(super.vaultTrashEmptyTitle, original.vaultTrashEmptyTitle);
+      _real(_long(super.vaultTrashEmptyTitle, original.vaultTrashEmptyTitle), (l) => l.vaultTrashEmptyTitle);
   @override
   String get vaultTrashMenuRestore =>
-      _long(super.vaultTrashMenuRestore, original.vaultTrashMenuRestore);
+      _real(_long(super.vaultTrashMenuRestore, original.vaultTrashMenuRestore), (l) => l.vaultTrashMenuRestore);
   @override
   String get vaultTrashMenuDelete =>
-      _long(super.vaultTrashMenuDelete, original.vaultTrashMenuDelete);
+      _real(_long(super.vaultTrashMenuDelete, original.vaultTrashMenuDelete), (l) => l.vaultTrashMenuDelete);
   @override
   String get vaultTrashMenuTooltip =>
-      _long(super.vaultTrashMenuTooltip, original.vaultTrashMenuTooltip);
+      _real(_long(super.vaultTrashMenuTooltip, original.vaultTrashMenuTooltip), (l) => l.vaultTrashMenuTooltip);
   @override
-  String get vaultTrashConfirmEmptyTitle => _long(
-      super.vaultTrashConfirmEmptyTitle, original.vaultTrashConfirmEmptyTitle);
+  String get vaultTrashConfirmEmptyTitle =>
+      _real(_long(super.vaultTrashConfirmEmptyTitle, original.vaultTrashConfirmEmptyTitle), (l) => l.vaultTrashConfirmEmptyTitle);
   @override
-  String get vaultTrashConfirmEmptyContent => _long(
-      super.vaultTrashConfirmEmptyContent,
-      original.vaultTrashConfirmEmptyContent);
+  String get vaultTrashConfirmEmptyContent =>
+      _real(_long(super.vaultTrashConfirmEmptyContent, original.vaultTrashConfirmEmptyContent), (l) => l.vaultTrashConfirmEmptyContent);
   @override
-  String get vaultTrashConfirmEmptyAction => _long(
-      super.vaultTrashConfirmEmptyAction,
-      original.vaultTrashConfirmEmptyAction);
+  String get vaultTrashConfirmEmptyAction =>
+      _real(_long(super.vaultTrashConfirmEmptyAction, original.vaultTrashConfirmEmptyAction), (l) => l.vaultTrashConfirmEmptyAction);
   @override
-  String get vaultTrashConfirmDeleteTitle => _long(
-      super.vaultTrashConfirmDeleteTitle,
-      original.vaultTrashConfirmDeleteTitle);
+  String get vaultTrashConfirmDeleteTitle =>
+      _real(_long(super.vaultTrashConfirmDeleteTitle, original.vaultTrashConfirmDeleteTitle), (l) => l.vaultTrashConfirmDeleteTitle);
   @override
   String get vaultHealthTitle =>
-      _long(super.vaultHealthTitle, original.vaultHealthTitle);
+      _real(_long(super.vaultHealthTitle, original.vaultHealthTitle), (l) => l.vaultHealthTitle);
   @override
   String get vaultHealthScanning =>
-      _long(super.vaultHealthScanning, original.vaultHealthScanning);
+      _real(_long(super.vaultHealthScanning, original.vaultHealthScanning), (l) => l.vaultHealthScanning);
   @override
-  String get vaultHealthHeadlineAllClear => _long(
-      super.vaultHealthHeadlineAllClear, original.vaultHealthHeadlineAllClear);
+  String get vaultHealthHeadlineAllClear =>
+      _real(_long(super.vaultHealthHeadlineAllClear, original.vaultHealthHeadlineAllClear), (l) => l.vaultHealthHeadlineAllClear);
   @override
   String get vaultHealthHeadlineGood =>
-      _long(super.vaultHealthHeadlineGood, original.vaultHealthHeadlineGood);
+      _real(_long(super.vaultHealthHeadlineGood, original.vaultHealthHeadlineGood), (l) => l.vaultHealthHeadlineGood);
   @override
-  String get vaultHealthHeadlineNeedsAttention => _long(
-      super.vaultHealthHeadlineNeedsAttention,
-      original.vaultHealthHeadlineNeedsAttention);
+  String get vaultHealthHeadlineNeedsAttention =>
+      _real(_long(super.vaultHealthHeadlineNeedsAttention, original.vaultHealthHeadlineNeedsAttention), (l) => l.vaultHealthHeadlineNeedsAttention);
   @override
   String get vaultHealthScoreOf100 =>
-      _long(super.vaultHealthScoreOf100, original.vaultHealthScoreOf100);
+      _real(_long(super.vaultHealthScoreOf100, original.vaultHealthScoreOf100), (l) => l.vaultHealthScoreOf100);
   @override
   String get vaultHealthStatWeak =>
-      _long(super.vaultHealthStatWeak, original.vaultHealthStatWeak);
+      _real(_long(super.vaultHealthStatWeak, original.vaultHealthStatWeak), (l) => l.vaultHealthStatWeak);
   @override
   String get vaultHealthStatReused =>
-      _long(super.vaultHealthStatReused, original.vaultHealthStatReused);
+      _real(_long(super.vaultHealthStatReused, original.vaultHealthStatReused), (l) => l.vaultHealthStatReused);
   @override
   String get vaultHealthKindWeak =>
-      _long(super.vaultHealthKindWeak, original.vaultHealthKindWeak);
+      _real(_long(super.vaultHealthKindWeak, original.vaultHealthKindWeak), (l) => l.vaultHealthKindWeak);
   @override
   String get vaultHealthKindReused =>
-      _long(super.vaultHealthKindReused, original.vaultHealthKindReused);
+      _real(_long(super.vaultHealthKindReused, original.vaultHealthKindReused), (l) => l.vaultHealthKindReused);
   @override
-  String get vaultHealthKindUnreadable => _long(
-      super.vaultHealthKindUnreadable, original.vaultHealthKindUnreadable);
+  String get vaultHealthKindUnreadable =>
+      _real(_long(super.vaultHealthKindUnreadable, original.vaultHealthKindUnreadable), (l) => l.vaultHealthKindUnreadable);
   @override
   String get vaultHealthAllClearTitle =>
-      _long(super.vaultHealthAllClearTitle, original.vaultHealthAllClearTitle);
+      _real(_long(super.vaultHealthAllClearTitle, original.vaultHealthAllClearTitle), (l) => l.vaultHealthAllClearTitle);
   @override
-  String get vaultHealthAllClearSubtitle => _long(
-      super.vaultHealthAllClearSubtitle, original.vaultHealthAllClearSubtitle);
+  String get vaultHealthAllClearSubtitle =>
+      _real(_long(super.vaultHealthAllClearSubtitle, original.vaultHealthAllClearSubtitle), (l) => l.vaultHealthAllClearSubtitle);
   @override
   String get vaultTotpNavCancel =>
-      _long(super.vaultTotpNavCancel, original.vaultTotpNavCancel);
+      _real(_long(super.vaultTotpNavCancel, original.vaultTotpNavCancel), (l) => l.vaultTotpNavCancel);
   @override
   String get vaultTotpTitle =>
-      _long(super.vaultTotpTitle, original.vaultTotpTitle);
+      _real(_long(super.vaultTotpTitle, original.vaultTotpTitle), (l) => l.vaultTotpTitle);
   @override
   String get vaultTotpFrameHint =>
-      _long(super.vaultTotpFrameHint, original.vaultTotpFrameHint);
+      _real(_long(super.vaultTotpFrameHint, original.vaultTotpFrameHint), (l) => l.vaultTotpFrameHint);
   @override
   String get vaultTotpEnterManually =>
-      _long(super.vaultTotpEnterManually, original.vaultTotpEnterManually);
+      _real(_long(super.vaultTotpEnterManually, original.vaultTotpEnterManually), (l) => l.vaultTotpEnterManually);
   @override
   String get vaultIconTitle =>
-      _long(super.vaultIconTitle, original.vaultIconTitle);
+      _real(_long(super.vaultIconTitle, original.vaultIconTitle), (l) => l.vaultIconTitle);
   @override
   String get vaultIconSearchHint =>
-      _long(super.vaultIconSearchHint, original.vaultIconSearchHint);
+      _real(_long(super.vaultIconSearchHint, original.vaultIconSearchHint), (l) => l.vaultIconSearchHint);
   @override
   String get vaultIconTabBrands =>
-      _long(super.vaultIconTabBrands, original.vaultIconTabBrands);
+      _real(_long(super.vaultIconTabBrands, original.vaultIconTabBrands), (l) => l.vaultIconTabBrands);
   @override
   String get vaultIconTabUpload =>
-      _long(super.vaultIconTabUpload, original.vaultIconTabUpload);
+      _real(_long(super.vaultIconTabUpload, original.vaultIconTabUpload), (l) => l.vaultIconTabUpload);
   @override
   String get vaultIconCurrentLabel =>
-      _long(super.vaultIconCurrentLabel, original.vaultIconCurrentLabel);
+      _real(_long(super.vaultIconCurrentLabel, original.vaultIconCurrentLabel), (l) => l.vaultIconCurrentLabel);
   @override
   String get vaultIconPickFromGallery =>
-      _long(super.vaultIconPickFromGallery, original.vaultIconPickFromGallery);
+      _real(_long(super.vaultIconPickFromGallery, original.vaultIconPickFromGallery), (l) => l.vaultIconPickFromGallery);
   @override
   String get vaultIconAutoCrop =>
-      _long(super.vaultIconAutoCrop, original.vaultIconAutoCrop);
+      _real(_long(super.vaultIconAutoCrop, original.vaultIconAutoCrop), (l) => l.vaultIconAutoCrop);
   @override
   String get vaultIconSelectButton =>
-      _long(super.vaultIconSelectButton, original.vaultIconSelectButton);
+      _real(_long(super.vaultIconSelectButton, original.vaultIconSelectButton), (l) => l.vaultIconSelectButton);
   @override
   String get vaultIconResetToAuto =>
-      _long(super.vaultIconResetToAuto, original.vaultIconResetToAuto);
+      _real(_long(super.vaultIconResetToAuto, original.vaultIconResetToAuto), (l) => l.vaultIconResetToAuto);
   @override
   String get vaultIconNoMatch =>
-      _long(super.vaultIconNoMatch, original.vaultIconNoMatch);
+      _real(_long(super.vaultIconNoMatch, original.vaultIconNoMatch), (l) => l.vaultIconNoMatch);
   @override
   String get vaultIconCropTitle =>
-      _long(super.vaultIconCropTitle, original.vaultIconCropTitle);
+      _real(_long(super.vaultIconCropTitle, original.vaultIconCropTitle), (l) => l.vaultIconCropTitle);
   @override
-  String get catTitle => _long(super.catTitle, original.catTitle);
+  String get catTitle =>
+      _real(_long(super.catTitle, original.catTitle), (l) => l.catTitle);
   @override
   String get catEmptyTitle =>
-      _long(super.catEmptyTitle, original.catEmptyTitle);
+      _real(_long(super.catEmptyTitle, original.catEmptyTitle), (l) => l.catEmptyTitle);
   @override
   String get catEmptyAddFirst =>
-      _long(super.catEmptyAddFirst, original.catEmptyAddFirst);
+      _real(_long(super.catEmptyAddFirst, original.catEmptyAddFirst), (l) => l.catEmptyAddFirst);
   @override
   String get catDialogTitleNew =>
-      _long(super.catDialogTitleNew, original.catDialogTitleNew);
+      _real(_long(super.catDialogTitleNew, original.catDialogTitleNew), (l) => l.catDialogTitleNew);
   @override
   String get catDialogTitleEdit =>
-      _long(super.catDialogTitleEdit, original.catDialogTitleEdit);
+      _real(_long(super.catDialogTitleEdit, original.catDialogTitleEdit), (l) => l.catDialogTitleEdit);
   @override
   String get catFieldNameLabel =>
-      _long(super.catFieldNameLabel, original.catFieldNameLabel);
+      _real(_long(super.catFieldNameLabel, original.catFieldNameLabel), (l) => l.catFieldNameLabel);
   @override
   String get catFieldNameHint =>
-      _long(super.catFieldNameHint, original.catFieldNameHint);
+      _real(_long(super.catFieldNameHint, original.catFieldNameHint), (l) => l.catFieldNameHint);
   @override
   String get catSectionIcon =>
-      _long(super.catSectionIcon, original.catSectionIcon);
+      _real(_long(super.catSectionIcon, original.catSectionIcon), (l) => l.catSectionIcon);
   @override
   String get catSectionColor =>
-      _long(super.catSectionColor, original.catSectionColor);
+      _real(_long(super.catSectionColor, original.catSectionColor), (l) => l.catSectionColor);
   @override
   String get catDeleteTitle =>
-      _long(super.catDeleteTitle, original.catDeleteTitle);
+      _real(_long(super.catDeleteTitle, original.catDeleteTitle), (l) => l.catDeleteTitle);
   @override
-  String get genTitle => _long(super.genTitle, original.genTitle);
+  String get genTitle =>
+      _real(_long(super.genTitle, original.genTitle), (l) => l.genTitle);
   @override
   String get genCopiedSnack =>
-      _long(super.genCopiedSnack, original.genCopiedSnack);
+      _real(_long(super.genCopiedSnack, original.genCopiedSnack), (l) => l.genCopiedSnack);
   @override
   String get genGeneratedLabel =>
-      _long(super.genGeneratedLabel, original.genGeneratedLabel);
+      _real(_long(super.genGeneratedLabel, original.genGeneratedLabel), (l) => l.genGeneratedLabel);
   @override
   String get genStrengthLabel =>
-      _long(super.genStrengthLabel, original.genStrengthLabel);
+      _real(_long(super.genStrengthLabel, original.genStrengthLabel), (l) => l.genStrengthLabel);
   @override
   String get genModeRandom =>
-      _long(super.genModeRandom, original.genModeRandom);
+      _real(_long(super.genModeRandom, original.genModeRandom), (l) => l.genModeRandom);
   @override
   String get genModePassphrase =>
-      _long(super.genModePassphrase, original.genModePassphrase);
+      _real(_long(super.genModePassphrase, original.genModePassphrase), (l) => l.genModePassphrase);
   @override
   String get genModePassword =>
-      _long(super.genModePassword, original.genModePassword);
+      _real(_long(super.genModePassword, original.genModePassword), (l) => l.genModePassword);
   @override
-  String get genModePin => _long(super.genModePin, original.genModePin);
+  String get genModePin =>
+      _real(_long(super.genModePin, original.genModePin), (l) => l.genModePin);
   @override
-  String get genLength => _long(super.genLength, original.genLength);
+  String get genLength =>
+      _real(_long(super.genLength, original.genLength), (l) => l.genLength);
   @override
-  String get genWords => _long(super.genWords, original.genWords);
+  String get genWords =>
+      _real(_long(super.genWords, original.genWords), (l) => l.genWords);
   @override
-  String get genUppercase => _long(super.genUppercase, original.genUppercase);
+  String get genUppercase =>
+      _real(_long(super.genUppercase, original.genUppercase), (l) => l.genUppercase);
   @override
-  String get genLowercase => _long(super.genLowercase, original.genLowercase);
+  String get genLowercase =>
+      _real(_long(super.genLowercase, original.genLowercase), (l) => l.genLowercase);
   @override
-  String get genDigits => _long(super.genDigits, original.genDigits);
+  String get genDigits =>
+      _real(_long(super.genDigits, original.genDigits), (l) => l.genDigits);
   @override
-  String get genSymbols => _long(super.genSymbols, original.genSymbols);
+  String get genSymbols =>
+      _real(_long(super.genSymbols, original.genSymbols), (l) => l.genSymbols);
   @override
   String get genSeparatorLabel =>
-      _long(super.genSeparatorLabel, original.genSeparatorLabel);
+      _real(_long(super.genSeparatorLabel, original.genSeparatorLabel), (l) => l.genSeparatorLabel);
   @override
-  String get genSepHyphen => _long(super.genSepHyphen, original.genSepHyphen);
+  String get genSepHyphen =>
+      _real(_long(super.genSepHyphen, original.genSepHyphen), (l) => l.genSepHyphen);
   @override
   String get genSepUnderscore =>
-      _long(super.genSepUnderscore, original.genSepUnderscore);
+      _real(_long(super.genSepUnderscore, original.genSepUnderscore), (l) => l.genSepUnderscore);
   @override
-  String get genSepDot => _long(super.genSepDot, original.genSepDot);
+  String get genSepDot =>
+      _real(_long(super.genSepDot, original.genSepDot), (l) => l.genSepDot);
   @override
-  String get genSepSpace => _long(super.genSepSpace, original.genSepSpace);
+  String get genSepSpace =>
+      _real(_long(super.genSepSpace, original.genSepSpace), (l) => l.genSepSpace);
   @override
   String get genClearHistory =>
-      _long(super.genClearHistory, original.genClearHistory);
+      _real(_long(super.genClearHistory, original.genClearHistory), (l) => l.genClearHistory);
   @override
   String get genUsePassword =>
-      _long(super.genUsePassword, original.genUsePassword);
+      _real(_long(super.genUsePassword, original.genUsePassword), (l) => l.genUsePassword);
   @override
   String get genUseTooltip =>
-      _long(super.genUseTooltip, original.genUseTooltip);
+      _real(_long(super.genUseTooltip, original.genUseTooltip), (l) => l.genUseTooltip);
   @override
   String get genSheetTitle =>
-      _long(super.genSheetTitle, original.genSheetTitle);
+      _real(_long(super.genSheetTitle, original.genSheetTitle), (l) => l.genSheetTitle);
   @override
-  String get settingsAutoLockPickerTitle => _long(
-      super.settingsAutoLockPickerTitle, original.settingsAutoLockPickerTitle);
+  String get settingsAutoLockPickerTitle =>
+      _real(_long(super.settingsAutoLockPickerTitle, original.settingsAutoLockPickerTitle), (l) => l.settingsAutoLockPickerTitle);
   @override
   String get settingsTimeout30s =>
-      _long(super.settingsTimeout30s, original.settingsTimeout30s);
+      _real(_long(super.settingsTimeout30s, original.settingsTimeout30s), (l) => l.settingsTimeout30s);
   @override
   String get settingsTimeout1m =>
-      _long(super.settingsTimeout1m, original.settingsTimeout1m);
+      _real(_long(super.settingsTimeout1m, original.settingsTimeout1m), (l) => l.settingsTimeout1m);
   @override
   String get settingsTimeout5m =>
-      _long(super.settingsTimeout5m, original.settingsTimeout5m);
+      _real(_long(super.settingsTimeout5m, original.settingsTimeout5m), (l) => l.settingsTimeout5m);
   @override
   String get settingsTimeout15m =>
-      _long(super.settingsTimeout15m, original.settingsTimeout15m);
+      _real(_long(super.settingsTimeout15m, original.settingsTimeout15m), (l) => l.settingsTimeout15m);
   @override
   String get settingsTimeoutNever =>
-      _long(super.settingsTimeoutNever, original.settingsTimeoutNever);
+      _real(_long(super.settingsTimeoutNever, original.settingsTimeoutNever), (l) => l.settingsTimeoutNever);
   @override
   String get settingsAutoLock =>
-      _long(super.settingsAutoLock, original.settingsAutoLock);
+      _real(_long(super.settingsAutoLock, original.settingsAutoLock), (l) => l.settingsAutoLock);
   @override
   String get settingsHealthReport =>
-      _long(super.settingsHealthReport, original.settingsHealthReport);
+      _real(_long(super.settingsHealthReport, original.settingsHealthReport), (l) => l.settingsHealthReport);
   @override
-  String get settingsChangeMasterPassword => _long(
-      super.settingsChangeMasterPassword,
-      original.settingsChangeMasterPassword);
+  String get settingsChangeMasterPassword =>
+      _real(_long(super.settingsChangeMasterPassword, original.settingsChangeMasterPassword), (l) => l.settingsChangeMasterPassword);
   @override
   String get settingsRebindBiometrics =>
-      _long(super.settingsRebindBiometrics, original.settingsRebindBiometrics);
+      _real(_long(super.settingsRebindBiometrics, original.settingsRebindBiometrics), (l) => l.settingsRebindBiometrics);
   @override
   String get settingsChangePwdTitle =>
-      _long(super.settingsChangePwdTitle, original.settingsChangePwdTitle);
+      _real(_long(super.settingsChangePwdTitle, original.settingsChangePwdTitle), (l) => l.settingsChangePwdTitle);
   @override
-  String get settingsChangePwdCurrentLabel => _long(
-      super.settingsChangePwdCurrentLabel,
-      original.settingsChangePwdCurrentLabel);
+  String get settingsChangePwdCurrentLabel =>
+      _real(_long(super.settingsChangePwdCurrentLabel, original.settingsChangePwdCurrentLabel), (l) => l.settingsChangePwdCurrentLabel);
   @override
-  String get settingsChangePwdCurrentRequired => _long(
-      super.settingsChangePwdCurrentRequired,
-      original.settingsChangePwdCurrentRequired);
+  String get settingsChangePwdCurrentRequired =>
+      _real(_long(super.settingsChangePwdCurrentRequired, original.settingsChangePwdCurrentRequired), (l) => l.settingsChangePwdCurrentRequired);
   @override
-  String get settingsChangePwdNewLabel => _long(
-      super.settingsChangePwdNewLabel, original.settingsChangePwdNewLabel);
+  String get settingsChangePwdNewLabel =>
+      _real(_long(super.settingsChangePwdNewLabel, original.settingsChangePwdNewLabel), (l) => l.settingsChangePwdNewLabel);
   @override
-  String get settingsChangePwdConfirmLabel => _long(
-      super.settingsChangePwdConfirmLabel,
-      original.settingsChangePwdConfirmLabel);
+  String get settingsChangePwdConfirmLabel =>
+      _real(_long(super.settingsChangePwdConfirmLabel, original.settingsChangePwdConfirmLabel), (l) => l.settingsChangePwdConfirmLabel);
   @override
-  String get settingsChangePwdInputHint => _long(
-      super.settingsChangePwdInputHint, original.settingsChangePwdInputHint);
+  String get settingsChangePwdInputHint =>
+      _real(_long(super.settingsChangePwdInputHint, original.settingsChangePwdInputHint), (l) => l.settingsChangePwdInputHint);
   @override
   String get settingsChangePwdSuccess =>
-      _long(super.settingsChangePwdSuccess, original.settingsChangePwdSuccess);
+      _real(_long(super.settingsChangePwdSuccess, original.settingsChangePwdSuccess), (l) => l.settingsChangePwdSuccess);
   @override
   String get settingsBackupFolder =>
-      _long(super.settingsBackupFolder, original.settingsBackupFolder);
+      _real(_long(super.settingsBackupFolder, original.settingsBackupFolder), (l) => l.settingsBackupFolder);
   @override
   String get settingsBackupNow =>
-      _long(super.settingsBackupNow, original.settingsBackupNow);
+      _real(_long(super.settingsBackupNow, original.settingsBackupNow), (l) => l.settingsBackupNow);
   @override
-  String get settingsResetToDefaultFolder => _long(
-      super.settingsResetToDefaultFolder,
-      original.settingsResetToDefaultFolder);
+  String get settingsResetToDefaultFolder =>
+      _real(_long(super.settingsResetToDefaultFolder, original.settingsResetToDefaultFolder), (l) => l.settingsResetToDefaultFolder);
   @override
   String get settingsCompleteIosSetup =>
-      _long(super.settingsCompleteIosSetup, original.settingsCompleteIosSetup);
+      _real(_long(super.settingsCompleteIosSetup, original.settingsCompleteIosSetup), (l) => l.settingsCompleteIosSetup);
   @override
-  String get settingsBackupNowUnlockFirst => _long(
-      super.settingsBackupNowUnlockFirst,
-      original.settingsBackupNowUnlockFirst);
+  String get settingsBackupNowUnlockFirst =>
+      _real(_long(super.settingsBackupNowUnlockFirst, original.settingsBackupNowUnlockFirst), (l) => l.settingsBackupNowUnlockFirst);
   @override
   String get settingsBackupSuccess =>
-      _long(super.settingsBackupSuccess, original.settingsBackupSuccess);
+      _real(_long(super.settingsBackupSuccess, original.settingsBackupSuccess), (l) => l.settingsBackupSuccess);
   @override
   String get settingsBackupFailed =>
-      _long(super.settingsBackupFailed, original.settingsBackupFailed);
+      _real(_long(super.settingsBackupFailed, original.settingsBackupFailed), (l) => l.settingsBackupFailed);
   @override
   String get settingsAutoBackupDirSet =>
-      _long(super.settingsAutoBackupDirSet, original.settingsAutoBackupDirSet);
+      _real(_long(super.settingsAutoBackupDirSet, original.settingsAutoBackupDirSet), (l) => l.settingsAutoBackupDirSet);
   @override
-  String get settingsAutoBackupDirSetGeneric => _long(
-      super.settingsAutoBackupDirSetGeneric,
-      original.settingsAutoBackupDirSetGeneric);
+  String get settingsAutoBackupDirSetGeneric =>
+      _real(_long(super.settingsAutoBackupDirSetGeneric, original.settingsAutoBackupDirSetGeneric), (l) => l.settingsAutoBackupDirSetGeneric);
   @override
-  String get settingsPickFolderDialogTitle => _long(
-      super.settingsPickFolderDialogTitle,
-      original.settingsPickFolderDialogTitle);
+  String get settingsPickFolderDialogTitle =>
+      _real(_long(super.settingsPickFolderDialogTitle, original.settingsPickFolderDialogTitle), (l) => l.settingsPickFolderDialogTitle);
   @override
   String get settingsBackupDirCleared =>
-      _long(super.settingsBackupDirCleared, original.settingsBackupDirCleared);
+      _real(_long(super.settingsBackupDirCleared, original.settingsBackupDirCleared), (l) => l.settingsBackupDirCleared);
   @override
-  String get settingsBackupDirClearedGeneric => _long(
-      super.settingsBackupDirClearedGeneric,
-      original.settingsBackupDirClearedGeneric);
+  String get settingsBackupDirClearedGeneric =>
+      _real(_long(super.settingsBackupDirClearedGeneric, original.settingsBackupDirClearedGeneric), (l) => l.settingsBackupDirClearedGeneric);
   @override
-  String get settingsSandboxWarningTitle => _long(
-      super.settingsSandboxWarningTitle, original.settingsSandboxWarningTitle);
+  String get settingsSandboxWarningTitle =>
+      _real(_long(super.settingsSandboxWarningTitle, original.settingsSandboxWarningTitle), (l) => l.settingsSandboxWarningTitle);
   @override
-  String get settingsSandboxWarningContent => _long(
-      super.settingsSandboxWarningContent,
-      original.settingsSandboxWarningContent);
+  String get settingsSandboxWarningContent =>
+      _real(_long(super.settingsSandboxWarningContent, original.settingsSandboxWarningContent), (l) => l.settingsSandboxWarningContent);
   @override
-  String get settingsSandboxWarningUseAnyway => _long(
-      super.settingsSandboxWarningUseAnyway,
-      original.settingsSandboxWarningUseAnyway);
+  String get settingsSandboxWarningUseAnyway =>
+      _real(_long(super.settingsSandboxWarningUseAnyway, original.settingsSandboxWarningUseAnyway), (l) => l.settingsSandboxWarningUseAnyway);
   @override
-  String get settingsIosAutoBackupSetupTitle => _long(
-      super.settingsIosAutoBackupSetupTitle,
-      original.settingsIosAutoBackupSetupTitle);
+  String get settingsIosAutoBackupSetupTitle =>
+      _real(_long(super.settingsIosAutoBackupSetupTitle, original.settingsIosAutoBackupSetupTitle), (l) => l.settingsIosAutoBackupSetupTitle);
   @override
-  String get settingsIosAutoBackupSetupContent => _long(
-      super.settingsIosAutoBackupSetupContent,
-      original.settingsIosAutoBackupSetupContent);
+  String get settingsIosAutoBackupSetupContent =>
+      _real(_long(super.settingsIosAutoBackupSetupContent, original.settingsIosAutoBackupSetupContent), (l) => l.settingsIosAutoBackupSetupContent);
   @override
-  String get settingsIosAutoBackupSetupEnableIcloud => _long(
-      super.settingsIosAutoBackupSetupEnableIcloud,
-      original.settingsIosAutoBackupSetupEnableIcloud);
+  String get settingsIosAutoBackupSetupEnableIcloud =>
+      _real(_long(super.settingsIosAutoBackupSetupEnableIcloud, original.settingsIosAutoBackupSetupEnableIcloud), (l) => l.settingsIosAutoBackupSetupEnableIcloud);
   @override
-  String get settingsIosAutoBackupSetupChooseFolder => _long(
-      super.settingsIosAutoBackupSetupChooseFolder,
-      original.settingsIosAutoBackupSetupChooseFolder);
+  String get settingsIosAutoBackupSetupChooseFolder =>
+      _real(_long(super.settingsIosAutoBackupSetupChooseFolder, original.settingsIosAutoBackupSetupChooseFolder), (l) => l.settingsIosAutoBackupSetupChooseFolder);
   @override
-  String get iosBackupWirelessDataNote => _long(
-      super.iosBackupWirelessDataNote, original.iosBackupWirelessDataNote);
+  String get iosBackupWirelessDataNote =>
+      _real(_long(super.iosBackupWirelessDataNote, original.iosBackupWirelessDataNote), (l) => l.iosBackupWirelessDataNote);
   @override
-  String get settingsBannerIosNotConfigured => _long(
-      super.settingsBannerIosNotConfigured,
-      original.settingsBannerIosNotConfigured);
+  String get settingsBannerIosNotConfigured =>
+      _real(_long(super.settingsBannerIosNotConfigured, original.settingsBannerIosNotConfigured), (l) => l.settingsBannerIosNotConfigured);
   @override
-  String get settingsBannerAndroidDefault => _long(
-      super.settingsBannerAndroidDefault,
-      original.settingsBannerAndroidDefault);
+  String get settingsBannerAndroidDefault =>
+      _real(_long(super.settingsBannerAndroidDefault, original.settingsBannerAndroidDefault), (l) => l.settingsBannerAndroidDefault);
   @override
-  String get settingsBannerIosCloudOnly => _long(
-      super.settingsBannerIosCloudOnly, original.settingsBannerIosCloudOnly);
+  String get settingsBannerIosCloudOnly =>
+      _real(_long(super.settingsBannerIosCloudOnly, original.settingsBannerIosCloudOnly), (l) => l.settingsBannerIosCloudOnly);
   @override
   String get settingsBannerDefault =>
-      _long(super.settingsBannerDefault, original.settingsBannerDefault);
+      _real(_long(super.settingsBannerDefault, original.settingsBannerDefault), (l) => l.settingsBannerDefault);
   @override
-  String get settingsBannerSandboxWarning => _long(
-      super.settingsBannerSandboxWarning,
-      original.settingsBannerSandboxWarning);
+  String get settingsBannerSandboxWarning =>
+      _real(_long(super.settingsBannerSandboxWarning, original.settingsBannerSandboxWarning), (l) => l.settingsBannerSandboxWarning);
   @override
-  String get settingsBackupDirDetailNotConfigured => _long(
-      super.settingsBackupDirDetailNotConfigured,
-      original.settingsBackupDirDetailNotConfigured);
+  String get settingsBackupDirDetailNotConfigured =>
+      _real(_long(super.settingsBackupDirDetailNotConfigured, original.settingsBackupDirDetailNotConfigured), (l) => l.settingsBackupDirDetailNotConfigured);
   @override
-  String get settingsBackupDirDetailNoLocalFolder => _long(
-      super.settingsBackupDirDetailNoLocalFolder,
-      original.settingsBackupDirDetailNoLocalFolder);
+  String get settingsBackupDirDetailNoLocalFolder =>
+      _real(_long(super.settingsBackupDirDetailNoLocalFolder, original.settingsBackupDirDetailNoLocalFolder), (l) => l.settingsBackupDirDetailNoLocalFolder);
   @override
-  String get settingsBackupDirDetailDefault => _long(
-      super.settingsBackupDirDetailDefault,
-      original.settingsBackupDirDetailDefault);
+  String get settingsBackupDirDetailDefault =>
+      _real(_long(super.settingsBackupDirDetailDefault, original.settingsBackupDirDetailDefault), (l) => l.settingsBackupDirDetailDefault);
   @override
-  String get settingsBackupDirDetailLoading => _long(
-      super.settingsBackupDirDetailLoading,
-      original.settingsBackupDirDetailLoading);
+  String get settingsBackupDirDetailLoading =>
+      _real(_long(super.settingsBackupDirDetailLoading, original.settingsBackupDirDetailLoading), (l) => l.settingsBackupDirDetailLoading);
   @override
   String get settingsICloudUploaded =>
-      _long(super.settingsICloudUploaded, original.settingsICloudUploaded);
+      _real(_long(super.settingsICloudUploaded, original.settingsICloudUploaded), (l) => l.settingsICloudUploaded);
   @override
   String get settingsICloudUploading =>
-      _long(super.settingsICloudUploading, original.settingsICloudUploading);
+      _real(_long(super.settingsICloudUploading, original.settingsICloudUploading), (l) => l.settingsICloudUploading);
   @override
-  String get settingsICloudQuotaExceeded => _long(
-      super.settingsICloudQuotaExceeded, original.settingsICloudQuotaExceeded);
+  String get settingsICloudQuotaExceeded =>
+      _real(_long(super.settingsICloudQuotaExceeded, original.settingsICloudQuotaExceeded), (l) => l.settingsICloudQuotaExceeded);
   @override
-  String get settingsICloudUploadFailed => _long(
-      super.settingsICloudUploadFailed, original.settingsICloudUploadFailed);
+  String get settingsICloudUploadFailed =>
+      _real(_long(super.settingsICloudUploadFailed, original.settingsICloudUploadFailed), (l) => l.settingsICloudUploadFailed);
   @override
-  String get settingsICloudBackupMissing => _long(
-      super.settingsICloudBackupMissing, original.settingsICloudBackupMissing);
+  String get settingsICloudBackupMissing =>
+      _real(_long(super.settingsICloudBackupMissing, original.settingsICloudBackupMissing), (l) => l.settingsICloudBackupMissing);
   @override
   String get settingsICloudBackup =>
-      _long(super.settingsICloudBackup, original.settingsICloudBackup);
+      _real(_long(super.settingsICloudBackup, original.settingsICloudBackup), (l) => l.settingsICloudBackup);
   @override
-  String get settingsICloudUnavailableHint => _long(
-      super.settingsICloudUnavailableHint,
-      original.settingsICloudUnavailableHint);
+  String get settingsICloudUnavailableHint =>
+      _real(_long(super.settingsICloudUnavailableHint, original.settingsICloudUnavailableHint), (l) => l.settingsICloudUnavailableHint);
   @override
-  String get settingsICloudUnavailable => _long(
-      super.settingsICloudUnavailable, original.settingsICloudUnavailable);
+  String get settingsICloudUnavailable =>
+      _real(_long(super.settingsICloudUnavailable, original.settingsICloudUnavailable), (l) => l.settingsICloudUnavailable);
   @override
   String get settingsICloudEnabled =>
-      _long(super.settingsICloudEnabled, original.settingsICloudEnabled);
+      _real(_long(super.settingsICloudEnabled, original.settingsICloudEnabled), (l) => l.settingsICloudEnabled);
   @override
-  String get settingsICloudDisabledIosWarning => _long(
-      super.settingsICloudDisabledIosWarning,
-      original.settingsICloudDisabledIosWarning);
+  String get settingsICloudDisabledIosWarning =>
+      _real(_long(super.settingsICloudDisabledIosWarning, original.settingsICloudDisabledIosWarning), (l) => l.settingsICloudDisabledIosWarning);
   @override
   String get settingsICloudDisabled =>
-      _long(super.settingsICloudDisabled, original.settingsICloudDisabled);
+      _real(_long(super.settingsICloudDisabled, original.settingsICloudDisabled), (l) => l.settingsICloudDisabled);
   @override
-  String get settingsGDriveSignInCanceled => _long(
-      super.settingsGDriveSignInCanceled,
-      original.settingsGDriveSignInCanceled);
+  String get settingsGDriveSignInCanceled =>
+      _real(_long(super.settingsGDriveSignInCanceled, original.settingsGDriveSignInCanceled), (l) => l.settingsGDriveSignInCanceled);
   @override
-  String get settingsGDrivePermissionNeeded => _long(
-      super.settingsGDrivePermissionNeeded,
-      original.settingsGDrivePermissionNeeded);
+  String get settingsGDrivePermissionNeeded =>
+      _real(_long(super.settingsGDrivePermissionNeeded, original.settingsGDrivePermissionNeeded), (l) => l.settingsGDrivePermissionNeeded);
   @override
-  String get settingsGDrivePermissionMissing => _long(
-      super.settingsGDrivePermissionMissing,
-      original.settingsGDrivePermissionMissing);
+  String get settingsGDrivePermissionMissing =>
+      _real(_long(super.settingsGDrivePermissionMissing, original.settingsGDrivePermissionMissing), (l) => l.settingsGDrivePermissionMissing);
   @override
-  String get settingsGDriveQuotaExceeded => _long(
-      super.settingsGDriveQuotaExceeded, original.settingsGDriveQuotaExceeded);
+  String get settingsGDriveQuotaExceeded =>
+      _real(_long(super.settingsGDriveQuotaExceeded, original.settingsGDriveQuotaExceeded), (l) => l.settingsGDriveQuotaExceeded);
   @override
   String get settingsGDriveOffline =>
-      _long(super.settingsGDriveOffline, original.settingsGDriveOffline);
+      _real(_long(super.settingsGDriveOffline, original.settingsGDriveOffline), (l) => l.settingsGDriveOffline);
   @override
-  String get settingsGDriveUploadFailed => _long(
-      super.settingsGDriveUploadFailed, original.settingsGDriveUploadFailed);
+  String get settingsGDriveUploadFailed =>
+      _real(_long(super.settingsGDriveUploadFailed, original.settingsGDriveUploadFailed), (l) => l.settingsGDriveUploadFailed);
   @override
-  String get settingsGDriveDisabledIosWarning => _long(
-      super.settingsGDriveDisabledIosWarning,
-      original.settingsGDriveDisabledIosWarning);
+  String get settingsGDriveDisabledIosWarning =>
+      _real(_long(super.settingsGDriveDisabledIosWarning, original.settingsGDriveDisabledIosWarning), (l) => l.settingsGDriveDisabledIosWarning);
   @override
   String get settingsGDriveBackup =>
-      _long(super.settingsGDriveBackup, original.settingsGDriveBackup);
+      _real(_long(super.settingsGDriveBackup, original.settingsGDriveBackup), (l) => l.settingsGDriveBackup);
   @override
   String get settingsGDriveConnected =>
-      _long(super.settingsGDriveConnected, original.settingsGDriveConnected);
+      _real(_long(super.settingsGDriveConnected, original.settingsGDriveConnected), (l) => l.settingsGDriveConnected);
   @override
-  String get settingsGDriveSignInRequired => _long(
-      super.settingsGDriveSignInRequired,
-      original.settingsGDriveSignInRequired);
+  String get settingsGDriveSignInRequired =>
+      _real(_long(super.settingsGDriveSignInRequired, original.settingsGDriveSignInRequired), (l) => l.settingsGDriveSignInRequired);
   @override
-  String get settingsGDriveSignInFailed => _long(
-      super.settingsGDriveSignInFailed, original.settingsGDriveSignInFailed);
+  String get settingsGDriveSignInFailed =>
+      _real(_long(super.settingsGDriveSignInFailed, original.settingsGDriveSignInFailed), (l) => l.settingsGDriveSignInFailed);
   @override
   String get settingsGDriveEnabled =>
-      _long(super.settingsGDriveEnabled, original.settingsGDriveEnabled);
+      _real(_long(super.settingsGDriveEnabled, original.settingsGDriveEnabled), (l) => l.settingsGDriveEnabled);
   @override
   String get settingsGDriveDisabled =>
-      _long(super.settingsGDriveDisabled, original.settingsGDriveDisabled);
+      _real(_long(super.settingsGDriveDisabled, original.settingsGDriveDisabled), (l) => l.settingsGDriveDisabled);
   @override
-  String get settingsExportEncryptedBackup => _long(
-      super.settingsExportEncryptedBackup,
-      original.settingsExportEncryptedBackup);
+  String get settingsExportEncryptedBackup =>
+      _real(_long(super.settingsExportEncryptedBackup, original.settingsExportEncryptedBackup), (l) => l.settingsExportEncryptedBackup);
   @override
   String get settingsImportBackup =>
-      _long(super.settingsImportBackup, original.settingsImportBackup);
+      _real(_long(super.settingsImportBackup, original.settingsImportBackup), (l) => l.settingsImportBackup);
   @override
   String get settingsExportBackupHint =>
-      _long(super.settingsExportBackupHint, original.settingsExportBackupHint);
+      _real(_long(super.settingsExportBackupHint, original.settingsExportBackupHint), (l) => l.settingsExportBackupHint);
   @override
   String get settingsImportBackupHint =>
-      _long(super.settingsImportBackupHint, original.settingsImportBackupHint);
+      _real(_long(super.settingsImportBackupHint, original.settingsImportBackupHint), (l) => l.settingsImportBackupHint);
   @override
   String get settingsImportBitwarden =>
-      _long(super.settingsImportBitwarden, original.settingsImportBitwarden);
+      _real(_long(super.settingsImportBitwarden, original.settingsImportBitwarden), (l) => l.settingsImportBitwarden);
   @override
   String get settingsExportCsv =>
-      _long(super.settingsExportCsv, original.settingsExportCsv);
+      _real(_long(super.settingsExportCsv, original.settingsExportCsv), (l) => l.settingsExportCsv);
   @override
   String get settingsExportCsvTitle =>
-      _long(super.settingsExportCsvTitle, original.settingsExportCsvTitle);
+      _real(_long(super.settingsExportCsvTitle, original.settingsExportCsvTitle), (l) => l.settingsExportCsvTitle);
   @override
   String get settingsExportCsvContent =>
-      _long(super.settingsExportCsvContent, original.settingsExportCsvContent);
+      _real(_long(super.settingsExportCsvContent, original.settingsExportCsvContent), (l) => l.settingsExportCsvContent);
   @override
   String get settingsExportCsvConfirm =>
-      _long(super.settingsExportCsvConfirm, original.settingsExportCsvConfirm);
+      _real(_long(super.settingsExportCsvConfirm, original.settingsExportCsvConfirm), (l) => l.settingsExportCsvConfirm);
   @override
   String get settingsExportSubject =>
-      _long(super.settingsExportSubject, original.settingsExportSubject);
+      _real(_long(super.settingsExportSubject, original.settingsExportSubject), (l) => l.settingsExportSubject);
   @override
   String get settingsExportJson =>
-      _long(super.settingsExportJson, original.settingsExportJson);
+      _real(_long(super.settingsExportJson, original.settingsExportJson), (l) => l.settingsExportJson);
   @override
-  String get settingsExportJsonSubtitle => _long(
-      super.settingsExportJsonSubtitle, original.settingsExportJsonSubtitle);
+  String get settingsExportJsonSubtitle =>
+      _real(_long(super.settingsExportJsonSubtitle, original.settingsExportJsonSubtitle), (l) => l.settingsExportJsonSubtitle);
   @override
-  String get settingsExportJsonContent => _long(
-      super.settingsExportJsonContent, original.settingsExportJsonContent);
+  String get settingsExportJsonContent =>
+      _real(_long(super.settingsExportJsonContent, original.settingsExportJsonContent), (l) => l.settingsExportJsonContent);
   @override
-  String get settingsExportJsonNotIncluded => _long(
-      super.settingsExportJsonNotIncluded,
-      original.settingsExportJsonNotIncluded);
+  String get settingsExportJsonNotIncluded =>
+      _real(_long(super.settingsExportJsonNotIncluded, original.settingsExportJsonNotIncluded), (l) => l.settingsExportJsonNotIncluded);
   @override
-  String get settingsExportJsonSubject => _long(
-      super.settingsExportJsonSubject, original.settingsExportJsonSubject);
+  String get settingsExportJsonSubject =>
+      _real(_long(super.settingsExportJsonSubject, original.settingsExportJsonSubject), (l) => l.settingsExportJsonSubject);
   @override
   String get settingsImportModeTitle =>
-      _long(super.settingsImportModeTitle, original.settingsImportModeTitle);
+      _real(_long(super.settingsImportModeTitle, original.settingsImportModeTitle), (l) => l.settingsImportModeTitle);
   @override
-  String get settingsImportModeContent => _long(
-      super.settingsImportModeContent, original.settingsImportModeContent);
+  String get settingsImportModeContent =>
+      _real(_long(super.settingsImportModeContent, original.settingsImportModeContent), (l) => l.settingsImportModeContent);
   @override
   String get settingsImportModeAppend =>
-      _long(super.settingsImportModeAppend, original.settingsImportModeAppend);
+      _real(_long(super.settingsImportModeAppend, original.settingsImportModeAppend), (l) => l.settingsImportModeAppend);
   @override
-  String get settingsImportModeOverwrite => _long(
-      super.settingsImportModeOverwrite, original.settingsImportModeOverwrite);
+  String get settingsImportModeOverwrite =>
+      _real(_long(super.settingsImportModeOverwrite, original.settingsImportModeOverwrite), (l) => l.settingsImportModeOverwrite);
   @override
-  String get settingsImportPasswordTitle => _long(
-      super.settingsImportPasswordTitle, original.settingsImportPasswordTitle);
+  String get settingsImportPasswordTitle =>
+      _real(_long(super.settingsImportPasswordTitle, original.settingsImportPasswordTitle), (l) => l.settingsImportPasswordTitle);
   @override
-  String get settingsImportPasswordLabel => _long(
-      super.settingsImportPasswordLabel, original.settingsImportPasswordLabel);
+  String get settingsImportPasswordLabel =>
+      _real(_long(super.settingsImportPasswordLabel, original.settingsImportPasswordLabel), (l) => l.settingsImportPasswordLabel);
   @override
   String get settingsImportOk =>
-      _long(super.settingsImportOk, original.settingsImportOk);
+      _real(_long(super.settingsImportOk, original.settingsImportOk), (l) => l.settingsImportOk);
   @override
-  String get settingsImportReadFileFailed => _long(
-      super.settingsImportReadFileFailed,
-      original.settingsImportReadFileFailed);
+  String get settingsImportReadFileFailed =>
+      _real(_long(super.settingsImportReadFileFailed, original.settingsImportReadFileFailed), (l) => l.settingsImportReadFileFailed);
   @override
-  String get settingsImportUnlockFirst => _long(
-      super.settingsImportUnlockFirst, original.settingsImportUnlockFirst);
+  String get settingsImportUnlockFirst =>
+      _real(_long(super.settingsImportUnlockFirst, original.settingsImportUnlockFirst), (l) => l.settingsImportUnlockFirst);
   @override
   String get settingsImportProgress =>
-      _long(super.settingsImportProgress, original.settingsImportProgress);
+      _real(_long(super.settingsImportProgress, original.settingsImportProgress), (l) => l.settingsImportProgress);
   @override
   String get settingsImportAnalyzing =>
-      _long(super.settingsImportAnalyzing, original.settingsImportAnalyzing);
+      _real(_long(super.settingsImportAnalyzing, original.settingsImportAnalyzing), (l) => l.settingsImportAnalyzing);
   @override
   String get settingsVersionTitle =>
-      _long(super.settingsVersionTitle, original.settingsVersionTitle);
+      _real(_long(super.settingsVersionTitle, original.settingsVersionTitle), (l) => l.settingsVersionTitle);
   @override
   String get routerItemNotFound =>
-      _long(super.routerItemNotFound, original.routerItemNotFound);
+      _real(_long(super.routerItemNotFound, original.routerItemNotFound), (l) => l.routerItemNotFound);
   @override
   String get brandCatPopular =>
-      _long(super.brandCatPopular, original.brandCatPopular);
+      _real(_long(super.brandCatPopular, original.brandCatPopular), (l) => l.brandCatPopular);
   @override
   String get brandCatCnSocial =>
-      _long(super.brandCatCnSocial, original.brandCatCnSocial);
+      _real(_long(super.brandCatCnSocial, original.brandCatCnSocial), (l) => l.brandCatCnSocial);
   @override
   String get brandCatCnShopping =>
-      _long(super.brandCatCnShopping, original.brandCatCnShopping);
+      _real(_long(super.brandCatCnShopping, original.brandCatCnShopping), (l) => l.brandCatCnShopping);
   @override
   String get brandCatCnFinance =>
-      _long(super.brandCatCnFinance, original.brandCatCnFinance);
+      _real(_long(super.brandCatCnFinance, original.brandCatCnFinance), (l) => l.brandCatCnFinance);
   @override
   String get brandCatGlobalTech =>
-      _long(super.brandCatGlobalTech, original.brandCatGlobalTech);
+      _real(_long(super.brandCatGlobalTech, original.brandCatGlobalTech), (l) => l.brandCatGlobalTech);
   @override
   String get brandCatGlobalSocial =>
-      _long(super.brandCatGlobalSocial, original.brandCatGlobalSocial);
+      _real(_long(super.brandCatGlobalSocial, original.brandCatGlobalSocial), (l) => l.brandCatGlobalSocial);
   @override
   String get brandCatGlobalFinance =>
-      _long(super.brandCatGlobalFinance, original.brandCatGlobalFinance);
+      _real(_long(super.brandCatGlobalFinance, original.brandCatGlobalFinance), (l) => l.brandCatGlobalFinance);
   @override
   String get brandCatGlobalShopping =>
-      _long(super.brandCatGlobalShopping, original.brandCatGlobalShopping);
+      _real(_long(super.brandCatGlobalShopping, original.brandCatGlobalShopping), (l) => l.brandCatGlobalShopping);
   @override
   String get brandCatGlobalMedia =>
-      _long(super.brandCatGlobalMedia, original.brandCatGlobalMedia);
+      _real(_long(super.brandCatGlobalMedia, original.brandCatGlobalMedia), (l) => l.brandCatGlobalMedia);
   @override
   String get brandCatTravel =>
-      _long(super.brandCatTravel, original.brandCatTravel);
+      _real(_long(super.brandCatTravel, original.brandCatTravel), (l) => l.brandCatTravel);
   @override
-  String get brandCatFood => _long(super.brandCatFood, original.brandCatFood);
+  String get brandCatFood =>
+      _real(_long(super.brandCatFood, original.brandCatFood), (l) => l.brandCatFood);
   @override
   String get brandCatCloud =>
-      _long(super.brandCatCloud, original.brandCatCloud);
+      _real(_long(super.brandCatCloud, original.brandCatCloud), (l) => l.brandCatCloud);
   @override
   String get brandCatEmail =>
-      _long(super.brandCatEmail, original.brandCatEmail);
+      _real(_long(super.brandCatEmail, original.brandCatEmail), (l) => l.brandCatEmail);
   @override
   String get brandCatGaming =>
-      _long(super.brandCatGaming, original.brandCatGaming);
+      _real(_long(super.brandCatGaming, original.brandCatGaming), (l) => l.brandCatGaming);
   @override
   String get brandCatSecurity =>
-      _long(super.brandCatSecurity, original.brandCatSecurity);
+      _real(_long(super.brandCatSecurity, original.brandCatSecurity), (l) => l.brandCatSecurity);
   @override
   String get vaultErrorSetupFailed =>
-      _long(super.vaultErrorSetupFailed, original.vaultErrorSetupFailed);
+      _real(_long(super.vaultErrorSetupFailed, original.vaultErrorSetupFailed), (l) => l.vaultErrorSetupFailed);
   @override
   String get vaultErrorUnlockUnknown =>
-      _long(super.vaultErrorUnlockUnknown, original.vaultErrorUnlockUnknown);
+      _real(_long(super.vaultErrorUnlockUnknown, original.vaultErrorUnlockUnknown), (l) => l.vaultErrorUnlockUnknown);
   @override
-  String get vaultErrorBiometricFailed => _long(
-      super.vaultErrorBiometricFailed, original.vaultErrorBiometricFailed);
+  String get vaultErrorBiometricFailed =>
+      _real(_long(super.vaultErrorBiometricFailed, original.vaultErrorBiometricFailed), (l) => l.vaultErrorBiometricFailed);
   @override
   String get vaultEditDraftRestored =>
-      _long(super.vaultEditDraftRestored, original.vaultEditDraftRestored);
+      _real(_long(super.vaultEditDraftRestored, original.vaultEditDraftRestored), (l) => l.vaultEditDraftRestored);
   @override
-  String get vaultErrorBiometricNeedsPassword => _long(
-      super.vaultErrorBiometricNeedsPassword,
-      original.vaultErrorBiometricNeedsPassword);
+  String get vaultErrorBiometricNeedsPassword =>
+      _real(_long(super.vaultErrorBiometricNeedsPassword, original.vaultErrorBiometricNeedsPassword), (l) => l.vaultErrorBiometricNeedsPassword);
   @override
-  String get vaultErrorOldPasswordWrong => _long(
-      super.vaultErrorOldPasswordWrong, original.vaultErrorOldPasswordWrong);
+  String get vaultErrorOldPasswordWrong =>
+      _real(_long(super.vaultErrorOldPasswordWrong, original.vaultErrorOldPasswordWrong), (l) => l.vaultErrorOldPasswordWrong);
   @override
-  String get vaultErrorSaveNewMasterFailed => _long(
-      super.vaultErrorSaveNewMasterFailed,
-      original.vaultErrorSaveNewMasterFailed);
+  String get vaultErrorSaveNewMasterFailed =>
+      _real(_long(super.vaultErrorSaveNewMasterFailed, original.vaultErrorSaveNewMasterFailed), (l) => l.vaultErrorSaveNewMasterFailed);
   @override
-  String get vaultErrorChangeMasterRollbackFailed => _long(
-      super.vaultErrorChangeMasterRollbackFailed,
-      original.vaultErrorChangeMasterRollbackFailed);
+  String get vaultErrorChangeMasterRollbackFailed =>
+      _real(_long(super.vaultErrorChangeMasterRollbackFailed, original.vaultErrorChangeMasterRollbackFailed), (l) => l.vaultErrorChangeMasterRollbackFailed);
   @override
-  String get vaultErrorChangeMasterRolledBack => _long(
-      super.vaultErrorChangeMasterRolledBack,
-      original.vaultErrorChangeMasterRolledBack);
+  String get vaultErrorChangeMasterRolledBack =>
+      _real(_long(super.vaultErrorChangeMasterRolledBack, original.vaultErrorChangeMasterRolledBack), (l) => l.vaultErrorChangeMasterRolledBack);
   @override
-  String get vaultErrorBackupCorrupted => _long(
-      super.vaultErrorBackupCorrupted, original.vaultErrorBackupCorrupted);
+  String get vaultErrorBackupCorrupted =>
+      _real(_long(super.vaultErrorBackupCorrupted, original.vaultErrorBackupCorrupted), (l) => l.vaultErrorBackupCorrupted);
   @override
   String get authLockBiometricReason =>
-      _long(super.authLockBiometricReason, original.authLockBiometricReason);
+      _real(_long(super.authLockBiometricReason, original.authLockBiometricReason), (l) => l.authLockBiometricReason);
   @override
-  String get settingsExportShareSubject => _long(
-      super.settingsExportShareSubject, original.settingsExportShareSubject);
+  String get settingsExportShareSubject =>
+      _real(_long(super.settingsExportShareSubject, original.settingsExportShareSubject), (l) => l.settingsExportShareSubject);
   @override
   String get vaultDetailOpenUrlFailed =>
-      _long(super.vaultDetailOpenUrlFailed, original.vaultDetailOpenUrlFailed);
+      _real(_long(super.vaultDetailOpenUrlFailed, original.vaultDetailOpenUrlFailed), (l) => l.vaultDetailOpenUrlFailed);
   @override
   String get vaultEditLabelUrl =>
-      _long(super.vaultEditLabelUrl, original.vaultEditLabelUrl);
+      _real(_long(super.vaultEditLabelUrl, original.vaultEditLabelUrl), (l) => l.vaultEditLabelUrl);
   @override
   String get vaultEditLabelTotp =>
-      _long(super.vaultEditLabelTotp, original.vaultEditLabelTotp);
+      _real(_long(super.vaultEditLabelTotp, original.vaultEditLabelTotp), (l) => l.vaultEditLabelTotp);
   @override
   String get vaultEditLabelCvv =>
-      _long(super.vaultEditLabelCvv, original.vaultEditLabelCvv);
+      _real(_long(super.vaultEditLabelCvv, original.vaultEditLabelCvv), (l) => l.vaultEditLabelCvv);
   @override
   String get vaultTotpUnsupportedCode =>
-      _long(super.vaultTotpUnsupportedCode, original.vaultTotpUnsupportedCode);
+      _real(_long(super.vaultTotpUnsupportedCode, original.vaultTotpUnsupportedCode), (l) => l.vaultTotpUnsupportedCode);
   @override
   String get catNameRequired =>
-      _long(super.catNameRequired, original.catNameRequired);
+      _real(_long(super.catNameRequired, original.catNameRequired), (l) => l.catNameRequired);
   @override
   String get catNameDuplicate =>
-      _long(super.catNameDuplicate, original.catNameDuplicate);
+      _real(_long(super.catNameDuplicate, original.catNameDuplicate), (l) => l.catNameDuplicate);
   @override
-  String get settingsExportCsvNotIncluded => _long(
-      super.settingsExportCsvNotIncluded,
-      original.settingsExportCsvNotIncluded);
+  String get settingsExportCsvNotIncluded =>
+      _real(_long(super.settingsExportCsvNotIncluded, original.settingsExportCsvNotIncluded), (l) => l.settingsExportCsvNotIncluded);
   @override
-  String get settingsBackupDirInsideApp => _long(
-      super.settingsBackupDirInsideApp, original.settingsBackupDirInsideApp);
+  String get settingsBackupDirInsideApp =>
+      _real(_long(super.settingsBackupDirInsideApp, original.settingsBackupDirInsideApp), (l) => l.settingsBackupDirInsideApp);
   @override
-  String get settingsImportBackupInterrupted => _long(
-      super.settingsImportBackupInterrupted,
-      original.settingsImportBackupInterrupted);
+  String get settingsImportBackupInterrupted =>
+      _real(_long(super.settingsImportBackupInterrupted, original.settingsImportBackupInterrupted), (l) => l.settingsImportBackupInterrupted);
   @override
   String get vaultEditAddCustomField =>
-      _long(super.vaultEditAddCustomField, original.vaultEditAddCustomField);
+      _real(_long(super.vaultEditAddCustomField, original.vaultEditAddCustomField), (l) => l.vaultEditAddCustomField);
   @override
-  String get vaultEditCustomFieldNameHint => _long(
-      super.vaultEditCustomFieldNameHint,
-      original.vaultEditCustomFieldNameHint);
+  String get vaultEditCustomFieldNameHint =>
+      _real(_long(super.vaultEditCustomFieldNameHint, original.vaultEditCustomFieldNameHint), (l) => l.vaultEditCustomFieldNameHint);
   @override
-  String get vaultEditCustomFieldValueHint => _long(
-      super.vaultEditCustomFieldValueHint,
-      original.vaultEditCustomFieldValueHint);
+  String get vaultEditCustomFieldValueHint =>
+      _real(_long(super.vaultEditCustomFieldValueHint, original.vaultEditCustomFieldValueHint), (l) => l.vaultEditCustomFieldValueHint);
   @override
   String get vaultEditExpMonthInvalid =>
-      _long(super.vaultEditExpMonthInvalid, original.vaultEditExpMonthInvalid);
+      _real(_long(super.vaultEditExpMonthInvalid, original.vaultEditExpMonthInvalid), (l) => l.vaultEditExpMonthInvalid);
   @override
   String get vaultEditExpYearInvalid =>
-      _long(super.vaultEditExpYearInvalid, original.vaultEditExpYearInvalid);
+      _real(_long(super.vaultEditExpYearInvalid, original.vaultEditExpYearInvalid), (l) => l.vaultEditExpYearInvalid);
   @override
   String get vaultEditKeyboardNext =>
-      _long(super.vaultEditKeyboardNext, original.vaultEditKeyboardNext);
+      _real(_long(super.vaultEditKeyboardNext, original.vaultEditKeyboardNext), (l) => l.vaultEditKeyboardNext);
   @override
   String get vaultEditKeyboardDone =>
-      _long(super.vaultEditKeyboardDone, original.vaultEditKeyboardDone);
+      _real(_long(super.vaultEditKeyboardDone, original.vaultEditKeyboardDone), (l) => l.vaultEditKeyboardDone);
   @override
-  String get settingsRebindBiometricsDone => _long(
-      super.settingsRebindBiometricsDone,
-      original.settingsRebindBiometricsDone);
+  String get settingsRebindBiometricsDone =>
+      _real(_long(super.settingsRebindBiometricsDone, original.settingsRebindBiometricsDone), (l) => l.settingsRebindBiometricsDone);
   @override
   String get bioPromptTitle =>
-      _long(super.bioPromptTitle, original.bioPromptTitle);
+      _real(_long(super.bioPromptTitle, original.bioPromptTitle), (l) => l.bioPromptTitle);
   @override
   String get bioPromptHint =>
-      _long(super.bioPromptHint, original.bioPromptHint);
+      _real(_long(super.bioPromptHint, original.bioPromptHint), (l) => l.bioPromptHint);
   @override
   String get bioNotRecognized =>
-      _long(super.bioNotRecognized, original.bioNotRecognized);
+      _real(_long(super.bioNotRecognized, original.bioNotRecognized), (l) => l.bioNotRecognized);
   @override
-  String get bioSuccess => _long(super.bioSuccess, original.bioSuccess);
+  String get bioSuccess =>
+      _real(_long(super.bioSuccess, original.bioSuccess), (l) => l.bioSuccess);
   @override
   String get bioRequiredTitle =>
-      _long(super.bioRequiredTitle, original.bioRequiredTitle);
+      _real(_long(super.bioRequiredTitle, original.bioRequiredTitle), (l) => l.bioRequiredTitle);
   @override
-  String get bioScreenLockRequiredTitle => _long(
-      super.bioScreenLockRequiredTitle, original.bioScreenLockRequiredTitle);
+  String get bioScreenLockRequiredTitle =>
+      _real(_long(super.bioScreenLockRequiredTitle, original.bioScreenLockRequiredTitle), (l) => l.bioScreenLockRequiredTitle);
   @override
-  String get bioScreenLockSetupDescription => _long(
-      super.bioScreenLockSetupDescription,
-      original.bioScreenLockSetupDescription);
+  String get bioScreenLockSetupDescription =>
+      _real(_long(super.bioScreenLockSetupDescription, original.bioScreenLockSetupDescription), (l) => l.bioScreenLockSetupDescription);
   @override
   String get bioGoToSettings =>
-      _long(super.bioGoToSettings, original.bioGoToSettings);
+      _real(_long(super.bioGoToSettings, original.bioGoToSettings), (l) => l.bioGoToSettings);
   @override
-  String get bioGoToSettingsDescription => _long(
-      super.bioGoToSettingsDescription, original.bioGoToSettingsDescription);
+  String get bioGoToSettingsDescription =>
+      _real(_long(super.bioGoToSettingsDescription, original.bioGoToSettingsDescription), (l) => l.bioGoToSettingsDescription);
+  @override
+  String get bioLockedOut =>
+      _real(_long(super.bioLockedOut, original.bioLockedOut), (l) => l.bioLockedOut);
   @override
   String get commonErrorGeneric =>
-      _long(super.commonErrorGeneric, original.commonErrorGeneric);
+      _real(_long(super.commonErrorGeneric, original.commonErrorGeneric), (l) => l.commonErrorGeneric);
   @override
-  String get vaultErrorBackupWrongPassword => _long(
-      super.vaultErrorBackupWrongPassword,
-      original.vaultErrorBackupWrongPassword);
+  String get vaultErrorBackupWrongPassword =>
+      _real(_long(super.vaultErrorBackupWrongPassword, original.vaultErrorBackupWrongPassword), (l) => l.vaultErrorBackupWrongPassword);
   @override
-  String get vaultErrorBackupNewerVersion => _long(
-      super.vaultErrorBackupNewerVersion,
-      original.vaultErrorBackupNewerVersion);
+  String get vaultErrorBackupNewerVersion =>
+      _real(_long(super.vaultErrorBackupNewerVersion, original.vaultErrorBackupNewerVersion), (l) => l.vaultErrorBackupNewerVersion);
   @override
   String get lockForgotPasswordLink =>
-      _long(super.lockForgotPasswordLink, original.lockForgotPasswordLink);
+      _real(_long(super.lockForgotPasswordLink, original.lockForgotPasswordLink), (l) => l.lockForgotPasswordLink);
   @override
   String get lockForgotTitle =>
-      _long(super.lockForgotTitle, original.lockForgotTitle);
+      _real(_long(super.lockForgotTitle, original.lockForgotTitle), (l) => l.lockForgotTitle);
   @override
-  String get lockForgotNoRecoveryTitle => _long(
-      super.lockForgotNoRecoveryTitle, original.lockForgotNoRecoveryTitle);
+  String get lockForgotNoRecoveryTitle =>
+      _real(_long(super.lockForgotNoRecoveryTitle, original.lockForgotNoRecoveryTitle), (l) => l.lockForgotNoRecoveryTitle);
   @override
   String get lockForgotNoRecoveryBody =>
-      _long(super.lockForgotNoRecoveryBody, original.lockForgotNoRecoveryBody);
+      _real(_long(super.lockForgotNoRecoveryBody, original.lockForgotNoRecoveryBody), (l) => l.lockForgotNoRecoveryBody);
   @override
   String get lockForgotRestoreTitle =>
-      _long(super.lockForgotRestoreTitle, original.lockForgotRestoreTitle);
+      _real(_long(super.lockForgotRestoreTitle, original.lockForgotRestoreTitle), (l) => l.lockForgotRestoreTitle);
   @override
   String get lockForgotRestoreBody =>
-      _long(super.lockForgotRestoreBody, original.lockForgotRestoreBody);
+      _real(_long(super.lockForgotRestoreBody, original.lockForgotRestoreBody), (l) => l.lockForgotRestoreBody);
   @override
   String get lockForgotBackupTitle =>
-      _long(super.lockForgotBackupTitle, original.lockForgotBackupTitle);
+      _real(_long(super.lockForgotBackupTitle, original.lockForgotBackupTitle), (l) => l.lockForgotBackupTitle);
   @override
   String get lockForgotBackupBody =>
-      _long(super.lockForgotBackupBody, original.lockForgotBackupBody);
+      _real(_long(super.lockForgotBackupBody, original.lockForgotBackupBody), (l) => l.lockForgotBackupBody);
   @override
   String get lockForgotBack =>
-      _long(super.lockForgotBack, original.lockForgotBack);
+      _real(_long(super.lockForgotBack, original.lockForgotBack), (l) => l.lockForgotBack);
   @override
   String get lockShowPassword =>
-      _long(super.lockShowPassword, original.lockShowPassword);
+      _real(_long(super.lockShowPassword, original.lockShowPassword), (l) => l.lockShowPassword);
   @override
   String get lockHidePassword =>
-      _long(super.lockHidePassword, original.lockHidePassword);
+      _real(_long(super.lockHidePassword, original.lockHidePassword), (l) => l.lockHidePassword);
   @override
   String get setupNoRecoveryTitle =>
-      _long(super.setupNoRecoveryTitle, original.setupNoRecoveryTitle);
+      _real(_long(super.setupNoRecoveryTitle, original.setupNoRecoveryTitle), (l) => l.setupNoRecoveryTitle);
   @override
   String get setupNoRecoveryBody =>
-      _long(super.setupNoRecoveryBody, original.setupNoRecoveryBody);
+      _real(_long(super.setupNoRecoveryBody, original.setupNoRecoveryBody), (l) => l.setupNoRecoveryBody);
   @override
   String get setupWeakTitle =>
-      _long(super.setupWeakTitle, original.setupWeakTitle);
+      _real(_long(super.setupWeakTitle, original.setupWeakTitle), (l) => l.setupWeakTitle);
   @override
   String get setupWeakBody =>
-      _long(super.setupWeakBody, original.setupWeakBody);
+      _real(_long(super.setupWeakBody, original.setupWeakBody), (l) => l.setupWeakBody);
   @override
   String get setupWeakUseAnyway =>
-      _long(super.setupWeakUseAnyway, original.setupWeakUseAnyway);
+      _real(_long(super.setupWeakUseAnyway, original.setupWeakUseAnyway), (l) => l.setupWeakUseAnyway);
   @override
   String get setupWeakChange =>
-      _long(super.setupWeakChange, original.setupWeakChange);
+      _real(_long(super.setupWeakChange, original.setupWeakChange), (l) => l.setupWeakChange);
   @override
   String get setupHaveBackup =>
-      _long(super.setupHaveBackup, original.setupHaveBackup);
+      _real(_long(super.setupHaveBackup, original.setupHaveBackup), (l) => l.setupHaveBackup);
   @override
   String get appErrorTitle =>
-      _long(super.appErrorTitle, original.appErrorTitle);
+      _real(_long(super.appErrorTitle, original.appErrorTitle), (l) => l.appErrorTitle);
   @override
-  String get appErrorBody => _long(super.appErrorBody, original.appErrorBody);
+  String get appErrorBody =>
+      _real(_long(super.appErrorBody, original.appErrorBody), (l) => l.appErrorBody);
   @override
   String get settingsLastBackupLocal =>
-      _long(super.settingsLastBackupLocal, original.settingsLastBackupLocal);
+      _real(_long(super.settingsLastBackupLocal, original.settingsLastBackupLocal), (l) => l.settingsLastBackupLocal);
   @override
   String get settingsLastBackupICloud =>
-      _long(super.settingsLastBackupICloud, original.settingsLastBackupICloud);
+      _real(_long(super.settingsLastBackupICloud, original.settingsLastBackupICloud), (l) => l.settingsLastBackupICloud);
   @override
   String get settingsLastBackupGDrive =>
-      _long(super.settingsLastBackupGDrive, original.settingsLastBackupGDrive);
+      _real(_long(super.settingsLastBackupGDrive, original.settingsLastBackupGDrive), (l) => l.settingsLastBackupGDrive);
   @override
   String get settingsLastBackupNever =>
-      _long(super.settingsLastBackupNever, original.settingsLastBackupNever);
+      _real(_long(super.settingsLastBackupNever, original.settingsLastBackupNever), (l) => l.settingsLastBackupNever);
   @override
-  String get settingsBackupLocalFailed => _long(
-      super.settingsBackupLocalFailed, original.settingsBackupLocalFailed);
+  String get settingsBackupLocalFailed =>
+      _real(_long(super.settingsBackupLocalFailed, original.settingsBackupLocalFailed), (l) => l.settingsBackupLocalFailed);
   @override
-  String get settingsBackupICloudFailed => _long(
-      super.settingsBackupICloudFailed, original.settingsBackupICloudFailed);
+  String get settingsBackupICloudFailed =>
+      _real(_long(super.settingsBackupICloudFailed, original.settingsBackupICloudFailed), (l) => l.settingsBackupICloudFailed);
   @override
-  String get settingsBackupGDriveFailed => _long(
-      super.settingsBackupGDriveFailed, original.settingsBackupGDriveFailed);
+  String get settingsBackupGDriveFailed =>
+      _real(_long(super.settingsBackupGDriveFailed, original.settingsBackupGDriveFailed), (l) => l.settingsBackupGDriveFailed);
   @override
-  String get settingsBackupTargetLocal => _long(
-      super.settingsBackupTargetLocal, original.settingsBackupTargetLocal);
+  String get settingsBackupTargetLocal =>
+      _real(_long(super.settingsBackupTargetLocal, original.settingsBackupTargetLocal), (l) => l.settingsBackupTargetLocal);
   @override
-  String get settingsBackupTargetSeparator => _long(
-      super.settingsBackupTargetSeparator,
-      original.settingsBackupTargetSeparator);
+  String get settingsBackupTargetSeparator =>
+      _real(_long(super.settingsBackupTargetSeparator, original.settingsBackupTargetSeparator), (l) => l.settingsBackupTargetSeparator);
   @override
   String get settingsBackupUpToDate =>
-      _long(super.settingsBackupUpToDate, original.settingsBackupUpToDate);
+      _real(_long(super.settingsBackupUpToDate, original.settingsBackupUpToDate), (l) => l.settingsBackupUpToDate);
   @override
   String get settingsBackupInProgress =>
-      _long(super.settingsBackupInProgress, original.settingsBackupInProgress);
+      _real(_long(super.settingsBackupInProgress, original.settingsBackupInProgress), (l) => l.settingsBackupInProgress);
   @override
-  String get settingsGDriveSessionExpired => _long(
-      super.settingsGDriveSessionExpired,
-      original.settingsGDriveSessionExpired);
+  String get settingsGDriveSessionExpired =>
+      _real(_long(super.settingsGDriveSessionExpired, original.settingsGDriveSessionExpired), (l) => l.settingsGDriveSessionExpired);
   @override
   String get settingsGDriveChecking =>
-      _long(super.settingsGDriveChecking, original.settingsGDriveChecking);
+      _real(_long(super.settingsGDriveChecking, original.settingsGDriveChecking), (l) => l.settingsGDriveChecking);
   @override
   String get restoreBackupTimeUnknown =>
-      _long(super.restoreBackupTimeUnknown, original.restoreBackupTimeUnknown);
+      _real(_long(super.restoreBackupTimeUnknown, original.restoreBackupTimeUnknown), (l) => l.restoreBackupTimeUnknown);
   @override
-  String get restoreWrongPasswordRetry => _long(
-      super.restoreWrongPasswordRetry, original.restoreWrongPasswordRetry);
+  String get restoreWrongPasswordRetry =>
+      _real(_long(super.restoreWrongPasswordRetry, original.restoreWrongPasswordRetry), (l) => l.restoreWrongPasswordRetry);
   @override
-  String get restoreTitle => _long(super.restoreTitle, original.restoreTitle);
+  String get restoreTitle =>
+      _real(_long(super.restoreTitle, original.restoreTitle), (l) => l.restoreTitle);
   @override
-  String get restoreIntro => _long(super.restoreIntro, original.restoreIntro);
+  String get restoreIntro =>
+      _real(_long(super.restoreIntro, original.restoreIntro), (l) => l.restoreIntro);
   @override
   String get restoreNoVaultTitle =>
-      _long(super.restoreNoVaultTitle, original.restoreNoVaultTitle);
+      _real(_long(super.restoreNoVaultTitle, original.restoreNoVaultTitle), (l) => l.restoreNoVaultTitle);
   @override
   String get restoreNoVaultBody =>
-      _long(super.restoreNoVaultBody, original.restoreNoVaultBody);
+      _real(_long(super.restoreNoVaultBody, original.restoreNoVaultBody), (l) => l.restoreNoVaultBody);
   @override
   String get restoreNoVaultAction =>
-      _long(super.restoreNoVaultAction, original.restoreNoVaultAction);
+      _real(_long(super.restoreNoVaultAction, original.restoreNoVaultAction), (l) => l.restoreNoVaultAction);
   @override
   String get restoreSectionLocal =>
-      _long(super.restoreSectionLocal, original.restoreSectionLocal);
+      _real(_long(super.restoreSectionLocal, original.restoreSectionLocal), (l) => l.restoreSectionLocal);
   @override
-  String get restoreEmpty => _long(super.restoreEmpty, original.restoreEmpty);
+  String get restoreSectionICloud =>
+      _real(_long(super.restoreSectionICloud, original.restoreSectionICloud), (l) => l.restoreSectionICloud);
   @override
-  String get restoreEmptyReinstallHint => _long(
-      super.restoreEmptyReinstallHint, original.restoreEmptyReinstallHint);
+  String get restoreEmpty =>
+      _real(_long(super.restoreEmpty, original.restoreEmpty), (l) => l.restoreEmpty);
+  @override
+  String get restoreEmptyReinstallHint =>
+      _real(_long(super.restoreEmptyReinstallHint, original.restoreEmptyReinstallHint), (l) => l.restoreEmptyReinstallHint);
   @override
   String get restoreLoadFailed =>
-      _long(super.restoreLoadFailed, original.restoreLoadFailed);
+      _real(_long(super.restoreLoadFailed, original.restoreLoadFailed), (l) => l.restoreLoadFailed);
   @override
   String get restoreSignInRequired =>
-      _long(super.restoreSignInRequired, original.restoreSignInRequired);
+      _real(_long(super.restoreSignInRequired, original.restoreSignInRequired), (l) => l.restoreSignInRequired);
   @override
   String get restoreGoogleSignIn =>
-      _long(super.restoreGoogleSignIn, original.restoreGoogleSignIn);
+      _real(_long(super.restoreGoogleSignIn, original.restoreGoogleSignIn), (l) => l.restoreGoogleSignIn);
   @override
   String get restoreTapToSignIn =>
-      _long(super.restoreTapToSignIn, original.restoreTapToSignIn);
+      _real(_long(super.restoreTapToSignIn, original.restoreTapToSignIn), (l) => l.restoreTapToSignIn);
   @override
   String get restoreTapToRetry =>
-      _long(super.restoreTapToRetry, original.restoreTapToRetry);
+      _real(_long(super.restoreTapToRetry, original.restoreTapToRetry), (l) => l.restoreTapToRetry);
   @override
   String get restoreICloudEmptyHint =>
-      _long(super.restoreICloudEmptyHint, original.restoreICloudEmptyHint);
+      _real(_long(super.restoreICloudEmptyHint, original.restoreICloudEmptyHint), (l) => l.restoreICloudEmptyHint);
   @override
   String get restoreThisVault =>
-      _long(super.restoreThisVault, original.restoreThisVault);
+      _real(_long(super.restoreThisVault, original.restoreThisVault), (l) => l.restoreThisVault);
   @override
   String get restoreOtherVault =>
-      _long(super.restoreOtherVault, original.restoreOtherVault);
+      _real(_long(super.restoreOtherVault, original.restoreOtherVault), (l) => l.restoreOtherVault);
   @override
   String get restorePickFile =>
-      _long(super.restorePickFile, original.restorePickFile);
+      _real(_long(super.restorePickFile, original.restorePickFile), (l) => l.restorePickFile);
   @override
   String get restoreReadFailed =>
-      _long(super.restoreReadFailed, original.restoreReadFailed);
+      _real(_long(super.restoreReadFailed, original.restoreReadFailed), (l) => l.restoreReadFailed);
   @override
-  String get settingsRestoreFromBackup => _long(
-      super.settingsRestoreFromBackup, original.settingsRestoreFromBackup);
+  String get settingsRestoreFromBackup =>
+      _real(_long(super.settingsRestoreFromBackup, original.settingsRestoreFromBackup), (l) => l.settingsRestoreFromBackup);
   @override
   String get settingsTimeoutImmediate =>
-      _long(super.settingsTimeoutImmediate, original.settingsTimeoutImmediate);
+      _real(_long(super.settingsTimeoutImmediate, original.settingsTimeoutImmediate), (l) => l.settingsTimeoutImmediate);
   @override
   String get settingsBiometricUnlock =>
-      _long(super.settingsBiometricUnlock, original.settingsBiometricUnlock);
+      _real(_long(super.settingsBiometricUnlock, original.settingsBiometricUnlock), (l) => l.settingsBiometricUnlock);
   @override
   String get settingsBiometricEnabled =>
-      _long(super.settingsBiometricEnabled, original.settingsBiometricEnabled);
+      _real(_long(super.settingsBiometricEnabled, original.settingsBiometricEnabled), (l) => l.settingsBiometricEnabled);
   @override
-  String get settingsBiometricDisabled => _long(
-      super.settingsBiometricDisabled, original.settingsBiometricDisabled);
+  String get settingsBiometricDisabled =>
+      _real(_long(super.settingsBiometricDisabled, original.settingsBiometricDisabled), (l) => l.settingsBiometricDisabled);
   @override
   String get settingsAllowScreenshots =>
-      _long(super.settingsAllowScreenshots, original.settingsAllowScreenshots);
+      _real(_long(super.settingsAllowScreenshots, original.settingsAllowScreenshots), (l) => l.settingsAllowScreenshots);
   @override
-  String get settingsAllowScreenshotsDetail => _long(
-      super.settingsAllowScreenshotsDetail,
-      original.settingsAllowScreenshotsDetail);
+  String get settingsAllowScreenshotsDetail =>
+      _real(_long(super.settingsAllowScreenshotsDetail, original.settingsAllowScreenshotsDetail), (l) => l.settingsAllowScreenshotsDetail);
   @override
   String get settingsAutofill =>
-      _long(super.settingsAutofill, original.settingsAutofill);
+      _real(_long(super.settingsAutofill, original.settingsAutofill), (l) => l.settingsAutofill);
   @override
   String get settingsAutofillOn =>
-      _long(super.settingsAutofillOn, original.settingsAutofillOn);
+      _real(_long(super.settingsAutofillOn, original.settingsAutofillOn), (l) => l.settingsAutofillOn);
   @override
   String get settingsAutofillOff =>
-      _long(super.settingsAutofillOff, original.settingsAutofillOff);
+      _real(_long(super.settingsAutofillOff, original.settingsAutofillOff), (l) => l.settingsAutofillOff);
   @override
   String get settingsAutofillCopyCode =>
-      _long(super.settingsAutofillCopyCode, original.settingsAutofillCopyCode);
+      _real(_long(super.settingsAutofillCopyCode, original.settingsAutofillCopyCode), (l) => l.settingsAutofillCopyCode);
   @override
-  String get settingsAutofillCopyCodeDetail => _long(
-      super.settingsAutofillCopyCodeDetail,
-      original.settingsAutofillCopyCodeDetail);
+  String get settingsAutofillCopyCodeDetail =>
+      _real(_long(super.settingsAutofillCopyCodeDetail, original.settingsAutofillCopyCodeDetail), (l) => l.settingsAutofillCopyCodeDetail);
   @override
-  String get settingsAutofillDialogTitle => _long(
-      super.settingsAutofillDialogTitle, original.settingsAutofillDialogTitle);
+  String get settingsAutofillDialogTitle =>
+      _real(_long(super.settingsAutofillDialogTitle, original.settingsAutofillDialogTitle), (l) => l.settingsAutofillDialogTitle);
   @override
   String get settingsAutofillStatusOn =>
-      _long(super.settingsAutofillStatusOn, original.settingsAutofillStatusOn);
+      _real(_long(super.settingsAutofillStatusOn, original.settingsAutofillStatusOn), (l) => l.settingsAutofillStatusOn);
   @override
-  String get settingsAutofillStatusOff => _long(
-      super.settingsAutofillStatusOff, original.settingsAutofillStatusOff);
+  String get settingsAutofillStatusOff =>
+      _real(_long(super.settingsAutofillStatusOff, original.settingsAutofillStatusOff), (l) => l.settingsAutofillStatusOff);
   @override
-  String get settingsAutofillRequirements => _long(
-      super.settingsAutofillRequirements,
-      original.settingsAutofillRequirements);
+  String get settingsAutofillRequirements =>
+      _real(_long(super.settingsAutofillRequirements, original.settingsAutofillRequirements), (l) => l.settingsAutofillRequirements);
   @override
-  String get settingsAutofillStatusOnIos => _long(
-      super.settingsAutofillStatusOnIos, original.settingsAutofillStatusOnIos);
+  String get settingsAutofillStatusOnIos =>
+      _real(_long(super.settingsAutofillStatusOnIos, original.settingsAutofillStatusOnIos), (l) => l.settingsAutofillStatusOnIos);
   @override
-  String get settingsAutofillStatusOffIos => _long(
-      super.settingsAutofillStatusOffIos,
-      original.settingsAutofillStatusOffIos);
+  String get settingsAutofillStatusOffIos =>
+      _real(_long(super.settingsAutofillStatusOffIos, original.settingsAutofillStatusOffIos), (l) => l.settingsAutofillStatusOffIos);
   @override
-  String get settingsAutofillRequirementsIos => _long(
-      super.settingsAutofillRequirementsIos,
-      original.settingsAutofillRequirementsIos);
+  String get settingsAutofillRequirementsIos =>
+      _real(_long(super.settingsAutofillRequirementsIos, original.settingsAutofillRequirementsIos), (l) => l.settingsAutofillRequirementsIos);
   @override
-  String get settingsAutofillOpenSettings => _long(
-      super.settingsAutofillOpenSettings,
-      original.settingsAutofillOpenSettings);
+  String get settingsAutofillOpenSettings =>
+      _real(_long(super.settingsAutofillOpenSettings, original.settingsAutofillOpenSettings), (l) => l.settingsAutofillOpenSettings);
   @override
   String get settingsExportBackupNote =>
-      _long(super.settingsExportBackupNote, original.settingsExportBackupNote);
+      _real(_long(super.settingsExportBackupNote, original.settingsExportBackupNote), (l) => l.settingsExportBackupNote);
   @override
-  String get settingsExportBackupContinue => _long(
-      super.settingsExportBackupContinue,
-      original.settingsExportBackupContinue);
+  String get settingsExportBackupContinue =>
+      _real(_long(super.settingsExportBackupContinue, original.settingsExportBackupContinue), (l) => l.settingsExportBackupContinue);
   @override
-  String get settingsChangePwdSuccessOldBackups => _long(
-      super.settingsChangePwdSuccessOldBackups,
-      original.settingsChangePwdSuccessOldBackups);
+  String get settingsChangePwdSuccessOldBackups =>
+      _real(_long(super.settingsChangePwdSuccessOldBackups, original.settingsChangePwdSuccessOldBackups), (l) => l.settingsChangePwdSuccessOldBackups);
   @override
   String get settingsImportCsv =>
-      _long(super.settingsImportCsv, original.settingsImportCsv);
+      _real(_long(super.settingsImportCsv, original.settingsImportCsv), (l) => l.settingsImportCsv);
   @override
   String get settingsImportCsvSources =>
-      _long(super.settingsImportCsvSources, original.settingsImportCsvSources);
+      _real(_long(super.settingsImportCsvSources, original.settingsImportCsvSources), (l) => l.settingsImportCsvSources);
   @override
-  String get settingsImportCsvUnrecognized => _long(
-      super.settingsImportCsvUnrecognized,
-      original.settingsImportCsvUnrecognized);
+  String get settingsImportCsvUnrecognized =>
+      _real(_long(super.settingsImportCsvUnrecognized, original.settingsImportCsvUnrecognized), (l) => l.settingsImportCsvUnrecognized);
   @override
-  String get settingsImportEncryptedFile => _long(
-      super.settingsImportEncryptedFile, original.settingsImportEncryptedFile);
+  String get settingsImportEncryptedFile =>
+      _real(_long(super.settingsImportEncryptedFile, original.settingsImportEncryptedFile), (l) => l.settingsImportEncryptedFile);
   @override
-  String get settingsImportFilePasswordBitwarden => _long(
-      super.settingsImportFilePasswordBitwarden,
-      original.settingsImportFilePasswordBitwarden);
+  String get settingsImportFilePasswordBitwarden =>
+      _real(_long(super.settingsImportFilePasswordBitwarden, original.settingsImportFilePasswordBitwarden), (l) => l.settingsImportFilePasswordBitwarden);
   @override
-  String get settingsImportFilePasswordKeePass => _long(
-      super.settingsImportFilePasswordKeePass,
-      original.settingsImportFilePasswordKeePass);
+  String get settingsImportFilePasswordKeePass =>
+      _real(_long(super.settingsImportFilePasswordKeePass, original.settingsImportFilePasswordKeePass), (l) => l.settingsImportFilePasswordKeePass);
   @override
-  String get settingsImportFilePasswordLabel => _long(
-      super.settingsImportFilePasswordLabel,
-      original.settingsImportFilePasswordLabel);
+  String get settingsImportFilePasswordLabel =>
+      _real(_long(super.settingsImportFilePasswordLabel, original.settingsImportFilePasswordLabel), (l) => l.settingsImportFilePasswordLabel);
   @override
-  String get settingsImportFileWrongPassword => _long(
-      super.settingsImportFileWrongPassword,
-      original.settingsImportFileWrongPassword);
+  String get settingsImportFileWrongPassword =>
+      _real(_long(super.settingsImportFileWrongPassword, original.settingsImportFileWrongPassword), (l) => l.settingsImportFileWrongPassword);
   @override
-  String get settingsImportKeePassWrongPassword => _long(
-      super.settingsImportKeePassWrongPassword,
-      original.settingsImportKeePassWrongPassword);
+  String get settingsImportKeePassWrongPassword =>
+      _real(_long(super.settingsImportKeePassWrongPassword, original.settingsImportKeePassWrongPassword), (l) => l.settingsImportKeePassWrongPassword);
   @override
   String get settingsImportKeyFile =>
-      _long(super.settingsImportKeyFile, original.settingsImportKeyFile);
+      _real(_long(super.settingsImportKeyFile, original.settingsImportKeyFile), (l) => l.settingsImportKeyFile);
   @override
-  String get settingsImportKeyFileNone => _long(
-      super.settingsImportKeyFileNone, original.settingsImportKeyFileNone);
+  String get settingsImportKeyFileNone =>
+      _real(_long(super.settingsImportKeyFileNone, original.settingsImportKeyFileNone), (l) => l.settingsImportKeyFileNone);
   @override
-  String get settingsImportKeyFileChoose => _long(
-      super.settingsImportKeyFileChoose, original.settingsImportKeyFileChoose);
+  String get settingsImportKeyFileChoose =>
+      _real(_long(super.settingsImportKeyFileChoose, original.settingsImportKeyFileChoose), (l) => l.settingsImportKeyFileChoose);
   @override
-  String get settingsImportKeyFileRemove => _long(
-      super.settingsImportKeyFileRemove, original.settingsImportKeyFileRemove);
+  String get settingsImportKeyFileRemove =>
+      _real(_long(super.settingsImportKeyFileRemove, original.settingsImportKeyFileRemove), (l) => l.settingsImportKeyFileRemove);
   @override
-  String get settingsBackupDirNotWritable => _long(
-      super.settingsBackupDirNotWritable,
-      original.settingsBackupDirNotWritable);
+  String get settingsBackupDirNotWritable =>
+      _real(_long(super.settingsBackupDirNotWritable, original.settingsBackupDirNotWritable), (l) => l.settingsBackupDirNotWritable);
   @override
-  String get settingsIosStopLocalBackup => _long(
-      super.settingsIosStopLocalBackup, original.settingsIosStopLocalBackup);
+  String get settingsIosStopLocalBackup =>
+      _real(_long(super.settingsIosStopLocalBackup, original.settingsIosStopLocalBackup), (l) => l.settingsIosStopLocalBackup);
   @override
-  String get settingsIosStopLocalBackupTitle => _long(
-      super.settingsIosStopLocalBackupTitle,
-      original.settingsIosStopLocalBackupTitle);
+  String get settingsIosStopLocalBackupTitle =>
+      _real(_long(super.settingsIosStopLocalBackupTitle, original.settingsIosStopLocalBackupTitle), (l) => l.settingsIosStopLocalBackupTitle);
   @override
-  String get settingsIosStopLocalBackupContent => _long(
-      super.settingsIosStopLocalBackupContent,
-      original.settingsIosStopLocalBackupContent);
+  String get settingsIosStopLocalBackupContent =>
+      _real(_long(super.settingsIosStopLocalBackupContent, original.settingsIosStopLocalBackupContent), (l) => l.settingsIosStopLocalBackupContent);
   @override
-  String get settingsIosStopLocalBackupNoCloud => _long(
-      super.settingsIosStopLocalBackupNoCloud,
-      original.settingsIosStopLocalBackupNoCloud);
+  String get settingsIosStopLocalBackupNoCloud =>
+      _real(_long(super.settingsIosStopLocalBackupNoCloud, original.settingsIosStopLocalBackupNoCloud), (l) => l.settingsIosStopLocalBackupNoCloud);
   @override
-  String get settingsIosStopLocalBackupConfirm => _long(
-      super.settingsIosStopLocalBackupConfirm,
-      original.settingsIosStopLocalBackupConfirm);
+  String get settingsIosStopLocalBackupConfirm =>
+      _real(_long(super.settingsIosStopLocalBackupConfirm, original.settingsIosStopLocalBackupConfirm), (l) => l.settingsIosStopLocalBackupConfirm);
   @override
   String get settingsLicenses =>
-      _long(super.settingsLicenses, original.settingsLicenses);
+      _real(_long(super.settingsLicenses, original.settingsLicenses), (l) => l.settingsLicenses);
   @override
   String get settingsFeedback =>
-      _long(super.settingsFeedback, original.settingsFeedback);
+      _real(_long(super.settingsFeedback, original.settingsFeedback), (l) => l.settingsFeedback);
   @override
   String get settingsPrivacyPolicy =>
-      _long(super.settingsPrivacyPolicy, original.settingsPrivacyPolicy);
+      _real(_long(super.settingsPrivacyPolicy, original.settingsPrivacyPolicy), (l) => l.settingsPrivacyPolicy);
   @override
   String get settingsComingSoon =>
-      _long(super.settingsComingSoon, original.settingsComingSoon);
+      _real(_long(super.settingsComingSoon, original.settingsComingSoon), (l) => l.settingsComingSoon);
   @override
   String get settingsOpenLinkFailed =>
-      _long(super.settingsOpenLinkFailed, original.settingsOpenLinkFailed);
+      _real(_long(super.settingsOpenLinkFailed, original.settingsOpenLinkFailed), (l) => l.settingsOpenLinkFailed);
   @override
-  String get vaultDetailSectionPasswordHistory => _long(
-      super.vaultDetailSectionPasswordHistory,
-      original.vaultDetailSectionPasswordHistory);
+  String get vaultDetailSectionPasswordHistory =>
+      _real(_long(super.vaultDetailSectionPasswordHistory, original.vaultDetailSectionPasswordHistory), (l) => l.vaultDetailSectionPasswordHistory);
   @override
-  String get vaultDetailPasswordHistoryHide => _long(
-      super.vaultDetailPasswordHistoryHide,
-      original.vaultDetailPasswordHistoryHide);
+  String get vaultDetailPasswordHistoryHide =>
+      _real(_long(super.vaultDetailPasswordHistoryHide, original.vaultDetailPasswordHistoryHide), (l) => l.vaultDetailPasswordHistoryHide);
   @override
-  String get vaultListQuickCopyCopyTotpCode => _long(
-      super.vaultListQuickCopyCopyTotpCode,
-      original.vaultListQuickCopyCopyTotpCode);
+  String get vaultListQuickCopyCopyTotpCode =>
+      _real(_long(super.vaultListQuickCopyCopyTotpCode, original.vaultListQuickCopyCopyTotpCode), (l) => l.vaultListQuickCopyCopyTotpCode);
   @override
-  String get vaultListQuickCopyLabelTotpCode => _long(
-      super.vaultListQuickCopyLabelTotpCode,
-      original.vaultListQuickCopyLabelTotpCode);
+  String get vaultListQuickCopyLabelTotpCode =>
+      _real(_long(super.vaultListQuickCopyLabelTotpCode, original.vaultListQuickCopyLabelTotpCode), (l) => l.vaultListQuickCopyLabelTotpCode);
   @override
-  String get vaultListEmptyRestoreHint => _long(
-      super.vaultListEmptyRestoreHint, original.vaultListEmptyRestoreHint);
+  String get vaultListEmptyRestoreHint =>
+      _real(_long(super.vaultListEmptyRestoreHint, original.vaultListEmptyRestoreHint), (l) => l.vaultListEmptyRestoreHint);
   @override
-  String get vaultTotpPermissionDeniedTitle => _long(
-      super.vaultTotpPermissionDeniedTitle,
-      original.vaultTotpPermissionDeniedTitle);
+  String get vaultTotpPermissionDeniedTitle =>
+      _real(_long(super.vaultTotpPermissionDeniedTitle, original.vaultTotpPermissionDeniedTitle), (l) => l.vaultTotpPermissionDeniedTitle);
   @override
-  String get vaultTotpPermissionDeniedBody => _long(
-      super.vaultTotpPermissionDeniedBody,
-      original.vaultTotpPermissionDeniedBody);
+  String get vaultTotpPermissionDeniedBody =>
+      _real(_long(super.vaultTotpPermissionDeniedBody, original.vaultTotpPermissionDeniedBody), (l) => l.vaultTotpPermissionDeniedBody);
   @override
-  String get vaultTotpCameraErrorTitle => _long(
-      super.vaultTotpCameraErrorTitle, original.vaultTotpCameraErrorTitle);
+  String get vaultTotpCameraErrorTitle =>
+      _real(_long(super.vaultTotpCameraErrorTitle, original.vaultTotpCameraErrorTitle), (l) => l.vaultTotpCameraErrorTitle);
   @override
   String get vaultTotpCameraErrorBody =>
-      _long(super.vaultTotpCameraErrorBody, original.vaultTotpCameraErrorBody);
+      _real(_long(super.vaultTotpCameraErrorBody, original.vaultTotpCameraErrorBody), (l) => l.vaultTotpCameraErrorBody);
   @override
   String get vaultTotpOpenSettings =>
-      _long(super.vaultTotpOpenSettings, original.vaultTotpOpenSettings);
+      _real(_long(super.vaultTotpOpenSettings, original.vaultTotpOpenSettings), (l) => l.vaultTotpOpenSettings);
   @override
-  String get vaultTotpOpenSettingsFailed => _long(
-      super.vaultTotpOpenSettingsFailed, original.vaultTotpOpenSettingsFailed);
+  String get vaultTotpOpenSettingsFailed =>
+      _real(_long(super.vaultTotpOpenSettingsFailed, original.vaultTotpOpenSettingsFailed), (l) => l.vaultTotpOpenSettingsFailed);
   @override
   String get vaultA11yShow =>
-      _long(super.vaultA11yShow, original.vaultA11yShow);
+      _real(_long(super.vaultA11yShow, original.vaultA11yShow), (l) => l.vaultA11yShow);
   @override
   String get vaultA11yHide =>
-      _long(super.vaultA11yHide, original.vaultA11yHide);
+      _real(_long(super.vaultA11yHide, original.vaultA11yHide), (l) => l.vaultA11yHide);
   @override
   String get vaultA11yOpenUrl =>
-      _long(super.vaultA11yOpenUrl, original.vaultA11yOpenUrl);
+      _real(_long(super.vaultA11yOpenUrl, original.vaultA11yOpenUrl), (l) => l.vaultA11yOpenUrl);
   @override
   String get vaultA11yFavorite =>
-      _long(super.vaultA11yFavorite, original.vaultA11yFavorite);
+      _real(_long(super.vaultA11yFavorite, original.vaultA11yFavorite), (l) => l.vaultA11yFavorite);
   @override
   String get vaultA11yUnfavorite =>
-      _long(super.vaultA11yUnfavorite, original.vaultA11yUnfavorite);
+      _real(_long(super.vaultA11yUnfavorite, original.vaultA11yUnfavorite), (l) => l.vaultA11yUnfavorite);
   @override
   String get vaultA11ySearch =>
-      _long(super.vaultA11ySearch, original.vaultA11ySearch);
+      _real(_long(super.vaultA11ySearch, original.vaultA11ySearch), (l) => l.vaultA11ySearch);
   @override
   String get vaultA11yLock =>
-      _long(super.vaultA11yLock, original.vaultA11yLock);
+      _real(_long(super.vaultA11yLock, original.vaultA11yLock), (l) => l.vaultA11yLock);
   @override
   String get vaultA11yBack =>
-      _long(super.vaultA11yBack, original.vaultA11yBack);
+      _real(_long(super.vaultA11yBack, original.vaultA11yBack), (l) => l.vaultA11yBack);
   @override
-  String get vaultA11yGeneratePassword => _long(
-      super.vaultA11yGeneratePassword, original.vaultA11yGeneratePassword);
+  String get vaultA11yGeneratePassword =>
+      _real(_long(super.vaultA11yGeneratePassword, original.vaultA11yGeneratePassword), (l) => l.vaultA11yGeneratePassword);
   @override
   String get vaultA11yNewItem =>
-      _long(super.vaultA11yNewItem, original.vaultA11yNewItem);
+      _real(_long(super.vaultA11yNewItem, original.vaultA11yNewItem), (l) => l.vaultA11yNewItem);
   @override
   String get vaultA11yScanQr =>
-      _long(super.vaultA11yScanQr, original.vaultA11yScanQr);
+      _real(_long(super.vaultA11yScanQr, original.vaultA11yScanQr), (l) => l.vaultA11yScanQr);
   @override
   String get vaultA11yRemove =>
-      _long(super.vaultA11yRemove, original.vaultA11yRemove);
+      _real(_long(super.vaultA11yRemove, original.vaultA11yRemove), (l) => l.vaultA11yRemove);
   @override
   String get catA11yReorder =>
-      _long(super.catA11yReorder, original.catA11yReorder);
+      _real(_long(super.catA11yReorder, original.catA11yReorder), (l) => l.catA11yReorder);
   @override
   String get vaultListFilterFavorites =>
-      _long(super.vaultListFilterFavorites, original.vaultListFilterFavorites);
+      _real(_long(super.vaultListFilterFavorites, original.vaultListFilterFavorites), (l) => l.vaultListFilterFavorites);
   @override
   String get vaultListRecentlyUsed =>
-      _long(super.vaultListRecentlyUsed, original.vaultListRecentlyUsed);
+      _real(_long(super.vaultListRecentlyUsed, original.vaultListRecentlyUsed), (l) => l.vaultListRecentlyUsed);
   @override
   String get vaultA11ySort =>
-      _long(super.vaultA11ySort, original.vaultA11ySort);
+      _real(_long(super.vaultA11ySort, original.vaultA11ySort), (l) => l.vaultA11ySort);
   @override
   String get vaultA11yRefresh =>
-      _long(super.vaultA11yRefresh, original.vaultA11yRefresh);
+      _real(_long(super.vaultA11yRefresh, original.vaultA11yRefresh), (l) => l.vaultA11yRefresh);
   @override
   String get vaultDetailTotpCode =>
-      _long(super.vaultDetailTotpCode, original.vaultDetailTotpCode);
+      _real(_long(super.vaultDetailTotpCode, original.vaultDetailTotpCode), (l) => l.vaultDetailTotpCode);
   @override
   String get settingsSectionVault =>
-      _long(super.settingsSectionVault, original.settingsSectionVault);
+      _real(_long(super.settingsSectionVault, original.settingsSectionVault), (l) => l.settingsSectionVault);
   @override
-  String get settingsSectionBackupSync => _long(
-      super.settingsSectionBackupSync, original.settingsSectionBackupSync);
+  String get settingsSectionBackupSync =>
+      _real(_long(super.settingsSectionBackupSync, original.settingsSectionBackupSync), (l) => l.settingsSectionBackupSync);
   @override
   String get settingsBackupLocalGroup =>
-      _long(super.settingsBackupLocalGroup, original.settingsBackupLocalGroup);
+      _real(_long(super.settingsBackupLocalGroup, original.settingsBackupLocalGroup), (l) => l.settingsBackupLocalGroup);
   @override
   String get settingsBackupCloudGroup =>
-      _long(super.settingsBackupCloudGroup, original.settingsBackupCloudGroup);
+      _real(_long(super.settingsBackupCloudGroup, original.settingsBackupCloudGroup), (l) => l.settingsBackupCloudGroup);
   @override
   String get settingsDataTransfer =>
-      _long(super.settingsDataTransfer, original.settingsDataTransfer);
+      _real(_long(super.settingsDataTransfer, original.settingsDataTransfer), (l) => l.settingsDataTransfer);
   @override
   String get genA11yHistory =>
-      _long(super.genA11yHistory, original.genA11yHistory);
+      _real(_long(super.genA11yHistory, original.genA11yHistory), (l) => l.genA11yHistory);
   @override
   String get settingsAppearance =>
-      _long(super.settingsAppearance, original.settingsAppearance);
+      _real(_long(super.settingsAppearance, original.settingsAppearance), (l) => l.settingsAppearance);
   @override
   String get appearanceTitle =>
-      _long(super.appearanceTitle, original.appearanceTitle);
+      _real(_long(super.appearanceTitle, original.appearanceTitle), (l) => l.appearanceTitle);
   @override
   String get themeModeSystem =>
-      _long(super.themeModeSystem, original.themeModeSystem);
+      _real(_long(super.themeModeSystem, original.themeModeSystem), (l) => l.themeModeSystem);
   @override
   String get themeModeLight =>
-      _long(super.themeModeLight, original.themeModeLight);
+      _real(_long(super.themeModeLight, original.themeModeLight), (l) => l.themeModeLight);
   @override
   String get themeModeDark =>
-      _long(super.themeModeDark, original.themeModeDark);
+      _real(_long(super.themeModeDark, original.themeModeDark), (l) => l.themeModeDark);
   @override
   String snackCopyFailed(String error) =>
-      _long(super.snackCopyFailed(error), original.snackCopyFailed(error));
+      _real(_long(super.snackCopyFailed(error), original.snackCopyFailed(error)),
+          (l) => l.snackCopyFailed(error));
   @override
-  String authLockWrongPasswordCount(int count) => _long(
-      super.authLockWrongPasswordCount(count),
-      original.authLockWrongPasswordCount(count));
+  String authLockWrongPasswordCount(int count) =>
+      _real(_long(super.authLockWrongPasswordCount(count), original.authLockWrongPasswordCount(count)),
+          (l) => l.authLockWrongPasswordCount(count));
   @override
   String authLockThrottled(String wait) =>
-      _long(super.authLockThrottled(wait), original.authLockThrottled(wait));
+      _real(_long(super.authLockThrottled(wait), original.authLockThrottled(wait)),
+          (l) => l.authLockThrottled(wait));
   @override
-  String authLockWaitSeconds(int count) => _long(
-      super.authLockWaitSeconds(count), original.authLockWaitSeconds(count));
+  String authLockWaitSeconds(int count) =>
+      _real(_long(super.authLockWaitSeconds(count), original.authLockWaitSeconds(count)),
+          (l) => l.authLockWaitSeconds(count));
   @override
-  String authLockWaitMinutes(int count) => _long(
-      super.authLockWaitMinutes(count), original.authLockWaitMinutes(count));
+  String authLockWaitMinutes(int count) =>
+      _real(_long(super.authLockWaitMinutes(count), original.authLockWaitMinutes(count)),
+          (l) => l.authLockWaitMinutes(count));
   @override
-  String vaultListItemCount(int count) => _long(
-      super.vaultListItemCount(count), original.vaultListItemCount(count));
+  String vaultListItemCount(int count) =>
+      _real(_long(super.vaultListItemCount(count), original.vaultListItemCount(count)),
+          (l) => l.vaultListItemCount(count));
   @override
-  String vaultListSearchError(String error) => _long(
-      super.vaultListSearchError(error), original.vaultListSearchError(error));
+  String vaultListSearchError(String error) =>
+      _real(_long(super.vaultListSearchError(error), original.vaultListSearchError(error)),
+          (l) => l.vaultListSearchError(error));
   @override
-  String vaultListErrorLoading(String error) => _long(
-      super.vaultListErrorLoading(error),
-      original.vaultListErrorLoading(error));
+  String vaultListErrorLoading(String error) =>
+      _real(_long(super.vaultListErrorLoading(error), original.vaultListErrorLoading(error)),
+          (l) => l.vaultListErrorLoading(error));
   @override
-  String vaultListTrashDialogContent(String title) => _long(
-      super.vaultListTrashDialogContent(title),
-      original.vaultListTrashDialogContent(title));
+  String vaultListTrashDialogContent(String title) =>
+      _real(_long(super.vaultListTrashDialogContent(title), original.vaultListTrashDialogContent(title)),
+          (l) => l.vaultListTrashDialogContent(title));
   @override
-  String vaultListQuickCopyCopied(String label) => _long(
-      super.vaultListQuickCopyCopied(label),
-      original.vaultListQuickCopyCopied(label));
+  String vaultListQuickCopyCopied(String label) =>
+      _real(_long(super.vaultListQuickCopyCopied(label), original.vaultListQuickCopyCopied(label)),
+          (l) => l.vaultListQuickCopyCopied(label));
   @override
-  String vaultListQuickCopyLoadError(String error) => _long(
-      super.vaultListQuickCopyLoadError(error),
-      original.vaultListQuickCopyLoadError(error));
+  String vaultListQuickCopyLoadError(String error) =>
+      _real(_long(super.vaultListQuickCopyLoadError(error), original.vaultListQuickCopyLoadError(error)),
+          (l) => l.vaultListQuickCopyLoadError(error));
   @override
-  String vaultListIosDirEnabled(String dir) => _long(
-      super.vaultListIosDirEnabled(dir), original.vaultListIosDirEnabled(dir));
+  String vaultListIosDirEnabled(String dir) =>
+      _real(_long(super.vaultListIosDirEnabled(dir), original.vaultListIosDirEnabled(dir)),
+          (l) => l.vaultListIosDirEnabled(dir));
   @override
-  String vaultEditSaveFailed(String error) => _long(
-      super.vaultEditSaveFailed(error), original.vaultEditSaveFailed(error));
+  String vaultEditSaveFailed(String error) =>
+      _real(_long(super.vaultEditSaveFailed(error), original.vaultEditSaveFailed(error)),
+          (l) => l.vaultEditSaveFailed(error));
   @override
-  String vaultDetailLoadError(String error) => _long(
-      super.vaultDetailLoadError(error), original.vaultDetailLoadError(error));
+  String vaultDetailLoadError(String error) =>
+      _real(_long(super.vaultDetailLoadError(error), original.vaultDetailLoadError(error)),
+          (l) => l.vaultDetailLoadError(error));
   @override
-  String vaultDetailCopiedAutoClear(String label) => _long(
-      super.vaultDetailCopiedAutoClear(label),
-      original.vaultDetailCopiedAutoClear(label));
+  String vaultDetailCopiedAutoClear(String label) =>
+      _real(_long(super.vaultDetailCopiedAutoClear(label), original.vaultDetailCopiedAutoClear(label)),
+          (l) => l.vaultDetailCopiedAutoClear(label));
   @override
   String vaultTrashDaysLeft(int days) =>
-      _long(super.vaultTrashDaysLeft(days), original.vaultTrashDaysLeft(days));
+      _real(_long(super.vaultTrashDaysLeft(days), original.vaultTrashDaysLeft(days)),
+          (l) => l.vaultTrashDaysLeft(days));
   @override
-  String vaultTrashConfirmDeleteContent(String title) => _long(
-      super.vaultTrashConfirmDeleteContent(title),
-      original.vaultTrashConfirmDeleteContent(title));
+  String vaultTrashConfirmDeleteContent(String title) =>
+      _real(_long(super.vaultTrashConfirmDeleteContent(title), original.vaultTrashConfirmDeleteContent(title)),
+          (l) => l.vaultTrashConfirmDeleteContent(title));
   @override
-  String vaultTrashRestoredSnack(String title) => _long(
-      super.vaultTrashRestoredSnack(title),
-      original.vaultTrashRestoredSnack(title));
+  String vaultTrashRestoredSnack(String title) =>
+      _real(_long(super.vaultTrashRestoredSnack(title), original.vaultTrashRestoredSnack(title)),
+          (l) => l.vaultTrashRestoredSnack(title));
   @override
-  String vaultTrashDeletedSnack(String title) => _long(
-      super.vaultTrashDeletedSnack(title),
-      original.vaultTrashDeletedSnack(title));
+  String vaultTrashDeletedSnack(String title) =>
+      _real(_long(super.vaultTrashDeletedSnack(title), original.vaultTrashDeletedSnack(title)),
+          (l) => l.vaultTrashDeletedSnack(title));
   @override
-  String vaultTrashLoadError(String error) => _long(
-      super.vaultTrashLoadError(error), original.vaultTrashLoadError(error));
+  String vaultTrashLoadError(String error) =>
+      _real(_long(super.vaultTrashLoadError(error), original.vaultTrashLoadError(error)),
+          (l) => l.vaultTrashLoadError(error));
   @override
-  String vaultHealthScanError(String error) => _long(
-      super.vaultHealthScanError(error), original.vaultHealthScanError(error));
+  String vaultHealthScanError(String error) =>
+      _real(_long(super.vaultHealthScanError(error), original.vaultHealthScanError(error)),
+          (l) => l.vaultHealthScanError(error));
   @override
-  String vaultHealthIssuesCount(int count) => _long(
-      super.vaultHealthIssuesCount(count),
-      original.vaultHealthIssuesCount(count));
+  String vaultHealthIssuesCount(int count) =>
+      _real(_long(super.vaultHealthIssuesCount(count), original.vaultHealthIssuesCount(count)),
+          (l) => l.vaultHealthIssuesCount(count));
   @override
-  String vaultHealthNeedsAttentionDetail(int issues, int total) => _long(
-      super.vaultHealthNeedsAttentionDetail(issues, total),
-      original.vaultHealthNeedsAttentionDetail(issues, total));
+  String vaultHealthNeedsAttentionDetail(int issues, int total) =>
+      _real(_long(super.vaultHealthNeedsAttentionDetail(issues, total), original.vaultHealthNeedsAttentionDetail(issues, total)),
+          (l) => l.vaultHealthNeedsAttentionDetail(issues, total));
   @override
-  String vaultIconUploadError(String error) => _long(
-      super.vaultIconUploadError(error), original.vaultIconUploadError(error));
+  String vaultIconUploadError(String error) =>
+      _real(_long(super.vaultIconUploadError(error), original.vaultIconUploadError(error)),
+          (l) => l.vaultIconUploadError(error));
   @override
   String catCountLabel(int count) =>
-      _long(super.catCountLabel(count), original.catCountLabel(count));
+      _real(_long(super.catCountLabel(count), original.catCountLabel(count)),
+          (l) => l.catCountLabel(count));
   @override
   String catItemCount(int count) =>
-      _long(super.catItemCount(count), original.catItemCount(count));
+      _real(_long(super.catItemCount(count), original.catItemCount(count)),
+          (l) => l.catItemCount(count));
   @override
   String catDeleteContent(String name) =>
-      _long(super.catDeleteContent(name), original.catDeleteContent(name));
+      _real(_long(super.catDeleteContent(name), original.catDeleteContent(name)),
+          (l) => l.catDeleteContent(name));
   @override
   String genWordCount(int count) =>
-      _long(super.genWordCount(count), original.genWordCount(count));
+      _real(_long(super.genWordCount(count), original.genWordCount(count)),
+          (l) => l.genWordCount(count));
   @override
-  String genEntropyHint(int chars, int bits) => _long(
-      super.genEntropyHint(chars, bits), original.genEntropyHint(chars, bits));
+  String genEntropyHint(int chars, int bits) =>
+      _real(_long(super.genEntropyHint(chars, bits), original.genEntropyHint(chars, bits)),
+          (l) => l.genEntropyHint(chars, bits));
   @override
   String genHistoryTitle(int count) =>
-      _long(super.genHistoryTitle(count), original.genHistoryTitle(count));
+      _real(_long(super.genHistoryTitle(count), original.genHistoryTitle(count)),
+          (l) => l.genHistoryTitle(count));
   @override
-  String settingsExportFailed(String error) => _long(
-      super.settingsExportFailed(error), original.settingsExportFailed(error));
+  String settingsExportFailed(String error) =>
+      _real(_long(super.settingsExportFailed(error), original.settingsExportFailed(error)),
+          (l) => l.settingsExportFailed(error));
   @override
-  String settingsImportProgressCount(int current, int total) => _long(
-      super.settingsImportProgressCount(current, total),
-      original.settingsImportProgressCount(current, total));
+  String settingsImportProgressCount(int current, int total) =>
+      _real(_long(super.settingsImportProgressCount(current, total), original.settingsImportProgressCount(current, total)),
+          (l) => l.settingsImportProgressCount(current, total));
   @override
-  String settingsImportBitwardenFailed(String error) => _long(
-      super.settingsImportBitwardenFailed(error),
-      original.settingsImportBitwardenFailed(error));
+  String settingsImportBitwardenFailed(String error) =>
+      _real(_long(super.settingsImportBitwardenFailed(error), original.settingsImportBitwardenFailed(error)),
+          (l) => l.settingsImportBitwardenFailed(error));
   @override
-  String settingsImportSuccess(
-          int added, String replaced, String skipped, String errors) =>
-      _long(super.settingsImportSuccess(added, replaced, skipped, errors),
-          original.settingsImportSuccess(added, replaced, skipped, errors));
+  String settingsImportSuccess(int added, String replaced, String skipped, String errors) =>
+      _real(_long(super.settingsImportSuccess(added, replaced, skipped, errors), original.settingsImportSuccess(added, replaced, skipped, errors)),
+          (l) => l.settingsImportSuccess(added, replaced, skipped, errors));
   @override
-  String settingsImportSuccessReplaced(int n) => _long(
-      super.settingsImportSuccessReplaced(n),
-      original.settingsImportSuccessReplaced(n));
+  String settingsImportSuccessReplaced(int n) =>
+      _real(_long(super.settingsImportSuccessReplaced(n), original.settingsImportSuccessReplaced(n)),
+          (l) => l.settingsImportSuccessReplaced(n));
   @override
-  String settingsImportSuccessSkipped(int n) => _long(
-      super.settingsImportSuccessSkipped(n),
-      original.settingsImportSuccessSkipped(n));
+  String settingsImportSuccessSkipped(int n) =>
+      _real(_long(super.settingsImportSuccessSkipped(n), original.settingsImportSuccessSkipped(n)),
+          (l) => l.settingsImportSuccessSkipped(n));
   @override
-  String settingsImportSuccessErrors(int n) => _long(
-      super.settingsImportSuccessErrors(n),
-      original.settingsImportSuccessErrors(n));
+  String settingsImportSuccessErrors(int n) =>
+      _real(_long(super.settingsImportSuccessErrors(n), original.settingsImportSuccessErrors(n)),
+          (l) => l.settingsImportSuccessErrors(n));
   @override
-  String settingsImportBitwardenSuccess(
-          int imported, String skipped, String errors) =>
-      _long(super.settingsImportBitwardenSuccess(imported, skipped, errors),
-          original.settingsImportBitwardenSuccess(imported, skipped, errors));
+  String settingsImportBitwardenSuccess(int imported, String skipped, String errors) =>
+      _real(_long(super.settingsImportBitwardenSuccess(imported, skipped, errors), original.settingsImportBitwardenSuccess(imported, skipped, errors)),
+          (l) => l.settingsImportBitwardenSuccess(imported, skipped, errors));
   @override
-  String vaultDetailTimeMinutesAgo(int count) => _long(
-      super.vaultDetailTimeMinutesAgo(count),
-      original.vaultDetailTimeMinutesAgo(count));
+  String vaultDetailTimeMinutesAgo(int count) =>
+      _real(_long(super.vaultDetailTimeMinutesAgo(count), original.vaultDetailTimeMinutesAgo(count)),
+          (l) => l.vaultDetailTimeMinutesAgo(count));
   @override
-  String vaultDetailTimeHoursAgo(int count) => _long(
-      super.vaultDetailTimeHoursAgo(count),
-      original.vaultDetailTimeHoursAgo(count));
+  String vaultDetailTimeHoursAgo(int count) =>
+      _real(_long(super.vaultDetailTimeHoursAgo(count), original.vaultDetailTimeHoursAgo(count)),
+          (l) => l.vaultDetailTimeHoursAgo(count));
   @override
   String routerLoadFailed(String error) =>
-      _long(super.routerLoadFailed(error), original.routerLoadFailed(error));
+      _real(_long(super.routerLoadFailed(error), original.routerLoadFailed(error)),
+          (l) => l.routerLoadFailed(error));
   @override
-  String routerPageNotFound(String error) => _long(
-      super.routerPageNotFound(error), original.routerPageNotFound(error));
+  String routerPageNotFound(String error) =>
+      _real(_long(super.routerPageNotFound(error), original.routerPageNotFound(error)),
+          (l) => l.routerPageNotFound(error));
   @override
   String catDeleteFailed(String error) =>
-      _long(super.catDeleteFailed(error), original.catDeleteFailed(error));
+      _real(_long(super.catDeleteFailed(error), original.catDeleteFailed(error)),
+          (l) => l.catDeleteFailed(error));
   @override
-  String settingsBannerLastBackupFailed(String targets) => _long(
-      super.settingsBannerLastBackupFailed(targets),
-      original.settingsBannerLastBackupFailed(targets));
+  String settingsBannerLastBackupFailed(String targets) =>
+      _real(_long(super.settingsBannerLastBackupFailed(targets), original.settingsBannerLastBackupFailed(targets)),
+          (l) => l.settingsBannerLastBackupFailed(targets));
   @override
-  String settingsImportInterrupted(int imported, int total) => _long(
-      super.settingsImportInterrupted(imported, total),
-      original.settingsImportInterrupted(imported, total));
+  String settingsImportInterrupted(int imported, int total) =>
+      _real(_long(super.settingsImportInterrupted(imported, total), original.settingsImportInterrupted(imported, total)),
+          (l) => l.settingsImportInterrupted(imported, total));
   @override
-  String settingsBackupAfterSetup(String setting, String result) => _long(
-      super.settingsBackupAfterSetup(setting, result),
-      original.settingsBackupAfterSetup(setting, result));
+  String settingsBackupAfterSetup(String setting, String result) =>
+      _real(_long(super.settingsBackupAfterSetup(setting, result), original.settingsBackupAfterSetup(setting, result)),
+          (l) => l.settingsBackupAfterSetup(setting, result));
   @override
-  String restoreBackupInfo(String time, int count) => _long(
-      super.restoreBackupInfo(time, count),
-      original.restoreBackupInfo(time, count));
+  String restoreBackupInfo(String time, int count) =>
+      _real(_long(super.restoreBackupInfo(time, count), original.restoreBackupInfo(time, count)),
+          (l) => l.restoreBackupInfo(time, count));
   @override
-  String restoreBackupInfoTrash(int n) => _long(
-      super.restoreBackupInfoTrash(n), original.restoreBackupInfoTrash(n));
+  String restoreBackupInfoTrash(int n) =>
+      _real(_long(super.restoreBackupInfoTrash(n), original.restoreBackupInfoTrash(n)),
+          (l) => l.restoreBackupInfoTrash(n));
   @override
-  String restoreFailedTitlesTitle(int n) => _long(
-      super.restoreFailedTitlesTitle(n), original.restoreFailedTitlesTitle(n));
+  String restoreFailedTitlesTitle(int n) =>
+      _real(_long(super.restoreFailedTitlesTitle(n), original.restoreFailedTitlesTitle(n)),
+          (l) => l.restoreFailedTitlesTitle(n));
   @override
-  String restoreFailedTitlesMore(int n) => _long(
-      super.restoreFailedTitlesMore(n), original.restoreFailedTitlesMore(n));
+  String restoreFailedTitlesMore(int n) =>
+      _real(_long(super.restoreFailedTitlesMore(n), original.restoreFailedTitlesMore(n)),
+          (l) => l.restoreFailedTitlesMore(n));
   @override
-  String settingsImportUnsupportedFile(String detail) => _long(
-      super.settingsImportUnsupportedFile(detail),
-      original.settingsImportUnsupportedFile(detail));
+  String settingsImportUnsupportedFile(String detail) =>
+      _real(_long(super.settingsImportUnsupportedFile(detail), original.settingsImportUnsupportedFile(detail)),
+          (l) => l.settingsImportUnsupportedFile(detail));
   @override
-  String vaultDetailPasswordHistoryShow(int count) => _long(
-      super.vaultDetailPasswordHistoryShow(count),
-      original.vaultDetailPasswordHistoryShow(count));
+  String vaultDetailPasswordHistoryShow(int count) =>
+      _real(_long(super.vaultDetailPasswordHistoryShow(count), original.vaultDetailPasswordHistoryShow(count)),
+          (l) => l.vaultDetailPasswordHistoryShow(count));
   @override
-  String vaultDetailPasswordHistoryEntry(String date) => _long(
-      super.vaultDetailPasswordHistoryEntry(date),
-      original.vaultDetailPasswordHistoryEntry(date));
+  String vaultDetailPasswordHistoryEntry(String date) =>
+      _real(_long(super.vaultDetailPasswordHistoryEntry(date), original.vaultDetailPasswordHistoryEntry(date)),
+          (l) => l.vaultDetailPasswordHistoryEntry(date));
   @override
-  String vaultHealthReusedGroup(int count) => _long(
-      super.vaultHealthReusedGroup(count),
-      original.vaultHealthReusedGroup(count));
+  String vaultHealthReusedGroup(int count) =>
+      _real(_long(super.vaultHealthReusedGroup(count), original.vaultHealthReusedGroup(count)),
+          (l) => l.vaultHealthReusedGroup(count));
   @override
-  String vaultListBackupFailingBanner(int count) => _long(
-      super.vaultListBackupFailingBanner(count),
-      original.vaultListBackupFailingBanner(count));
+  String vaultListBackupFailingBanner(int count) =>
+      _real(_long(super.vaultListBackupFailingBanner(count), original.vaultListBackupFailingBanner(count)),
+          (l) => l.vaultListBackupFailingBanner(count));
   @override
-  String vaultListSearchCount(int count) => _long(
-      super.vaultListSearchCount(count), original.vaultListSearchCount(count));
+  String vaultListSearchCount(int count) =>
+      _real(_long(super.vaultListSearchCount(count), original.vaultListSearchCount(count)),
+          (l) => l.vaultListSearchCount(count));
   @override
-  String vaultListHealthWeak(int count) => _long(
-      super.vaultListHealthWeak(count), original.vaultListHealthWeak(count));
+  String vaultListHealthWeak(int count) =>
+      _real(_long(super.vaultListHealthWeak(count), original.vaultListHealthWeak(count)),
+          (l) => l.vaultListHealthWeak(count));
   @override
-  String vaultListHealthReused(int count) => _long(
-      super.vaultListHealthReused(count),
-      original.vaultListHealthReused(count));
+  String vaultListHealthReused(int count) =>
+      _real(_long(super.vaultListHealthReused(count), original.vaultListHealthReused(count)),
+          (l) => l.vaultListHealthReused(count));
   @override
-  String vaultA11yCopyPasswordOf(String title) => _long(
-      super.vaultA11yCopyPasswordOf(title),
-      original.vaultA11yCopyPasswordOf(title));
+  String vaultA11yCopyPasswordOf(String title) =>
+      _real(_long(super.vaultA11yCopyPasswordOf(title), original.vaultA11yCopyPasswordOf(title)),
+          (l) => l.vaultA11yCopyPasswordOf(title));
 }
 
 class PseudoDelegate extends LocalizationsDelegate<AppLocalizations> {
@@ -1891,7 +1875,7 @@ class PseudoDelegate extends LocalizationsDelegate<AppLocalizations> {
   @override
   Future<AppLocalizations> load(Locale locale) => AppLocalizations.delegate
       .load(locale)
-      .then((l) => PseudoLocalizations(l));
+      .then((l) => PseudoLocalizations(wrapLineBreak(l)));
   @override
   bool shouldReload(PseudoDelegate old) => false;
 }

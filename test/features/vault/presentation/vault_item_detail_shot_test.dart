@@ -141,6 +141,12 @@ void main() {
   final github = _item(VaultItemType.login, 'GitHub', brand: 'github');
 
   shot('detail_login_light', github, _login.toJson(), act: reveal);
+  shot('detail_login_strength', github, _login.toJson(), act: (tester) async {
+    // 密码强度靠行尾，和下面整宽的内容右边对齐，不贴着“密码”两个字
+    final loc = lookupAppLocalizations(const Locale('zh'));
+    final strength = tester.getRect(find.text(loc.authSetupStrengthVeryStrong));
+    expect(strength.right, closeTo(kDesignSize.width - 22, 6));
+  });
   shot('detail_login_dark', github, _login.toJson(), dark: true, act: reveal);
   shot('detail_scrolled', github, _login.toJson(), act: (tester) async {
     final loc = lookupAppLocalizations(const Locale('zh'));

@@ -4,3 +4,5 @@ output-localization-file: app_localizations.dart
 output-class: AppLocalizations
 output-dir: lib/l10n/generated
 nullable-getter: false
+# 阿拉伯语里的网址要用 U+2066/U+2069 隔离方向，生成的文件会原样写出，分析器会报警告
+header: "// ignore_for_file: text_direction_code_point_in_literal"

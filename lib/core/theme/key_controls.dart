@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../layout/duo_layout.dart';
 import 'app_skin.dart';
 import 'app_text.dart';
+import 'fit_label.dart';
 
 /// 大按钮的几种轻重。
 enum KeyButtonStyle {
@@ -18,7 +19,7 @@ enum KeyButtonStyle {
   quiet,
 }
 
-/// 整行大按钮。高度是下限，译文长时折两行、按钮跟着长高。
+/// 整行大按钮。高度是下限，译文长时折两行、按钮跟着长高；长词放不下时整词缩小。
 class KeyButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -91,11 +92,10 @@ class KeyButton extends StatelessWidget {
                     ),
                   if (busy || leading != null) const SizedBox(width: 9),
                   Flexible(
-                    child: Text(
+                    // 系统字号很大时“Abbrechen”“Отменить”一行放不下：
+                    // 整词缩小，不拆成“Abbreche / n”
+                    child: FitLabel(
                       label,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                       style: context.appTitle(17, color: fg),
                     ),
                   ),
@@ -109,7 +109,7 @@ class KeyButton extends StatelessWidget {
   }
 }
 
-/// 几选一的分段控件。文字放不下时整体缩小，不截断。
+/// 几选一的分段控件。文字放不下时先折成两行，再略缩小，不截断（见 [FitLabel]）。
 class KeySegmented<T> extends StatelessWidget {
   final List<(T, String)> options;
   final T value;
@@ -122,9 +122,15 @@ class KeySegmented<T> extends StatelessWidget {
     required this.onChanged,
   });
 
+  /// 每一格的高度：至少 44，系统字号很大时放得下一行字。
+  /// 各格等高，其中一格折成两行时同排的选中底色也一样大。
+  static double itemHeight(BuildContext context) =>
+      math.max(44, MediaQuery.textScalerOf(context).scale(15) * 1.25 + 12);
+
   @override
   Widget build(BuildContext context) {
     final skin = context.skin;
+    final height = itemHeight(context);
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
@@ -145,7 +151,7 @@ class KeySegmented<T> extends StatelessWidget {
                     duration: MediaQuery.disableAnimationsOf(context)
                         ? Duration.zero
                         : const Duration(milliseconds: 180),
-                    constraints: const BoxConstraints(minHeight: 44),
+                    height: height,
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
@@ -154,17 +160,13 @@ class KeySegmented<T> extends StatelessWidget {
                           : Colors.transparent,
                       borderRadius: BorderRadius.circular(15),
                     ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color:
-                              v == value ? skin.textPrimary : skin.textTertiary,
-                        ),
+                    child: FitLabel(
+                      label,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color:
+                            v == value ? skin.textPrimary : skin.textTertiary,
                       ),
                     ),
                   ),
@@ -202,11 +204,23 @@ class KeySheet extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Padding(padding: padding, child: child),
     );
+    // 用 useSafeArea 打开的弹层已经让过顶部安全区了，不再让一次
+    final route = ModalRoute.of(context);
+    final routeSafe = route is ModalBottomSheetRoute && route.useSafeArea;
     if (!duo.isDuo) {
+      // 底部弹层把顶部安全区去掉了，这里读到的是 0。去弹层外面的导航层取，
+      // 否则选项一多（语言列表），标题就顶到状态栏、压住灵动岛。
+      final navigator = Navigator.maybeOf(context)?.context;
+      final top = math.max(
+        mq.viewPadding.top,
+        navigator == null || routeSafe
+            ? 0.0
+            : MediaQuery.viewPaddingOf(navigator).top,
+      );
       return Padding(
         padding: EdgeInsets.fromLTRB(
           10,
-          mq.viewPadding.top + 10,
+          top + 10,
           10,
           10 + mq.viewInsets.bottom,
         ),
@@ -222,7 +236,9 @@ class KeySheet extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           away.left + duo.safe.left + 10,
-          math.max(away.top, mq.viewPadding.top) + 10,
+          // 只按 Duo 自己的安全区让：竖放时状态栏在右上角，要让开；其他姿态
+          // 状态栏在侧边，弹层可以排到顶（导航层里加的留白是给页面用的）
+          math.max(away.top, routeSafe ? 0.0 : duo.safe.top) + 10,
           away.right + duo.safe.right + 10,
           math.max(away.bottom, mq.viewInsets.bottom) + 10,
         ),

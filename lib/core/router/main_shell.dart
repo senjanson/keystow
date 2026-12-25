@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../layout/duo_layout.dart';
+import '../theme/fit_label.dart';
 import '../theme/glass.dart';
 
 /// 页签条和“+”圆按钮的高度，两者对齐。
@@ -15,6 +16,9 @@ const double _kPlusGap = 12;
 
 /// 平板、横屏上导航不跟着拉满
 const double _kNavMaxWidth = 402 - kHPadding * 2;
+
+/// Duo 展开竖放时图标和文字并排，放宽一些，“Einstellungen”“Хранилище”才放得下
+const double _kNavMaxWidthInline = 480;
 
 List<_TabItem> _buildTabs(AppLocalizations loc) => <_TabItem>[
       _TabItem(label: loc.navVault, icon: Icons.key_rounded, path: '/vault'),
@@ -146,9 +150,19 @@ class DuoRail extends StatelessWidget {
   final int currentIndex;
   const DuoRail({super.key, required this.currentIndex});
 
-  /// 离屏幕边 17，和系统状态栏的时间对齐在同一条竖线上
-  static const double width = 62;
-  static const double sideGap = 17;
+  /// 几乎占满状态条（84 宽），中线和系统状态栏的时间大致对齐。
+  /// 再窄的话“Einstellungen”“Хранилище”这类长词只能缩到 10 号字以下。
+  static const double width = 76;
+  static const double sideGap = 8;
+
+  /// 页签条的内边距
+  static const double _inset = 4;
+
+  /// 页签条和选中底色的圆角。不用整条胶囊：两头是半圆的话，选中底色也只能是圆的，
+  /// “Einstellungen”这类长词的字脚会伸出底色
+  static const double _radius = 28;
+  static const double _itemRadius = _radius - _inset;
+  static const double _itemHeight = 62;
 
   @override
   Widget build(BuildContext context) {
@@ -181,10 +195,10 @@ class DuoRail extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(5),
+                    padding: const EdgeInsets.all(_inset),
                     decoration: BoxDecoration(
                       color: skin.navBarFill,
-                      borderRadius: BorderRadius.circular(width / 2),
+                      borderRadius: BorderRadius.circular(_radius),
                     ),
                     child: Column(
                       children: [
@@ -201,8 +215,9 @@ class DuoRail extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 10),
+                  // 和底部导航的“+”一样大
                   _PlusButton(
-                    size: width,
+                    size: _kNavHeight,
                     label: loc.vaultA11yNewItem,
                     onTap: () => context.push('/vault/edit'),
                   ),
@@ -246,8 +261,11 @@ class _NavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final skin = context.skin;
+    final inline = DuoLayout.of(context).isTall;
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: _kNavMaxWidth),
+      constraints: BoxConstraints(
+        maxWidth: inline ? _kNavMaxWidthInline : _kNavMaxWidth,
+      ),
       child: Row(
         children: [
           Expanded(
@@ -266,7 +284,7 @@ class _NavBar extends StatelessWidget {
                         tab: tabs[i],
                         selected: i == currentIndex,
                         onTap: () => onTap(i),
-                        style: DuoLayout.of(context).isTall
+                        style: inline
                             ? _NavItemStyle.inline
                             : _NavItemStyle.stacked,
                       ),
@@ -320,7 +338,8 @@ enum _NavItemStyle {
   rail,
 }
 
-/// 一个页签。各项等宽，长译文缩小显示而不是截断。
+/// 一个页签。各项等宽；长译文先折成两行，再略缩小（最小 10 号字），不截断。
+/// 只缩文字，图标保持原大。
 class _NavItem extends StatelessWidget {
   final _TabItem tab;
   final bool selected;
@@ -340,7 +359,7 @@ class _NavItem extends StatelessWidget {
     final fg = selected ? skin.onNavBarSelected : skin.navBarIdle;
     final rail = style == _NavItemStyle.rail;
     final inline = style == _NavItemStyle.inline;
-    final height = rail ? 58.0 : _kNavHeight;
+    final height = rail ? DuoRail._itemHeight : _kNavHeight;
     return GlassTapTarget(
       label: tab.label,
       selected: selected,
@@ -355,24 +374,28 @@ class _NavItem extends StatelessWidget {
             curve: Curves.easeOut,
             height: rail ? height : height - 10,
             width: double.infinity,
-            padding: EdgeInsets.symmetric(horizontal: rail ? 3 : 6),
+            // 竖排导航很窄，文字尽量贴边
+            padding: EdgeInsets.symmetric(horizontal: rail ? 2 : 6),
+            alignment: Alignment.center,
             decoration: BoxDecoration(
               color: selected
                   ? skin.navBarSelected
                   : skin.navBarSelected.withValues(alpha: 0),
-              borderRadius: BorderRadius.circular(kPillRadius),
+              borderRadius: BorderRadius.circular(
+                rail ? DuoRail._itemRadius : kPillRadius,
+              ),
             ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Flex(
-                direction: inline ? Axis.horizontal : Axis.vertical,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(tab.icon, size: 21, color: fg),
-                  SizedBox(width: inline ? 7 : 0, height: 2),
-                  Text(
+            child: Flex(
+              direction: inline ? Axis.horizontal : Axis.vertical,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(tab.icon, size: 21, color: fg),
+                SizedBox(width: inline ? 7 : 0, height: 2),
+                Flexible(
+                  child: FitLabel(
                     tab.label,
-                    maxLines: 1,
+                    // 10 号字，iOS 自带页签栏的字号
+                    minScale: inline ? .85 : 10 / 12,
                     style: TextStyle(
                       fontSize: inline ? 14 : 12,
                       height: 1.25,
@@ -380,8 +403,8 @@ class _NavItem extends StatelessWidget {
                       color: fg,
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

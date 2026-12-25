@@ -1,0 +1,2 @@
+/* ru：自动填充扩展的权限说明 */
+"NSFaceIDUsageDescription" = "Face ID используется для разблокировки хранилища";

@@ -4,30 +4,94 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// 标题字体只打包了文案用到的字，改文案后可能缺字。加语言时在这里加一行。
-const _fonts = {
-  'lib/l10n/app_zh.arb': 'assets/fonts/KeystowTitleSC-Black.ttf',
+/// 标题字体只打包了文案用到的字，改文案后可能缺字。加语言时在这里加一行，
+/// 并和 `lib/core/theme/app_text.dart` 的 titleFamilyFor / uiFamilyFor 对应。
+const _titleFonts = {
+  'app_zh.arb': 'KeystowTitleSC-Black.ttf',
+  'app_zh_Hant.arb': 'KeystowTitleTC-Black.ttf',
+  'app_ja.arb': 'KeystowTitleJP-Black.ttf',
+  'app_ko.arb': 'KeystowTitleKR-Black.ttf',
+  'app_ar.arb': 'KeystowTitleAR-Black.ttf',
 };
 
-void main() {
-  _fonts.forEach((arb, font) {
-    test('$font 覆盖 $arb 的全部汉字和中文标点', () {
-      final needed = _arbChars(File(arb)).where(_isCjk).toSet();
-      expect(needed, isNotEmpty);
-      final covered = _cmapChars(File(font).readAsBytesSync());
+/// 正文字体，没列出的语言用 Figtree
+const _bodyFonts = {
+  'app_ru.arb': 'Geologica-Black.ttf',
+  'app_vi.arb': 'Geologica-Black.ttf',
+};
 
-      final missing = needed.difference(covered).toList()..sort();
+/// 允许交给系统字体的符号：警告标志（系统用表情字体画）、变体选择符
+const _systemOk = {0x26A0, 0xFE0F};
+
+/// 方向控制符和零宽字符：字体里没有的话，iOS 会落到画方框的兜底字体上
+/// （阿语“.pvbak”前的 LRM 显示成过方框），每个打包字体都要有零宽字形
+const _invisible = [0x061C, 0x200B, 0x200C, 0x200D, 0x200E, 0x200F, 0x2066, 0x2069];
+
+void main() {
+  final arbs = Directory('lib/l10n')
+      .listSync()
+      .map((e) => e.path.split('/').last)
+      .where((n) => n.startsWith('app_') && n.endsWith('.arb'))
+      .toList()
+    ..sort();
+
+  test('14 种语言的 ARB 都在', () {
+    expect(arbs, hasLength(14));
+  });
+
+  test('每个打包字体都有方向控制符的零宽字形', () {
+    final fonts = Directory('assets/fonts')
+        .listSync()
+        .map((e) => e.path.split('/').last)
+        .where((n) => n.endsWith('.ttf'))
+        .toList();
+    expect(fonts, isNotEmpty);
+    for (final name in fonts) {
+      final missing = _invisible.toSet().difference(_fontChars(name));
+      expect(missing, isEmpty,
+          reason: '$name 缺 ${missing.map((c) => 'U+${c.toRadixString(16)}')}，'
+              '请重跑 tool/subset_fonts.py');
+    }
+  });
+
+  for (final arb in arbs) {
+    test('$arb 的每个字都有打包字体能显示', () {
+      final body = _bodyFonts[arb] ?? 'Figtree-Black.ttf';
+      final title = _titleFonts[arb];
+      final bodyChars = _fontChars(body);
+      final titleChars = title == null ? <int>{} : _fontChars(title);
+      final needed = _arbChars(File('lib/l10n/$arb'))
+          .where((c) => c > 0x7F && !_systemOk.contains(c))
+          .toSet();
+
+      final missing = needed
+          .difference(bodyChars)
+          .difference(titleChars)
+          .toList()
+        ..sort();
       expect(
         missing,
         isEmpty,
-        reason: '缺字：${String.fromCharCodes(missing)}\n'
+        reason: '缺字：${missing.map((c) => '${String.fromCharCode(c)}(U+${c.toRadixString(16)})').join(' ')}\n'
             '请重跑：python3 tool/subset_fonts.py <源字体目录>',
       );
-      // 字体里没有 ASCII：英文和数字要由 Figtree 显示
-      expect(covered.where((c) => c < 0x80), isEmpty);
+      if (title != null) {
+        // 标题字体里没有 ASCII：英文和数字要由正文字体显示。
+        // 只有空格例外，没有它控制符旁边的标点会变方框（见 title_font_invisible_test）
+        expect(titleChars.where((c) => c < 0x80), [0x20]);
+        // 中日韩和阿拉伯文字一定要在标题字体里，不能回退到正文字体
+        final script = needed.where((c) => _isCjk(c) || _isArabic(c)).toSet();
+        expect(script.difference(titleChars), isEmpty);
+      }
     });
-  });
+  }
 }
+
+Set<int> _fontChars(String name) =>
+    _cmapChars(File('assets/fonts/$name').readAsBytesSync());
+
+bool _isArabic(int c) =>
+    (c >= 0x600 && c <= 0x6FF) || (c >= 0xFB50 && c <= 0xFEFF);
 
 Iterable<int> _arbChars(File file) {
   final data = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;

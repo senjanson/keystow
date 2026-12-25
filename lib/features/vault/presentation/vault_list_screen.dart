@@ -16,6 +16,7 @@ import '../../../core/security/auto_lock_hold.dart';
 import '../../../core/security/clipboard_service.dart';
 import '../../../core/security/post_unlock_notice.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/fit_label.dart';
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/glass_dialog.dart';
 import '../../../core/theme/keys/key_art.dart';
@@ -1248,12 +1249,14 @@ class _SearchHeader extends StatelessWidget {
                         enabledBorder: InputBorder.none,
                         focusedBorder: InputBorder.none,
                         contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                        hintText: hint,
-                        hintMaxLines: 1,
-                        hintStyle: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
-                          color: skin.textTertiary,
+                        // 长语言的提示放不下时整行缩小，不截成“…”
+                        hint: FitHint(
+                          hint,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w500,
+                            color: skin.textTertiary,
+                          ),
                         ),
                       ),
                     ),
@@ -1417,8 +1420,8 @@ class _FilterTab extends StatelessWidget {
             maxLines: 1,
             style: style,
             // 选中和没选中字体不同，用同一个行框让文字在一条线上
-            strutStyle: const StrutStyle(
-              fontFamily: kUiFamily,
+            strutStyle: StrutStyle(
+              fontFamily: context.uiFamily,
               fontSize: 17,
               height: 1.2,
               forceStrutHeight: true,

@@ -20,10 +20,10 @@ Locale _parse(String tag) {
 }
 
 void main() {
-  // 简体沿用 'zh'，和现有 app_zh.arb 一致
+  // 简体沿用 'zh'，和现有 app_zh.arb 一致；葡语只有巴西葡语，ARB 是 app_pt.arb
   final planned = [
     'zh', 'zh-Hant', 'en', 'ja', 'ko', 'de', 'fr', //
-    'es', 'it', 'pt-BR', 'ru', 'tr', 'vi', 'ar',
+    'es', 'it', 'pt', 'ru', 'tr', 'vi', 'ar',
   ].map(_parse).toList();
 
   void check(String name, List<Locale> supported, Map<String, String> cases) {
@@ -42,26 +42,7 @@ void main() {
     });
   }
 
-  check('当前列表', AppLocalizations.supportedLocales, {
-    'zh': 'zh',
-    'zh-CN': 'zh',
-    'zh-Hans-CN': 'zh',
-    'zh-Hant-TW': 'zh',
-    'zh-TW': 'zh',
-    'zh-HK': 'zh',
-    'zh-MO': 'zh',
-    'en': 'en',
-    'en-GB': 'en',
-    'fr': 'en',
-    'pt-PT': 'en',
-    'ar-EG': 'en',
-    'de-AT': 'en',
-    // 第一语言不支持时看第二语言
-    'fr-FR zh-Hans-CN en-US': 'zh',
-    'fr-FR en-US zh-Hans-CN': 'en',
-  });
-
-  check('14 种语言', planned, {
+  final cases = {
     'zh': 'zh',
     'zh-CN': 'zh',
     'zh-SG': 'zh',
@@ -75,16 +56,20 @@ void main() {
     'en-GB': 'en',
     'fr': 'fr',
     'fr-CA': 'fr',
-    'pt': 'pt-BR',
-    'pt-BR': 'pt-BR',
-    'pt-PT': 'pt-BR',
+    'pt': 'pt',
+    'pt-BR': 'pt',
+    'pt-PT': 'pt',
     'ar-EG': 'ar',
     'de-AT': 'de',
     'es-419': 'es',
     'ja-JP': 'ja',
     'nl-NL': 'en',
     'nl-NL ko-KR en-US': 'ko',
-  });
+    'fr-FR zh-Hans-CN en-US': 'fr',
+    'nl-NL en-US zh-Hans-CN': 'en',
+  };
+  check('14 种语言（计划）', planned, cases);
+  check('当前 ARB', AppLocalizations.supportedLocales, cases);
 
   test('简体写成 zh-Hans 时结果一样', () {
     final supported = ['en', 'zh-Hant', 'zh-Hans'].map(_parse).toList();

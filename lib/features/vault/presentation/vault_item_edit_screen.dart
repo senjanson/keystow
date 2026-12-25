@@ -14,6 +14,7 @@ import '../../../core/layout/duo_layout.dart';
 import '../../../core/security/edit_draft_store.dart';
 import '../../../core/locale/user_error.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/fit_label.dart';
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/glass_dialog.dart';
 import '../../../core/theme/keys/key_art.dart';
@@ -470,30 +471,17 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
           color: skin.warning,
         ),
         title: loc.vaultEditDiscardTitle,
+        // 标题已经问过“放弃更改？”，正文只说明后果，不再重复询问。
         body: Padding(
           padding: const EdgeInsets.only(bottom: 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                loc.vaultEditDiscardContent,
-                style: TextStyle(
-                  fontSize: 16,
-                  height: 1.45,
-                  fontWeight: FontWeight.w500,
-                  color: skin.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                loc.vaultEditDiscardSubtitle,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: skin.textTertiary,
-                ),
-              ),
-            ],
+          child: Text(
+            loc.vaultEditDiscardContent,
+            style: TextStyle(
+              fontSize: 16,
+              height: 1.45,
+              fontWeight: FontWeight.w500,
+              color: skin.textSecondary,
+            ),
           ),
         ),
         actions: [
@@ -1862,8 +1850,7 @@ class _TitleField extends StatelessWidget {
               ? [FilteringTextInputFormatter.singleLineFormatter]
               : null,
           decoration: InputDecoration(
-            hintText: loc.vaultEditFieldTitleHint,
-            hintStyle: styles.hint,
+            hint: FitHint(loc.vaultEditFieldTitleHint, style: styles.hint),
             // 色块上用红字看不清，跟着色块的文字色
             errorStyle: TextStyle(
               fontSize: 13,
@@ -1918,7 +1905,7 @@ class _CoverTypes extends StatelessWidget {
                     duration: MediaQuery.disableAnimationsOf(context)
                         ? Duration.zero
                         : const Duration(milliseconds: 180),
-                    constraints: const BoxConstraints(minHeight: 44),
+                    height: KeySegmented.itemHeight(context),
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
@@ -1929,16 +1916,12 @@ class _CoverTypes extends StatelessWidget {
                               : Colors.white,
                       borderRadius: BorderRadius.circular(15),
                     ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: v == value ? ink : ink.withValues(alpha: .72),
-                        ),
+                    child: FitLabel(
+                      label,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: v == value ? ink : ink.withValues(alpha: .72),
                       ),
                     ),
                   ),
@@ -2328,7 +2311,7 @@ class _LabeledFieldRow extends StatelessWidget {
                     hintMaxLines: 2,
                     hintStyle: TextStyle(
                       // 提示是普通句子，等宽字体又宽又难读
-                      fontFamily: kUiFamily,
+                      fontFamily: context.uiFamily,
                       fontSize: 16,
                       height: 22 / 16,
                       fontWeight: FontWeight.w500,
@@ -2606,7 +2589,7 @@ class _CustomFieldRowState extends State<_CustomFieldRow> {
                     contentPadding: const EdgeInsets.only(top: 3, bottom: 11),
                     hintText: valueHint,
                     hintStyle: TextStyle(
-                      fontFamily: kUiFamily,
+                      fontFamily: context.uiFamily,
                       fontSize: 16,
                       height: 22 / 16,
                       fontWeight: FontWeight.w500,
@@ -2806,22 +2789,33 @@ class _OptionRow extends StatelessWidget {
       minHeight: 56,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 16,
-                  height: 22 / 16,
-                  fontWeight: FontWeight.w700,
-                  color: context.skin.textPrimary,
+        // 标签按自身宽度排（最多占六成），剩下的给右边的值。以前标签固定只分到
+        // 三分之一，俄语“Категория”会被拆成“Категори / я”
+        child: LayoutBuilder(
+          builder: (context, c) => Row(
+            children: [
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: c.maxWidth * .6),
+                child: FitLabel(
+                  label,
+                  textAlign: TextAlign.start,
+                  style: TextStyle(
+                    fontSize: 16,
+                    height: 22 / 16,
+                    fontWeight: FontWeight.w700,
+                    color: context.skin.textPrimary,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
-            trailing,
-          ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: trailing,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -2876,45 +2870,42 @@ class _CategoryRow extends ConsumerWidget {
             child: _OptionRow(
               label: loc.vaultEditFieldCategory,
               isFirst: true,
-              trailing: Flexible(
-                flex: 2,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    if (color != null) ...[
-                      Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: color,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                    ],
-                    Flexible(
-                      child: Text(
-                        selected?.name ?? loc.vaultEditCategoryNone,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.end,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: selected == null
-                              ? skin.textTertiary
-                              : skin.textPrimary,
-                        ),
+              trailing: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  if (color != null) ...[
+                    Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: 22,
-                      color: skin.textTertiary,
-                    ),
+                    const SizedBox(width: 8),
                   ],
-                ),
+                  Flexible(
+                    child: Text(
+                      selected?.name ?? loc.vaultEditCategoryNone,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: selected == null
+                            ? skin.textTertiary
+                            : skin.textPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 22,
+                    color: skin.textTertiary,
+                  ),
+                ],
               ),
             ),
           ),

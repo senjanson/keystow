@@ -45,7 +45,7 @@
   "authSetupStrengthVeryStrong": "Very strong",
   "authSetupBiometricUnlock": "Biometric unlock",
   "authSetupBiometricReason": "Verify your identity to enable biometric unlock",
-  "authSetupBiometricSkipped": "Biometric verification cancelled; biometric unlock not enabled.",
+  "authSetupBiometricSkipped": "Biometric verification canceled; biometric unlock not enabled.",
   "authSetupCreateButton": "Create vault",
 
   "authLockSubtitle": "Enter master password",
@@ -93,7 +93,7 @@
   "vaultListOverflowCategories": "Categories",
   "vaultListOverflowTrash": "Trash",
 
-  "vaultListSearchHint": "Search title, username, URL or notes…",
+  "vaultListSearchHint": "Search title, username, URL…",
   "vaultListSearchEmpty": "Type to start searching",
   "vaultListSearchNoResult": "No matching items found",
   "vaultListSearchError": "Search failed: {error}",
@@ -165,7 +165,6 @@
   "vaultEditNavTitleEdit": "Edit",
 
   "vaultEditDiscardTitle": "Discard changes?",
-  "vaultEditDiscardSubtitle": "DISCARD UNSAVED CHANGES?",
   "vaultEditDiscardContent": "You have unsaved changes.\nDiscarding cannot be undone.",
   "vaultEditDiscardKeepEditing": "Keep editing",
   "vaultEditDiscardConfirm": "Discard",
@@ -190,7 +189,7 @@
   "vaultEditSectionIdentity": "Identity",
   "vaultEditSectionAddress": "Address",
   "vaultEditSectionNoteContent": "Note",
-  "vaultEditSectionOrganise": "Organise",
+  "vaultEditSectionOrganise": "Organize",
 
   "vaultEditFieldUsername": "Username",
   "vaultEditFieldPassword": "Password",
@@ -643,6 +642,10 @@
   "bioScreenLockSetupDescription": "Set up a screen lock in system settings first.",
   "bioGoToSettings": "Go to settings",
   "bioGoToSettingsDescription": "No biometrics are enrolled on this device. Add them in system settings.",
+  "bioLockedOut": "Biometrics are locked after too many failed attempts. Lock your device and unlock it with its passcode to use them again.",
+  "@bioLockedOut": {
+    "description": "iOS 系统弹窗：生物识别因失败次数过多被锁定时的说明"
+  },
   "commonErrorGeneric": "Something went wrong. Please try again.",
   "vaultErrorBackupWrongPassword": "Wrong backup password",
   "vaultErrorBackupNewerVersion": "This backup was made by a newer version of the app. Update the app first.",
@@ -708,6 +711,7 @@
   "restoreNoVaultBody": "Restoring needs a vault to restore into. Set a master password first, then go to Settings › Restore from backup and pick your backup.\n\nWhen restoring you'll enter the master password that was in use when the backup was made. The new vault can use the same master password or a new one.",
   "restoreNoVaultAction": "Set master password",
   "restoreSectionLocal": "Backup folder",
+  "restoreSectionICloud": "iCloud Drive",
   "restoreEmpty": "No backups found",
   "restoreEmptyReinstallHint": "If you reinstalled the app, your earlier backups are still on this phone — Android just doesn't let the app list them. Tap \"Choose another backup file…\" below and pick the newest file in Downloads › PasswordVault Backups.",
   "restoreLoadFailed": "Couldn't load backups",

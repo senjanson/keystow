@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Keystow</string>
+    <string name="autofill_auth_title">비밀번호 채우기</string>
+    <string name="autofill_auth_title_code">인증 코드 채우기</string>
+    <string name="autofill_auth_requester">요청한 곳: %1$s</string>
+    <string name="autofill_auth_website">웹 사이트: %1$s</string>
+    <string name="autofill_needs_biometric">자동 완성을 사용하려면 시스템 설정에서 지문이나 얼굴을 등록하세요</string>
+    <string name="autofill_load_failed">이 항목을 읽지 못했어요. Keystow를 열고 다시 시도하세요.</string>
+</resources>

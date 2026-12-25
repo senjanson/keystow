@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Keystow</string>
+    <string name="autofill_auth_title">Compila password</string>
+    <string name="autofill_auth_title_code">Compila codice di verifica</string>
+    <string name="autofill_auth_requester">Richiesto da: %1$s</string>
+    <string name="autofill_auth_website">Sito web: %1$s</string>
+    <string name="autofill_needs_biometric">Aggiungi un’impronta o un volto nelle impostazioni di sistema per usare la compilazione automatica</string>
+    <string name="autofill_load_failed">Impossibile leggere questo elemento. Apri Keystow e riprova.</string>
+</resources>

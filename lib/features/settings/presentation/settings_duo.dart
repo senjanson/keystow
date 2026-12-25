@@ -374,6 +374,8 @@ class SettingsGroupPage extends StatelessWidget {
                     child: FitTitle(
                       title,
                       maxLines: 3,
+                      // 50 号字在 222 宽里，俄语“Безопасность”放大字号后要缩得更多
+                      minScale: .4,
                       style: context.appTitle(
                         50,
                         color: look.palette.ink,
@@ -471,8 +473,13 @@ class _SettingsSubPageState extends State<SettingsSubPage> {
   }
 }
 
-/// Duo 上的开源许可页。系统自带的那一页在宽窗口里会自己分成两栏，栏和栏的分界不在
-/// 折痕上；展开时把它放进右页，仍是单列。
+/// 开源许可页，包一层系统自带的 [LicensePage]。
+///
+/// Duo 上系统那一页在宽窗口里会自己分成两栏，栏和栏的分界不在折痕上；展开时把它放进
+/// 右页，仍是单列。
+///
+/// 包名和许可正文都是英文，整页固定从左往右排：阿拉伯语下按从右往左排时，双向文字
+/// 算法会把“_fe_analyzer_shared”这类下划线开头的包名显示成“fe_analyzer_shared_”。
 class SettingsLicensesPage extends StatefulWidget {
   final String version;
   const SettingsLicensesPage({super.key, required this.version});
@@ -486,7 +493,10 @@ class _SettingsLicensesPageState extends State<SettingsLicensesPage> {
 
   @override
   Widget build(BuildContext context) {
-    final page = LicensePage(key: _page, applicationVersion: widget.version);
+    final page = Directionality(
+      textDirection: TextDirection.ltr,
+      child: LicensePage(key: _page, applicationVersion: widget.version),
+    );
     if (!DuoLayout.of(context).isBook) return page;
     final look = SettingsGroupLook.of(SettingsGroup.about);
     return Scaffold(

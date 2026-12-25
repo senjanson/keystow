@@ -1,3 +1,5 @@
+// ignore_for_file: text_direction_code_point_in_literal
+
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
 import 'app_localizations.dart';
@@ -359,9 +361,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get vaultEditDiscardTitle => '放弃更改？';
-
-  @override
-  String get vaultEditDiscardSubtitle => '放弃未保存的更改？';
 
   @override
   String get vaultEditDiscardContent => '您有未保存的内容，\n放弃后无法恢复。';
@@ -785,7 +784,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String catDeleteContent(String name) {
-    return '确定删除分类\"$name\"？已归入该分类的条目将变为无分类。';
+    return '确定删除分类「$name」？已归入该分类的条目将变为无分类。';
   }
 
   @override
@@ -804,7 +803,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String genEntropyHint(int chars, int bits) {
-    return '$chars 位 · 熵 $bits bits';
+    return '$chars 位 · 熵 $bits 比特';
   }
 
   @override
@@ -992,7 +991,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsBannerAndroidDefault =>
-      '未手动配置目录时，自动备份会写入系统 Downloads 下的 \"PasswordVault Backups\"，APP 卸载后仍可保留。手机丢失或恢复出厂设置时这份备份也会没有，建议定期把备份文件另存到电脑或网盘。';
+      '未手动配置目录时，自动备份会写入系统 Downloads 下的「PasswordVault Backups」，APP 卸载后仍可保留。手机丢失或恢复出厂设置时这份备份也会没有，建议定期把备份文件另存到电脑或网盘。';
 
   @override
   String get settingsBannerIosCloudOnly =>
@@ -1424,6 +1423,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bioGoToSettingsDescription => '设备上还没有录入生物识别信息，请到系统设置中添加';
 
   @override
+  String get bioLockedOut => '尝试次数过多，生物识别已被锁定。请锁定设备后用锁屏密码解锁，再重新使用';
+
+  @override
   String get commonErrorGeneric => '出了点问题，请重试。';
 
   @override
@@ -1586,6 +1588,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get restoreSectionLocal => '备份目录';
+
+  @override
+  String get restoreSectionICloud => 'iCloud Drive';
 
   @override
   String get restoreEmpty => '没有找到备份';
@@ -1957,6 +1962,2000 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get themeModeLight => '浅色';
+
+  @override
+  String get themeModeDark => '深色';
+}
+
+/// The translations for Chinese, using the Han script (`zh_Hant`).
+class AppLocalizationsZhHant extends AppLocalizationsZh {
+  AppLocalizationsZhHant() : super('zh_Hant');
+
+  @override
+  String get commonSave => '儲存';
+
+  @override
+  String get commonCancel => '取消';
+
+  @override
+  String get commonConfirm => '確認';
+
+  @override
+  String get commonDelete => '刪除';
+
+  @override
+  String get commonDone => '完成';
+
+  @override
+  String get commonCopy => '拷貝';
+
+  @override
+  String get commonEdit => '編輯';
+
+  @override
+  String get commonNotNow => '以後再說';
+
+  @override
+  String snackCopyFailed(String error) {
+    return '拷貝失敗：$error';
+  }
+
+  @override
+  String get navVault => '密碼庫';
+
+  @override
+  String get navGenerator => '產生器';
+
+  @override
+  String get navSettings => '設定';
+
+  @override
+  String get localeSystem => '跟隨系統';
+
+  @override
+  String get localeChooseDialogTitle => '選擇語言';
+
+  @override
+  String get settingsTitle => '設定';
+
+  @override
+  String get settingsSectionGeneral => '一般';
+
+  @override
+  String get settingsSectionSecurity => '安全性';
+
+  @override
+  String get settingsSectionData => '資料';
+
+  @override
+  String get settingsSectionAbout => '關於';
+
+  @override
+  String get settingsLanguageTitle => '語言';
+
+  @override
+  String get authSetupTitle => '設定主密碼';
+
+  @override
+  String get authSetupHelp => '這組密碼用來解鎖整個密碼庫，忘記後無法找回。';
+
+  @override
+  String get authSetupMasterPasswordLabel => '主密碼';
+
+  @override
+  String get authSetupConfirmPasswordLabel => '確認密碼';
+
+  @override
+  String get authSetupPasswordTooShort => '密碼至少要有 8 個字元';
+
+  @override
+  String get authSetupPasswordRequired => '請輸入密碼';
+
+  @override
+  String get authSetupPasswordMismatch => '兩次輸入的密碼不一致';
+
+  @override
+  String get authSetupStrengthLabel => '強度';
+
+  @override
+  String get authSetupStrengthUnknown => '未輸入';
+
+  @override
+  String get authSetupStrengthWeak => '弱';
+
+  @override
+  String get authSetupStrengthFair => '普通';
+
+  @override
+  String get authSetupStrengthStrong => '強';
+
+  @override
+  String get authSetupStrengthVeryStrong => '非常強';
+
+  @override
+  String get authSetupBiometricUnlock => '生物辨識解鎖';
+
+  @override
+  String get authSetupBiometricReason => '驗證身分以啟用生物辨識解鎖';
+
+  @override
+  String get authSetupBiometricSkipped => '已取消生物辨識驗證，未啟用生物辨識解鎖。';
+
+  @override
+  String get authSetupCreateButton => '建立密碼庫';
+
+  @override
+  String get authLockSubtitle => '請輸入主密碼';
+
+  @override
+  String get authLockPasswordHint => '主密碼';
+
+  @override
+  String get authLockWrongPassword => '密碼錯誤，請再試一次';
+
+  @override
+  String authLockWrongPasswordCount(int count) {
+    return '密碼錯誤（已失敗 $count 次）';
+  }
+
+  @override
+  String authLockThrottled(String wait) {
+    return '錯誤次數過多，請於 $wait後再試';
+  }
+
+  @override
+  String authLockWaitSeconds(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 秒',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String authLockWaitMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 分鐘',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get authLockUnlockButton => '解鎖';
+
+  @override
+  String get authLockFaceId => 'Face ID';
+
+  @override
+  String get authLockTouchId => 'Touch ID';
+
+  @override
+  String get vaultListTitle => '密碼庫';
+
+  @override
+  String vaultListItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 個項目',
+      one: '1 個項目',
+      zero: '0 個項目',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get vaultListSortGrouped => '分組';
+
+  @override
+  String get vaultListSortAlphabetical => 'A → Z';
+
+  @override
+  String get vaultListSortRecentlyUsed => '最近';
+
+  @override
+  String get vaultListSortAddedTime => '最新';
+
+  @override
+  String get vaultListSortSheetTitle => '排序';
+
+  @override
+  String get vaultListSortLabelGrouped => '分組顯示';
+
+  @override
+  String get vaultListSortLabelAlphabetical => '依字母排序';
+
+  @override
+  String get vaultListSortLabelRecentlyUsed => '最近使用';
+
+  @override
+  String get vaultListSortLabelNewest => '最新加入';
+
+  @override
+  String get vaultListFilterAll => '全部';
+
+  @override
+  String get vaultListOverflowCategories => '分類';
+
+  @override
+  String get vaultListOverflowTrash => '垃圾桶';
+
+  @override
+  String get vaultListSearchHint => '搜尋標題、帳號、網址或備註…';
+
+  @override
+  String get vaultListSearchEmpty => '輸入文字開始搜尋';
+
+  @override
+  String get vaultListSearchNoResult => '找不到符合的項目';
+
+  @override
+  String vaultListSearchError(String error) {
+    return '搜尋失敗：$error';
+  }
+
+  @override
+  String get vaultListSectionFavorites => '最愛';
+
+  @override
+  String get vaultListSectionOther => '其他';
+
+  @override
+  String vaultListErrorLoading(String error) {
+    return '錯誤：$error';
+  }
+
+  @override
+  String get vaultListTrashDialogTitle => '移到垃圾桶';
+
+  @override
+  String vaultListTrashDialogContent(String title) {
+    return '「$title」將移到垃圾桶。你可以在垃圾桶中復原或永久刪除它。';
+  }
+
+  @override
+  String get vaultListTrashConfirm => '移到垃圾桶';
+
+  @override
+  String vaultListQuickCopyCopied(String label) {
+    return '已拷貝$label（30 秒後自動清除）';
+  }
+
+  @override
+  String vaultListQuickCopyLoadError(String error) {
+    return '載入失敗：$error';
+  }
+
+  @override
+  String get vaultListQuickCopyNoData => '無法載入資料';
+
+  @override
+  String get vaultListQuickCopyNoFields => '這種項目沒有可快速拷貝的欄位';
+
+  @override
+  String get vaultListQuickCopyCopyUsername => '拷貝使用者名稱';
+
+  @override
+  String get vaultListQuickCopyCopyPassword => '拷貝密碼';
+
+  @override
+  String get vaultListQuickCopyCopyTotpSecret => '拷貝 TOTP 金鑰';
+
+  @override
+  String get vaultListQuickCopyCopyCardNumber => '拷貝卡號';
+
+  @override
+  String get vaultListQuickCopyCopyCvv => '拷貝 CVV';
+
+  @override
+  String get vaultListQuickCopyLabelUsername => '使用者名稱';
+
+  @override
+  String get vaultListQuickCopyLabelPassword => '密碼';
+
+  @override
+  String get vaultListQuickCopyLabelTotpSecret => 'TOTP 金鑰';
+
+  @override
+  String get vaultListQuickCopyLabelCardNumber => '卡號';
+
+  @override
+  String get vaultListQuickCopyLabelCvv => 'CVV';
+
+  @override
+  String get vaultListEmptyTitle => '還沒有項目';
+
+  @override
+  String get vaultListEmptySubtitle => '點一下 + 新增第一個項目';
+
+  @override
+  String get vaultListDbIntegrityTitle => '資料庫完整性檢查失敗';
+
+  @override
+  String get vaultListDbIntegrityContent =>
+      '資料庫可能已損毀。\n\n建議立即從備份回復，或聯絡開發者尋求協助。';
+
+  @override
+  String get vaultListDbIntegrityIgnore => '忽略';
+
+  @override
+  String get vaultListDbIntegrityRestore => '回復備份';
+
+  @override
+  String get vaultListIosBackupTitle => '設定自動備份';
+
+  @override
+  String get vaultListIosBackupContent =>
+      '為了避免 App 當機或被刪除時資料遺失，強烈建議你現在就啟用自動備份：在「檔案」App 中選擇一個資料夾（建議選擇 iCloud 雲碟或第三方雲端服務中的資料夾），之後加密備份會自動寫入那裡。\n\n你之後可以在設定中更改。';
+
+  @override
+  String get vaultListIosBackupLater => '稍後';
+
+  @override
+  String get vaultListIosBackupIcloud => '開啟 iCloud';
+
+  @override
+  String get vaultListIosBackupChooseDir => '選擇資料夾';
+
+  @override
+  String get vaultListIosIcloudUnavailable => '這部裝置無法使用 iCloud，請改選外部資料夾。';
+
+  @override
+  String get vaultListIosIcloudSignIn =>
+      'iCloud 無法使用。請確認已登入 iCloud 並開啟 iCloud 雲碟。如果仍然失敗，表示這個版本沒有 iCloud 存取權，請改選資料夾。';
+
+  @override
+  String get vaultListIosIcloudEnabled => '已開啟 iCloud 雲碟備份';
+
+  @override
+  String get vaultListIosNoDirSelected => '未選擇資料夾，下次啟動時會再提醒你。';
+
+  @override
+  String vaultListIosDirEnabled(String dir) {
+    return '已啟用自動備份：$dir';
+  }
+
+  @override
+  String get vaultEditNavCancel => '取消';
+
+  @override
+  String get vaultEditNavSave => '儲存';
+
+  @override
+  String get vaultEditNavTitleNew => '新增項目';
+
+  @override
+  String get vaultEditNavTitleEdit => '編輯';
+
+  @override
+  String get vaultEditDiscardTitle => '要放棄變更嗎？';
+
+  @override
+  String get vaultEditDiscardContent => '你有未儲存的變更。\n放棄後無法復原。';
+
+  @override
+  String get vaultEditDiscardKeepEditing => '繼續編輯';
+
+  @override
+  String get vaultEditDiscardConfirm => '放棄';
+
+  @override
+  String vaultEditSaveFailed(String error) {
+    return '儲存失敗：$error';
+  }
+
+  @override
+  String get vaultEditFieldTitle => '標題';
+
+  @override
+  String get vaultEditFieldTitleHint => '例如 GitHub';
+
+  @override
+  String get vaultEditFieldTitleRequired => '請輸入標題';
+
+  @override
+  String get vaultEditTypeLogin => '登入資料';
+
+  @override
+  String get vaultEditTypeCard => '卡片';
+
+  @override
+  String get vaultEditTypeIdentity => '身分';
+
+  @override
+  String get vaultEditTypeNote => '備註';
+
+  @override
+  String get vaultEditSectionCredentials => '登入憑證';
+
+  @override
+  String get vaultEditSectionNotes => '備註';
+
+  @override
+  String get vaultEditSectionCard => '卡片';
+
+  @override
+  String get vaultEditSectionIdentity => '身分';
+
+  @override
+  String get vaultEditSectionAddress => '地址';
+
+  @override
+  String get vaultEditSectionNoteContent => '備註';
+
+  @override
+  String get vaultEditSectionOrganise => '整理';
+
+  @override
+  String get vaultEditFieldUsername => '使用者名稱';
+
+  @override
+  String get vaultEditFieldPassword => '密碼';
+
+  @override
+  String get vaultEditFieldTotp => 'TOTP';
+
+  @override
+  String get vaultEditFieldNote => '備註';
+
+  @override
+  String get vaultEditFieldCardholder => '持卡人';
+
+  @override
+  String get vaultEditFieldCardNumber => '卡號';
+
+  @override
+  String get vaultEditFieldCardBrand => '卡別';
+
+  @override
+  String get vaultEditFieldExpMonth => '到期月';
+
+  @override
+  String get vaultEditFieldExpYear => '到期年';
+
+  @override
+  String get vaultEditFieldCvv => 'CVV';
+
+  @override
+  String get vaultEditFieldFirstName => '名字';
+
+  @override
+  String get vaultEditFieldLastName => '姓氏';
+
+  @override
+  String get vaultEditFieldEmail => '電子郵件';
+
+  @override
+  String get vaultEditFieldPhone => '電話';
+
+  @override
+  String get vaultEditFieldAddress => '地址';
+
+  @override
+  String get vaultEditHintOptional => '選填';
+
+  @override
+  String get vaultEditHintCardholderName => '卡片上的姓名';
+
+  @override
+  String get vaultEditHintCardNumber => '0000 0000 0000 0000';
+
+  @override
+  String get vaultEditHintCardBrand => 'Visa / Mastercard…';
+
+  @override
+  String get vaultEditHintExpMonth => 'MM';
+
+  @override
+  String get vaultEditHintExpYear => 'YYYY';
+
+  @override
+  String get vaultEditHintCvv => '•••';
+
+  @override
+  String get vaultEditHintSecureNote => '在這裡輸入加密備註…';
+
+  @override
+  String get vaultEditNoteRequired => '請輸入內容';
+
+  @override
+  String get vaultEditPasswordHintAutoGenerate => '點一下按鈕產生';
+
+  @override
+  String get vaultEditTotpHint => '掃描 QR 碼或手動輸入';
+
+  @override
+  String get vaultEditNotesHint => '新增備註…';
+
+  @override
+  String get vaultEditAddUrl => '新增網址';
+
+  @override
+  String get vaultEditFieldCategory => '分類';
+
+  @override
+  String get vaultEditFieldFavorite => '最愛';
+
+  @override
+  String get vaultEditCategoryNone => '無';
+
+  @override
+  String get vaultEditCategoryPickerTitle => '選擇分類';
+
+  @override
+  String get vaultEditCategoryPickerNone => '無';
+
+  @override
+  String vaultDetailLoadError(String error) {
+    return '載入失敗：$error';
+  }
+
+  @override
+  String get vaultDetailNotFound => '找不到項目';
+
+  @override
+  String get vaultDetailSectionCustom => '自訂';
+
+  @override
+  String get vaultDetailSectionHistory => '記錄';
+
+  @override
+  String get vaultDetailFieldWebsite => '網站';
+
+  @override
+  String get vaultDetailFieldExpiry => '到期日';
+
+  @override
+  String get vaultDetailFieldName => '姓名';
+
+  @override
+  String get vaultDetailFieldContent => '內容';
+
+  @override
+  String get vaultDetailTotpInvalidKey => '金鑰無效';
+
+  @override
+  String vaultDetailCopiedAutoClear(String label) {
+    return '已拷貝$label（30 秒後自動清除）';
+  }
+
+  @override
+  String get vaultDetailHistoryLastUsed => '上次使用';
+
+  @override
+  String get vaultDetailHistoryModified => '修改時間';
+
+  @override
+  String get vaultDetailHistoryCreated => '建立時間';
+
+  @override
+  String get vaultDetailTimeJustNow => '剛剛';
+
+  @override
+  String get vaultDetailMoreTooltip => '更多';
+
+  @override
+  String get vaultTrashTitle => '垃圾桶';
+
+  @override
+  String get vaultTrashEmpty => '清空';
+
+  @override
+  String get vaultTrashBannerText => '項目會在 30 天後自動刪除。';
+
+  @override
+  String get vaultTrashEmptyTitle => '垃圾桶是空的';
+
+  @override
+  String vaultTrashDaysLeft(int days) {
+    return '剩 $days 天';
+  }
+
+  @override
+  String get vaultTrashMenuRestore => '復原';
+
+  @override
+  String get vaultTrashMenuDelete => '永久刪除';
+
+  @override
+  String get vaultTrashMenuTooltip => '動作';
+
+  @override
+  String get vaultTrashConfirmEmptyTitle => '清空垃圾桶';
+
+  @override
+  String get vaultTrashConfirmEmptyContent => '垃圾桶中的所有項目都會被永久刪除，且無法復原。';
+
+  @override
+  String get vaultTrashConfirmEmptyAction => '清空';
+
+  @override
+  String get vaultTrashConfirmDeleteTitle => '永久刪除';
+
+  @override
+  String vaultTrashConfirmDeleteContent(String title) {
+    return '「$title」會被永久刪除，且無法復原。';
+  }
+
+  @override
+  String vaultTrashRestoredSnack(String title) {
+    return '已復原「$title」';
+  }
+
+  @override
+  String vaultTrashDeletedSnack(String title) {
+    return '已永久刪除「$title」';
+  }
+
+  @override
+  String vaultTrashLoadError(String error) {
+    return '載入失敗：$error';
+  }
+
+  @override
+  String get vaultHealthTitle => '密碼健康';
+
+  @override
+  String vaultHealthScanError(String error) {
+    return '掃描失敗：$error';
+  }
+
+  @override
+  String get vaultHealthScanning => '正在掃描密碼庫…';
+
+  @override
+  String get vaultHealthHeadlineAllClear => '一切正常';
+
+  @override
+  String get vaultHealthHeadlineGood => '還不錯，但…';
+
+  @override
+  String get vaultHealthHeadlineNeedsAttention => '需要注意';
+
+  @override
+  String get vaultHealthScoreOf100 => '滿分 100';
+
+  @override
+  String vaultHealthIssuesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 個項目',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultHealthNeedsAttentionDetail(int issues, int total) {
+    return '$total 個項目中有 $issues 個需要注意。';
+  }
+
+  @override
+  String get vaultHealthStatWeak => '弱';
+
+  @override
+  String get vaultHealthStatReused => '重複使用';
+
+  @override
+  String get vaultHealthKindWeak => '弱密碼';
+
+  @override
+  String get vaultHealthKindReused => '重複使用';
+
+  @override
+  String get vaultHealthKindUnreadable => '無法讀取';
+
+  @override
+  String get vaultHealthAllClearTitle => '一切正常';
+
+  @override
+  String get vaultHealthAllClearSubtitle => '沒有發現弱密碼或重複使用的密碼';
+
+  @override
+  String get vaultTotpNavCancel => '取消';
+
+  @override
+  String get vaultTotpTitle => '掃描 QR 碼';
+
+  @override
+  String get vaultTotpFrameHint => '將 QR 碼對準框內';
+
+  @override
+  String get vaultTotpEnterManually => '手動輸入金鑰';
+
+  @override
+  String get vaultIconTitle => '選擇圖示';
+
+  @override
+  String get vaultIconSearchHint => '搜尋';
+
+  @override
+  String get vaultIconTabBrands => '品牌';
+
+  @override
+  String get vaultIconTabUpload => '上傳';
+
+  @override
+  String get vaultIconCurrentLabel => '目前圖示';
+
+  @override
+  String get vaultIconPickFromGallery => '從照片圖庫選擇';
+
+  @override
+  String get vaultIconAutoCrop => '自動裁切成正方形';
+
+  @override
+  String get vaultIconSelectButton => '選擇照片';
+
+  @override
+  String vaultIconUploadError(String error) {
+    return '圖片處理失敗：$error';
+  }
+
+  @override
+  String get vaultIconResetToAuto => '改回自動';
+
+  @override
+  String get vaultIconNoMatch => '找不到符合的品牌';
+
+  @override
+  String get vaultIconCropTitle => '裁切圖示';
+
+  @override
+  String get catTitle => '分類';
+
+  @override
+  String catCountLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 個分類',
+      one: '1 個分類',
+      zero: '0 個分類',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String catItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 個項目',
+      one: '1 個項目',
+      zero: '0 個項目',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get catEmptyTitle => '還沒有分類';
+
+  @override
+  String get catEmptyAddFirst => '新增第一個分類';
+
+  @override
+  String get catDialogTitleNew => '新增分類';
+
+  @override
+  String get catDialogTitleEdit => '編輯分類';
+
+  @override
+  String get catFieldNameLabel => '分類名稱';
+
+  @override
+  String get catFieldNameHint => '例如：工作';
+
+  @override
+  String get catSectionIcon => '圖示';
+
+  @override
+  String get catSectionColor => '顏色';
+
+  @override
+  String get catDeleteTitle => '刪除分類';
+
+  @override
+  String catDeleteContent(String name) {
+    return '要刪除分類「$name」嗎？這個分類中的項目會變成未分類。';
+  }
+
+  @override
+  String get genTitle => '產生器';
+
+  @override
+  String get genCopiedSnack => '已拷貝，30 秒後自動清除';
+
+  @override
+  String get genGeneratedLabel => '已產生';
+
+  @override
+  String genWordCount(int count) {
+    return '$count 個單字';
+  }
+
+  @override
+  String genEntropyHint(int chars, int bits) {
+    return '$chars 個字元 · 熵 $bits 位元';
+  }
+
+  @override
+  String get genStrengthLabel => '強度';
+
+  @override
+  String get genModeRandom => '隨機';
+
+  @override
+  String get genModePassphrase => '密碼短語';
+
+  @override
+  String get genModePassword => '密碼';
+
+  @override
+  String get genModePin => 'PIN';
+
+  @override
+  String get genLength => '長度';
+
+  @override
+  String get genWords => '單字數';
+
+  @override
+  String get genUppercase => '大寫字母';
+
+  @override
+  String get genLowercase => '小寫字母';
+
+  @override
+  String get genDigits => '數字';
+
+  @override
+  String get genSymbols => '符號';
+
+  @override
+  String get genSeparatorLabel => '分隔符號';
+
+  @override
+  String get genSepHyphen => '連字號';
+
+  @override
+  String get genSepUnderscore => '底線';
+
+  @override
+  String get genSepDot => '句點';
+
+  @override
+  String get genSepSpace => '空格';
+
+  @override
+  String genHistoryTitle(int count) {
+    return '最近產生 · $count';
+  }
+
+  @override
+  String get genClearHistory => '清除記錄';
+
+  @override
+  String get genUsePassword => '使用';
+
+  @override
+  String get genUseTooltip => '使用這組密碼';
+
+  @override
+  String get genSheetTitle => '產生密碼';
+
+  @override
+  String get settingsAutoLockPickerTitle => '自動鎖定';
+
+  @override
+  String get settingsTimeout30s => '30 秒';
+
+  @override
+  String get settingsTimeout1m => '1 分鐘';
+
+  @override
+  String get settingsTimeout5m => '5 分鐘';
+
+  @override
+  String get settingsTimeout15m => '15 分鐘';
+
+  @override
+  String get settingsTimeoutNever => '永不';
+
+  @override
+  String get settingsAutoLock => '自動鎖定';
+
+  @override
+  String get settingsHealthReport => '健康報告';
+
+  @override
+  String get settingsChangeMasterPassword => '更改主密碼';
+
+  @override
+  String get settingsRebindBiometrics => '重新綁定生物辨識';
+
+  @override
+  String get settingsChangePwdTitle => '更改主密碼';
+
+  @override
+  String get settingsChangePwdCurrentLabel => '目前密碼';
+
+  @override
+  String get settingsChangePwdCurrentRequired => '請輸入目前密碼';
+
+  @override
+  String get settingsChangePwdNewLabel => '新密碼';
+
+  @override
+  String get settingsChangePwdConfirmLabel => '確認新密碼';
+
+  @override
+  String get settingsChangePwdInputHint => '輸入密碼';
+
+  @override
+  String get settingsChangePwdSuccess => '主密碼已更新';
+
+  @override
+  String get settingsBackupFolder => '備份資料夾';
+
+  @override
+  String get settingsBackupNow => '立即備份';
+
+  @override
+  String get settingsResetToDefaultFolder => '改回預設資料夾';
+
+  @override
+  String get settingsCompleteIosSetup => '完成 iOS 自動備份設定';
+
+  @override
+  String get settingsBackupNowUnlockFirst => '請先解鎖密碼庫';
+
+  @override
+  String get settingsBackupSuccess => '備份完成';
+
+  @override
+  String get settingsBackupFailed => '備份失敗，請檢查資料夾權限或雲端連線';
+
+  @override
+  String get settingsAutoBackupDirSet => '已設定備份資料夾，iOS 自動備份已啟用';
+
+  @override
+  String get settingsAutoBackupDirSetGeneric => '已設定備份資料夾';
+
+  @override
+  String get settingsPickFolderDialogTitle => '選擇備份資料夾';
+
+  @override
+  String get settingsBackupDirCleared => '已改回預設資料夾，iOS 自動備份需要重新設定';
+
+  @override
+  String get settingsBackupDirClearedGeneric => '已改回預設備份資料夾';
+
+  @override
+  String get settingsSandboxWarningTitle => '警告：資料夾位於 App 沙箱內';
+
+  @override
+  String get settingsSandboxWarningContent =>
+      '你選擇的資料夾位於目前 App 的沙箱內。解除安裝或重新安裝 App 時，所有備份檔案都會被永久刪除。\n\n請選擇 App 以外的資料夾，例如：\n• macOS：~/Documents、外接磁碟、iCloud 雲碟\n• Android：「下載」、Documents，或 SD 卡上的公用資料夾\n• iOS：使用「檔案」App 選擇 iCloud 雲碟中或 App 以外的資料夾\n\n仍要使用這個資料夾嗎？';
+
+  @override
+  String get settingsSandboxWarningUseAnyway => '仍要使用';
+
+  @override
+  String get settingsIosAutoBackupSetupTitle => '啟用 iOS 自動備份';
+
+  @override
+  String get settingsIosAutoBackupSetupContent =>
+      '為了避免解除安裝或重新安裝 App 時，預設的 Documents 資料夾被系統清除，iOS 自動備份需要先完成一次設定。\n\n請選擇以下任一方式：\n1. 選擇 App 沙箱以外的資料夾（建議使用 iCloud 雲碟）\n2. 開啟 iCloud 雲碟雲端備份';
+
+  @override
+  String get settingsIosAutoBackupSetupEnableIcloud => '開啟 iCloud';
+
+  @override
+  String get settingsIosAutoBackupSetupChooseFolder => '選擇資料夾';
+
+  @override
+  String get iosBackupWirelessDataNote =>
+      '選好資料夾後，iOS 可能會詢問是否允許使用無線資料。這是系統存取該資料夾時顯示的；備份只會寫入你選擇的資料夾，這個步驟不需要網路連線。';
+
+  @override
+  String get settingsBannerIosNotConfigured =>
+      'iOS 自動備份尚未啟用。你必須先選擇 App 沙箱以外的資料夾，或開啟雲端備份。';
+
+  @override
+  String get settingsBannerAndroidDefault =>
+      '未設定資料夾時，自動備份會寫入系統「下載」資料夾中的「PasswordVault Backups」，解除安裝 App 後仍會保留。但如果手機遺失或回復原廠設定，這份備份也會一起遺失，所以請定期把備份檔案拷貝到電腦或雲端硬碟。';
+
+  @override
+  String get settingsBannerIosCloudOnly =>
+      '在 iOS 上，本機自動備份必須透過「檔案」App 選擇外部資料夾。目前只開啟了雲端備份；建議再選擇一個外部資料夾作為第二層保護。';
+
+  @override
+  String get settingsBannerDefault =>
+      '未設定資料夾時，備份會寫入預設位置。建議同時開啟雲端備份，或選擇 App 以外的資料夾。';
+
+  @override
+  String get settingsBannerSandboxWarning =>
+      '⚠ 目前的備份資料夾位於 App 沙箱內。解除安裝或重新安裝 App 會刪除所有備份。請改用沙箱以外的資料夾，或開啟雲端備份。';
+
+  @override
+  String get settingsBackupDirDetailNotConfigured => '未設定';
+
+  @override
+  String get settingsBackupDirDetailNoLocalFolder => '未選擇本機資料夾';
+
+  @override
+  String get settingsBackupDirDetailDefault => '預設';
+
+  @override
+  String get settingsBackupDirDetailLoading => '載入中…';
+
+  @override
+  String get settingsICloudUploaded => '最新備份已在 iCloud 中';
+
+  @override
+  String get settingsICloudUploading => '已儲存在這部裝置上，等待上傳';
+
+  @override
+  String get settingsICloudQuotaExceeded => 'iCloud 空間已滿，最新備份未上傳';
+
+  @override
+  String get settingsICloudUploadFailed => '最新備份無法上傳';
+
+  @override
+  String get settingsICloudBackupMissing => '找不到最新備份，請點「立即備份」';
+
+  @override
+  String get settingsICloudBackup => 'iCloud 雲碟備份';
+
+  @override
+  String get settingsICloudUnavailableHint =>
+      '無法使用。請在 iOS「設定」中開啟 iCloud 雲碟，再回到這裡';
+
+  @override
+  String get settingsICloudUnavailable =>
+      'iCloud 無法使用。請確認已登入 iCloud 並開啟 iCloud 雲碟。如果仍然失敗，表示這個版本沒有 iCloud 存取權，請改用備份資料夾。';
+
+  @override
+  String get settingsICloudEnabled => '已開啟 iCloud 雲碟備份';
+
+  @override
+  String get settingsICloudDisabledIosWarning => '已關閉 iCloud 雲碟備份，iOS 自動備份現已暫停';
+
+  @override
+  String get settingsICloudDisabled => '已關閉 iCloud 雲碟備份';
+
+  @override
+  String get settingsGDriveSignInCanceled => '未完成 Google 登入';
+
+  @override
+  String get settingsGDrivePermissionNeeded =>
+      '未取得 Google Drive 存取權。請再試一次，並在 Google 的頁面上勾選 Google Drive 選項';
+
+  @override
+  String get settingsGDrivePermissionMissing => '沒有 Google Drive 存取權，點一下重新允許';
+
+  @override
+  String get settingsGDriveQuotaExceeded => 'Google Drive 空間已滿，最新備份未上傳';
+
+  @override
+  String get settingsGDriveOffline => '無法連線到 Google，請檢查網路';
+
+  @override
+  String get settingsGDriveUploadFailed => '上次的 Google Drive 要求失敗，請點「立即備份」重試';
+
+  @override
+  String get settingsGDriveDisabledIosWarning =>
+      '已關閉 Google Drive 備份，iOS 自動備份現已暫停';
+
+  @override
+  String get settingsGDriveBackup => 'Google Drive 備份';
+
+  @override
+  String get settingsGDriveConnected => '已連線';
+
+  @override
+  String get settingsGDriveSignInRequired => '需要登入 Google';
+
+  @override
+  String get settingsGDriveSignInFailed => 'Google 登入失敗，請再試一次';
+
+  @override
+  String get settingsGDriveEnabled => '已開啟 Google Drive 備份';
+
+  @override
+  String get settingsGDriveDisabled => '已關閉 Google Drive 備份';
+
+  @override
+  String get settingsExportEncryptedBackup => '匯出加密備份';
+
+  @override
+  String get settingsImportBackup => '從 .pvbak 檔案匯入';
+
+  @override
+  String get settingsExportBackupHint => '以你目前的主密碼保護';
+
+  @override
+  String get settingsImportBackupHint => '請輸入建立備份時使用的主密碼';
+
+  @override
+  String get settingsImportBitwarden => '從 Bitwarden CSV 匯入';
+
+  @override
+  String get settingsExportCsv => '匯出為 CSV';
+
+  @override
+  String get settingsExportCsvTitle => '匯出明文 CSV';
+
+  @override
+  String get settingsExportCsvContent =>
+      'CSV 檔案會包含所有明文密碼（包括使用者名稱、密碼和 TOTP 金鑰）。\n\n請只在安全的環境中操作。匯出後請盡快刪除檔案，也不要透過不安全的管道傳送。';
+
+  @override
+  String get settingsExportCsvConfirm => '匯出';
+
+  @override
+  String get settingsExportSubject => 'Keystow CSV 匯出';
+
+  @override
+  String get settingsExportJson => '匯出為 JSON';
+
+  @override
+  String get settingsExportJsonSubtitle => '包含卡片和身分，可再匯入';
+
+  @override
+  String get settingsExportJsonContent =>
+      'JSON 檔案會以明文包含每一個項目：使用者名稱、密碼、TOTP 金鑰、卡號和安全碼、身分及備註。\n\n請只在安全的環境中操作。匯出後請盡快刪除檔案，也不要透過不安全的管道傳送。';
+
+  @override
+  String get settingsExportJsonNotIncluded =>
+      '垃圾桶中的項目和自訂圖示不會包含在內。如果要把所有資料搬到新裝置，請使用加密備份。';
+
+  @override
+  String get settingsExportJsonSubject => 'Keystow JSON 匯出';
+
+  @override
+  String settingsExportFailed(String error) {
+    return '匯出失敗：$error';
+  }
+
+  @override
+  String get settingsImportModeTitle => '選擇匯入方式';
+
+  @override
+  String get settingsImportModeContent =>
+      '覆蓋回復：備份中的項目會覆蓋現有資料；只存在於目前密碼庫中的項目會保留。\n\n附加合併：只匯入密碼庫中還沒有的項目；已存在的項目會略過。';
+
+  @override
+  String get settingsImportModeAppend => '附加合併';
+
+  @override
+  String get settingsImportModeOverwrite => '覆蓋回復';
+
+  @override
+  String get settingsImportPasswordTitle => '輸入備份的主密碼';
+
+  @override
+  String get settingsImportPasswordLabel => '主密碼';
+
+  @override
+  String get settingsImportOk => '好';
+
+  @override
+  String get settingsImportReadFileFailed => '無法讀取檔案';
+
+  @override
+  String get settingsImportUnlockFirst => '請先解鎖密碼庫';
+
+  @override
+  String get settingsImportProgress => '正在匯入…';
+
+  @override
+  String settingsImportProgressCount(int current, int total) {
+    return '$current / $total 個項目';
+  }
+
+  @override
+  String get settingsImportAnalyzing => '正在分析檔案…';
+
+  @override
+  String settingsImportBitwardenFailed(String error) {
+    return '匯入失敗：$error';
+  }
+
+  @override
+  String settingsImportSuccess(
+      int added, String replaced, String skipped, String errors) {
+    return '已回復備份：新增 $added 個$replaced$skipped$errors';
+  }
+
+  @override
+  String settingsImportSuccessReplaced(int n) {
+    return '，覆蓋 $n 個';
+  }
+
+  @override
+  String settingsImportSuccessSkipped(int n) {
+    return '，略過 $n 個';
+  }
+
+  @override
+  String settingsImportSuccessErrors(int n) {
+    return '，失敗 $n 個';
+  }
+
+  @override
+  String settingsImportBitwardenSuccess(
+      int imported, String skipped, String errors) {
+    String _temp0 = intl.Intl.pluralLogic(
+      imported,
+      locale: localeName,
+      other: '已匯入 $imported 個項目$skipped$errors',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsVersionTitle => '版本';
+
+  @override
+  String vaultDetailTimeMinutesAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 分鐘前',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultDetailTimeHoursAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 小時前',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String routerLoadFailed(String error) {
+    return '載入失敗：$error';
+  }
+
+  @override
+  String get routerItemNotFound => '項目不存在或已被刪除';
+
+  @override
+  String routerPageNotFound(String error) {
+    return '找不到頁面：$error';
+  }
+
+  @override
+  String get brandCatPopular => '熱門';
+
+  @override
+  String get brandCatCnSocial => '社群與通訊（中國）';
+
+  @override
+  String get brandCatCnShopping => '購物與生活（中國）';
+
+  @override
+  String get brandCatCnFinance => '金融（中國）';
+
+  @override
+  String get brandCatGlobalTech => '全球科技';
+
+  @override
+  String get brandCatGlobalSocial => '全球通訊';
+
+  @override
+  String get brandCatGlobalFinance => '全球金融';
+
+  @override
+  String get brandCatGlobalShopping => '全球購物';
+
+  @override
+  String get brandCatGlobalMedia => '影音與新聞';
+
+  @override
+  String get brandCatTravel => '旅遊';
+
+  @override
+  String get brandCatFood => '餐飲與外送';
+
+  @override
+  String get brandCatCloud => '雲端服務';
+
+  @override
+  String get brandCatEmail => '電子郵件';
+
+  @override
+  String get brandCatGaming => '遊戲';
+
+  @override
+  String get brandCatSecurity => '安全與工具';
+
+  @override
+  String get vaultErrorSetupFailed => '密碼庫初始化失敗，請再試一次';
+
+  @override
+  String get vaultErrorUnlockUnknown => '密碼庫發生錯誤，請稍後再試';
+
+  @override
+  String get vaultErrorBiometricFailed => '生物辨識解鎖失敗，請使用主密碼';
+
+  @override
+  String get vaultEditDraftRestored => '已復原密碼庫鎖定前尚未儲存的編輯內容';
+
+  @override
+  String get vaultErrorBiometricNeedsPassword =>
+      '這次更新需要先用主密碼解鎖一次，之後生物辨識解鎖就能再次使用。';
+
+  @override
+  String get vaultErrorOldPasswordWrong => '目前密碼不正確';
+
+  @override
+  String get vaultErrorSaveNewMasterFailed => '無法儲存新的主密碼';
+
+  @override
+  String get vaultErrorChangeMasterRollbackFailed => '更改主密碼失敗，且資料還原未完成，請立即檢查資料';
+
+  @override
+  String get vaultErrorChangeMasterRolledBack => '更改主密碼失敗，資料已還原';
+
+  @override
+  String get vaultErrorBackupCorrupted => '備份檔案已損毀，或不是支援的備份';
+
+  @override
+  String get authLockBiometricReason => '驗證身分以解鎖密碼庫';
+
+  @override
+  String get settingsExportShareSubject => 'Keystow 備份';
+
+  @override
+  String get vaultDetailOpenUrlFailed => '無法開啟這個連結';
+
+  @override
+  String get vaultEditLabelUrl => '網址';
+
+  @override
+  String get vaultEditLabelTotp => 'TOTP';
+
+  @override
+  String get vaultEditLabelCvv => 'CVV';
+
+  @override
+  String get vaultTotpUnsupportedCode => '不支援這個 QR 碼。請掃描 TOTP 雙重驗證 QR 碼。';
+
+  @override
+  String get catNameRequired => '請輸入分類名稱';
+
+  @override
+  String get catNameDuplicate => '已有同名的分類';
+
+  @override
+  String catDeleteFailed(String error) {
+    return '刪除失敗：$error';
+  }
+
+  @override
+  String settingsBannerLastBackupFailed(String targets) {
+    return '⚠ 上次備份失敗（$targets），最近的變更可能尚未備份。請檢查備份資料夾權限或雲端連線，再點「立即備份」重試。';
+  }
+
+  @override
+  String get settingsExportCsvNotIncluded =>
+      '卡片、身分和垃圾桶中的項目不會包含在內，因為 Bitwarden CSV 格式不支援它們。';
+
+  @override
+  String get settingsBackupDirInsideApp =>
+      '不能使用 App 本身的資料夾：解除安裝 App 時，裡面的備份會被刪除。請選擇 iCloud 雲碟，或「我的 iPhone」中的其他資料夾。';
+
+  @override
+  String settingsImportInterrupted(int imported, int total) {
+    return '匯入因自動鎖定而中斷：共 $total 列，已匯入 $imported 個。再次匯入同一個檔案即可完成；已匯入的項目會略過。';
+  }
+
+  @override
+  String get settingsImportBackupInterrupted => '回復因自動鎖定而中斷，沒有完成。請重新匯入。';
+
+  @override
+  String get vaultEditAddCustomField => '新增自訂欄位';
+
+  @override
+  String get vaultEditCustomFieldNameHint => '欄位名稱';
+
+  @override
+  String get vaultEditCustomFieldValueHint => '內容';
+
+  @override
+  String get vaultEditExpMonthInvalid => '到期月份必須介於 1 到 12';
+
+  @override
+  String get vaultEditExpYearInvalid => '到期年份必須是 2 位或 4 位數字';
+
+  @override
+  String get vaultEditKeyboardNext => '下一項';
+
+  @override
+  String get vaultEditKeyboardDone => '完成';
+
+  @override
+  String get settingsRebindBiometricsDone => '已重新設定生物辨識解鎖';
+
+  @override
+  String get bioPromptTitle => '驗證身分';
+
+  @override
+  String get bioPromptHint => '驗證生物辨識資料';
+
+  @override
+  String get bioNotRecognized => '無法辨識，請再試一次。';
+
+  @override
+  String get bioSuccess => '驗證成功';
+
+  @override
+  String get bioRequiredTitle => '需要生物辨識';
+
+  @override
+  String get bioScreenLockRequiredTitle => '需要設定螢幕鎖定';
+
+  @override
+  String get bioScreenLockSetupDescription => '請先在系統設定中設定螢幕鎖定。';
+
+  @override
+  String get bioGoToSettings => '前往設定';
+
+  @override
+  String get bioGoToSettingsDescription => '這部裝置尚未登錄任何生物辨識資料，請在系統設定中新增。';
+
+  @override
+  String get bioLockedOut => '嘗試次數過多，生物辨識已被鎖定。請鎖定裝置後用螢幕鎖定密碼解鎖，即可再次使用。';
+
+  @override
+  String get commonErrorGeneric => '發生錯誤，請再試一次。';
+
+  @override
+  String get vaultErrorBackupWrongPassword => '備份密碼錯誤';
+
+  @override
+  String get vaultErrorBackupNewerVersion => '這份備份是由較新版本的 App 建立的，請先更新 App。';
+
+  @override
+  String get lockForgotPasswordLink => '忘記主密碼？';
+
+  @override
+  String get lockForgotTitle => '忘記主密碼';
+
+  @override
+  String get lockForgotNoRecoveryTitle => '主密碼無法找回';
+
+  @override
+  String get lockForgotNoRecoveryBody =>
+      '只有你知道自己的主密碼。App 不會儲存或上傳它，開發者也無法查看或重設。沒有主密碼，就無法打開這部裝置上的密碼庫。';
+
+  @override
+  String get lockForgotRestoreTitle => '你可以清除資料，再從備份回復';
+
+  @override
+  String get lockForgotRestoreBody =>
+      '如果你做過備份，可以先清除這部裝置上的資料（解除安裝後重新安裝 App；Android 也可以在系統設定中清除這個 App 的資料），建立新的密碼庫，再從備份回復。這部裝置上任何沒有備份過的內容都會遺失。';
+
+  @override
+  String get lockForgotBackupTitle => '回復備份需要建立備份時的主密碼';
+
+  @override
+  String get lockForgotBackupBody =>
+      '備份會用建立當時使用中的主密碼加密，回復時需要那組密碼。如果備份是用你忘記的那組主密碼建立的，這份備份也同樣無法回復。';
+
+  @override
+  String get lockForgotBack => '返回解鎖';
+
+  @override
+  String get lockShowPassword => '顯示密碼';
+
+  @override
+  String get lockHidePassword => '隱藏密碼';
+
+  @override
+  String get setupNoRecoveryTitle => '請記住你的主密碼';
+
+  @override
+  String get setupNoRecoveryBody =>
+      '主密碼無法找回，也無法重設。如果忘記主密碼，你的密碼庫和用它加密的備份都將無法打開。請把它寫下來，存放在安全的地方。';
+
+  @override
+  String get setupWeakTitle => '這組主密碼太弱';
+
+  @override
+  String get setupWeakBody =>
+      '這組主密碼很容易被猜到：任何人只要取得你的裝置或備份檔案，就能離線無限次嘗試密碼。請使用 12 個以上的字元，混合大小寫字母、數字和符號，或使用幾個隨機單字。';
+
+  @override
+  String get setupWeakUseAnyway => '仍要使用';
+
+  @override
+  String get setupWeakChange => '換一組';
+
+  @override
+  String get setupHaveBackup => '有備份嗎？從備份回復';
+
+  @override
+  String get appErrorTitle => '這裡發生了問題';
+
+  @override
+  String get appErrorBody => '這部分畫面無法顯示。請返回再試一次；如果問題持續發生，請重新啟動 App。';
+
+  @override
+  String get settingsLastBackupLocal => '上次本機備份';
+
+  @override
+  String get settingsLastBackupICloud => '上次 iCloud 備份';
+
+  @override
+  String get settingsLastBackupGDrive => '上次 Google Drive 備份';
+
+  @override
+  String get settingsLastBackupNever => '從未';
+
+  @override
+  String get settingsBackupLocalFailed => '本機備份失敗，請檢查備份資料夾的權限。';
+
+  @override
+  String get settingsBackupICloudFailed => 'iCloud 備份失敗，請檢查 iCloud 登入狀態和儲存空間。';
+
+  @override
+  String get settingsBackupGDriveFailed =>
+      'Google Drive 備份失敗，原因請見設定中的 Google Drive 一列。';
+
+  @override
+  String get settingsBackupTargetLocal => '本機';
+
+  @override
+  String get settingsBackupTargetSeparator => '、';
+
+  @override
+  String get settingsBackupUpToDate => '上次備份後沒有任何變更，備份已是最新。';
+
+  @override
+  String get settingsBackupInProgress => '正在備份…';
+
+  @override
+  String get settingsGDriveSessionExpired => '已登出，點一下重新登入';
+
+  @override
+  String get settingsGDriveChecking => '正在檢查…';
+
+  @override
+  String settingsBackupAfterSetup(String setting, String result) {
+    return '$setting。$result';
+  }
+
+  @override
+  String restoreBackupInfo(String time, int count) {
+    return '備份時間：$time\n共 $count 個項目';
+  }
+
+  @override
+  String restoreBackupInfoTrash(int n) {
+    return '（垃圾桶中 $n 個）';
+  }
+
+  @override
+  String get restoreBackupTimeUnknown => '時間不明';
+
+  @override
+  String get restoreWrongPasswordRetry => '密碼錯誤。請輸入建立這份備份時使用的主密碼。';
+
+  @override
+  String restoreFailedTitlesTitle(int n) {
+    return '$n 個項目無法回復';
+  }
+
+  @override
+  String restoreFailedTitlesMore(int n) {
+    return '…還有另外 $n 個';
+  }
+
+  @override
+  String get restoreTitle => '從備份回復';
+
+  @override
+  String get restoreIntro => '選擇要回復的備份。你需要輸入建立該備份時使用的主密碼。';
+
+  @override
+  String get restoreNoVaultTitle => '請先建立密碼庫';
+
+  @override
+  String get restoreNoVaultBody =>
+      '回復備份需要先有一個密碼庫。請先設定主密碼，再前往「設定 › 從備份回復」選擇你的備份。\n\n回復時，你需要輸入建立該備份時使用的主密碼。新的密碼庫可以使用相同的主密碼，也可以使用新的主密碼。';
+
+  @override
+  String get restoreNoVaultAction => '設定主密碼';
+
+  @override
+  String get restoreSectionLocal => '備份資料夾';
+
+  @override
+  String get restoreSectionICloud => 'iCloud 雲碟';
+
+  @override
+  String get restoreEmpty => '找不到備份';
+
+  @override
+  String get restoreEmptyReinstallHint =>
+      '如果你重新安裝過 App，先前的備份仍在這支手機上，只是 Android 不允許 App 直接列出它們。請點下方的「選擇其他備份檔案…」，然後在「下載 › PasswordVault Backups」中選擇最新的檔案。';
+
+  @override
+  String get restoreLoadFailed => '無法載入備份';
+
+  @override
+  String get restoreSignInRequired => '請重新登入 Google Drive 以查看備份';
+
+  @override
+  String get restoreGoogleSignIn => '登入 Google 以查看 Google Drive 中的備份';
+
+  @override
+  String get restoreTapToSignIn => '點一下以登入';
+
+  @override
+  String get restoreTapToRetry => '點一下重試';
+
+  @override
+  String get restoreICloudEmptyHint =>
+      '在新手機或重置過的手機上，iCloud 可能需要一段時間才會顯示備份。點一下重新檢查';
+
+  @override
+  String get restoreThisVault => '這個密碼庫';
+
+  @override
+  String get restoreOtherVault => '其他密碼庫';
+
+  @override
+  String get restorePickFile => '選擇其他備份檔案…';
+
+  @override
+  String get restoreReadFailed => '無法讀取這份備份';
+
+  @override
+  String get settingsRestoreFromBackup => '從備份回復';
+
+  @override
+  String get settingsTimeoutImmediate => '立即';
+
+  @override
+  String get settingsBiometricUnlock => '生物辨識解鎖';
+
+  @override
+  String get settingsBiometricEnabled => '已開啟生物辨識解鎖';
+
+  @override
+  String get settingsBiometricDisabled => '已關閉生物辨識解鎖';
+
+  @override
+  String get settingsAllowScreenshots => '允許截圖';
+
+  @override
+  String get settingsAllowScreenshotsDetail => '關閉時，App 畫面無法被截圖或螢幕錄影';
+
+  @override
+  String get settingsAutofill => '自動填寫';
+
+  @override
+  String get settingsAutofillOn => '開啟';
+
+  @override
+  String get settingsAutofillOff => '關閉';
+
+  @override
+  String get settingsAutofillCopyCode => '拷貝驗證碼';
+
+  @override
+  String get settingsAutofillCopyCodeDetail => '自動填寫密碼時，同時拷貝該登入資料目前的驗證碼';
+
+  @override
+  String get settingsAutofillDialogTitle => '自動填寫密碼';
+
+  @override
+  String get settingsAutofillStatusOn => '這個 App 是你的自動填寫服務。';
+
+  @override
+  String get settingsAutofillStatusOff => '這個 App 還不是你的自動填寫服務。請在系統設定中選擇它。';
+
+  @override
+  String get settingsAutofillRequirements =>
+      '使用前請確認：\n1. 在這裡的設定中開啟生物辨識解鎖，填寫前都要先用它確認。\n2. 如果是 App（不是網站），請以 androidapp://套件名稱 的格式把它的位址加入項目，例如 androidapp://com.example.app。\n3. 在 Chrome 中開啟「設定 › 自動填入服務」，然後選擇「使用其他服務自動填入」。\n\n當網頁標示了驗證碼欄位時，Keystow 也能填入驗證碼。';
+
+  @override
+  String get settingsAutofillStatusOnIos => 'Keystow 已在「自動填寫與密碼」中開啟。';
+
+  @override
+  String get settingsAutofillStatusOffIos =>
+      '尚未開啟。請前往「設定 › 一般 › 自動填寫與密碼」，然後開啟 Keystow。';
+
+  @override
+  String get settingsAutofillRequirementsIos =>
+      '使用方式：在 Safari 或其他 App 的登入表單中，點一下鍵盤上方的建議，或點一下「密碼」並選擇 Keystow，然後使用 Face ID 或主密碼解鎖。\n在登入資料中加入網站網址，它就會顯示為該網站的建議。\n在 iOS 18 或以上版本，Keystow 也能為有驗證碼的登入資料填入驗證碼。';
+
+  @override
+  String get settingsAutofillOpenSettings => '開啟系統設定';
+
+  @override
+  String get settingsExportBackupNote =>
+      '這份備份以你目前的主密碼保護。回復時需要這組密碼——即使你之後更改了主密碼也一樣。';
+
+  @override
+  String get settingsExportBackupContinue => '匯出';
+
+  @override
+  String get settingsChangePwdSuccessOldBackups =>
+      '主密碼已更新。在此之前建立的備份，回復時仍需要舊密碼。';
+
+  @override
+  String get settingsImportCsv => '從其他密碼管理器匯入';
+
+  @override
+  String get settingsImportCsvSources =>
+      '支援 Bitwarden、1Password、KeePass、LastPass、Enpass、Chrome、Safari 等匯出的檔案';
+
+  @override
+  String get settingsImportCsvUnrecognized =>
+      '無法辨識這個檔案。支援：Bitwarden（CSV 或 JSON，包括受密碼保護的 JSON）；1Password（.1pux 或 CSV）；KeePass / KeePassXC（.kdbx、XML 或 CSV）；Enpass（JSON）；Dashlane（匯出的 zip 檔或其中的 CSV 檔案）；以及 LastPass、Proton Pass、NordPass、RoboForm、Chrome、Edge、Firefox 和 Safari 匯出的 CSV。';
+
+  @override
+  String get settingsImportEncryptedFile =>
+      '這份 Bitwarden 匯出檔是用你的帳號金鑰加密的，只有該 Bitwarden 帳號才能打開。請從 Bitwarden 重新匯出為 .json，或設定檔案密碼後匯出為加密的 .json。';
+
+  @override
+  String get settingsImportFilePasswordBitwarden => '輸入匯出檔案的密碼';
+
+  @override
+  String get settingsImportFilePasswordKeePass => '輸入 KeePass 主密碼';
+
+  @override
+  String get settingsImportFilePasswordLabel => '檔案密碼';
+
+  @override
+  String get settingsImportFileWrongPassword => '密碼錯誤，請再試一次。';
+
+  @override
+  String get settingsImportKeePassWrongPassword => '主密碼或金鑰檔案錯誤，請再試一次。';
+
+  @override
+  String get settingsImportKeyFile => '金鑰檔案';
+
+  @override
+  String get settingsImportKeyFileNone => '無（選填）';
+
+  @override
+  String get settingsImportKeyFileChoose => '選擇';
+
+  @override
+  String get settingsImportKeyFileRemove => '不使用金鑰檔案';
+
+  @override
+  String settingsImportUnsupportedFile(String detail) {
+    return '這個檔案使用了尚未支援的版本或加密方式（$detail）。請從原本的 App 匯出為 XML 或 CSV，再匯入該檔案。';
+  }
+
+  @override
+  String get settingsBackupDirNotWritable => '無法寫入這個資料夾，請選擇其他資料夾。';
+
+  @override
+  String get settingsIosStopLocalBackup => '停止備份到這個資料夾';
+
+  @override
+  String get settingsIosStopLocalBackupTitle => '要停止本機備份嗎？';
+
+  @override
+  String get settingsIosStopLocalBackupContent =>
+      '自動備份將不再寫入這個資料夾。資料夾中現有的備份檔案會保留。';
+
+  @override
+  String get settingsIosStopLocalBackupNoCloud =>
+      'iCloud 備份已關閉，因此在你重新設定之前，自動備份會停止。';
+
+  @override
+  String get settingsIosStopLocalBackupConfirm => '停止';
+
+  @override
+  String get settingsLicenses => '開放原始碼授權';
+
+  @override
+  String get settingsFeedback => '意見回饋';
+
+  @override
+  String get settingsPrivacyPolicy => '隱私權政策';
+
+  @override
+  String get settingsComingSoon => '即將推出';
+
+  @override
+  String get settingsOpenLinkFailed => '無法開啟連結';
+
+  @override
+  String get vaultDetailSectionPasswordHistory => '密碼記錄';
+
+  @override
+  String vaultDetailPasswordHistoryShow(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '顯示 $count 個舊密碼',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get vaultDetailPasswordHistoryHide => '隱藏舊密碼';
+
+  @override
+  String vaultDetailPasswordHistoryEntry(String date) {
+    return '已於 $date 更換';
+  }
+
+  @override
+  String get vaultListQuickCopyCopyTotpCode => '拷貝驗證碼';
+
+  @override
+  String get vaultListQuickCopyLabelTotpCode => '驗證碼';
+
+  @override
+  String get vaultListEmptyRestoreHint => '有備份嗎？從備份回復';
+
+  @override
+  String vaultHealthReusedGroup(int count) {
+    return '$count 個項目使用相同的密碼';
+  }
+
+  @override
+  String get vaultTotpPermissionDeniedTitle => '相機存取權已關閉';
+
+  @override
+  String get vaultTotpPermissionDeniedBody =>
+      '掃描需要使用相機。請在系統設定中允許這個 App 存取相機，或手動輸入金鑰。';
+
+  @override
+  String get vaultTotpCameraErrorTitle => '無法使用相機';
+
+  @override
+  String get vaultTotpCameraErrorBody => '相機無法啟動。你可以手動輸入金鑰。';
+
+  @override
+  String get vaultTotpOpenSettings => '開啟設定';
+
+  @override
+  String get vaultTotpOpenSettingsFailed => '無法開啟系統設定。請在系統設定中為這個 App 開啟相機存取權。';
+
+  @override
+  String get vaultA11yShow => '顯示';
+
+  @override
+  String get vaultA11yHide => '隱藏';
+
+  @override
+  String get vaultA11yOpenUrl => '開啟網站';
+
+  @override
+  String get vaultA11yFavorite => '加入最愛';
+
+  @override
+  String get vaultA11yUnfavorite => '從最愛移除';
+
+  @override
+  String get vaultA11ySearch => '搜尋';
+
+  @override
+  String get vaultA11yLock => '鎖定密碼庫';
+
+  @override
+  String get vaultA11yBack => '返回';
+
+  @override
+  String get vaultA11yGeneratePassword => '產生密碼';
+
+  @override
+  String get vaultA11yNewItem => '新增項目';
+
+  @override
+  String get vaultA11yScanQr => '掃描 QR 碼';
+
+  @override
+  String get vaultA11yRemove => '移除';
+
+  @override
+  String get catA11yReorder => '拖移以重新排序';
+
+  @override
+  String vaultListBackupFailingBanner(int count) {
+    return '備份已連續失敗 $count 次，點一下查看。';
+  }
+
+  @override
+  String vaultListSearchCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '搜尋 $count 個項目',
+      zero: '搜尋',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get vaultListFilterFavorites => '最愛';
+
+  @override
+  String vaultListHealthWeak(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 個弱密碼',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultListHealthReused(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 組重複使用的密碼',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get vaultListRecentlyUsed => '最近使用';
+
+  @override
+  String vaultA11yCopyPasswordOf(String title) {
+    return '拷貝「$title」的密碼';
+  }
+
+  @override
+  String get vaultA11ySort => '排序';
+
+  @override
+  String get vaultA11yRefresh => '重新整理';
+
+  @override
+  String get vaultDetailTotpCode => '驗證碼';
+
+  @override
+  String get settingsSectionVault => '密碼庫';
+
+  @override
+  String get settingsSectionBackupSync => '備份與同步';
+
+  @override
+  String get settingsBackupLocalGroup => '這部裝置';
+
+  @override
+  String get settingsBackupCloudGroup => '雲端';
+
+  @override
+  String get settingsDataTransfer => '匯入與匯出';
+
+  @override
+  String get genA11yHistory => '產生記錄';
+
+  @override
+  String get settingsAppearance => '外觀';
+
+  @override
+  String get appearanceTitle => '外觀';
+
+  @override
+  String get themeModeSystem => '跟隨系統';
+
+  @override
+  String get themeModeLight => '淺色';
 
   @override
   String get themeModeDark => '深色';

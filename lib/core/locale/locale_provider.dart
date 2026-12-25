@@ -18,10 +18,25 @@ class AppLocale {
   /// 跟随系统语言，都不匹配时用英文
   static const system = AppLocale._system();
 
-  /// 有 ARB 的语言，顺序就是设置页里的顺序
+  /// 有 ARB 的语言，顺序就是设置页里的顺序。
+  ///
+  /// 葡语的 ARB 是 `app_pt.arb`（内容是巴西葡语），繁中是 `app_zh_Hant.arb`。
+  /// 语言名改了要重跑 `tool/subset_fonts.py`：标题字体里要有这些字。
   static const supported = [
-    AppLocale._('zh', Locale('zh'), '简体中文'),
     AppLocale._('en', Locale('en'), 'English'),
+    AppLocale._('zh', Locale('zh'), '简体中文'),
+    AppLocale._('zh-Hant', Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '繁體中文'),
+    AppLocale._('ja', Locale('ja'), '日本語'),
+    AppLocale._('ko', Locale('ko'), '한국어'),
+    AppLocale._('de', Locale('de'), 'Deutsch'),
+    AppLocale._('fr', Locale('fr'), 'Français'),
+    AppLocale._('es', Locale('es'), 'Español'),
+    AppLocale._('it', Locale('it'), 'Italiano'),
+    AppLocale._('pt-BR', Locale('pt'), 'Português (Brasil)'),
+    AppLocale._('tr', Locale('tr'), 'Türkçe'),
+    AppLocale._('ru', Locale('ru'), 'Русский'),
+    AppLocale._('vi', Locale('vi'), 'Tiếng Việt'),
+    AppLocale._('ar', Locale('ar'), 'العربية'),
   ];
 
   /// 设置页的全部选项

@@ -29,6 +29,7 @@ import '../../../core/theme/glass_dialog.dart';
 import '../../../core/theme/keys/key_art.dart';
 import '../../../core/theme/skin_provider.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../l10n/line_break.dart';
 import '../../categories/data/category_repository.dart';
 import '../../categories/providers/category_provider.dart';
 import '../../vault/data/vault_repository.dart';
@@ -449,7 +450,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
 
     final picked = await AutoLockHold.during(
       () => FilePicker.platform.getDirectoryPath(
-        dialogTitle: loc.settingsPickFolderDialogTitle,
+        dialogTitle: stripLineBreakHints(loc.settingsPickFolderDialogTitle),
         initialDirectory: _autoBackupDir ?? _defaultBackupDir,
       ),
     );
@@ -647,10 +648,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     if (mounted) setState(() => _selectedTimeout = value);
   }
 
-  /// iPad 分享弹窗的锚点，iPad 上不传会直接报错
-  Rect? _shareOrigin() {
+  /// 分享面板的锚点。iOS 上必须整个落在屏幕内，超出一点 share_plus 就报错，导出失败。
+  /// 导出是从盖在上面的二级页触发的，iOS 转场会把下面的设置页左移三分之一屏，
+  /// 所以只取它还在屏幕里的部分。
+  Rect _shareOrigin() {
+    final view = View.of(context);
+    final screen = Offset.zero & (view.physicalSize / view.devicePixelRatio);
     final box = context.findRenderObject() as RenderBox?;
-    return box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+    if (box == null) return screen;
+    final visible =
+        (box.localToGlobal(Offset.zero) & box.size).intersect(screen);
+    return visible.isEmpty ? screen : visible;
   }
 
   Future<void> _showLanguagePicker() async {
@@ -716,7 +724,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       // 不说的话，用 CSV 迁移的用户会以为银行卡和身份信息也导出了
       content:
           '${loc.settingsExportCsvContent}\n\n${loc.settingsExportCsvNotIncluded}',
-      subject: loc.settingsExportSubject,
+      subject: stripLineBreakHints(loc.settingsExportSubject),
       extension: 'csv',
       mimeType: 'text/csv',
       generate: CsvExporter.generate,
@@ -730,7 +738,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       title: loc.settingsExportJson,
       content:
           '${loc.settingsExportJsonContent}\n\n${loc.settingsExportJsonNotIncluded}',
-      subject: loc.settingsExportJsonSubject,
+      subject: stripLineBreakHints(loc.settingsExportJsonSubject),
       extension: 'json',
       mimeType: 'application/json',
       generate: JsonExporter.generate,
@@ -840,7 +848,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         repo,
         categoryRepo,
         fieldKey,
-        shareSubjectPrefix: loc.settingsExportShareSubject,
+        shareSubjectPrefix: stripLineBreakHints(loc.settingsExportShareSubject),
         sharePositionOrigin: _shareOrigin(),
       );
     } catch (e) {
@@ -1141,17 +1149,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
 
   void _showLicenses() {
     ThirdPartyLicenses.ensureRegistered();
-    if (DuoLayout.of(context).isDuo) {
-      Navigator.of(context, rootNavigator: true).push(
-        MaterialPageRoute<void>(
-          builder: (_) => SettingsLicensesPage(version: _appVersion),
-        ),
-      );
-      return;
-    }
-    showLicensePage(
-      context: context,
-      applicationVersion: _appVersion,
+    // 和其他二级页一样推到根导航器：推在 shell 里会被底部悬浮导航挡住最后几行。
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsLicensesPage(version: _appVersion),
+      ),
     );
   }
 

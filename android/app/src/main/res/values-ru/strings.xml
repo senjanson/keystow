@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Keystow</string>
+    <string name="autofill_auth_title">Заполнить пароль</string>
+    <string name="autofill_auth_title_code">Заполнить код проверки</string>
+    <string name="autofill_auth_requester">Запрос от: %1$s</string>
+    <string name="autofill_auth_website">Сайт: %1$s</string>
+    <string name="autofill_needs_biometric">Чтобы пользоваться автозаполнением, добавьте отпечаток пальца или лицо в настройках системы</string>
+    <string name="autofill_load_failed">Не удалось прочитать эту запись. Откройте Keystow и попробуйте ещё раз.</string>
+</resources>

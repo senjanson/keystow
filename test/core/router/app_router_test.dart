@@ -233,8 +233,15 @@ void main() {
 
         final sheet = find.byType(KeySheet);
         expect(sheet, findsOneWidget);
+        // 语言有 15 项，面板要滚动：逐项滚到可见处，确认没被导航栏盖住
         final rows = find.descendant(of: sheet, matching: find.byType(InkWell));
-        expect(rows.hitTestable(), findsNWidgets(rows.evaluate().length));
+        final count = rows.evaluate().length;
+        for (var i = 0; i < count; i++) {
+          await tester.ensureVisible(rows.at(i));
+          await tester.pump();
+          expect(rows.at(i).hitTestable(), findsOneWidget, reason: '第 ${i + 1} 项');
+        }
+        if (path == '/settings') expect(count, 15);
       });
     }
 
