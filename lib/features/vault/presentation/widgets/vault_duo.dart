@@ -31,7 +31,13 @@ class VaultHomeMetrics {
       DuoForm.closed ||
       DuoForm.closedWide =>
         const VaultHomeMetrics._(rowHeight: 62, titleExtent: 64),
-      DuoForm.open || DuoForm.desktop => VaultHomeMetrics._(
+      DuoForm.desktop => const VaultHomeMetrics._(
+          start: 16,
+          end: 18,
+          titleExtent: 56,
+          searchExtent: 64,
+        ),
+      DuoForm.open => VaultHomeMetrics._(
           start: 28,
           // 半开时让开折痕，选中行的底色仍然连到分界线
           end: 28 + duo.foldInset,
@@ -51,22 +57,4 @@ class VaultHomeMetrics {
 
   EdgeInsetsDirectional insets({double top = 0, double bottom = 0}) =>
       EdgeInsetsDirectional.fromSTEB(start, top, end, bottom);
-}
-
-/// 展开竖放时，状态栏在顶上占住一角，同一高度的内容两侧各要让开多少。
-({double left, double right}) duoStatusInsets(DuoLayout duo) {
-  if (!duo.isTall) return (left: 0, right: 0);
-  // 还没从系统读到时按右上角留
-  if (duo.covered.isEmpty) return (left: 0, right: 144);
-  var left = 0.0;
-  var right = 0.0;
-  for (final r in duo.covered) {
-    if (r.top >= duo.safe.top) continue;
-    if (r.center.dx > duo.size.width / 2) {
-      right = right < duo.size.width - r.left ? duo.size.width - r.left : right;
-    } else {
-      left = left < r.right ? r.right : left;
-    }
-  }
-  return (left: left, right: right);
 }

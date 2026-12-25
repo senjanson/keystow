@@ -1,12 +1,22 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/providers/auth_provider.dart';
+import '../../features/sync/domain/sync_models.dart';
+import '../../features/vault/providers/vault_editor_provider.dart';
+import '../../features/vault/providers/vault_providers.dart';
+import '../../features/vault/providers/vault_sync_provider.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../layout/desktop_keys.dart';
 import '../layout/duo_layout.dart';
+import '../security/clipboard_service.dart';
 import '../theme/fit_label.dart';
 import '../theme/glass.dart';
+import '../theme/screen_adapter.dart';
 
 /// 页签条和“+”圆按钮的高度，两者对齐。
 const double _kNavHeight = 64;
@@ -27,6 +37,12 @@ List<_TabItem> _buildTabs(AppLocalizations loc) => <_TabItem>[
         icon: Icons.auto_awesome_outlined,
         path: '/generator',
       ),
+      if (ScreenAdapter.isDesktop)
+        _TabItem(
+          label: loc.navDevices,
+          icon: Icons.laptop_mac_rounded,
+          path: '/devices',
+        ),
       _TabItem(
         label: loc.navSettings,
         icon: Icons.tune_rounded,
@@ -36,7 +52,11 @@ List<_TabItem> _buildTabs(AppLocalizations loc) => <_TabItem>[
 
 class MainShell extends StatelessWidget {
   final Widget child;
-  const MainShell({super.key, required this.child});
+
+  /// [child] 那个导航器。电脑上点导航时，先退掉不归 go_router 管的二级页
+  final GlobalKey<NavigatorState>? navigatorKey;
+
+  const MainShell({super.key, required this.child, this.navigatorKey});
 
   int _currentIndex(BuildContext context, List<_TabItem> tabs) {
     // Shell 的 matchedLocation 在 push 后不变，uri 才是当前实际路径。
@@ -109,7 +129,11 @@ class MainShell extends StatelessWidget {
                 ),
               ),
             ),
-          if (rail) DuoRail(currentIndex: index),
+          if (duo.isDesktop)
+            _DesktopRail(
+                currentIndex: index, tabs: tabs, navigatorKey: navigatorKey)
+          else if (rail)
+            DuoRail(currentIndex: index),
           if (!rail)
             Positioned(
               left: 0,
@@ -231,6 +255,171 @@ class DuoRail extends StatelessWidget {
   }
 }
 
+/// 电脑窗口左边的导航：上面让开红黄绿按钮，下面是同步状态和新建。
+class _DesktopRail extends ConsumerWidget {
+  final int currentIndex;
+  final List<_TabItem> tabs;
+  final GlobalKey<NavigatorState>? navigatorKey;
+  const _DesktopRail({
+    required this.currentIndex,
+    required this.tabs,
+    this.navigatorKey,
+  });
+
+  static const double _width = 70;
+  static const double _start = 14;
+  static const double _inset = 5;
+
+  /// 切换导航，编辑页有没保存的内容时先问。
+  Future<void> _go(BuildContext context, WidgetRef ref, int index) async {
+    if (!await ref.read(unsavedEditsProvider).confirmLeave()) return;
+    ref.read(vaultEditingProvider.notifier).close();
+    navigatorKey?.currentState?.popUntil((route) => route.settings is Page);
+    if (context.mounted) context.go(tabs[index].path);
+  }
+
+  Future<void> _search(BuildContext context, WidgetRef ref) async {
+    final vault = GoRouterState.of(context).uri.path == '/vault';
+    if (!vault) await _go(context, ref, 0);
+    if (context.mounted) ref.read(searchActivateProvider.notifier).state++;
+  }
+
+  static bool _run(void Function() action) {
+    action();
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final duo = DuoLayout.of(context);
+    final skin = context.skin;
+    final loc = AppLocalizations.of(context);
+    return PositionedDirectional(
+      start: _start,
+      top: duo.stripFree.top,
+      bottom: 18,
+      width: _width,
+      child: DesktopKeys(
+        bindings: {
+          for (final (i, key) in const [
+            LogicalKeyboardKey.digit1,
+            LogicalKeyboardKey.digit2,
+            LogicalKeyboardKey.digit3,
+            LogicalKeyboardKey.digit4,
+          ].indexed)
+            desktopKey(key): () => _run(() => _go(context, ref, i)),
+          desktopKey(LogicalKeyboardKey.keyN): () =>
+              _run(() => startVaultEdit(context, ref)),
+          desktopKey(LogicalKeyboardKey.keyF): () =>
+              _run(() => _search(context, ref)),
+          desktopKey(LogicalKeyboardKey.keyL): () => _run(() {
+                ClipboardService.clear().ignore();
+                ref.read(vaultStatusProvider.notifier).lock();
+              }),
+        },
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(_inset),
+              decoration: BoxDecoration(
+                color: skin.navBarFill,
+                borderRadius: BorderRadius.circular(_width / 2),
+              ),
+              child: Column(
+                children: [
+                  for (var i = 0; i < tabs.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 2),
+                    _NavItem(
+                      tab: tabs[i],
+                      selected: i == currentIndex,
+                      onTap: () => _go(context, ref, i),
+                      style: _NavItemStyle.desktop,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const Spacer(),
+            _SyncDot(onTap: () => _go(context, ref, 2)),
+            _PlusButton(
+              size: 62,
+              label: loc.vaultA11yNewItem,
+              onTap: () => startVaultEdit(context, ref),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 同步状态：圆点加一个词，点了去“设备”。没有配对时不显示。
+class _SyncDot extends ConsumerWidget {
+  final VoidCallback onTap;
+  const _SyncDot({required this.onTap});
+
+  static const _ok = Color(0xFF2EB872);
+  static const _attention = Color(0xFFF0B84A);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sync = ref.watch(vaultSyncStateProvider);
+    if (sync == null || sync.peers.isEmpty) return const SizedBox.shrink();
+    final loc = AppLocalizations.of(context);
+    final skin = context.skin;
+    bool any(bool Function(PeerDevice p) test) => sync.peers.any(test);
+    final Color color;
+    final String label;
+    if (sync.conflicts > 0 ||
+        sync.paused ||
+        sync.problem != null ||
+        any((p) =>
+            p.link == PeerLink.peerTooOld || p.link == PeerLink.selfTooOld)) {
+      (color, label) = (_attention, loc.desktopSyncAttention);
+    } else if (any((p) => p.syncing || p.link == PeerLink.connecting)) {
+      (color, label) = (_ok, loc.desktopSyncBusy);
+    } else if (any((p) => p.online)) {
+      (color, label) = (_ok, loc.desktopSyncOk);
+    } else {
+      (color, label) = (skin.textTertiary, loc.desktopSyncOffline);
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: GlassTapTarget(
+        label: label,
+        onTap: onTap,
+        child: SizedBox(
+          width: _DesktopRail._width,
+          height: 48,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+              const SizedBox(height: 5),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.3,
+                    fontWeight: FontWeight.w600,
+                    color: skin.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _TabItem {
   final String label;
   final IconData icon;
@@ -336,6 +525,9 @@ enum _NavItemStyle {
 
   /// 竖排导航里的一格
   rail,
+
+  /// 电脑左边导航里的一格，选中底色是圆的
+  desktop,
 }
 
 /// 一个页签。各项等宽；长译文先折成两行，再略缩小（最小 10 号字），不截断。
@@ -357,9 +549,14 @@ class _NavItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final skin = context.skin;
     final fg = selected ? skin.onNavBarSelected : skin.navBarIdle;
-    final rail = style == _NavItemStyle.rail;
+    final desktop = style == _NavItemStyle.desktop;
+    final rail = style == _NavItemStyle.rail || desktop;
     final inline = style == _NavItemStyle.inline;
-    final height = rail ? DuoRail._itemHeight : _kNavHeight;
+    final height = switch (style) {
+      _NavItemStyle.desktop => 66.0,
+      _NavItemStyle.rail => DuoRail._itemHeight,
+      _ => _kNavHeight,
+    };
     return GlassTapTarget(
       label: tab.label,
       selected: selected,
@@ -382,7 +579,7 @@ class _NavItem extends StatelessWidget {
                   ? skin.navBarSelected
                   : skin.navBarSelected.withValues(alpha: 0),
               borderRadius: BorderRadius.circular(
-                rail ? DuoRail._itemRadius : kPillRadius,
+                rail && !desktop ? DuoRail._itemRadius : kPillRadius,
               ),
             ),
             child: Flex(

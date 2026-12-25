@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "Einen QR-Code scannen, um ein Gerät zu koppeln oder einen Schlüssel für die Zwei-Faktor-Authentifizierung (TOTP) zu importieren";
+"NSLocalNetworkUsageDescription" = "Deine anderen Geräte im selben Netzwerk finden und den Tresor direkt mit ihnen synchronisieren";

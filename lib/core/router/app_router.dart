@@ -9,6 +9,7 @@ import '../../features/vault/domain/vault_item_model.dart';
 import '../../features/vault/presentation/vault_item_detail_screen.dart';
 import '../../features/vault/presentation/vault_item_edit_screen.dart';
 import '../../features/vault/presentation/widgets/vault_fold_sync.dart';
+import '../../features/vault/providers/vault_editor_provider.dart';
 import '../../features/vault/providers/vault_providers.dart';
 import '../../features/vault/presentation/vault_list_screen.dart';
 import '../../features/settings/presentation/restore_screen.dart';
@@ -17,7 +18,13 @@ import '../../features/generator/presentation/generator_screen.dart';
 import '../../features/categories/presentation/category_manage_screen.dart';
 import '../../features/vault/presentation/health_report_screen.dart';
 import '../../features/vault/presentation/trash_screen.dart';
+import '../../features/sync/presentation/conflict/conflicts_screen.dart';
+import '../../features/sync/presentation/desktop/devices_screen.dart';
+import '../../features/sync/presentation/mobile/clipboard_screen.dart';
+import '../../features/sync/presentation/mobile/sync_screen.dart';
+import '../../core/layout/duo_layout.dart';
 import '../../core/security/session_manager.dart';
+import '../../core/theme/screen_adapter.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'main_shell.dart';
 
@@ -64,54 +71,52 @@ class _EditScreenLoader extends ConsumerWidget {
   }
 }
 
-final routerProvider = Provider<GoRouter>((ref) {
-  final refreshNotifier = _RouterRefreshNotifier(ref);
+/// 电脑上编辑在密码库的右页里进行。菜单、解锁后恢复草稿仍然打开编辑页的路径，
+/// 由它转过去，自己不显示内容。
+class _DesktopEditOpener extends ConsumerStatefulWidget {
+  /// 为空是新建
+  final String? itemId;
+  const _DesktopEditOpener({this.itemId});
 
-  return GoRouter(
-    initialLocation: '/',
-    refreshListenable: refreshNotifier,
-    redirect: (context, state) {
-      final vaultStatus = ref.read(vaultStatusProvider);
-      switch (vaultStatus) {
-        case VaultStatus.uninitialized:
-          // 建库页的“已有备份？去恢复”链到恢复页：那里说明要先建库再恢复
-          if (state.matchedLocation == '/restore') return null;
-          if (state.matchedLocation != '/setup') return '/setup';
-          return null;
-        case VaultStatus.locked:
-          if (state.matchedLocation != '/lock') return '/lock';
-          return null;
+  @override
+  ConsumerState<_DesktopEditOpener> createState() => _DesktopEditOpenerState();
+}
 
-        case VaultStatus.unlocked:
-          if (state.matchedLocation == '/lock' ||
-              state.matchedLocation == '/setup' ||
-              state.matchedLocation == '/') {
-            return '/vault';
-          }
-          return null;
+class _DesktopEditOpenerState extends ConsumerState<_DesktopEditOpener> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _open());
+  }
+
+  Future<void> _open() async {
+    final id = widget.itemId;
+    VaultItemDetail? detail;
+    if (id != null) {
+      try {
+        detail = await ref.read(vaultRepositoryProvider)?.getDetail(id);
+      } catch (e) {
+        debugPrint('Open item for editing failed: ${e.runtimeType}');
       }
-    },
-    routes: [
-      GoRoute(
-        path: '/',
-        builder: (_, __) => const SizedBox.shrink(),
-      ),
-      GoRoute(
-        path: '/setup',
-        builder: (_, __) => const SetupMasterPasswordScreen(),
-      ),
-      GoRoute(
-        path: '/lock',
-        // 带转场时旧页面要等动画结束才移除，已解锁的内容会在锁屏下面再露几百毫秒。
-        pageBuilder: (_, state) => NoTransitionPage(
-          key: state.pageKey,
-          child: const LockScreen(),
-        ),
-      ),
-      // 全屏页面（不带底部导航）
+      if (!mounted) return;
+      if (detail == null) return context.go('/vault');
+    }
+    await startVaultEdit(context, ref, existing: detail);
+    // 正在编辑别的，用户选了继续编辑
+    if (mounted) context.go('/vault');
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
+}
+
+/// 不带底部导航的页面。电脑上左边的导航一直在，这些页面放进 Shell 里。
+List<RouteBase> _pages() => [
       GoRoute(
         path: '/vault/edit',
-        builder: (_, __) => const VaultItemEditScreen(),
+        builder: (_, __) => ScreenAdapter.isDesktop
+            ? const _DesktopEditOpener()
+            : const VaultItemEditScreen(),
       ),
       GoRoute(
         path: '/vault/:id',
@@ -134,6 +139,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'edit',
             builder: (_, state) {
+              if (ScreenAdapter.isDesktop) {
+                return _DesktopEditOpener(itemId: state.pathParameters['id']);
+              }
               final detail = state.extra as VaultItemDetail?;
               if (detail != null) {
                 return VaultItemEditScreen(existing: detail);
@@ -143,6 +151,23 @@ final routerProvider = Provider<GoRouter>((ref) {
             },
           ),
         ],
+      ),
+      // 手机上的“设备与同步”，电脑上是导航里的“设备”
+      if (!ScreenAdapter.isDesktop)
+        GoRoute(
+          path: '/sync',
+          builder: (_, __) => const SyncScreen(),
+          routes: [
+            GoRoute(
+              path: 'clipboard',
+              builder: (_, __) => const ClipboardScreen(),
+            ),
+          ],
+        ),
+      // 两边都改过的条目，手机和电脑共用
+      GoRoute(
+        path: '/conflicts',
+        builder: (_, __) => const ConflictsScreen(),
       ),
       GoRoute(
         path: '/categories',
@@ -157,14 +182,71 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/health',
         builder: (_, __) => const HealthReportScreen(),
       ),
+    ];
+
+final routerProvider = Provider<GoRouter>((ref) {
+  final refreshNotifier = _RouterRefreshNotifier(ref);
+  final shellKey = GlobalKey<NavigatorState>();
+
+  return GoRouter(
+    initialLocation: '/',
+    refreshListenable: refreshNotifier,
+    redirect: (context, state) {
+      final vaultStatus = ref.read(vaultStatusProvider);
+      switch (vaultStatus) {
+        case VaultStatus.uninitialized:
+          // 建库页的“已有备份？去恢复”链到恢复页：那里说明要先建库再恢复
+          if (state.matchedLocation == '/restore') return null;
+          if (state.matchedLocation != '/setup') return '/setup';
+          return null;
+        case VaultStatus.locked:
+          if (state.matchedLocation != '/lock') return '/lock';
+          return null;
+
+        case VaultStatus.unlocked:
+          // 电脑上第一次打开选了“从其他设备同步”，建好主密码后直接配对
+          if (state.matchedLocation == '/setup' &&
+              state.uri.queryParameters['next'] == 'sync') {
+            return '/devices?pair=1';
+          }
+          if (state.matchedLocation == '/lock' ||
+              state.matchedLocation == '/setup' ||
+              state.matchedLocation == '/') {
+            return '/vault';
+          }
+          return null;
+      }
+    },
+    routes: [
+      GoRoute(
+        path: '/',
+        builder: (_, __) => const SizedBox.shrink(),
+      ),
+      GoRoute(
+        path: '/setup',
+        builder: (_, state) => SetupMasterPasswordScreen(
+          forSync: state.uri.queryParameters['next'] == 'sync',
+        ),
+      ),
+      GoRoute(
+        path: '/lock',
+        // 带转场时旧页面要等动画结束才移除，已解锁的内容会在锁屏下面再露几百毫秒。
+        pageBuilder: (_, state) => NoTransitionPage(
+          key: state.pageKey,
+          child: const LockScreen(),
+        ),
+      ),
+      if (!ScreenAdapter.isDesktop) ..._pages(),
       GoRoute(
         path: '/restore',
-        builder: (_, __) => const RestoreScreen(),
+        builder: (_, __) => const DesktopWithoutRail(child: RestoreScreen()),
       ),
       // 带底部导航的 Shell
       ShellRoute(
-        builder: (_, __, child) =>
-            VaultHomeFoldSync(child: MainShell(child: child)),
+        navigatorKey: shellKey,
+        builder: (_, __, child) => VaultHomeFoldSync(
+          child: MainShell(navigatorKey: shellKey, child: child),
+        ),
         routes: [
           GoRoute(
             path: '/vault',
@@ -178,6 +260,15 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/settings',
             builder: (_, __) => const SettingsScreen(),
           ),
+          if (ScreenAdapter.isDesktop) ...[
+            GoRoute(
+              path: '/devices',
+              builder: (_, state) => DevicesScreen(
+                startPairing: state.uri.queryParameters['pair'] == '1',
+              ),
+            ),
+            ..._pages(),
+          ],
         ],
       ),
     ],

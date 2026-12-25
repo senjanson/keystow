@@ -209,12 +209,12 @@ void main() {
 
         final list = find.byType(Scrollable).first;
         await tester.scrollUntilVisible(
-          find.text(loc.settingsSectionBackupSync),
+          find.text(loc.desktopSectionBackup),
           200,
           scrollable: list,
         );
         await Scrollable.ensureVisible(
-          tester.element(find.text(loc.settingsSectionBackupSync)),
+          tester.element(find.text(loc.desktopSectionBackup)),
           alignment: .1,
         );
         await tester.pumpAndSettle();

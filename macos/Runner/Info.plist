@@ -31,7 +31,7 @@
 		<string>_keystow._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>扫描二维码以导入 TOTP 两步验证密钥</string>
+	<string>Scan a QR code to pair a device or import a two-step verification (TOTP) key</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>$(PRODUCT_COPYRIGHT)</string>
 	<key>NSMainNibFile</key>

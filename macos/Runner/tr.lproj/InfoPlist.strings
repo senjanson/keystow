@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "Bir aygıtı eşlemek veya iki faktörlü kimlik doğrulama (TOTP) anahtarını içe aktarmak için QR kodu tarayın";
+"NSLocalNetworkUsageDescription" = "Aynı ağdaki diğer aygıtlarınızı bulun ve kasanızı doğrudan onlarla eşzamanlayın";

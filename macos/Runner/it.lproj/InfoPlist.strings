@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "Scansiona un codice QR per abbinare un dispositivo o importare una chiave di autenticazione a due fattori (TOTP)";
+"NSLocalNetworkUsageDescription" = "Trova gli altri tuoi dispositivi sulla stessa rete e sincronizza direttamente la cassaforte";

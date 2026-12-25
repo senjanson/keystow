@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+import 'package:flutter/services.dart'
+    show LogicalKeyboardKey, SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/crypto/password_generator.dart';
+import '../../../core/layout/desktop_keys.dart';
 import '../../../core/layout/duo_layout.dart';
 import '../../../core/security/clipboard_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/glass.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../vault/providers/vault_editor_provider.dart';
 import '../providers/generator_providers.dart';
 import 'widgets/generator_card.dart';
 import 'widgets/generator_options.dart';
@@ -122,7 +125,8 @@ class _GeneratorScreenState extends ConsumerState<GeneratorScreen> {
 
     final title = loc.genTitle;
     final titleActions = [
-      if (history.isNotEmpty)
+      // 电脑上历史一直显示在下面
+      if (history.isNotEmpty && !duo.isDesktop)
         GlassIconButton(
           icon: _showHistory ? Icons.history_toggle_off : Icons.history,
           label: loc.genA11yHistory,
@@ -205,7 +209,10 @@ class _GeneratorScreenState extends ConsumerState<GeneratorScreen> {
           onCopy: onCopy,
           onRefresh: _generate,
           onGround: onGround,
-          height: 58,
+          height: duo.isDesktop ? 64 : 58,
+          onNewItem: duo.isDesktop && password.isNotEmpty
+              ? () => startVaultEdit(context, ref, password: password)
+              : null,
         );
 
     final Widget body;
@@ -218,11 +225,11 @@ class _GeneratorScreenState extends ConsumerState<GeneratorScreen> {
           builder: (context) => SafeArea(
             bottom: false,
             child: ListView(
-              // 历史记录自带 20 的边距，加起来是 28
-              padding: EdgeInsets.fromLTRB(
-                8,
+              // 历史记录自带 20 的边距，加起来是 28。电脑上和密码库的标题对齐
+              padding: EdgeInsetsDirectional.fromSTEB(
+                duo.isDesktop ? 0 : 8,
                 6,
-                8,
+                duo.isDesktop ? 0 : 8,
                 MediaQuery.paddingOf(context).bottom + 16,
               ),
               children: [
@@ -241,7 +248,7 @@ class _GeneratorScreenState extends ConsumerState<GeneratorScreen> {
                                 child: FitTitle(
                                   title,
                                   style: context.appTitle(
-                                    36,
+                                    duo.isDesktop ? 32 : 36,
                                     color: skin.textPrimary,
                                     letterSpacing: -.5,
                                   ),
@@ -263,12 +270,20 @@ class _GeneratorScreenState extends ConsumerState<GeneratorScreen> {
                     ],
                   ),
                 ),
-                if (historyList != null) historyList,
+                if (duo.isDesktop && history.isNotEmpty)
+                  _DesktopHistory(
+                    history: history,
+                    onCopy: _copy,
+                    onClear: ref.read(generatorHistoryProvider.notifier).clear,
+                  )
+                else if (historyList != null)
+                  historyList,
               ],
             ),
           ),
         ),
         end: GeneratorStage(
+          desktop: duo.isDesktop,
           password: password,
           look: look,
           actions: actions(),
@@ -370,7 +385,7 @@ class _GeneratorScreenState extends ConsumerState<GeneratorScreen> {
 
     final overlay = AppTheme.overlayStyleFor(skin);
     final onColor = duo.isBook || duo.isLaptop;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
+    final page = AnnotatedRegion<SystemUiOverlayStyle>(
       // 展开后状态栏压在结果的色块上，图标颜色跟色块深浅走
       value: onColor
           ? overlay.copyWith(
@@ -385,6 +400,20 @@ class _GeneratorScreenState extends ConsumerState<GeneratorScreen> {
         extendBodyBehindAppBar: true,
         body: GlassBackground(child: body),
       ),
+    );
+    return DesktopKeys(
+      bindings: {
+        desktopKey(LogicalKeyboardKey.keyC): () {
+          if (onCopy == null || DesktopKeys.ownsCopy) return false;
+          onCopy();
+          return true;
+        },
+        desktopKey(LogicalKeyboardKey.keyR): () {
+          _generate();
+          return true;
+        },
+      },
+      child: page,
     );
   }
 }
@@ -433,17 +462,84 @@ class _History extends StatelessWidget {
   }
 }
 
+/// 电脑左页下面一直显示的生成历史（界面稿 D11）
+class _DesktopHistory extends StatelessWidget {
+  final List<String> history;
+  final void Function(String) onCopy;
+  final VoidCallback onClear;
+
+  const _DesktopHistory({
+    required this.history,
+    required this.onCopy,
+    required this.onClear,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final skin = context.skin;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(kHPadding, 26, kHPadding, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  loc.genA11yHistory,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: skin.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              GlassTapTarget(
+                label: loc.genClearHistory,
+                onTap: onClear,
+                child: Container(
+                  height: kMinTapTarget,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Text(
+                    loc.genClearHistory,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: skin.textTertiary,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          for (final password in history)
+            _HistoryRow(
+              password: password,
+              isFirst: false,
+              side: 0,
+              onCopy: () => onCopy(password),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _HistoryRow extends StatelessWidget {
   final String password;
   final bool isFirst;
+  final double side;
   final VoidCallback onCopy;
-  final VoidCallback onUse;
+  final VoidCallback? onUse;
 
   const _HistoryRow({
     required this.password,
     required this.isFirst,
+    this.side = kHPadding,
     required this.onCopy,
-    required this.onUse,
+    this.onUse,
   });
 
   @override
@@ -451,7 +547,7 @@ class _HistoryRow extends StatelessWidget {
     final loc = AppLocalizations.of(context);
     final skin = context.skin;
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: kHPadding),
+      margin: EdgeInsets.symmetric(horizontal: side),
       constraints: const BoxConstraints(minHeight: 56),
       decoration: isFirst
           ? null
@@ -485,16 +581,17 @@ class _HistoryRow extends StatelessWidget {
             tooltip: loc.commonCopy,
             onPressed: onCopy,
           ),
-          IconButton(
-            icon: const Icon(Icons.arrow_upward_rounded, size: 21),
-            color: skin.textPrimary,
-            constraints: const BoxConstraints.tightFor(
-              width: kMinTapTarget,
-              height: kMinTapTarget,
+          if (onUse != null)
+            IconButton(
+              icon: const Icon(Icons.arrow_upward_rounded, size: 21),
+              color: skin.textPrimary,
+              constraints: const BoxConstraints.tightFor(
+                width: kMinTapTarget,
+                height: kMinTapTarget,
+              ),
+              tooltip: loc.genUseTooltip,
+              onPressed: onUse,
             ),
-            tooltip: loc.genUseTooltip,
-            onPressed: onUse,
-          ),
         ],
       ),
     );

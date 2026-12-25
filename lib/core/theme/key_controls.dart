@@ -27,6 +27,9 @@ class KeyButton extends StatelessWidget {
   final Widget? leading;
   final double minHeight;
 
+  /// 文字后面淡一点的快捷键，例如“⌘C”，只在电脑上传
+  final String? shortcut;
+
   /// 放在彩色色块上时指定底色和文字色
   final Color? fill;
   final Color? foreground;
@@ -41,6 +44,7 @@ class KeyButton extends StatelessWidget {
     this.style = KeyButtonStyle.strong,
     this.leading,
     this.minHeight = 56,
+    this.shortcut,
     this.fill,
     this.foreground,
     this.busy = false,
@@ -99,6 +103,19 @@ class KeyButton extends StatelessWidget {
                       style: context.appTitle(17, color: fg),
                     ),
                   ),
+                  if (shortcut != null) ...[
+                    const SizedBox(width: 8),
+                    ExcludeSemantics(
+                      child: Text(
+                        shortcut!,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: fg.withValues(alpha: .6),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

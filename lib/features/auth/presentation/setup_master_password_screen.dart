@@ -13,13 +13,18 @@ import '../../../core/locale/vault_error_translator.dart';
 import '../../../core/security/biometric_service.dart';
 import '../../../core/security/session_manager.dart';
 import '../../../core/theme/glass.dart';
+import '../../../core/theme/screen_adapter.dart';
 import '../../../core/theme/glass_dialog.dart';
 import '../../../core/theme/keys/key_art.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import 'widgets/desktop_entry.dart';
 import 'widgets/fade_bottom.dart';
 
 class SetupMasterPasswordScreen extends ConsumerStatefulWidget {
-  const SetupMasterPasswordScreen({super.key});
+  /// 电脑上选了“从其他设备同步”：建好主密码后直接去配对（见路由的 redirect）
+  final bool forSync;
+
+  const SetupMasterPasswordScreen({super.key, this.forSync = false});
 
   @override
   ConsumerState<SetupMasterPasswordScreen> createState() =>
@@ -40,6 +45,9 @@ class _SetupMasterPasswordScreenState
   /// 第一次提交没通过之后改为随输入校验，否则错误会一直挂着，改对了也不消失。
   /// 一开始就随输入校验的话，刚打第一个字就会报“不能少于 8 位”。
   AutovalidateMode _autovalidate = AutovalidateMode.disabled;
+
+  /// 电脑上先三选一，选了新建或同步才到设主密码这一步
+  bool _choosing = true;
 
   bool _obscure1 = true;
   bool _obscure2 = true;
@@ -148,6 +156,24 @@ class _SetupMasterPasswordScreenState
   Widget build(BuildContext context) {
     final colors = _SetupColors.of(context.skin.brightness);
     final duo = DuoLayout.of(context);
+    if (duo.isDesktop) {
+      if (_choosing) {
+        return DesktopFirstRun(
+          onSync: () {
+            setState(() => _choosing = false);
+            context.go('/setup?next=sync');
+          },
+          onCreate: () => setState(() => _choosing = false),
+          onRestore: () => context.push('/restore'),
+        );
+      }
+      return DesktopWithoutRail(
+        child: Builder(
+          builder: (context) =>
+              _buildSpread(context, DuoLayout.of(context), colors),
+        ),
+      );
+    }
     if (duo.isBook || duo.isLaptop || duo.form == DuoForm.closedWide) {
       return _buildSpread(context, duo, colors);
     }
@@ -261,7 +287,13 @@ class _SetupMasterPasswordScreenState
           : artAside
               ? 44
               : 32,
-      subtitle: loc.authSetupHelp,
+      subtitle: widget.forSync ? loc.desktopSetupForSync : loc.authSetupHelp,
+      onBack: duo.isDesktop
+          ? () {
+              setState(() => _choosing = true);
+              context.go('/setup');
+            }
+          : null,
       art: artAside ? const SizedBox.shrink() : art,
       footer: keyboardUp && !book ? null : _NoRecoveryWarning(colors: cover),
     );
@@ -481,7 +513,8 @@ class _SetupMasterPasswordScreenState
             busy: _loading,
             onPressed: _submit,
           ),
-          if (!keyboardUp) ...[
+          // 电脑上恢复入口在上一步
+          if (!keyboardUp && !DuoLayout.of(context).isDesktop) ...[
             const SizedBox(height: 2),
             Center(
               child: TextButton(
@@ -993,7 +1026,9 @@ class _BiometricRow extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  AppLocalizations.of(context).authSetupBiometricUnlock,
+                  ScreenAdapter.isDesktop
+                      ? AppLocalizations.of(context).desktopTouchIdUnlock
+                      : AppLocalizations.of(context).authSetupBiometricUnlock,
                   style: TextStyle(
                     fontSize: 16,
                     height: 1.3,

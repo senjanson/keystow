@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
+import '../../../core/layout/book_bookmark.dart';
+import '../../../core/layout/book_tile.dart';
 import '../../../core/layout/duo_cover.dart';
 import '../../../core/layout/duo_layout.dart';
 import '../../../core/theme/app_theme.dart';
@@ -28,7 +30,7 @@ enum SettingsGroup {
         general => loc.settingsSectionGeneral,
         security => loc.settingsSectionSecurity,
         vault => loc.settingsSectionVault,
-        backup => loc.settingsSectionBackupSync,
+        backup => loc.desktopSectionBackup,
         data => loc.settingsSectionData,
         about => loc.settingsSectionAbout,
       };
@@ -158,6 +160,7 @@ class SettingsGroupList extends StatelessWidget {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final outer = rtl ? safe.right : safe.left;
     final inner = rtl ? safe.left : safe.right;
+    final desktop = DuoLayout.of(context).isDesktop;
     return SingleChildScrollView(
       primary: false,
       // 书签要画到分界线上，不能在页边裁掉
@@ -168,23 +171,23 @@ class SettingsGroupList extends StatelessWidget {
         children: [
           Padding(
             padding: EdgeInsetsDirectional.only(
-              start: outer + 28,
+              start: outer + (desktop ? 16 : 28),
               end: inner + 24,
-              bottom: 34,
+              bottom: desktop ? 26 : 34,
             ),
             child: Semantics(
               header: true,
               child: FitTitle(
                 title,
                 style: context.appTitle(
-                  36,
+                  desktop ? 32 : 36,
                   color: skin.textPrimary,
                   letterSpacing: -.5,
                 ),
               ),
             ),
           ),
-          for (final (group, label, summary, warning) in groups)
+          for (final (group, label, summary, warning) in groups) ...[
             _GroupTab(
               group: group,
               label: label,
@@ -195,6 +198,8 @@ class SettingsGroupList extends StatelessWidget {
               inner: inner,
               onTap: () => onSelected(group),
             ),
+            if (desktop) const SizedBox(height: 7),
+          ],
         ],
       ),
     );
@@ -227,31 +232,45 @@ class _GroupTab extends StatelessWidget {
     final skin = context.skin;
     final look = SettingsGroupLook.of(group);
     final ink = selected ? look.palette.ink : skin.textPrimary;
+    final desktop = DuoLayout.of(context).isDesktop;
+    Widget icon = Icon(group.icon, size: desktop ? 23 : 25, color: ink);
+    if (desktop) {
+      // 图标垫一块这一组的颜色（界面稿 D12）；选中时底色和整行一样，靠描边分开
+      icon = Container(
+        width: 46,
+        height: 46,
+        decoration: BoxDecoration(
+          color: look.groundOf(skin),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: look.palette.ink.withValues(alpha: .1)),
+        ),
+        child: Icon(group.icon, size: 23, color: look.palette.ink),
+      );
+    }
     return GlassTapTarget(
       label: '$label\n$summary',
       selected: selected,
       onTap: onTap,
       child: Padding(
-        padding: EdgeInsetsDirectional.only(start: outer + 14),
-        child: CustomPaint(
-          painter: selected
-              ? _BookmarkPainter(
-                  color: look.groundOf(skin),
-                  mirrored: Directionality.of(context) == TextDirection.rtl,
-                )
-              : null,
+        padding: EdgeInsetsDirectional.only(start: outer + (desktop ? 5 : 14)),
+        child: BookBookmark(
+          color: selected ? look.groundOf(skin) : null,
+          inset: 0,
+          radius: desktop ? 20 : 24,
           child: Container(
-            constraints: const BoxConstraints(minHeight: 84),
-            padding: EdgeInsetsDirectional.fromSTEB(20, 14, inner + 24, 14),
+            constraints: BoxConstraints(minHeight: desktop ? 66 : 84),
+            padding: desktop
+                ? EdgeInsetsDirectional.fromSTEB(11, 8, inner + 18, 8)
+                : EdgeInsetsDirectional.fromSTEB(20, 14, inner + 24, 14),
             child: Row(
               children: [
                 Badge(
                   isLabelVisible: warning,
                   smallSize: 9,
                   backgroundColor: skin.accent,
-                  child: Icon(group.icon, size: 25, color: ink),
+                  child: icon,
                 ),
-                const SizedBox(width: 16),
+                SizedBox(width: desktop ? 13 : 16),
                 Expanded(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -279,6 +298,14 @@ class _GroupTab extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (desktop) ...[
+                  const SizedBox(width: 10),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 20,
+                    color: selected ? ink : skin.textTertiary,
+                  ),
+                ],
               ],
             ),
           ),
@@ -288,60 +315,39 @@ class _GroupTab extends StatelessWidget {
   }
 }
 
-/// 书签：行首圆角，行尾直接连到分界线，上下各带一个反圆角。
-class _BookmarkPainter extends CustomPainter {
-  final Color color;
-  final bool mirrored;
-  const _BookmarkPainter({required this.color, required this.mirrored});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const r = 24.0, c = 18.0;
-    final w = size.width, h = size.height;
-    if (mirrored) {
-      canvas
-        ..translate(w, 0)
-        ..scale(-1, 1);
-    }
-    canvas.drawPath(
-      Path()
-        ..moveTo(r, 0)
-        ..lineTo(w - c, 0)
-        ..quadraticBezierTo(w, 0, w, -c)
-        // 多画 1 点压到右页底下，折痕落在半个像素上时也没有缝
-        ..lineTo(w + 1, -c)
-        ..lineTo(w + 1, h + c)
-        ..lineTo(w, h + c)
-        ..quadraticBezierTo(w, h, w - c, h)
-        ..lineTo(r, h)
-        ..arcToPoint(Offset(0, h - r), radius: const Radius.circular(r))
-        ..lineTo(0, r)
-        ..arcToPoint(const Offset(r, 0), radius: const Radius.circular(r))
-        ..close(),
-      Paint()..color = color,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_BookmarkPainter old) =>
-      old.color != color || old.mirrored != mirrored;
-}
-
 /// 右页：一把钥匙、特粗组名，下面的卡片里是这一组的设置行。整页一起滚动。
 class SettingsGroupPage extends StatelessWidget {
   final String title;
+
+  /// 标题下面一句说明，只有电脑上有
+  final String subtitle;
   final SettingsGroupLook look;
   final List<Widget> children;
 
   const SettingsGroupPage({
     super.key,
     required this.title,
+    this.subtitle = '',
     required this.look,
     required this.children,
   });
 
   @override
   Widget build(BuildContext context) {
+    if (DuoLayout.of(context).isDesktop) {
+      return BookTile(
+        title: title,
+        subtitle: subtitle,
+        shape: look.shape,
+        palette: look.palette,
+        ground: look.groundOf(context.skin),
+        userText: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 7),
+          child: SettingsReadingColumn(children: children),
+        ),
+      );
+    }
     final safe = MediaQuery.paddingOf(context);
     return SingleChildScrollView(
       primary: true,

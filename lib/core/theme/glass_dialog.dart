@@ -137,7 +137,9 @@ class _GlassDialogState extends State<GlassDialog> {
         : _DialogActions(key: _actionsKey, actions: widget.actions);
     final dialogBg = skin.isDark ? skin.surface : skin.bg;
     final dialog = Dialog(
-      alignment: Alignment.bottomCenter,
+      alignment: DuoLayout.of(context).isDesktop
+          ? Alignment.center
+          : Alignment.bottomCenter,
       backgroundColor: dialogBg,
       elevation: 0,
       insetPadding: const EdgeInsets.all(10) + _duoInsets(context),

@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "Escanea un código QR para enlazar un dispositivo o importar una clave de autenticación de dos factores (TOTP)";
+"NSLocalNetworkUsageDescription" = "Busca tus otros dispositivos en la misma red y sincroniza tu caja fuerte directamente con ellos";

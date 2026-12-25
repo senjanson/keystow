@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "Scan a QR code to pair a device or import a two-step verification (TOTP) key";
+"NSLocalNetworkUsageDescription" = "Find your other devices on the same network and sync your vault with them directly";

@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "Escaneie um código QR para emparelhar um dispositivo ou importar uma chave de autenticação de dois fatores (TOTP)";
+"NSLocalNetworkUsageDescription" = "Encontre seus outros dispositivos na mesma rede e sincronize o cofre diretamente com eles";

@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "امسح رمز QR لإقران جهاز أو لاستيراد مفتاح المصادقة الثنائية (TOTP)";
+"NSLocalNetworkUsageDescription" = "اعثر على أجهزتك الأخرى على الشبكة نفسها وزامن خزنتك معها مباشرةً";

@@ -2,14 +2,20 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderSliver;
-import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+import 'package:flutter/services.dart'
+    show LogicalKeyboardKey, SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/crypto/totp.dart';
+import '../../../core/layout/book_bookmark.dart';
+import '../../../core/layout/book_tile.dart';
+import '../../../core/layout/desktop_keys.dart';
 import '../../../core/layout/duo_layout.dart';
 import '../../../core/locale/user_error.dart';
 import '../../../core/security/auto_lock_hold.dart';
@@ -28,11 +34,14 @@ import '../../settings/data/auto_backup_service.dart';
 import '../../settings/data/cloud_backup_service.dart';
 import '../domain/vault_item_model.dart';
 import '../providers/vault_book_provider.dart';
+import '../providers/vault_editor_provider.dart';
 import '../providers/vault_providers.dart';
+import '../providers/vault_sync_provider.dart';
 import 'vault_item_detail_screen.dart';
+import 'vault_item_edit_screen.dart';
+import 'widgets/send_to_device.dart';
 import 'widgets/vault_duo.dart';
 import 'widgets/vault_home_extras.dart';
-import 'widgets/vault_item_duo_hero.dart' show VaultFadedBottom;
 import 'widgets/vault_item_icon.dart';
 
 /// 分类筛选里「收藏」的取值。和分类 id 共用 [vaultCategoryFilterProvider]，
@@ -554,7 +563,7 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
     );
 
     // Android 返回键：搜索中先退出搜索，不直接退出 App
-    return PopScope(
+    final page = PopScope(
       canPop: !searching,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _searching) _stopSearch();
@@ -568,7 +577,8 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
           DuoForm.phone => GlassBackground(
               child: SafeArea(bottom: false, child: content),
             ),
-          DuoForm.open =>
+          DuoForm.open ||
+          DuoForm.desktop =>
             _buildBook(content, sortOrder, filterCategoryId, listAsync),
           _ => GlassBackground(
               child: Padding(
@@ -579,6 +589,74 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
         },
       ),
     );
+    return DesktopKeys(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.arrowDown): () => _step(1),
+        const SingleActivator(LogicalKeyboardKey.arrowUp): () => _step(-1),
+        desktopKey(LogicalKeyboardKey.keyC): _copyShown,
+        const SingleActivator(LogicalKeyboardKey.escape): () {
+          if (!_searching) return false;
+          _stopSearch();
+          return true;
+        },
+      },
+      child: page,
+    );
+  }
+
+  // ── 电脑上的键盘操作 ─────────────────────────────────────────────────
+
+  /// 右页显示的条目，和列表里从上到下的顺序
+  VaultItemModel? _shown;
+  List<VaultItemModel> _order = const [];
+
+  /// 上下键换到相邻的一条，搜索时在结果里换。
+  bool _step(int delta) {
+    if (DesktopKeys.typing && !_searching ||
+        ref.read(vaultEditingProvider) != null) {
+      return false;
+    }
+    final order = _searching
+        ? ref.read(searchNotifierProvider).valueOrNull ?? const []
+        : _order;
+    if (order.isEmpty) return false;
+    final at = order.indexWhere((i) => i.id == _shown?.id);
+    final next = at < 0 ? 0 : (at + delta).clamp(0, order.length - 1);
+    if (next != at) _openAndReveal(order[next].id);
+    return true;
+  }
+
+  Future<void> _openAndReveal(String id) async {
+    if (!await openVaultItem(context, ref, id, keepFocus: true)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _visitContent((e) {
+        final widget = e.widget;
+        if (widget is! _VaultItemTile) return true;
+        if (widget.item.id == id) {
+          for (final edge in const [
+            ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+            ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+          ]) {
+            Scrollable.ensureVisible(e, alignmentPolicy: edge);
+          }
+        }
+        return false;
+      });
+    });
+  }
+
+  /// ⌘C：没在输入、也没选中文字时，复制右页这一条的密码或卡号。
+  bool _copyShown() {
+    final item = _shown;
+    if (item == null ||
+        DesktopKeys.ownsCopy ||
+        ref.read(vaultEditingProvider) != null ||
+        !_hasPrimarySecret(item)) {
+      return false;
+    }
+    _copyPrimarySecret(context, ref, item);
+    return true;
   }
 
   /// 让开状态条。那一侧离导航已经有空，少让 12，列表能宽一些
@@ -618,16 +696,20 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
         }
       });
     }
+    _order = items == null || categories == null
+        ? const []
+        : [
+            for (final section in _ListBody(
+              filterCategoryId: filterCategoryId,
+              sortOrder: sortOrder,
+            )._sections(AppLocalizations.of(context), items, categories, ref))
+              ...section.items,
+          ];
     // 没点过时右页显示列表里的第一条，只是看着，不算使用
-    final shown = opened ??
-        (items == null || categories == null
-            ? null
-            : _ListBody(
-                    filterCategoryId: filterCategoryId, sortOrder: sortOrder)
-                ._sections(AppLocalizations.of(context), items, categories, ref)
-                .firstOrNull
-                ?.items
-                .first);
+    final shown = _shown = opened ?? _order.firstOrNull;
+    // 只有电脑上会在右页里编辑
+    final editing = ref.watch(vaultEditingProvider);
+    final selectedId = editing == null ? shown?.id : editing.existing?.item.id;
 
     final palette = shown == null ? null : vaultKeyPalette(shown);
     final empty = items != null && items.isEmpty;
@@ -648,16 +730,16 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
         startColor: skin.bg,
         endColor: empty ? _EmptyBookPage.ground : skin.fillSubtle,
         start: _BookSelection(
-          id: shown?.id,
+          id: selectedId,
           child: _KeyboardInset(
-            child: VaultFadedBottom(
+            child: BookFade(
               height: 70,
               child: Builder(builder: (context) {
                 final padding = MediaQuery.paddingOf(context);
                 return Padding(
                   // 靠折痕的一侧由每一行自己让，选中行的底色要连过去
                   padding: EdgeInsets.only(
-                    top: 16,
+                    top: duo.isDesktop ? 22 : 16,
                     left: ltr ? padding.left : 0,
                     right: ltr ? 0 : padding.right,
                   ),
@@ -667,13 +749,28 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
             ),
           ),
         ),
-        end: shown != null
-            ? VaultItemPane(item: shown)
-            : empty
-                ? const _EmptyBookPage()
-                : const SizedBox.shrink(),
+        end: editing != null
+            ? VaultItemEditScreen(
+                key: ObjectKey(editing),
+                existing: editing.existing,
+                password: editing.password,
+                onClose: _closeEditor,
+              )
+            : shown != null
+                ? VaultItemPane(item: shown)
+                : empty
+                    ? const _EmptyBookPage()
+                    : const SizedBox.shrink(),
       ),
     );
+  }
+
+  /// 右页的编辑关掉了，[savedId] 是刚保存的条目，接着显示它。
+  void _closeEditor(String? savedId) {
+    if (savedId != null) {
+      ref.read(openedVaultItemProvider.notifier).set(savedId);
+    }
+    ref.read(vaultEditingProvider.notifier).close();
   }
 
   Widget _buildNormalBody(
@@ -699,6 +796,9 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
     final duo = DuoLayout.of(context);
     final metrics = VaultHomeMetrics.of(context);
     final actions = [
+      if (!duo.isDesktop &&
+          (ref.watch(vaultClipboardSyncProvider)?.enabled ?? false))
+        const _ClipboardButton(),
       GlassIconButton(
         icon: Icons.lock_outline_rounded,
         label: loc.vaultA11yLock,
@@ -795,6 +895,66 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
   }
 }
 
+/// 手机上进剪贴板页的按钮，绿点表示有电脑在线。
+class _ClipboardButton extends ConsumerWidget {
+  const _ClipboardButton();
+
+  static const _fill = Color(0xFFF9CB40);
+  static const _ink = Color(0xFF2A2110);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final loc = AppLocalizations.of(context);
+    final online = ref
+        .watch(vaultSyncStateProvider)
+        ?.peers
+        .where((p) => p.online && p.platform.isDesktop)
+        .firstOrNull;
+    return GlassTapTarget(
+      label: online == null
+          ? loc.desktopClipboardA11y
+          : loc.desktopClipboardOnlineA11y(online.name),
+      onTap: () => context.push('/sync/clipboard'),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: kMinTapTarget,
+            height: kMinTapTarget,
+            decoration:
+                const BoxDecoration(color: _fill, shape: BoxShape.circle),
+            child: const Icon(
+              Icons.content_copy_rounded,
+              size: 20,
+              color: _ink,
+            ),
+          ),
+          if (online != null)
+            Positioned(
+              right: -1.5,
+              top: -1.5,
+              child: Container(
+                width: 16,
+                height: 16,
+                padding: const EdgeInsets.all(2.5),
+                decoration: BoxDecoration(
+                  color: context.skin.bg,
+                  shape: BoxShape.circle,
+                ),
+                child: const DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Color(0xFF2EB872),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 IconData _sortIcon(VaultSortOrder order) {
   switch (order) {
     case VaultSortOrder.grouped:
@@ -850,7 +1010,9 @@ class _DuoTitle extends StatelessWidget {
       padding: VaultHomeMetrics.of(context).insets(),
       child: Row(
         children: [
-          const Expanded(child: _HomeTitle(size: 36)),
+          Expanded(
+            child: _HomeTitle(size: DuoLayout.of(context).isDesktop ? 32 : 36),
+          ),
           for (final a in actions) ...[const SizedBox(width: 8), a],
         ],
       ),
@@ -965,6 +1127,17 @@ class _SearchBox extends StatelessWidget {
                             )
                           : hintText,
                     ),
+                    if (DuoLayout.of(context).isDesktop) ...[
+                      const SizedBox(width: 8),
+                      Text(
+                        desktopKeyLabel('F'),
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: skin.textTertiary,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -1338,7 +1511,7 @@ class _CategoryFilterBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final metrics = VaultHomeMetrics.of(context);
-    return ListView(
+    final tabs = ListView(
       scrollDirection: Axis.horizontal,
       // 每个标签左右各带 10 的点按区，减掉后文字正好和页面边距对齐
       padding: EdgeInsetsDirectional.only(
@@ -1370,6 +1543,15 @@ class _CategoryFilterBar extends StatelessWidget {
             onTap: () => onSelected(cat.id == selectedId ? null : cat.id),
           ),
       ],
+    );
+    if (!DuoLayout.of(context).isDesktop) return tabs;
+    // 普通鼠标没有横向滚轮，放不下时要能按住拖动
+    return ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(
+        scrollbars: false,
+        dragDevices: PointerDeviceKind.values.toSet(),
+      ),
+      child: tabs,
     );
   }
 }
@@ -1844,6 +2026,52 @@ Future<void> _copySecretAndNotify(
   _showCopyResult(messenger, loc, copied: copied, label: label);
 }
 
+bool _hasPrimarySecret(VaultItemModel item) =>
+    item.type == VaultItemType.login || item.type == VaultItemType.card;
+
+/// 登录条目复制密码，银行卡复制卡号；[username] 为真时复制用户名。
+///
+/// 列表模型里没有解密内容，不知道有没有密码，所以按钮总是可点；点了解密后发现
+/// 没有这一项（或解密失败），和复制失败一样提示，不往剪贴板写东西。
+Future<void> _copyPrimarySecret(
+  BuildContext context,
+  WidgetRef ref,
+  VaultItemModel item, {
+  bool username = false,
+}) async {
+  final loc = AppLocalizations.of(context);
+  final isCard = item.type == VaultItemType.card;
+  final label = username
+      ? loc.vaultListQuickCopyLabelUsername
+      : isCard
+          ? loc.vaultListQuickCopyLabelCardNumber
+          : loc.vaultListQuickCopyLabelPassword;
+  final result = await _decryptDetail(ref, item.id);
+  if (!context.mounted) return;
+  final login = result.detail?.loginData;
+  final value = username
+      ? login?.username
+      : isCard
+          ? result.detail?.cardData?.number
+          : login?.password;
+  if (value == null || value.isEmpty) {
+    _showCopyResult(
+      ScaffoldMessenger.of(context),
+      loc,
+      copied: false,
+      label: label,
+    );
+    return;
+  }
+  await _copySecretAndNotify(
+    context,
+    ref,
+    itemId: item.id,
+    value: value,
+    label: label,
+  );
+}
+
 // ── 列表行（含滑动删除 + 长按快速复制 + 行内复制） ──────────────────────
 class _VaultItemTile extends ConsumerWidget {
   final VaultItemModel item;
@@ -1867,37 +2095,81 @@ class _VaultItemTile extends ConsumerWidget {
     await _showKeySheet(context, (_) => _QuickCopySheet(item: item));
   }
 
-  /// 行内复制：登录条目复制密码，银行卡复制卡号。
-  ///
-  /// 列表模型里没有解密内容，不知道有没有密码，所以按钮总是可点；点了解密后发现
-  /// 没有这一项（或解密失败），和复制失败一样提示，不往剪贴板写东西。
-  Future<void> _copyPrimary(BuildContext context, WidgetRef ref) async {
+  /// 电脑上的右键菜单
+  Future<void> _showContextMenu(
+    BuildContext context,
+    WidgetRef ref,
+    Offset at,
+    bool canSend,
+  ) async {
     final loc = AppLocalizations.of(context);
-    final isCard = item.type == VaultItemType.card;
-    final label = isCard
-        ? loc.vaultListQuickCopyLabelCardNumber
-        : loc.vaultListQuickCopyLabelPassword;
+    final overlay = Navigator.of(context, rootNavigator: true).overlay!.context;
+    final box = overlay.findRenderObject()! as RenderBox;
+    final action = await showMenu<Future<void> Function()>(
+      context: context,
+      useRootNavigator: true,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      position: RelativeRect.fromRect(
+        box.globalToLocal(at) & Size.zero,
+        Offset.zero & box.size,
+      ),
+      items: [
+        if (item.type == VaultItemType.login)
+          PopupMenuItem(
+            value: () => _copyPrimarySecret(context, ref, item, username: true),
+            child: Text(loc.vaultListQuickCopyCopyUsername),
+          ),
+        if (_hasPrimarySecret(item))
+          PopupMenuItem(
+            value: () => _copyPrimarySecret(context, ref, item),
+            child: Text(
+              item.type == VaultItemType.card
+                  ? loc.vaultListQuickCopyCopyCardNumber
+                  : loc.vaultListQuickCopyCopyPassword,
+            ),
+          ),
+        if (canSend)
+          PopupMenuItem(
+            value: () => sendToDevice(context, ref, item),
+            child: Text(loc.syncSendTitle),
+          ),
+        PopupMenuItem(
+          value: () => _edit(context, ref),
+          child: Text(loc.commonEdit),
+        ),
+        PopupMenuItem(
+          value: () => _trash(context, ref),
+          child: Text(loc.commonDelete),
+        ),
+      ],
+    );
+    if (action != null && context.mounted) await action();
+  }
+
+  Future<void> _edit(BuildContext context, WidgetRef ref) async {
+    if (!await openVaultItem(context, ref, item.id)) return;
     final result = await _decryptDetail(ref, item.id);
     if (!context.mounted) return;
-    final value = isCard
-        ? result.detail?.cardData?.number
-        : result.detail?.loginData?.password;
-    if (value == null || value.isEmpty) {
-      _showCopyResult(
-        ScaffoldMessenger.of(context),
-        loc,
-        copied: false,
-        label: label,
+    if (result.detail case final detail?) {
+      await startVaultEdit(context, ref, existing: detail);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context).vaultListQuickCopyNoData,
+          ),
+        ),
       );
-      return;
     }
-    await _copySecretAndNotify(
-      context,
-      ref,
-      itemId: item.id,
-      value: value,
-      label: label,
-    );
+  }
+
+  Future<void> _trash(BuildContext context, WidgetRef ref) async {
+    // 右页正在改这一条：先问要不要放弃，删掉之后就没处保存了
+    if (ref.read(vaultEditingProvider)?.existing?.item.id == item.id) {
+      if (!await ref.read(unsavedEditsProvider).confirmLeave()) return;
+      ref.read(vaultEditingProvider.notifier).close();
+    }
+    if (context.mounted) await moveToTrash(context, ref, item);
   }
 
   Widget _buildTrailing(
@@ -1916,7 +2188,7 @@ class _VaultItemTile extends ConsumerWidget {
       container: true,
       child: GlassTapTarget(
         label: copyLabel,
-        onTap: () => _copyPrimary(context, ref),
+        onTap: () => _copyPrimarySecret(context, ref, item),
         child: chip,
       ),
     );
@@ -1931,40 +2203,24 @@ class _VaultItemTile extends ConsumerWidget {
     final selected = _BookSelection.contains(context, item.id);
     final ink = selected ? palette.ink : skin.textPrimary;
     final faint = selected ? palette.ink : skin.textTertiary;
-    return Dismissible(
-      key: ValueKey(item.id),
-      direction: DismissDirection.endToStart,
-      background: Container(
-        alignment: AlignmentDirectional.centerEnd,
-        padding: const EdgeInsetsDirectional.only(end: 28),
-        color: skin.accent,
-        child: Icon(
-          Icons.delete_outline_rounded,
-          size: 24,
-          color: skin.onAccent,
-        ),
-      ),
-      confirmDismiss: (_) => showGlassConfirm(
-        context: context,
-        title: loc.vaultListTrashDialogTitle,
-        content: loc.vaultListTrashDialogContent(item.title),
-        cancelLabel: loc.commonCancel,
-        confirmLabel: loc.vaultListTrashConfirm,
-        destructive: true,
-        art: _FadedKey(itemId: item.id),
-      ),
-      onDismissed: (_) async {
-        final repo = ref.read(vaultRepositoryProvider);
-        await repo?.delete(item.id);
-      },
-      // 页面底色会盖住 Scaffold 的水波纹，每行自己垫一层透明的 Material
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: () => openVaultItem(context, ref, item.id),
-          onLongPress: () => _onLongPress(context),
-          child: _Bookmark(
+    final desktop = DuoLayout.of(context).isDesktop;
+    final canSend = desktop && canSendToDevice(ref, item);
+    // 页面底色会盖住 Scaffold 的水波纹，每行自己垫一层透明的 Material
+    final row = Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: () => openVaultItem(context, ref, item.id),
+        onLongPress: desktop ? null : () => _onLongPress(context),
+        onSecondaryTapUp: desktop
+            ? (d) => _showContextMenu(context, ref, d.globalPosition, canSend)
+            : null,
+        borderRadius: desktop ? BorderRadius.circular(20) : null,
+        child: Semantics(
+          selected: selected ? true : null,
+          child: BookBookmark(
             color: selected ? vaultItemGround(skin, palette) : null,
+            inset: desktop ? 5 : 14,
+            radius: desktop ? 20 : 22,
             child: Container(
               constraints: BoxConstraints(
                 minHeight: VaultHomeMetrics.of(context).rowHeight,
@@ -2033,6 +2289,36 @@ class _VaultItemTile extends ConsumerWidget {
         ),
       ),
     );
+    // 用鼠标不会想到往旁边滑，电脑上在右键菜单里删
+    if (desktop) return row;
+    return Dismissible(
+      key: ValueKey(item.id),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        alignment: AlignmentDirectional.centerEnd,
+        padding: const EdgeInsetsDirectional.only(end: 28),
+        color: skin.accent,
+        child: Icon(
+          Icons.delete_outline_rounded,
+          size: 24,
+          color: skin.onAccent,
+        ),
+      ),
+      confirmDismiss: (_) => showGlassConfirm(
+        context: context,
+        title: loc.vaultListTrashDialogTitle,
+        content: loc.vaultListTrashDialogContent(item.title),
+        cancelLabel: loc.commonCancel,
+        confirmLabel: loc.vaultListTrashConfirm,
+        destructive: true,
+        art: _FadedKey(itemId: item.id),
+      ),
+      onDismissed: (_) async {
+        final repo = ref.read(vaultRepositoryProvider);
+        await repo?.delete(item.id);
+      },
+      child: row,
+    );
   }
 }
 
@@ -2074,79 +2360,6 @@ class _BookSelection extends InheritedWidget {
 
   @override
   bool updateShouldNotify(_BookSelection old) => old.id != id;
-}
-
-/// 选中行的底色，像书签一样连到分界线。[color] 为空时什么也不画。
-class _Bookmark extends StatelessWidget {
-  final Color? color;
-  final Widget child;
-  const _Bookmark({required this.color, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    final color = this.color;
-    return Semantics(
-      selected: color == null ? null : true,
-      child: CustomPaint(
-        painter: color == null
-            ? null
-            : _BookmarkPainter(
-                color,
-                rtl: Directionality.of(context) == TextDirection.rtl,
-              ),
-        child: child,
-      ),
-    );
-  }
-}
-
-class _BookmarkPainter extends CustomPainter {
-  final Color color;
-  final bool rtl;
-  _BookmarkPainter(this.color, {required this.rtl});
-
-  static const double _inset = 14;
-  static const double _radius = 22;
-
-  /// 连到分界线处上下的反圆角，画在行的外面
-  static const double _flare = 18;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (rtl) {
-      canvas
-        ..translate(size.width, 0)
-        ..scale(-1, 1);
-    }
-    // 多画 1，和右页之间不留缝
-    final (w, h) = (size.width + 1, size.height);
-    canvas.drawPath(
-      Path()
-        ..moveTo(_inset + _radius, 0)
-        ..lineTo(w - 1 - _flare, 0)
-        ..quadraticBezierTo(w - 1, 0, w - 1, -_flare)
-        ..lineTo(w, -_flare)
-        ..lineTo(w, h + _flare)
-        ..lineTo(w - 1, h + _flare)
-        ..quadraticBezierTo(w - 1, h, w - 1 - _flare, h)
-        ..lineTo(_inset + _radius, h)
-        ..arcToPoint(
-          Offset(_inset, h - _radius),
-          radius: const Radius.circular(_radius),
-        )
-        ..lineTo(_inset, _radius)
-        ..arcToPoint(
-          const Offset(_inset + _radius, 0),
-          radius: const Radius.circular(_radius),
-        )
-        ..close(),
-      Paint()..color = color,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_BookmarkPainter old) =>
-      old.color != color || old.rtl != rtl;
 }
 
 /// 键盘弹起时让出它的高度。单独一层，键盘动画只重建这里，不重建列表。

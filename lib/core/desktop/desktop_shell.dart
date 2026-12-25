@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 class DesktopSettings {
   const DesktopSettings({
     this.openAtLogin = false,
+    this.canOpenAtLogin = true,
     this.showInMenuBar = true,
     this.hotkey = 'alt+meta+k',
     this.hotkeyTaken = false,
@@ -15,6 +16,9 @@ class DesktopSettings {
 
   /// 登录电脑时自动打开，只在菜单栏运行
   final bool openAtLogin;
+
+  /// macOS 13 之前没有对应的接口，不显示这个开关
+  final bool canOpenAtLogin;
 
   /// 关闭后，关掉窗口就会退出
   final bool showInMenuBar;

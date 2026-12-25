@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../auth/providers/auth_provider.dart';
 import '../../../core/crypto/password_generator.dart';
+import '../../../core/desktop/desktop_shell.dart';
 import '../../../core/layout/duo_layout.dart';
 import '../../../core/locale/locale_provider.dart';
 import '../../../core/locale/user_error.dart';
@@ -32,6 +34,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../../l10n/line_break.dart';
 import '../../categories/data/category_repository.dart';
 import '../../categories/providers/category_provider.dart';
+import '../../sync/presentation/sync_strings.dart' show syncTimeText;
 import '../../vault/data/vault_repository.dart';
 import '../../vault/providers/vault_providers.dart';
 import '../data/app_links.dart';
@@ -47,6 +50,7 @@ import '../providers/backup_health_provider.dart';
 import 'appearance_screen.dart';
 import 'backup_format.dart';
 import 'backup_restore_flow.dart';
+import 'hotkey_dialog.dart';
 import 'import_progress_dialog.dart';
 import 'settings_duo.dart';
 import 'settings_widgets.dart';
@@ -61,6 +65,18 @@ class SettingsScreen extends ConsumerStatefulWidget {
   @visibleForTesting
   static bool Function() autofillSupported =
       () => AutofillStatusService.isSupported;
+
+  /// 这两行云端备份在哪些平台上显示。Mac 版还没有描述文件和 Google 客户端配置，
+  /// 先都不显示；要打开就去掉各自那一行的平台判断。
+  @visibleForTesting
+  static bool Function() iCloudSupported =
+      () => !_onMac && CloudBackupService.isICloudAvailable;
+  @visibleForTesting
+  static bool Function() gDriveSupported =
+      () => !_onMac && CloudBackupService.isGDriveAvailable;
+
+  /// 测试跑在 Mac 上，但默认按手机算
+  static bool get _onMac => defaultTargetPlatform == TargetPlatform.macOS;
 
   @override
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
@@ -144,7 +160,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     // 从系统设置回来时刷新自动填充和 iCloud 的状态
     if (state == AppLifecycleState.resumed) {
       _loadAutofillStatus();
-      if (CloudBackupService.isICloudAvailable) _checkICloudUsable();
+      if (SettingsScreen.iCloudSupported()) _checkICloudUsable();
       _refreshICloudUpload();
     }
   }
@@ -249,7 +265,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   }
 
   Future<void> _loadCloudSettings() async {
-    final iCloud = CloudBackupService.isICloudAvailable
+    final iCloud = SettingsScreen.iCloudSupported()
         ? await CloudBackupService.isICloudEnabled()
         : false;
     final gDrive = await CloudBackupService.isGDriveEnabled();
@@ -261,7 +277,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         _autoBackupConfigured = configured;
       });
     }
-    if (CloudBackupService.isICloudAvailable) {
+    if (SettingsScreen.iCloudSupported()) {
       await _checkICloudUsable();
       await _refreshICloudUpload();
     }
@@ -1150,7 +1166,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   void _showLicenses() {
     ThirdPartyLicenses.ensureRegistered();
     // 和其他二级页一样推到根导航器：推在 shell 里会被底部悬浮导航挡住最后几行。
-    Navigator.of(context, rootNavigator: true).push(
+    // 电脑上左边的导航一直在，推到 Shell 里
+    Navigator.of(context, rootNavigator: !_desktop).push(
       MaterialPageRoute<void>(
         builder: (_) => SettingsLicensesPage(version: _appVersion),
       ),
@@ -1238,9 +1255,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   /// 云端的行。一行都没有时整个分组不显示。
   List<Widget> _cloudRows(AppLocalizations loc, BackupStatus? backupStatus) => [
         // 不能用时也显示并写明原因：直接藏掉，用户不知道是手机设置的问题
-        if (CloudBackupService.isICloudAvailable)
+        if (SettingsScreen.iCloudSupported())
           SettingsRow(
-            icon: Icons.cloud_outlined,
+            icon: _icon(Icons.cloud_outlined),
             label: loc.settingsICloudBackup,
             subtitle: _iCloudEnabled
                 ? _iCloudUploadText(loc)
@@ -1250,9 +1267,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             switchValue: _iCloudEnabled,
             onSwitch: _toggleICloud,
           ),
-        if (CloudBackupService.isGDriveAvailable)
+        if (SettingsScreen.gDriveSupported())
           SettingsRow(
-            icon: Icons.cloud_outlined,
+            icon: _icon(Icons.cloud_outlined),
             label: loc.settingsGDriveBackup,
             subtitle: _gDriveIssueText(loc) ?? _gDriveDetail(loc),
             onTap: _gDriveEnabled && (_gDriveIssue?.needsSignIn ?? false)
@@ -1263,7 +1280,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           ),
         if (_iCloudEnabled)
           SettingsRow(
-            icon: Icons.history_rounded,
+            icon: _icon(Icons.history_rounded),
             label: loc.settingsLastBackupICloud,
             subtitle: _lastSuccessDetail(
               loc,
@@ -1272,7 +1289,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           ),
         if (_gDriveEnabled)
           SettingsRow(
-            icon: Icons.history_rounded,
+            icon: _icon(Icons.history_rounded),
             label: loc.settingsLastBackupGDrive,
             subtitle: _lastSuccessDetail(
               loc,
@@ -1302,7 +1319,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   /// push，盖住底部导航。弹窗、进度框都弹在根导航器上，会盖在二级页上面；
   /// 提示条走同一个 ScaffoldMessenger，二级页有自己的 Scaffold，能看到。
   void _openDataTransfer() {
-    Navigator.of(context, rootNavigator: true).push(
+    // 电脑上左边的导航一直在，推到 Shell 里
+    Navigator.of(context, rootNavigator: !_desktop).push(
       MaterialPageRoute<void>(
         builder: (_) => _DataTransferPage(
           onExportBackup: _exportBackup,
@@ -1317,10 +1335,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
 
   /// 「外观」二级页：和「导入与导出」一样用根导航器 push，盖住底部导航。
   void _openAppearance() {
-    Navigator.of(context, rootNavigator: true).push(
+    // 电脑上左边的导航一直在，推到 Shell 里
+    Navigator.of(context, rootNavigator: !_desktop).push(
       MaterialPageRoute<void>(builder: (_) => const AppearanceScreen()),
     );
   }
+
+  bool get _desktop => DuoLayout.of(context).isDesktop;
+
+  /// 电脑上右页的行不带图标（界面稿 D12），图标都在左页的分组上。
+  IconData? _icon(IconData icon) => _desktop ? null : icon;
 
   /// 一组设置的全部内容，不含组名。手机的长列表和展开后的右页用同一份。
   List<Widget> _groupRows(AppLocalizations loc, SettingsGroup group) =>
@@ -1329,19 +1353,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             SettingsRows(
               children: [
                 SettingsRow(
-                  icon: Icons.language_rounded,
+                  icon: _icon(Icons.language_rounded),
                   label: loc.settingsLanguageTitle,
                   detail: _languageDetail(loc, ref.watch(localeProvider)),
                   showChevron: true,
                   onTap: _showLanguagePicker,
                 ),
                 SettingsRow(
-                  icon: Icons.light_mode_outlined,
+                  icon: _icon(Icons.light_mode_outlined),
                   label: loc.settingsAppearance,
                   detail: themeModeLabel(loc, ref.watch(themeModeProvider)),
                   showChevron: true,
                   onTap: _openAppearance,
                 ),
+                ..._desktopWindowRows(loc),
               ],
             ),
           ],
@@ -1349,30 +1374,46 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             SettingsRows(
               children: [
                 SettingsRow(
-                  icon: Icons.lock_outline_rounded,
+                  icon: _icon(Icons.lock_outline_rounded),
                   label: loc.settingsAutoLock,
-                  detail: _timeoutLabel(loc),
+                  subtitle: _desktop ? loc.desktopAutoLockDetail : null,
+                  detail: _desktop ? null : _timeoutLabel(loc),
+                  trailing: _desktop ? _DesktopValue(_timeoutLabel(loc)) : null,
                   showChevron: true,
                   onTap: _showTimeoutPicker,
                 ),
+                if (_desktop)
+                  SettingsRow(
+                    label: loc.desktopSleepLock,
+                    subtitle: loc.desktopSleepLockDetail,
+                    trailing: const Icon(
+                      Icons.check_rounded,
+                      size: 23,
+                      color: Color(0xFF2EB872),
+                    ),
+                  ),
                 if (_biometricAvailable || _biometricShowAnyway)
                   SettingsRow(
-                    icon: Icons.fingerprint_rounded,
-                    label: loc.settingsBiometricUnlock,
+                    icon: _icon(Icons.fingerprint_rounded),
+                    label: _desktop
+                        ? loc.desktopTouchIdUnlock
+                        : loc.settingsBiometricUnlock,
                     switchValue: _biometricEnabled ?? false,
                     onSwitch: _biometricEnabled == null || _biometricBusy
                         ? null
                         : _toggleBiometric,
                   ),
                 SettingsRow(
-                  icon: Icons.key_rounded,
+                  icon: _icon(Icons.key_rounded),
                   label: loc.settingsChangeMasterPassword,
+                  subtitle: _desktop ? loc.desktopChangePwdDetail : null,
                   showChevron: true,
                   onTap: _showChangeMasterPasswordDialog,
                 ),
+                ..._desktopSecurityRows(loc),
                 if (SettingsScreen.screenSecuritySupported())
                   SettingsRow(
-                    icon: Icons.screenshot_outlined,
+                    icon: _icon(Icons.screenshot_outlined),
                     label: loc.settingsAllowScreenshots,
                     subtitle: loc.settingsAllowScreenshotsDetail,
                     switchValue: _allowScreenshots,
@@ -1380,7 +1421,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                   ),
                 if (SettingsScreen.autofillSupported())
                   SettingsRow(
-                    icon: Icons.article_outlined,
+                    icon: _icon(Icons.article_outlined),
                     label: loc.settingsAutofill,
                     detail: switch (_autofillEnabled) {
                       null => null,
@@ -1392,7 +1433,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                   ),
                 if (SettingsScreen.autofillSupported())
                   SettingsRow(
-                    icon: Icons.timer_outlined,
+                    icon: _icon(Icons.timer_outlined),
                     label: loc.settingsAutofillCopyCode,
                     subtitle: loc.settingsAutofillCopyCodeDetail,
                     switchValue: _autofillCopyCode ?? false,
@@ -1405,20 +1446,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         SettingsGroup.vault => [
             SettingsRows(
               children: [
+                if (!_desktop)
+                  SettingsRow(
+                    icon: _icon(Icons.sync_rounded),
+                    label: loc.syncTitle,
+                    showChevron: true,
+                    onTap: () => context.push('/sync'),
+                  ),
                 SettingsRow(
-                  icon: Icons.health_and_safety_outlined,
+                  icon: _icon(Icons.health_and_safety_outlined),
                   label: loc.settingsHealthReport,
                   showChevron: true,
                   onTap: () => context.push('/health'),
                 ),
                 SettingsRow(
-                  icon: Icons.category_outlined,
+                  icon: _icon(Icons.category_outlined),
                   label: loc.catTitle,
                   showChevron: true,
                   onTap: () => context.push('/categories'),
                 ),
                 SettingsRow(
-                  icon: Icons.delete_outline_rounded,
+                  icon: _icon(Icons.delete_outline_rounded),
                   label: loc.vaultTrashTitle,
                   showChevron: true,
                   onTap: () => context.push('/trash'),
@@ -1426,10 +1474,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               ],
             ),
           ],
-        SettingsGroup.backup => _backupRows(loc),
+        SettingsGroup.backup =>
+          _desktop ? _desktopBackupRows(loc) : _backupRows(loc),
         SettingsGroup.data => [
             SettingsRow(
-              icon: Icons.swap_vert_rounded,
+              icon: _icon(Icons.swap_vert_rounded),
               label: loc.settingsDataTransfer,
               showChevron: true,
               onTap: _openDataTransfer,
@@ -1439,12 +1488,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             SettingsRows(
               children: [
                 SettingsRow(
-                  icon: Icons.info_outline_rounded,
+                  icon: _icon(Icons.info_outline_rounded),
                   label: loc.settingsVersionTitle,
                   detail: _appVersion,
                 ),
                 SettingsRow(
-                  icon: Icons.mail_outline_rounded,
+                  icon: _icon(Icons.mail_outline_rounded),
                   label: loc.settingsFeedback,
                   detail: AppLinks.feedbackUri == null
                       ? loc.settingsComingSoon
@@ -1455,7 +1504,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       : () => _openLink(AppLinks.feedbackUri!),
                 ),
                 SettingsRow(
-                  icon: Icons.privacy_tip_outlined,
+                  icon: _icon(Icons.privacy_tip_outlined),
                   label: loc.settingsPrivacyPolicy,
                   detail: AppLinks.privacyPolicyUri == null
                       ? loc.settingsComingSoon
@@ -1466,7 +1515,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       : () => _openLink(AppLinks.privacyPolicyUri!),
                 ),
                 SettingsRow(
-                  icon: Icons.copyright_rounded,
+                  icon: _icon(Icons.copyright_rounded),
                   label: loc.settingsLicenses,
                   showChevron: true,
                   onTap: _showLicenses,
@@ -1476,7 +1525,195 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           ],
       };
 
-  /// 备份与同步：本机、云端两组，下面是从备份恢复
+  /// 通用里电脑独有的几行，见 [DesktopSettings]
+  List<Widget> _desktopWindowRows(AppLocalizations loc) {
+    final shell = ref.watch(desktopShellProvider);
+    if (!_desktop || shell == null) return const [];
+    final settings = ref.watch(desktopSettingsProvider);
+    return [
+      if (settings.canOpenAtLogin)
+        SettingsRow(
+          label: loc.desktopOpenAtLogin,
+          subtitle: loc.desktopOpenAtLoginDetail,
+          switchValue: settings.openAtLogin,
+          onSwitch: (v) => _setDesktop(shell.setOpenAtLogin(v)),
+        ),
+      SettingsRow(
+        label: loc.desktopMenuBar,
+        subtitle: loc.desktopMenuBarDetail,
+        switchValue: settings.showInMenuBar,
+        onSwitch: (v) => _setDesktop(shell.setShowInMenuBar(v)),
+      ),
+      SettingsRow(
+        label: loc.desktopHotkey,
+        subtitle: settings.hotkeyTaken
+            ? loc.desktopHotkeyTaken
+            : loc.desktopHotkeyDetail,
+        trailing: HotkeyCaps(hotkey: settings.hotkey),
+        onTap: () => showHotkeyDialog(context, shell),
+      ),
+      SettingsRow(
+        label: loc.desktopCloseAfterCopy,
+        switchValue: settings.closeAfterCopy,
+        onSwitch: (v) => _setDesktop(shell.setCloseAfterCopy(v)),
+      ),
+    ];
+  }
+
+  /// 安全里电脑独有的几行
+  List<Widget> _desktopSecurityRows(AppLocalizations loc) {
+    if (!_desktop) return const [];
+    final shell = ref.watch(desktopShellProvider);
+    return [
+      if (shell != null)
+        SettingsRow(
+          label: loc.settingsAllowScreenshots,
+          subtitle: loc.desktopScreenCaptureDetail,
+          switchValue: ref.watch(desktopSettingsProvider).allowScreenCapture,
+          onSwitch: (v) => _setDesktop(shell.setAllowScreenCapture(v)),
+        ),
+      // 时间是固定的，见 ClipboardService.copyWithAutoClear
+      SettingsRow(
+        label: loc.desktopClipClear,
+        subtitle: loc.desktopClipClearDetail,
+        trailing: _DesktopValue(loc.settingsTimeout30s),
+      ),
+    ];
+  }
+
+  /// 开关由系统决定成不成（例如登录项被系统拦下），失败时说一声，开关跟着实际状态走。
+  Future<void> _setDesktop(Future<void> change) async {
+    try {
+      await change;
+    } catch (e, st) {
+      if (!mounted) return;
+      _showSnack(
+        userErrorMessage(AppLocalizations.of(context), e, st, 'desktop shell'),
+      );
+    }
+  }
+
+  /// 电脑上的备份组（界面稿 D14）
+  List<Widget> _desktopBackupRows(AppLocalizations loc) {
+    final skin = context.skin;
+    final banner = _autoBackupBannerIsWarning ? _autoBackupBanner(loc) : null;
+    final status = ref.watch(backupStatusProvider).valueOrNull;
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(kHPadding, 8, kHPadding, 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: KeyButton(
+                label: _backupBusy
+                    ? loc.settingsBackupInProgress
+                    : loc.settingsBackupNow,
+                leading: const Icon(Icons.file_upload_outlined),
+                minHeight: 52,
+                busy: _backupBusy,
+                // 执行中禁用：连点会排一串备份
+                onPressed: _backupBusy ? null : _triggerAutoBackupNow,
+              ),
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: KeyButton(
+                label: loc.settingsRestoreFromBackup,
+                leading: const Icon(Icons.history_rounded),
+                style: KeyButtonStyle.quiet,
+                minHeight: 52,
+                onPressed: () => context.push('/restore'),
+              ),
+            ),
+          ],
+        ),
+      ),
+      if (banner != null) ...[
+        const SizedBox(height: 4),
+        _BackupBanner(text: banner, warning: true),
+      ],
+      SettingsRows(
+        children: [
+          SettingsRow(
+            label: loc.settingsBackupFolder,
+            subtitle: _backupDirDetail(loc),
+            trailing: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 140),
+              child: KeyButton(
+                label: loc.desktopBackupChange,
+                style: KeyButtonStyle.quiet,
+                minHeight: kMinTapTarget,
+                onPressed: _pickAutoBackupDir,
+              ),
+            ),
+          ),
+          if (_autoBackupDir != null)
+            SettingsRow(
+              label: loc.settingsResetToDefaultFolder,
+              showChevron: true,
+              onTap: _clearAutoBackupDir,
+            ),
+          ..._cloudRows(loc, status),
+        ],
+      ),
+      Container(
+        margin: const EdgeInsets.fromLTRB(kHPadding, 14, kHPadding, 8),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+        decoration: BoxDecoration(
+          color: skin.noticeFill,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.info_outline_rounded,
+              size: 23,
+              color: skin.onNoticeFill,
+            ),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Text(
+                loc.desktopBackupNote,
+                style: TextStyle(
+                  fontSize: 16,
+                  height: 1.45,
+                  fontWeight: FontWeight.w700,
+                  color: skin.onNoticeFill,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  /// 最近一次备份成功的时间，例如“今天 09:42 备份过”
+  String? _backedUpText(AppLocalizations loc) {
+    final status = ref.watch(backupStatusProvider).valueOrNull;
+    final times = [
+      for (final target in BackupTarget.values)
+        if (status?.of(target).lastSuccessAt case final time?) time,
+    ];
+    if (times.isEmpty) return null;
+    final last = times.reduce((a, b) => a.isAfter(b) ? a : b);
+    final minutes = DateTime.now().difference(last).inMinutes;
+    final time = syncTimeText(context, last);
+    return minutes < 60
+        ? loc.desktopBackedUpAgo(time)
+        : loc.desktopBackedUpAt(time);
+  }
+
+  /// 右页标题下面的一句，只有电脑上有
+  String _groupSubtitle(AppLocalizations loc, SettingsGroup group) =>
+      switch (group) {
+        SettingsGroup.general || SettingsGroup.security => loc.desktopOnlyHere,
+        SettingsGroup.backup => _backedUpText(loc) ?? '',
+        _ => '',
+      };
+
+  /// 备份：本机、云端两组，下面是从备份恢复
   List<Widget> _backupRows(AppLocalizations loc) {
     final banner = _autoBackupBanner(loc);
     final backupStatus = ref.watch(backupStatusProvider).valueOrNull;
@@ -1562,11 +1799,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       SettingsGroup.general => [
           loc.settingsLanguageTitle,
           loc.settingsAppearance,
+          if (_desktop && ref.watch(desktopShellProvider) != null)
+            loc.desktopWindow,
         ],
       SettingsGroup.security => [
           loc.settingsAutoLock,
           if (_biometricAvailable || _biometricShowAnyway)
-            loc.settingsBiometricUnlock,
+            _desktop ? loc.authLockTouchId : loc.settingsBiometricUnlock,
           loc.settingsChangeMasterPassword,
           if (SettingsScreen.autofillSupported()) loc.settingsAutofill,
         ],
@@ -1581,6 +1820,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         ],
       SettingsGroup.backup when Platform.isIOS && !_autoBackupConfigured => [
           loc.settingsBackupDirDetailNotConfigured,
+        ],
+      SettingsGroup.backup when _desktop && _backedUpText(loc) != null => [
+          _backedUpText(loc)!,
         ],
       SettingsGroup.backup => [
           if (!Platform.isIOS || _autoBackupDir != null)
@@ -1692,6 +1934,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           // 换一组从头看起
           key: ValueKey(_group),
           title: _group.label(loc),
+          subtitle: _groupSubtitle(loc, _group),
           look: look,
           children: _groupRows(loc, _group),
         ),
@@ -1757,6 +2000,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       body: GlassBackground(child: body),
     );
   }
+}
+
+/// 有说明的行，当前值对着整行居中，不和标题排在一行
+class _DesktopValue extends StatelessWidget {
+  final String text;
+  const _DesktopValue(this.text);
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 170),
+        child: Text(
+          text,
+          textAlign: TextAlign.end,
+          style: TextStyle(
+            fontSize: 15,
+            height: 1.35,
+            fontWeight: FontWeight.w600,
+            color: context.skin.textTertiary,
+          ),
+        ),
+      );
 }
 
 /// 同一分组里的小号次级标题（「备份与同步」下的本机 / 云端）。

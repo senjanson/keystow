@@ -19,6 +19,7 @@ import 'package:password_vault/features/vault/presentation/vault_item_edit_scree
 import 'package:password_vault/features/vault/providers/vault_providers.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
 
+import '../../../support/camera.dart';
 import '../../../support/shot.dart';
 
 /// 编辑、扫码、选图标三页在各种条目、深浅色、语言和字号下都能画出来、不溢出。
@@ -61,32 +62,6 @@ VaultItemDetail _github({String title = 'GitHub', String? brand = 'github'}) =>
 
 const _en = Locale('en');
 const _small = Size(375, 812);
-
-/// 假装相机已经打开，取景框才会显示
-void _mockCamera() {
-  final messenger =
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-  const root = 'dev.steenbakker.mobile_scanner/scanner';
-  messenger.setMockMethodCallHandler(
-    const MethodChannel('$root/method'),
-    (call) async => switch (call.method) {
-      'state' => 1,
-      'start' => <String, Object?>{
-          'textureId': 1,
-          'cameraDirection': 1,
-          'currentTorchState': 0,
-          'size': {'width': 1080.0, 'height': 1920.0},
-        },
-      _ => null,
-    },
-  );
-  for (final name in ['event', 'deviceOrientation']) {
-    messenger.setMockStreamHandler(
-      EventChannel('$root/$name'),
-      MockStreamHandler.inline(onListen: (_, __) {}),
-    );
-  }
-}
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -375,7 +350,7 @@ void main() {
   });
 
   group('扫码', () {
-    setUp(_mockCamera);
+    setUp(mockCamera);
 
     /// 相机真的在“扫”，取景框才画得出来
     Future<void> expectScanning(WidgetTester tester) async {

@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "掃描 QR 碼以配對裝置，或匯入雙重驗證（TOTP）金鑰";
+"NSLocalNetworkUsageDescription" = "尋找同一網路中的其他裝置，直接同步密碼庫";

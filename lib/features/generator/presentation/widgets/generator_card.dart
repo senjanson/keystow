@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../../core/crypto/password_generator.dart';
+import '../../../../core/layout/desktop_keys.dart';
 import '../../../../core/layout/duo_layout.dart';
 import '../../../../core/theme/glass.dart';
 import '../../../../core/theme/keys/key_art.dart';
@@ -161,12 +162,16 @@ class GeneratorStage extends StatelessWidget {
   /// 左上角的标题，只有上下两半的排法需要。有标题时钥匙横放
   final String? title;
 
+  /// 电脑上的排法（界面稿 D11）：钥匙横放在上面，密码在中间，不贴底
+  final bool desktop;
+
   const GeneratorStage({
     super.key,
     required this.password,
     required this.look,
     this.actions,
     this.title,
+    this.desktop = false,
   });
 
   @override
@@ -174,6 +179,7 @@ class GeneratorStage extends StatelessWidget {
     final palette = look.palette;
     final safe = MediaQuery.paddingOf(context);
     final upright = title == null;
+    if (desktop) return _desktop(context);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -234,6 +240,56 @@ class GeneratorStage extends StatelessWidget {
       ],
     );
   }
+
+  Widget _desktop(BuildContext context) => LayoutBuilder(
+        builder: (context, c) {
+          // 窗口矮时钥匙先让位，密码和按钮始终看得全
+          final top = math.min(412.0, math.max(200.0, c.maxHeight - 330));
+          final scale = (top / 412).clamp(.6, 1.0);
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              ClipRect(
+                child: Transform.flip(
+                  flipY: true,
+                  child: KeyArt(
+                    shape: look.shape,
+                    palette: look.palette,
+                    pose: KeyPose(
+                      205 * scale,
+                      c.maxHeight - 216 * scale,
+                      -94,
+                      1.7 * scale,
+                    ),
+                    size: Size.infinite,
+                    shadowOpacity: .15,
+                    shadowOffset: const Offset(-9, 9),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 38,
+                right: 38,
+                top: top,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    GeneratorReadout(
+                      password: password,
+                      ink: look.palette.ink,
+                      large: true,
+                    ),
+                    if (actions != null) ...[
+                      const SizedBox(height: 32),
+                      actions!,
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      );
 }
 
 /// 密码、强度和一行说明。
@@ -305,6 +361,9 @@ class GeneratorActions extends StatelessWidget {
   final bool onGround;
   final double height;
 
+  /// 电脑上中间多一个“用它新建条目”，按钮上写快捷键
+  final VoidCallback? onNewItem;
+
   const GeneratorActions({
     super.key,
     required this.look,
@@ -313,29 +372,48 @@ class GeneratorActions extends StatelessWidget {
     this.copied = false,
     this.onGround = true,
     this.height = 54,
+    this.onNewItem,
   });
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final skin = context.skin;
+    final desktop = DuoLayout.of(context).isDesktop;
     final ink = onGround ? look.palette.ink : skin.textPrimary;
     return Row(
       children: [
         Expanded(
+          flex: 3,
           child: KeyButton(
             label: loc.commonCopy,
             minHeight: height,
+            shortcut: desktop ? desktopKeyLabel('C') : null,
             fill: onGround ? ink : skin.strongFill,
             foreground: onGround ? look.groundOf(context) : skin.onStrongFill,
             leading: copied ? const Icon(Icons.check_rounded) : null,
             onPressed: onCopy,
           ),
         ),
-        const SizedBox(width: 8),
+        if (onNewItem != null) ...[
+          const SizedBox(width: 11),
+          Flexible(
+            flex: 2,
+            child: KeyButton(
+              label: loc.desktopGenNewItem,
+              minHeight: height,
+              fill: tileButtonFill(ink),
+              foreground: ink,
+              onPressed: onNewItem,
+            ),
+          ),
+        ],
+        SizedBox(width: desktop ? 11 : 8),
         Semantics(
           button: true,
-          label: loc.vaultA11yRefresh,
+          label: desktop
+              ? loc.desktopGenAnother(desktopKeyLabel('R'))
+              : loc.vaultA11yRefresh,
           excludeSemantics: true,
           onTap: onRefresh,
           child: Material(

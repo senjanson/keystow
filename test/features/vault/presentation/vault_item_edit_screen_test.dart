@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -421,24 +422,39 @@ void main() {
     });
   });
 
-  testWidgets(
-    'macOS 上不调用没有实现的裁剪插件，图标照样存得上',
-    (tester) async {
+  testWidgets('电脑上不调用裁剪插件，在自己的裁剪窗里确认后存上图标', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    try {
       final db = AppDatabase(NativeDatabase.memory());
       await pumpEdit(tester, db, newRepo(db));
 
-      await uploadIcon(tester);
-
+      await tester.tap(iconTapTarget());
+      await settle(tester);
+      await tester.tap(find.text(loc.vaultIconTabUpload));
+      await settle(tester);
+      await tester.tap(find.text(loc.vaultIconSelectButton));
+      await settle(tester);
       expect(cropCalls, 0);
+      expect(find.text(loc.vaultIconCropTitle), findsOneWidget);
+      await tester.runAsync(() async => expect(await iconFiles(), isEmpty));
+
+      await tester.tap(find.text(loc.commonDone).last);
+      await waitForIcons(tester, (now) => now.isNotEmpty);
+      await settle(tester);
+      expect(find.text(loc.vaultIconCropTitle), findsNothing);
+      await tester.tap(find.text(loc.commonDone));
+      await settle(tester);
       expect(find.byType(VaultItemIcon), findsOneWidget);
       await tester.runAsync(() async {
         expect(await iconFiles(), hasLength(1));
       });
+      await tester.pump(const Duration(seconds: 2));
       await disposeAll(tester);
       await tester.runAsync(db.close);
-    },
-    skip: !Platform.isMacOS,
-  );
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
 
   testWidgets('分类很多时选择弹窗不溢出，最后一个也选得到', (tester) async {
     final db = AppDatabase(NativeDatabase.memory());

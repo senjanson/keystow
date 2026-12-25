@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../l10n/line_break.dart';
+import 'auto_lock_hold.dart';
 
 /// 生物识别服务封装
 class BiometricService {
@@ -71,9 +72,14 @@ class BiometricService {
   /// 只接受生物识别，不降级到手机锁屏密码：知道锁屏密码的人不能借此打开密码库。
   /// 认证失败或取消时返回 false，调用方回到主密码。自动填充的认证页
   /// （AutofillAuthActivity.kt）同样不接受锁屏密码。
-  static Future<bool> authenticate({
-    required String reason,
-  }) async {
+  static Future<bool> authenticate({required String reason}) {
+    // 电脑上切到别的 App 就算离开，设成“立即”锁定时触控 ID 的弹窗一出来就锁了
+    return defaultTargetPlatform == TargetPlatform.macOS
+        ? AutoLockHold.during(() => _authenticate(reason))
+        : _authenticate(reason);
+  }
+
+  static Future<bool> _authenticate(String reason) async {
     final androidMessages = _androidMessages;
     final iosMessages = _iosMessages;
     try {

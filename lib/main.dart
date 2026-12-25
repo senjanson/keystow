@@ -1,13 +1,20 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
 import 'core/database/app_database.dart';
+import 'core/desktop/desktop_shell.dart';
+import 'core/desktop/mac_desktop_host.dart';
+import 'core/desktop/mac_desktop_shell.dart';
 import 'core/platform/app_error_handling.dart';
 import 'core/security/session_manager.dart';
 import 'core/theme/screen_adapter.dart';
 import 'core/theme/skin_provider.dart';
 import 'features/auth/providers/auth_provider.dart';
+import 'features/sync/providers/sync_providers.dart';
+import 'features/sync/service/lan_sync_provider.dart';
 
 Future<void> main() async {
   // 未捕获的异常只进日志；release 下界面出错显示友好提示，不显示原始异常（B5）
@@ -37,13 +44,23 @@ Future<void> main() async {
   // 皮肤设置在首帧前读好，避免先闪一下默认皮肤（锁屏在解锁前就要按皮肤显示）
   final skinSettings = await SkinSettings.load();
 
-  runApp(
-    ProviderScope(
-      overrides: [
-        sessionManagerProvider.overrideWithValue(sessionManager),
-        initialSkinSettingsProvider.overrideWithValue(skinSettings),
-      ],
-      child: const App(),
-    ),
+  final macShell = !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS
+      ? MacDesktopShell(await SharedPreferences.getInstance())
+      : null;
+
+  final container = ProviderContainer(
+    overrides: [
+      sessionManagerProvider.overrideWithValue(sessionManager),
+      initialSkinSettingsProvider.overrideWithValue(skinSettings),
+      syncServiceProvider.overrideWith(createLanSyncService),
+      if (macShell != null) desktopShellProvider.overrideWithValue(macShell),
+    ],
   );
+
+  runApp(UncontrolledProviderScope(container: container, child: const App()));
+
+  // 现在就建：等打开同步页面才建的话，启动后不会自动同步
+  container.read(syncServiceProvider);
+
+  if (macShell != null) await MacDesktopHost(container, macShell).start();
 }

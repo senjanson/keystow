@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "Quét mã QR để ghép đôi thiết bị hoặc nhập khóa xác thực hai yếu tố (TOTP)";
+"NSLocalNetworkUsageDescription" = "Tìm các thiết bị khác của bạn trong cùng mạng và đồng bộ kho mật khẩu trực tiếp với chúng";

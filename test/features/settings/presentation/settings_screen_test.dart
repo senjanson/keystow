@@ -959,7 +959,7 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 
-  testWidgets('分组顺序：健康报告在密码库组，备份标题合并成“备份与同步”', (tester) async {
+  testWidgets('分组顺序：健康报告在密码库组，两组备份合成“备份”', (tester) async {
     await pumpSettings(tester);
 
     double top(String text) => tester.getTopLeft(find.text(text)).dy;
@@ -967,7 +967,7 @@ void main() {
       loc.settingsSectionGeneral,
       loc.settingsSectionSecurity,
       loc.settingsSectionVault,
-      loc.settingsSectionBackupSync,
+      loc.desktopSectionBackup,
       loc.settingsSectionData,
       loc.settingsSectionAbout,
     ];
@@ -979,7 +979,7 @@ void main() {
     expect(top(loc.settingsHealthReport),
         greaterThan(top(loc.settingsSectionVault)));
     expect(top(loc.settingsHealthReport),
-        lessThan(top(loc.settingsSectionBackupSync)));
+        lessThan(top(loc.desktopSectionBackup)));
     // 本机卡在前；从备份恢复从数据组移到备份与同步的最后
     expect(find.text(loc.settingsBackupLocalGroup), findsOneWidget);
     expect(top(loc.settingsBackupFolder),

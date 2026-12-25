@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "QR コードをスキャンして、デバイスのペアリングや2ファクタ認証（TOTP）のキーの読み込みを行います";
+"NSLocalNetworkUsageDescription" = "同じネットワーク上にあるほかのデバイスを見つけ、保管庫を直接同期します";

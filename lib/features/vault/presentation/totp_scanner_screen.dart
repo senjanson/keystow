@@ -36,6 +36,63 @@ class TotpScanResult {
         manualEntry = true;
 }
 
+/// 不是可用的 TOTP 码时返回 null（hotp、otpauth-migration、普通二维码、参数不支持）
+TotpScanResult? parseOtpAuth(String raw) {
+  final parsed = Uri.tryParse(raw.trim());
+  if (parsed == null) return null;
+  // 必须先确认是 otpauth://totp：普通二维码的文本可能恰好是合法 Base32，
+  // 交给 storageValueFor 会被当成密钥。
+  if (parsed.scheme != 'otpauth' || parsed.host != 'totp') return null;
+
+  // 某个参数编码不对（比如 GBK 的 issuer）时只丢弃它，不放弃整个码
+  final uri = parsed.replace(
+    query: parsed.query.split('&').where(_canDecodeParam).join('&'),
+  );
+  final secret = TotpConfig.storageValueFor(uri.toString());
+  if (secret == null) return null;
+
+  String? issuer = uri.queryParameters['issuer'];
+  String? account;
+
+  final label = _decodeLabel(uri.path);
+  if (label != null) {
+    if (label.contains(':')) {
+      final parts = label.split(':');
+      if (issuer == null || issuer.trim().isEmpty) issuer = parts[0].trim();
+      account = parts.sublist(1).join(':').trim();
+    } else {
+      account = label;
+    }
+  }
+
+  return TotpScanResult(
+    secret: secret,
+    issuer: _nullIfBlank(issuer),
+    account: _nullIfBlank(account),
+  );
+}
+
+bool _canDecodeParam(String param) {
+  try {
+    Uri.decodeQueryComponent(param);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// label 解码失败（比如不是 UTF-8）时返回 null：账号留空，码本身仍然可用。
+String? _decodeLabel(String path) {
+  try {
+    return Uri.decodeComponent(path.replaceFirst('/', '')).trim();
+  } catch (_) {
+    return null;
+  }
+}
+
+String? _nullIfBlank(String? value) =>
+    value == null || value.trim().isEmpty ? null : value;
+
 /// 相机取景页的固定颜色：不随皮肤变，任何皮肤下都是深色遮罩 + 浅色文字 + 朱红框线，
 /// 盖在相机画面上都看得清。这页只用这里的颜色，跟皮肤走的只有主题里的 SnackBar。
 abstract final class _ScanColors {
@@ -147,7 +204,7 @@ class _TotpScannerScreenState extends State<TotpScannerScreen> {
     for (final barcode in capture.barcodes) {
       final raw = barcode.rawValue;
       if (raw == null) continue;
-      final result = _parseOtpAuth(raw);
+      final result = parseOtpAuth(raw);
       if (result != null) {
         _detected = true;
         Navigator.of(context).pop(result);
@@ -159,63 +216,6 @@ class _TotpScannerScreenState extends State<TotpScannerScreen> {
       setState(() => _rejectedRaw = rejected);
     }
   }
-
-  /// 不是可用的 TOTP 码时返回 null（hotp、otpauth-migration、普通二维码、参数不支持）
-  TotpScanResult? _parseOtpAuth(String raw) {
-    final parsed = Uri.tryParse(raw.trim());
-    if (parsed == null) return null;
-    // 必须先确认是 otpauth://totp：普通二维码的文本可能恰好是合法 Base32，
-    // 交给 storageValueFor 会被当成密钥。
-    if (parsed.scheme != 'otpauth' || parsed.host != 'totp') return null;
-
-    // 某个参数编码不对（比如 GBK 的 issuer）时只丢弃它，不放弃整个码
-    final uri = parsed.replace(
-      query: parsed.query.split('&').where(_canDecodeParam).join('&'),
-    );
-    final secret = TotpConfig.storageValueFor(uri.toString());
-    if (secret == null) return null;
-
-    String? issuer = uri.queryParameters['issuer'];
-    String? account;
-
-    final label = _decodeLabel(uri.path);
-    if (label != null) {
-      if (label.contains(':')) {
-        final parts = label.split(':');
-        if (issuer == null || issuer.trim().isEmpty) issuer = parts[0].trim();
-        account = parts.sublist(1).join(':').trim();
-      } else {
-        account = label;
-      }
-    }
-
-    return TotpScanResult(
-      secret: secret,
-      issuer: _nullIfBlank(issuer),
-      account: _nullIfBlank(account),
-    );
-  }
-
-  static bool _canDecodeParam(String param) {
-    try {
-      Uri.decodeQueryComponent(param);
-      return true;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  /// label 解码失败（比如不是 UTF-8）时返回 null：账号留空，码本身仍然可用。
-  static String? _decodeLabel(String path) {
-    try {
-      return Uri.decodeComponent(path.replaceFirst('/', '')).trim();
-    } catch (_) {
-      return null;
-    }
-  }
-
-  static String? _nullIfBlank(String? value) =>
-      value == null || value.trim().isEmpty ? null : value;
 
   Future<void> _toggleTorch() async {
     // 相机没启动或设备没有闪光灯时是 unavailable，此时 toggleTorch 要么抛异常要么不动作。

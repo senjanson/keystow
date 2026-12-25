@@ -11,12 +11,14 @@ import 'package:image_picker/image_picker.dart';
 import '../../../core/layout/duo_layout.dart';
 import '../../../core/security/auto_lock_hold.dart';
 import '../../../core/theme/glass.dart';
+import '../../../core/theme/screen_adapter.dart';
 import '../../../core/theme/keys/key_palette.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../l10n/line_break.dart';
 import '../data/brand_icons.dart';
 import '../data/icon_storage.dart';
 import '../domain/vault_item_model.dart';
+import 'icon_crop_dialog.dart';
 import 'widgets/vault_item_icon.dart';
 
 class IconPickResult {
@@ -156,9 +158,14 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
       if (picked == null || !mounted) return;
 
       var readBytes = picked.readAsBytes;
-      // image_cropper 没有 macOS 实现，调用只会报 MissingPlugin；
-      // 跳过也不影响结果，saveImage 会居中裁成正方形
-      if (!Platform.isMacOS) {
+      // image_cropper 没有电脑版，用自己的裁剪窗
+      if (ScreenAdapter.isDesktop) {
+        final original = await picked.readAsBytes();
+        if (!mounted) return;
+        final cropped = await showIconCropDialog(context, original);
+        if (cropped == null || !mounted) return;
+        readBytes = () async => cropped;
+      } else {
         final cropped = await AutoLockHold.during(
           () => ImageCropper().cropImage(
             sourcePath: picked.path,

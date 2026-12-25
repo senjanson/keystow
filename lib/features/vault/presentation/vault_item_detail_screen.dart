@@ -9,6 +9,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/crypto/password_generator.dart';
 import '../../../core/crypto/totp.dart';
+import '../../../core/layout/book_tile.dart';
+import '../../../core/layout/desktop_keys.dart';
 import '../../../core/layout/duo_layout.dart';
 import '../../../core/router/main_shell.dart' show DuoRail;
 import '../../../core/security/clipboard_service.dart';
@@ -21,8 +23,10 @@ import '../domain/person_name.dart';
 import '../domain/url_host.dart';
 import '../domain/vault_item_model.dart';
 import '../providers/vault_book_provider.dart';
+import '../providers/vault_editor_provider.dart';
 import '../providers/vault_providers.dart';
 import 'widgets/card_number.dart';
+import 'widgets/send_to_device.dart';
 import 'widgets/vault_home_extras.dart' show vaultKeyPalette;
 import 'widgets/vault_item_detail_hero.dart';
 import 'widgets/vault_item_duo_hero.dart';
@@ -63,7 +67,7 @@ mixin _EditOpener<T extends ConsumerStatefulWidget> on ConsumerState<T> {
         );
         return;
       }
-      await context.push('/vault/$itemId/edit', extra: fresh);
+      await startVaultEdit(context, ref, existing: fresh);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -345,7 +349,7 @@ class _VaultItemPaneState extends ConsumerState<VaultItemPane>
     final ground = vaultItemGround(context.skin, palette);
     final async = ref.watch(vaultItemDetailProvider(item.id));
     final detail = async.valueOrNull;
-    return VaultItemDuoHero(
+    return BookTile(
       title: item.title,
       subtitle: detail != null
           ? _subtitleOf(detail)
@@ -460,7 +464,7 @@ class _DuoDetailViewState extends ConsumerState<_DuoDetailView> {
         end: SafeArea(
           top: false,
           bottom: false,
-          child: VaultFadedBottom(
+          child: BookFade(
             height: 56,
             child: SingleChildScrollView(
               controller: _scroll,
@@ -489,7 +493,7 @@ class _DuoDetailViewState extends ConsumerState<_DuoDetailView> {
       page = Stack(
         fit: StackFit.expand,
         children: [
-          VaultItemDuoHero(
+          BookTile(
             title: item.title,
             subtitle: subtitle,
             shape: shape,
@@ -574,7 +578,7 @@ class _LaptopDetail extends StatelessWidget {
                 ? null
                 : _LaptopSecret(secret: secret, ink: palette.ink),
           ),
-          bottom: VaultFadedBottom(
+          bottom: BookFade(
             height: 48,
             child: SingleChildScrollView(
               controller: controller,
@@ -835,6 +839,7 @@ _DetailParts _loginParts(
             label: loc.vaultEditFieldPassword,
             copyLabel: loc.vaultListQuickCopyCopyPassword,
             showStrength: true,
+            sendItem: detail.item,
           ),
     tile: totp.isEmpty
         ? null
@@ -1051,9 +1056,9 @@ TextSpan _secretSpan(AppSkin skin, String text) {
 }
 
 /// 折成长度相近的几行，10 个字以内不折。自动折行会在连字符处断开，几行长短不一。
-String _splitSecret(String text, int perLine) {
+String _splitSecret(String text, int perLine, {bool oneLine = false}) {
   final chars = text.characters.toList();
-  if (chars.length <= math.min(10, perLine)) return text;
+  if (chars.length <= (oneLine ? perLine : math.min(10, perLine))) return text;
   final lines = math.max(2, (chars.length / perLine).ceil());
   final per = (chars.length / lines).ceil();
   return [
@@ -1074,6 +1079,9 @@ class _SecretBlock extends StatefulWidget {
   /// 标签行尾画强度（只给登录条目的当前密码）
   final bool showStrength;
 
+  /// 电脑上在复制按钮旁边多一个“发到设备”，发的是这一条
+  final VaultItemModel? sendItem;
+
   const _SecretBlock({
     super.key,
     required this.value,
@@ -1082,6 +1090,7 @@ class _SecretBlock extends StatefulWidget {
     this.shownText,
     this.hiddenText,
     this.showStrength = false,
+    this.sendItem,
   });
 
   @override
@@ -1128,7 +1137,13 @@ class _SecretBlockState extends State<_SecretBlock> {
       final perLine = math.max(1, ((c.maxWidth - 1) / charWidth).floor());
       final span = grouped
           ? TextSpan(text: text)
-          : _secretSpan(context.skin, _splitSecret(text, perLine));
+          : _secretSpan(
+              context.skin,
+              _splitSecret(
+                text,
+                perLine,
+                oneLine: DuoLayout.of(context).isDesktop,
+              ));
       return ConstrainedBox(
         // 卡号靠组间空格折行，收窄到每行两组
         constraints: BoxConstraints(
@@ -1150,7 +1165,8 @@ class _SecretBlockState extends State<_SecretBlock> {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     void copy() => _copy(context, widget.value, widget.label);
-    final buttonHeight = DuoLayout.of(context).isDuo ? 50.0 : 54.0;
+    final duo = DuoLayout.of(context);
+    final buttonHeight = duo.isDuo && !duo.isDesktop ? 50.0 : 54.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1188,12 +1204,16 @@ class _SecretBlockState extends State<_SecretBlock> {
           child: Row(
             children: [
               Expanded(
+                flex: 3,
                 child: _CopyButton(
                   label: widget.copyLabel,
                   onPressed: copy,
                   minHeight: buttonHeight,
                 ),
               ),
+              if (DuoLayout.of(context).isDesktop)
+                if (widget.sendItem case final item?)
+                  _SendButton(item: item, height: buttonHeight),
               const SizedBox(width: 8),
               GlassTapTarget(
                 label: _revealLabel(loc, _show, widget.label),
@@ -1234,14 +1254,45 @@ class _CopyButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final button =
-        KeyButton(label: label, onPressed: onPressed, minHeight: minHeight);
-    return DuoLayout.of(context).isTall
+    final duo = DuoLayout.of(context);
+    final button = KeyButton(
+      label: label,
+      onPressed: onPressed,
+      minHeight: minHeight,
+      shortcut: duo.isDesktop ? desktopKeyLabel('C') : null,
+    );
+    return duo.isTall
         ? MediaQuery.withClampedTextScaling(
             maxScaleFactor: 1.1,
             child: button,
           )
         : button;
+  }
+}
+
+/// 复制按钮旁边的“发到设备”，没有配对的设备时不显示。
+class _SendButton extends ConsumerWidget {
+  final VaultItemModel item;
+  final double height;
+  const _SendButton({required this.item, required this.height});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!canSendToDevice(ref, item)) return const SizedBox.shrink();
+    return Flexible(
+      // 窗口窄时和复制按钮一样宽，长译文才放得下
+      flex: MediaQuery.sizeOf(context).width < 560 ? 3 : 2,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(start: 8),
+        child: KeyButton(
+          label: AppLocalizations.of(context).desktopSendButton,
+          style: KeyButtonStyle.quiet,
+          leading: const Icon(Icons.swap_vert_rounded),
+          minHeight: height,
+          onPressed: () => sendToDevice(context, ref, item),
+        ),
+      ),
+    );
   }
 }
 
@@ -2283,6 +2334,30 @@ class _TimesCard extends StatelessWidget {
   }
 }
 
+/// 确认后把条目移入废纸篓，返回是否移了。
+Future<bool> moveToTrash(
+  BuildContext context,
+  WidgetRef ref,
+  VaultItemModel item,
+) async {
+  final loc = AppLocalizations.of(context);
+  final repo = ref.read(vaultRepositoryProvider);
+  final ok = await showGlassConfirm(
+    context: context,
+    // 和列表左滑删除用同一套文案：删的不一定是密码，而且是进废纸篓
+    title: loc.vaultListTrashDialogTitle,
+    content: loc.vaultListTrashDialogContent(item.title),
+    cancelLabel: loc.commonCancel,
+    confirmLabel: loc.vaultListTrashConfirm,
+    destructive: true,
+    icon: GlassDialogIcon.trash,
+    art: _TrashArt(itemId: item.id),
+  );
+  if (!ok || !context.mounted) return false;
+  await repo?.delete(item.id);
+  return true;
+}
+
 // ── 更多菜单 ──────────────────────────────────────────────────────────
 
 class _MoreMenu extends ConsumerWidget {
@@ -2302,6 +2377,7 @@ class _MoreMenu extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final loc = AppLocalizations.of(context);
+    final canSend = canSendToDevice(ref, item);
     return PopupMenuButton<String>(
       tooltip: loc.vaultDetailMoreTooltip,
       // 展开时右页在首页的导航器里，菜单要放到最外层，折叠时才认得出上面还盖着东西
@@ -2311,26 +2387,15 @@ class _MoreMenu extends ConsumerWidget {
         borderRadius: BorderRadius.circular(18),
       ),
       itemBuilder: (_) => [
+        if (canSend)
+          PopupMenuItem(value: 'send', child: Text(loc.syncSendTitle)),
         PopupMenuItem(value: 'delete', child: Text(loc.commonDelete)),
       ],
       onSelected: (v) async {
-        if (v == 'delete') {
-          final ok = await showGlassConfirm(
-            context: context,
-            // 和列表左滑删除用同一套文案：删的不一定是密码，而且是进废纸篓
-            title: loc.vaultListTrashDialogTitle,
-            content: loc.vaultListTrashDialogContent(item.title),
-            cancelLabel: loc.commonCancel,
-            confirmLabel: loc.vaultListTrashConfirm,
-            destructive: true,
-            icon: GlassDialogIcon.trash,
-            art: _TrashArt(itemId: item.id),
-          );
-          if (ok && context.mounted) {
-            final repo = ref.read(vaultRepositoryProvider);
-            await repo?.delete(item.id);
-            if (context.mounted) onDeleted();
-          }
+        if (v == 'send') await sendToDevice(context, ref, item);
+        if (!context.mounted || v != 'delete') return;
+        if (await moveToTrash(context, ref, item) && context.mounted) {
+          onDeleted();
         }
       },
       child: GlassIconPill(

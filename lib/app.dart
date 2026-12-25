@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/desktop/desktop_presence.dart';
+import 'core/desktop/window_drag_area.dart';
 import 'core/layout/duo_layout.dart';
 import 'core/locale/locale_matcher.dart';
 import 'core/locale/locale_provider.dart';
@@ -40,7 +41,7 @@ class App extends ConsumerStatefulWidget {
 class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
   DateTime? _pausedAt;
 
-  /// 和 [_pausedAt] 同时开始。系统时间可以被改回去，单调时钟改不了；但单调时钟在
+  /// 和 [_pausedAt] 同时开始（电脑上从最后一次操作开始）。系统时间可以被改回去，单调时钟改不了；但单调时钟在
   /// iOS、Android 设备休眠时不走，所以两个都记，取较长的那个。
   final _awayWatch = Stopwatch();
 
@@ -70,6 +71,23 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
   /// 正在前台。离开时停掉无操作计时，交给后台计时。
   bool _inForeground = true;
 
+  // ── 电脑：离开后也从最后一次操作算起 ───────────────────────────────
+  // 手机切到后台就是离开了，回来时再判断。电脑上窗口关着、切到别的 App 都很平常，
+  // 不会“回来”，所以要到点主动锁；小窗里的操作也算。
+
+  static bool get _isDesktop => ScreenAdapter.isDesktop;
+
+  /// 最后一次操作的时间。单调时钟用 [_awayWatch]，每次操作清零、不停表。
+  DateTime _lastActivity = DateTime.now();
+
+  Timer? _awayTimer;
+
+  /// 离开期间在主窗口解锁的：触控 ID 弹窗会让 App 失去前台，人其实没走
+  bool _unlockedWhileAway = false;
+
+  /// 小窗里点“打开主窗口”时先关小窗再切到前台，中间别锁
+  static const _panelClosedGrace = Duration(milliseconds: 500);
+
   @override
   void initState() {
     super.initState();
@@ -79,6 +97,9 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     // fire-and-forget：不阻塞 UI，失败只记日志
     AutoBackupService.cleanupStaleTempFiles();
     AutoLockHold.changes.addListener(_onUserActivity);
+    if (_isDesktop) _awayWatch.start();
+    DesktopPresence.activity.addListener(_onUserActivity);
+    DesktopPresence.panelOpen.addListener(_onPanelChanged);
     ref.listenManual<VaultStatus>(
       vaultStatusProvider,
       (_, status) => _onVaultStatusChanged(status),
@@ -91,7 +112,10 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_onKeyEvent);
     AutoLockHold.changes.removeListener(_onUserActivity);
+    DesktopPresence.activity.removeListener(_onUserActivity);
+    DesktopPresence.panelOpen.removeListener(_onPanelChanged);
     _idleTimer?.cancel();
+    _awayTimer?.cancel();
     super.dispose();
   }
 
@@ -99,11 +123,18 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     if (status == VaultStatus.unlocked) {
       _idleElapsed = Duration.zero;
       _scheduleIdleTick(Duration.zero);
+      if (_isDesktop && !_inForeground) {
+        _unlockedWhileAway = !DesktopPresence.panelOpen.value;
+        _onUserActivity();
+        unawaited(_cacheLockTimeout());
+      }
       // 解锁后才读得到设置，按用户的选择决定是否允许截屏
       final db = ref.read(sessionManagerProvider).database;
       if (db != null) unawaited(ScreenSecurityService.applyUserSetting(db));
     } else {
       _cancelIdleTimer();
+      _awayTimer?.cancel();
+      _unlockedWhileAway = false;
       // 锁定和未解锁时一律禁止截屏
       unawaited(ScreenSecurityService.apply(false));
     }
@@ -114,6 +145,66 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
   void _onUserActivity() {
     _idleElapsed = Duration.zero;
     if (_idleTimer != null) _scheduleIdleTick();
+    if (!_isDesktop) return;
+    _lastActivity = DateTime.now();
+    _awayWatch.reset();
+    if (!_inForeground) {
+      _pausedAt = _lastActivity;
+      _scheduleAwayTick();
+    }
+  }
+
+  void _onPanelChanged() {
+    if (_inForeground || DesktopPresence.panelOpen.value) return;
+    _scheduleAwayTick(_panelClosedGrace);
+  }
+
+  void _scheduleAwayTick([Duration delay = Duration.zero]) {
+    _awayTimer?.cancel();
+    _awayTimer = Timer(delay, _onAwayTick);
+  }
+
+  /// 离开期间到点就锁。醒来重新算，不攒着：电脑睡眠时计时器不走。
+  Future<void> _onAwayTick() async {
+    bool gone() =>
+        !mounted ||
+        _inForeground ||
+        ref.read(vaultStatusProvider) != VaultStatus.unlocked;
+    if (gone()) return;
+    final tick = _awayTimer;
+    final timeout = _timeoutAtPause ?? await _readLockTimeout();
+    // 读设置期间又有操作，已经排了新的
+    if (gone() || !identical(tick, _awayTimer)) return;
+
+    final limit = _desktopAwayLimit(timeout);
+    if (limit == null) return;
+    final wall = DateTime.now().difference(_lastActivity);
+    final elapsed =
+        wall > _awayWatch.elapsed ? wall : _awayWatch.elapsed;
+    if (wall < Duration.zero || elapsed >= limit) {
+      ref.read(vaultStatusProvider.notifier).lock(auto: true);
+      return;
+    }
+    final remaining = limit - elapsed;
+    _scheduleAwayTick(
+      remaining < _idlePollInterval ? remaining : _idlePollInterval,
+    );
+  }
+
+  /// 电脑上离开后，距最后一次操作多久锁定；null 表示不锁定。
+  Duration? _desktopAwayLimit(int timeout) {
+    if (timeout == kLockTimeoutNever) return null;
+    final Duration limit;
+    if (timeout == kLockTimeoutImmediate) {
+      // 人还在用小窗，或者刚在系统弹窗里验证完：等一等，但不能一直不锁
+      limit = DesktopPresence.panelOpen.value || _unlockedWhileAway
+          ? _idlePollInterval
+          : Duration.zero;
+    } else {
+      limit = Duration(seconds: timeout);
+    }
+    final held = _heldAtPause || AutoLockHold.active;
+    return held && limit < AutoLockHold.maxHold ? AutoLockHold.maxHold : limit;
   }
 
   bool _onKeyEvent(KeyEvent event) {
@@ -176,12 +267,10 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
       case AppLifecycleState.paused:
         _startAwayTimer();
       case AppLifecycleState.inactive:
-        // macOS 窗口还在屏幕上、但切到了别的 App 时是 inactive。不计时的话，
+        // 电脑上窗口还在屏幕上、但切到了别的 App 时是 inactive。不计时的话，
         // 窗口一直开着就永远不会自动锁定。移动端的 inactive 只是切换途中的过渡
         // （控制中心、Face ID 弹窗），不算离开。
-        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
-          _startAwayTimer();
-        }
+        if (_isDesktop) _startAwayTimer();
       case AppLifecycleState.resumed:
         ClipboardService.onAppResumed();
         _inForeground = true;
@@ -200,8 +289,13 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     _inForeground = false;
     _cancelIdleTimer();
     if (_pausedAt != null) return;
-    _pausedAt = DateTime.now();
     _heldAtPause = AutoLockHold.active;
+    if (_isDesktop) {
+      _pausedAt = _lastActivity;
+      _cacheLockTimeout().whenComplete(_scheduleAwayTick);
+      return;
+    }
+    _pausedAt = DateTime.now();
     _awayWatch
       ..reset()
       ..start();
@@ -234,10 +328,12 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     if (pausedAt == null) return;
     final wallElapsed = DateTime.now().difference(pausedAt).inSeconds;
     final monotonicElapsed = _awayWatch.elapsed.inSeconds;
-    _awayWatch.stop();
+    if (!_isDesktop) _awayWatch.stop();
+    _awayTimer?.cancel();
     _pausedAt = null;
     final held = _heldAtPause;
     _heldAtPause = false;
+    _unlockedWhileAway = false;
     // 系统时间被改早时墙上时钟偏小甚至为负，单调时钟仍然准
     final elapsed =
         wallElapsed > monotonicElapsed ? wallElapsed : monotonicElapsed;
@@ -245,6 +341,14 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     final timeoutSeconds = _timeoutAtPause ?? await _readLockTimeout();
 
     if (timeoutSeconds == kLockTimeoutNever) return; // 不锁定
+
+    // 电脑上「立即」是离开时就锁的。回来还没锁，是从小窗打开的，或者刚用触控 ID 解锁
+    if (_isDesktop &&
+        timeoutSeconds == kLockTimeoutImmediate &&
+        wallElapsed >= 0 &&
+        elapsed < kMinForegroundIdleSeconds) {
+      return;
+    }
 
     // 离开是因为本 App 自己打开的系统选择器：按放宽后的上限算，「立即」也一样，
     // 不然选好的文件回来没人接。系统时间被改早（墙上时钟为负）时不放宽
@@ -264,90 +368,13 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     }
   }
 
-  // ── macOS 菜单回调 ────────────────────────────────────────────────
-
-  void _menuNewItem() {
-    if (ref.read(vaultStatusProvider) != VaultStatus.unlocked) return;
-    ref.read(routerProvider).push('/vault/edit');
-  }
-
-  void _menuSearch() {
-    if (ref.read(vaultStatusProvider) != VaultStatus.unlocked) return;
-    ref.read(searchActivateProvider.notifier).state++;
-  }
-
-  void _menuLock() {
-    if (ref.read(vaultStatusProvider) != VaultStatus.unlocked) return;
-    ClipboardService.clear();
-    ref.read(vaultStatusProvider.notifier).lock();
-  }
-
-  // ── macOS PlatformMenuBar ─────────────────────────────────────────
-
-  Widget _withMacosMenuBar(Widget child) {
-    return PlatformMenuBar(
-      menus: [
-        PlatformMenu(
-          label: 'Keystow',
-          menus: [
-            const PlatformProvidedMenuItem(
-              type: PlatformProvidedMenuItemType.about,
-            ),
-            const PlatformProvidedMenuItem(
-              type: PlatformProvidedMenuItemType.quit,
-            ),
-          ],
-        ),
-        PlatformMenu(
-          label: 'File',
-          menus: [
-            PlatformMenuItem(
-              label: 'New Item',
-              shortcut: const SingleActivator(
-                LogicalKeyboardKey.keyN,
-                meta: true,
-              ),
-              onSelected: _menuNewItem,
-            ),
-            PlatformMenuItemGroup(
-              members: [
-                PlatformMenuItem(
-                  label: 'Lock Vault',
-                  shortcut: const SingleActivator(
-                    LogicalKeyboardKey.keyL,
-                    meta: true,
-                  ),
-                  onSelected: _menuLock,
-                ),
-              ],
-            ),
-          ],
-        ),
-        PlatformMenu(
-          label: 'View',
-          menus: [
-            PlatformMenuItem(
-              label: 'Search',
-              shortcut: const SingleActivator(
-                LogicalKeyboardKey.keyF,
-                meta: true,
-              ),
-              onSelected: _menuSearch,
-            ),
-          ],
-        ),
-      ],
-      child: child,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
     final appLocale = ref.watch(localeProvider);
     final themeMode = ref.watch(themeModeProvider);
 
-    Widget app = MaterialApp.router(
+    return MaterialApp.router(
       title: 'Keystow',
       theme: AppTheme.fromSkin(keywallLight),
       darkTheme: AppTheme.fromSkin(keywallDark),
@@ -375,16 +402,10 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
           onPointerUp: (_) => _onUserActivity(),
           onPointerSignal: (_) => _onUserActivity(),
           onPointerPanZoomStart: (_) => _onUserActivity(),
-          child: appFrame(context, child),
+          child: WindowDragArea(child: appFrame(context, child)),
         );
       },
     );
-
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
-      app = _withMacosMenuBar(app);
-    }
-
-    return app;
   }
 }
 

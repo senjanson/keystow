@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "Scannez un QR code pour jumeler un appareil ou importer une clé d’identification à deux facteurs (TOTP)";
+"NSLocalNetworkUsageDescription" = "Trouvez vos autres appareils sur le même réseau et synchronisez directement votre coffre-fort avec eux";

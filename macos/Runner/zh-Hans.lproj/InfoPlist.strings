@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "扫描二维码，用来配对设备或导入 TOTP 两步验证密钥";
+"NSLocalNetworkUsageDescription" = "查找同一网络里你的其他设备，直接同步密码库";

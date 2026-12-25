@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'app_skin.dart';
 import 'app_text.dart';
+import 'screen_adapter.dart';
 
 export 'app_skin.dart';
 export 'app_text.dart';
@@ -403,35 +404,53 @@ class GlassSectionTitle extends StatelessWidget {
   /// 靠行尾的说明，例如“1 项”
   final String? trailing;
 
-  const GlassSectionTitle({super.key, required this.label, this.trailing});
+  /// [trailing] 是一句话而不是数量：放不下时在自己那边换行，最多占四成宽，
+  /// 不把 [label] 挤断
+  final bool wrapTrailing;
+
+  const GlassSectionTitle({
+    super.key,
+    required this.label,
+    this.trailing,
+    this.wrapTrailing = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     final skin = context.skin;
+    final title = Semantics(
+      header: true,
+      child: Text(
+        label,
+        style: context.appTitle(19, color: skin.textPrimary),
+      ),
+    );
+    final note = trailing == null
+        ? null
+        : Text(
+            trailing!,
+            textAlign: wrapTrailing ? TextAlign.end : null,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: skin.textTertiary,
+            ),
+          );
     return Padding(
       padding: const EdgeInsets.fromLTRB(kHPadding, 22, kHPadding, 6),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(
-                label,
-                style: context.appTitle(19, color: skin.textPrimary),
-              ),
-            ),
-          ),
-          if (trailing != null)
-            Text(
-              trailing!,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: skin.textTertiary,
-              ),
-            ),
+          if (wrapTrailing) ...[
+            Flexible(flex: 3, child: title),
+            const SizedBox(width: 12),
+            if (note != null) Flexible(flex: 2, child: note),
+          ] else ...[
+            Expanded(child: title),
+            if (note != null) note,
+          ],
         ],
       ),
     );
@@ -621,10 +640,41 @@ class GlassTapTarget extends StatelessWidget {
       selected: selected,
       label: label,
       excludeSemantics: true,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: child,
+      child: DesktopHover(
+        enabled: onTap != null,
+        child: GestureDetector(
+          onTap: onTap,
+          behavior: HitTestBehavior.opaque,
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// 电脑上鼠标移到能点的东西上：光标变手形，内容变淡一点。手机上原样显示 [child]。
+class DesktopHover extends StatefulWidget {
+  final bool enabled;
+  final Widget child;
+  const DesktopHover({super.key, this.enabled = true, required this.child});
+
+  @override
+  State<DesktopHover> createState() => _DesktopHoverState();
+}
+
+class _DesktopHoverState extends State<DesktopHover> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!ScreenAdapter.isDesktop) return widget.child;
+    return MouseRegion(
+      cursor: widget.enabled ? SystemMouseCursors.click : MouseCursor.defer,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Opacity(
+        opacity: _hovered && widget.enabled ? .72 : 1,
+        child: widget.child,
       ),
     );
   }

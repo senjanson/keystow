@@ -11,6 +11,7 @@ import '../../domain/vault_item_model.dart';
 import '../../providers/password_health_provider.dart';
 import '../../providers/vault_book_provider.dart';
 import '../../providers/vault_providers.dart';
+import '../../providers/vault_sync_provider.dart';
 import 'vault_duo.dart';
 
 /// 首页列表上方的附加块：「最近使用」色板和提醒条（备份失败 / 密码健康）。
@@ -74,10 +75,31 @@ class VaultAlertCard extends ConsumerWidget {
     final weakCount = report?.weak.length ?? 0;
     final reusedCount = report?.reusedGroups.length ?? 0;
     final showHealth = weakCount > 0 || reusedCount > 0;
-    if (!showBackup && !showHealth) return const SizedBox.shrink();
+    final conflicts = ref.watch(vaultSyncStateProvider)?.conflicts ?? 0;
+    if (!showBackup && !showHealth && conflicts == 0) {
+      return const SizedBox.shrink();
+    }
 
     final skin = context.skin;
     final loc = AppLocalizations.of(context);
+    final rows = <Widget>[
+      if (conflicts > 0)
+        _AlertRow(
+          icon: Icons.swap_vert_rounded,
+          text: loc.syncConflictsBanner(conflicts),
+          onTap: () => context.push('/conflicts'),
+        ),
+      if (showBackup) const BackupAlertBanner(),
+      if (showHealth)
+        _AlertRow(
+          icon: Icons.error_outline_rounded,
+          text: [
+            if (weakCount > 0) loc.vaultListHealthWeak(weakCount),
+            if (reusedCount > 0) loc.vaultListHealthReused(reusedCount),
+          ].join(' · '),
+          onTap: () => context.push('/health'),
+        ),
+    ];
     return Padding(
       padding: VaultHomeMetrics.of(context).insets(bottom: _kGap),
       child: Material(
@@ -87,24 +109,17 @@ class VaultAlertCard extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (showBackup) const BackupAlertBanner(),
-            if (showBackup && showHealth)
-              Divider(
-                height: 1,
-                thickness: 1,
-                indent: 16,
-                endIndent: 16,
-                color: skin.onNoticeFill.withValues(alpha: .14),
-              ),
-            if (showHealth)
-              _AlertRow(
-                icon: Icons.error_outline_rounded,
-                text: [
-                  if (weakCount > 0) loc.vaultListHealthWeak(weakCount),
-                  if (reusedCount > 0) loc.vaultListHealthReused(reusedCount),
-                ].join(' · '),
-                onTap: () => context.push('/health'),
-              ),
+            for (final (i, row) in rows.indexed) ...[
+              if (i > 0)
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  indent: 16,
+                  endIndent: 16,
+                  color: skin.onNoticeFill.withValues(alpha: .14),
+                ),
+              row,
+            ],
           ],
         ),
       ),

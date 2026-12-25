@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -10,6 +11,8 @@ import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/crypto/totp.dart';
+import '../../../core/layout/book_tile.dart';
+import '../../../core/layout/desktop_keys.dart';
 import '../../../core/layout/duo_layout.dart';
 import '../../../core/security/edit_draft_store.dart';
 import '../../../core/locale/user_error.dart';
@@ -26,11 +29,16 @@ import '../../generator/presentation/generator_bottom_sheet.dart';
 import '../data/icon_storage.dart';
 import '../domain/person_name.dart';
 import '../domain/vault_item_model.dart';
+import '../providers/vault_editor_provider.dart';
 import '../providers/vault_providers.dart';
 import 'vault_icon_picker.dart';
+import 'vault_item_detail_screen.dart' show moveToTrash;
 import 'widgets/card_number.dart';
 import 'widgets/vault_item_icon.dart';
+import 'totp_image.dart';
 import 'totp_scanner_screen.dart';
+
+part 'vault_item_edit_desktop.dart';
 
 const _uuid = Uuid();
 
@@ -38,7 +46,19 @@ class VaultItemEditScreen extends ConsumerStatefulWidget {
   /// null = 新建；非 null = 编辑
   final VaultItemDetail? existing;
 
-  const VaultItemEditScreen({super.key, this.existing});
+  /// 新建时先填上的密码
+  final String? password;
+
+  /// 不为空时嵌在电脑窗口的右页里，关掉时调用，参数是刚保存的条目编号。
+  /// 为空时是单独的页面，关掉就是返回。
+  final ValueChanged<String?>? onClose;
+
+  const VaultItemEditScreen({
+    super.key,
+    this.existing,
+    this.password,
+    this.onClose,
+  });
 
   @override
   ConsumerState<VaultItemEditScreen> createState() =>
@@ -48,7 +68,17 @@ class VaultItemEditScreen extends ConsumerStatefulWidget {
 class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
   final _formKey = GlobalKey<FormState>();
   bool _saving = false;
-  bool _isDirty = false;
+  bool _dirty = false;
+  bool get _isDirty => _dirty;
+
+  /// 嵌在右页里时要登记，切换条目、关窗口前才知道要问
+  set _isDirty(bool value) {
+    _dirty = value;
+    if (value && _embedded) _unsaved.mark(this, _showDiscardDialog);
+  }
+
+  late final UnsavedEdits _unsaved;
+  bool get _embedded => widget.onClose != null;
   final _scrollCtrl = ScrollController();
 
   late VaultItemType _type;
@@ -105,6 +135,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
   @override
   void initState() {
     super.initState();
+    _unsaved = ref.read(unsavedEditsProvider);
     final ex = widget.existing;
     _type = ex?.item.type ?? VaultItemType.login;
     _titleCtrl = TextEditingController(text: ex?.item.title ?? '');
@@ -191,7 +222,12 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
     }
 
     _draftStore = ref.read(editDraftStoreProvider)..register(_snapshotDraft);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _restoreDraft());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // 从生成器带过来的密码还没存到任何地方，算作有未保存的内容
+      if (widget.password case final password?) _passwordCtrl.text = password;
+      _restoreDraft();
+    });
   }
 
   // ── iPhone Duo 折叠、展开、转屏 ─────────────────────────────────
@@ -453,7 +489,23 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
   /// 有改动时先问要不要放弃，再离开页面。
   Future<void> _confirmDiscardAndPop() async {
     final discard = await _showDiscardDialog();
-    if (discard && mounted) context.pop();
+    if (discard && mounted) _close();
+  }
+
+  void _cancel() {
+    if (_isDirty) {
+      _confirmDiscardAndPop();
+    } else {
+      _close();
+    }
+  }
+
+  /// 离开编辑，[savedId] 是刚保存的条目。
+  void _close([String? savedId]) {
+    final onClose = widget.onClose;
+    if (onClose == null) return context.pop();
+    _unsaved.clear(this);
+    onClose(savedId);
   }
 
   Future<bool> _showDiscardDialog() async {
@@ -504,6 +556,8 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
   @override
   void dispose() {
     _draftStore.unregister(_snapshotDraft);
+    // 销毁途中不能通知别的部件重建
+    scheduleMicrotask(() => _unsaved.clear(this));
     for (final c in _urlCtrls) {
       c.dispose();
     }
@@ -814,7 +868,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
       if (!mounted) return;
 
       if (ex != null) ref.invalidate(vaultItemDetailProvider(model.id));
-      context.pop();
+      _close(model.id);
     } catch (e, st) {
       if (mounted) {
         final loc = AppLocalizations.of(context);
@@ -849,6 +903,28 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
         ? Color.alphaBlend(const Color(0x14000000), palette.ground)
         : palette.ground;
     final main = _mainSections(loc, ground, palette.ink);
+    // 全局 InputDecorationTheme 默认 filled:true / 白底，会让本页面所有
+    // 输入框带上一条白色横条；本页面输入直接落在页面底色上，必须透明。
+    final formTheme = baseTheme.copyWith(
+      inputDecorationTheme: InputDecorationTheme(
+        filled: false,
+        fillColor: Colors.transparent,
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
+        disabledBorder: InputBorder.none,
+        errorBorder: InputBorder.none,
+        focusedErrorBorder: InputBorder.none,
+        isDense: true,
+        contentPadding: EdgeInsets.zero,
+        errorMaxLines: 3,
+        errorStyle: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: skin.danger,
+        ),
+      ),
+    );
     final duo = DuoLayout.of(context);
     final book = duo.isBook;
     // 展开后状态栏竖在表单那一页上，其余形态都压在色块上
@@ -863,16 +939,8 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
             iconType: _iconType,
             iconValue: _iconValue,
             itemType: _type,
-            size: look.iconSize,
+            size: _embedded ? 64 : look.iconSize,
           );
-    void onCancel() {
-      if (_isDirty) {
-        _confirmDiscardAndPop();
-      } else {
-        context.pop();
-      }
-    }
-
     final onSave = _saving ? null : _save;
     final navTitle =
         isNew ? loc.vaultEditNavTitleNew : loc.vaultEditNavTitleEdit;
@@ -971,7 +1039,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                 : null,
             saving: _saving,
             dirty: _isDirty,
-            onCancel: onCancel,
+            onCancel: _cancel,
             onSave: onSave,
           ),
         ),
@@ -997,7 +1065,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
             saving: _saving,
             dirty: _isDirty,
             side: duo.isTall ? 28 : kHPadding,
-            onCancel: onCancel,
+            onCancel: _cancel,
             onSave: onSave,
           ),
           Expanded(
@@ -1039,34 +1107,41 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
           : column;
     }
 
+    if (_embedded) {
+      return DesktopKeys(
+        bindings: {
+          desktopKey(LogicalKeyboardKey.keyS): () {
+            if (!_saving) _save();
+            return true;
+          },
+          const SingleActivator(LogicalKeyboardKey.escape): () {
+            _cancel();
+            return true;
+          },
+        },
+        child: Theme(
+          data: formTheme,
+          child: Form(
+            key: _formKey,
+            child: _desktopPage(
+              loc,
+              ground: ground,
+              palette: palette,
+              shape: shape,
+              icon: icon,
+            ),
+          ),
+        ),
+      );
+    }
+
     return PopScope(
       canPop: !_isDirty,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _confirmDiscardAndPop();
       },
       child: Theme(
-        // 全局 InputDecorationTheme 默认 filled:true / 白底，会让本页面所有
-        // 输入框带上一条白色横条；本页面输入直接落在页面底色上，必须透明。
-        data: baseTheme.copyWith(
-          inputDecorationTheme: InputDecorationTheme(
-            filled: false,
-            fillColor: Colors.transparent,
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            disabledBorder: InputBorder.none,
-            errorBorder: InputBorder.none,
-            focusedErrorBorder: InputBorder.none,
-            isDense: true,
-            contentPadding: EdgeInsets.zero,
-            errorMaxLines: 3,
-            errorStyle: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: skin.danger,
-            ),
-          ),
-        ),
+        data: formTheme,
         child: AnnotatedRegion<SystemUiOverlayStyle>(
           // 状态栏压在色块上，图标颜色跟色块深浅走
           value: AppTheme.overlayStyleFor(skin).copyWith(
@@ -1128,16 +1203,124 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
         _type = t;
       });
 
+  void _setCategory(String? id) => setState(() {
+        if (id != _categoryId) _isDirty = true;
+        _categoryId = id;
+      });
+
+  void _setFavorite(bool value) => setState(() {
+        _favorite = value;
+        _isDirty = true;
+      });
+
+  void _toggleShowPassword() => setState(() => _showPassword = !_showPassword);
+
+  Future<void> _generatePassword() async {
+    final pwd = await GeneratorBottomSheet.show(context);
+    if (pwd != null && mounted) _passwordCtrl.text = pwd;
+  }
+
+  void _addUrl() => setState(() {
+        final ctrl = TextEditingController();
+        _watchEdits(ctrl);
+        _urlCtrls.add(ctrl);
+        _isDirty = true;
+      });
+
+  void _removeUrl(int i) => setState(() {
+        _urlCtrls[i].dispose();
+        _urlCtrls.removeAt(i);
+        _isDirty = true;
+      });
+
+  void _addCustomField() => setState(() {
+        final field = _CustomFieldDraft();
+        _watchEdits(field.name);
+        _watchEdits(field.value);
+        _customFields.add(field);
+        _isDirty = true;
+      });
+
+  Widget _customFieldRow(
+    AppLocalizations loc,
+    int i,
+    _CustomFieldDraft field, {
+    double side = kHPadding,
+  }) =>
+      _CustomFieldRow(
+        key: ObjectKey(field),
+        field: field,
+        isFirst: i == 0,
+        side: side,
+        nameHint: loc.vaultEditCustomFieldNameHint,
+        valueHint: loc.vaultEditCustomFieldValueHint,
+        onToggleHidden: () => setState(() {
+          field.hidden = !field.hidden;
+          _isDirty = true;
+        }),
+        onRemove: () => setState(() {
+          _customFields.remove(field);
+          field.dispose();
+          _isDirty = true;
+        }),
+      );
+
+  /// 用摄像头扫动态码的二维码
+  Future<void> _scanTotp() async {
+    final result = await Navigator.of(context).push<TotpScanResult>(
+      MaterialPageRoute(builder: (_) => const TotpScannerScreen()),
+    );
+    if (!mounted || result == null) return;
+    if (result.manualEntry) {
+      _totpFocus.requestFocus();
+    } else {
+      _applyTotp(result);
+    }
+  }
+
+  /// 从图片文件里读动态码的二维码
+  Future<void> _totpFromImage() async {
+    final loc = AppLocalizations.of(context);
+    final (:picked, :result) = await pickTotpImage();
+    if (!mounted || !picked) return;
+    if (result != null) return _applyTotp(result);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(loc.desktopTotpNoCode)),
+    );
+  }
+
+  /// 从剪贴板里的图片（比如刚截的图）读动态码的二维码
+  Future<void> _totpFromClipboard() async {
+    final loc = AppLocalizations.of(context);
+    final (:picked, :result) = await pasteTotpImage();
+    if (!mounted) return;
+    if (result != null) return _applyTotp(result);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          picked ? loc.desktopTotpNoCode : loc.shellClipboardNoImage,
+        ),
+      ),
+    );
+  }
+
+  void _applyTotp(TotpScanResult result) {
+    _totpCtrl.text = result.secret;
+    if (_titleCtrl.text.trim().isEmpty) {
+      _titleCtrl.text = result.issuer ?? result.account ?? '';
+    }
+    if (_usernameCtrl.text.trim().isEmpty && result.account != null) {
+      _usernameCtrl.text = result.account!;
+    }
+  }
+
   /// 归类：四种条目共用
   List<Widget> _organiseSection(AppLocalizations loc) {
     return [
       GlassSectionTitle(label: loc.vaultEditSectionOrganise),
       _CategoryRow(
         value: _categoryId,
-        onChanged: (v) => setState(() {
-          if (v != _categoryId) _isDirty = true;
-          _categoryId = v;
-        }),
+        onChanged: _setCategory,
       ),
       MergeSemantics(
         child: Semantics(
@@ -1146,10 +1329,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
             label: loc.vaultEditFieldFavorite,
             trailing: GlassSwitch(
               value: _favorite,
-              onChanged: (v) => setState(() {
-                _favorite = v;
-                _isDirty = true;
-              }),
+              onChanged: _setFavorite,
             ),
           ),
         ),
@@ -1181,31 +1361,10 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
     return [
       GlassSectionTitle(label: loc.vaultDetailSectionCustom),
       for (final (i, field) in _customFields.indexed)
-        _CustomFieldRow(
-          key: ObjectKey(field),
-          field: field,
-          isFirst: i == 0,
-          nameHint: loc.vaultEditCustomFieldNameHint,
-          valueHint: loc.vaultEditCustomFieldValueHint,
-          onToggleHidden: () => setState(() {
-            field.hidden = !field.hidden;
-            _isDirty = true;
-          }),
-          onRemove: () => setState(() {
-            _customFields.remove(field);
-            field.dispose();
-            _isDirty = true;
-          }),
-        ),
+        _customFieldRow(loc, i, field),
       _AddRow(
         label: loc.vaultEditAddCustomField,
-        onTap: () => setState(() {
-          final field = _CustomFieldDraft();
-          _watchEdits(field.name);
-          _watchEdits(field.value);
-          _customFields.add(field);
-          _isDirty = true;
-        }),
+        onTap: _addCustomField,
       ),
     ];
   }
@@ -1238,17 +1397,14 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                       ? Icons.visibility_off_outlined
                       : Icons.visibility_outlined,
                   label: _showPassword ? loc.vaultA11yHide : loc.vaultA11yShow,
-                  onTap: () => setState(() => _showPassword = !_showPassword),
+                  onTap: _toggleShowPassword,
                 ),
                 _FieldIcon(
                   icon: Icons.auto_awesome_outlined,
                   label: loc.vaultA11yGeneratePassword,
                   fill: ground,
                   color: ink,
-                  onTap: () async {
-                    final pwd = await GeneratorBottomSheet.show(context);
-                    if (pwd != null) _passwordCtrl.text = pwd;
-                  },
+                  onTap: _generatePassword,
                 ),
               ],
             ),
@@ -1264,22 +1420,13 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                   ? _FieldIcon(
                       icon: Icons.remove_rounded,
                       label: loc.vaultA11yRemove,
-                      onTap: () => setState(() {
-                        _urlCtrls[i].dispose();
-                        _urlCtrls.removeAt(i);
-                        _isDirty = true;
-                      }),
+                      onTap: () => _removeUrl(i),
                     )
                   : null,
             ),
           _AddRow(
             label: loc.vaultEditAddUrl,
-            onTap: () => setState(() {
-              final ctrl = TextEditingController();
-              _watchEdits(ctrl);
-              _urlCtrls.add(ctrl);
-              _isDirty = true;
-            }),
+            onTap: _addUrl,
           ),
           _LabeledFieldRow(
             label: loc.vaultEditLabelTotp,
@@ -1293,24 +1440,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
               label: loc.vaultA11yScanQr,
               fill: context.skin.fillSubtle,
               color: context.skin.textPrimary,
-              onTap: () async {
-                final result = await Navigator.of(context).push<TotpScanResult>(
-                  MaterialPageRoute(builder: (_) => const TotpScannerScreen()),
-                );
-                if (!context.mounted || result == null) return;
-                if (result.manualEntry) {
-                  _totpFocus.requestFocus();
-                } else {
-                  _totpCtrl.text = result.secret;
-                  if (_titleCtrl.text.trim().isEmpty) {
-                    _titleCtrl.text = result.issuer ?? result.account ?? '';
-                  }
-                  if (_usernameCtrl.text.trim().isEmpty &&
-                      result.account != null) {
-                    _usernameCtrl.text = result.account!;
-                  }
-                }
-              },
+              onTap: _scanTotp,
             ),
           ),
         ];
@@ -1792,6 +1922,7 @@ class _TitleField extends StatelessWidget {
   final Color ink;
   final double size;
   final int maxLines;
+  final bool autofocus;
 
   const _TitleField({
     required this.fieldKey,
@@ -1799,6 +1930,7 @@ class _TitleField extends StatelessWidget {
     required this.ink,
     required this.size,
     this.maxLines = 1,
+    this.autofocus = false,
   });
 
   static ({TextStyle text, TextStyle hint}) stylesOf(
@@ -1841,6 +1973,7 @@ class _TitleField extends StatelessWidget {
         TextFormField(
           key: fieldKey,
           controller: controller,
+          autofocus: autofocus,
           scrollPadding: _scrollPadding(context),
           style: styles.text,
           minLines: 1,
@@ -2133,6 +2266,10 @@ class _HeroKey extends StatelessWidget {
   /// 整体放大几倍
   final double size;
 
+  /// 柄的中心离行尾、离上沿多远，不传就按 [size] 算
+  final double? end;
+  final double? top;
+
   /// 只用来量宽度，钥匙的形状和颜色与它无关
   final TextSpan title;
 
@@ -2141,6 +2278,8 @@ class _HeroKey extends StatelessWidget {
     required this.palette,
     required this.titleStart,
     required this.size,
+    this.end,
+    this.top,
     required this.title,
   });
 
@@ -2164,8 +2303,13 @@ class _HeroKey extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, c) {
-        final x = c.maxWidth - 88 * size;
-        final shift = (textEnd + 14 - (x - 46 * size)).clamp(0.0, 240.0 * size);
+        final x = c.maxWidth - (end ?? 88 * size);
+        // 钥匙放低时，伸到标题旁边的是钥匙杆，比柄宽
+        final reach = top == null ? 46 * size : 150.0;
+        final shift = (textEnd + 14 - (x - reach)).clamp(0.0, 240.0 * size);
+        // 电脑窗口窄时，柄会被标题推到“保存”按钮后面，靠近按钮就往下让
+        double drop(double toEnd) =>
+            top == null ? 0 : ((200 - toEnd) / 60).clamp(0.0, 1.0) * 42;
         return TweenAnimationBuilder<double>(
           tween: Tween(end: shift),
           duration: MediaQuery.disableAnimationsOf(context)
@@ -2175,7 +2319,12 @@ class _HeroKey extends StatelessWidget {
           builder: (context, dx, _) => KeyArt(
             shape: shape,
             palette: palette,
-            pose: KeyPose(x + dx, 45 * size, 58, scale * size),
+            pose: KeyPose(
+              x + dx,
+              (top ?? 45 * size) + drop(c.maxWidth - x - dx),
+              58,
+              scale * size,
+            ),
             size: c.biggest,
           ),
         );
@@ -2488,6 +2637,7 @@ class _CustomFieldDraft {
 class _CustomFieldRow extends StatefulWidget {
   final _CustomFieldDraft field;
   final bool isFirst;
+  final double side;
   final String nameHint;
   final String valueHint;
   final VoidCallback onToggleHidden;
@@ -2497,6 +2647,7 @@ class _CustomFieldRow extends StatefulWidget {
     super.key,
     required this.field,
     required this.isFirst,
+    this.side = kHPadding,
     required this.nameHint,
     required this.valueHint,
     required this.onToggleHidden,
@@ -2544,6 +2695,7 @@ class _CustomFieldRowState extends State<_CustomFieldRow> {
     final skin = context.skin;
     return _RowFrame(
       isFirst: widget.isFirst,
+      side: widget.side,
       child: Row(
         children: [
           Expanded(
