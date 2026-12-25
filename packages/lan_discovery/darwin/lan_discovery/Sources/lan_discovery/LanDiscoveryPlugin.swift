@@ -140,6 +140,8 @@ public class LanDiscoveryPlugin: NSObject, FlutterPlugin {
     let key = "\(name)/\(interface)"
     lookups.removeValue(forKey: key)?.cancel()
     if added {
+      // 每查一台占一个系统连接。同一网络里谁都能广播，不设上限会把 App 的连接占满
+      guard lookups.count < 64 else { return }
       let lookup = Lookup(name: name, interface: interface) { [weak self] found in
         self?.channel.invokeMethod("found", arguments: found)
       }

@@ -103,7 +103,8 @@ class LanDiscoveryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
         override fun onServiceFound(info: NsdServiceInfo) {
             main.post {
-                if (discovery !== this) return@post
+                // 同一网络里谁都能广播，不能无限排队
+                if (discovery !== this || queue.size >= 64) return@post
                 queue.addLast(info)
                 resolveNext()
             }
