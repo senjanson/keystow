@@ -33,14 +33,13 @@ LanSyncService createLanSyncService(Ref ref) {
   unawaited(service.start());
 
   // 系统会冻结后台的手机 App，留着的连接只会变成半开的
-  final lifecycle = platform.isDesktop
-      ? null
-      : AppLifecycleListener(
-          onHide: () => service.setForeground(false),
-          onShow: () => service.setForeground(true),
-        );
+  final lifecycle = AppLifecycleListener(
+    onHide: platform.isDesktop ? null : () => service.setForeground(false),
+    onShow: platform.isDesktop ? null : () => service.setForeground(true),
+    onResume: service.recheckPermission,
+  );
   ref.onDispose(() {
-    lifecycle?.dispose();
+    lifecycle.dispose();
     unawaited(service.dispose());
   });
   return service;

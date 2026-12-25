@@ -540,6 +540,23 @@ class LanSyncService implements SyncService {
     _run('network', _applyNetwork);
   }
 
+  /// 回到前台时调。用户可能刚在系统设置里开了“本地网络”权限，系统不会通知，
+  /// 之前失败的查找也不会自己恢复，要重新来一次。
+  void recheckPermission() {
+    if (_problem != SyncProblem.noPermission) return;
+    _run('network', () {
+      return _networkWork = _networkWork.then((_) async {
+        if (!_online || _problem != SyncProblem.noPermission) return;
+        // 提示先留着，查到东西才撤，免得没开权限时每次切回来都闪一下
+        await _advertise();
+        await _browse();
+        for (final p in _peers.values) {
+          if (p.session == null) _dialLater(p, Duration.zero);
+        }
+      }).then((_) {}, onError: (Object e) => _log('network', e));
+    });
+  }
+
   Future<void> _applyNetwork() {
     return _networkWork = _networkWork.then((_) async {
       final want = _wantNetwork;
@@ -661,6 +678,11 @@ class LanSyncService implements SyncService {
     if (!_online) return;
     switch (event) {
       case LanFound(:final service):
+        // 能查到东西（包括自己的广播），说明有权限了
+        if (_problem == SyncProblem.noPermission) {
+          _problem = null;
+          _emit();
+        }
         if (service.name == _ownServiceName) return;
         if (service.port <= 0 || service.port > 65535) return;
         final known = _services[service.name];

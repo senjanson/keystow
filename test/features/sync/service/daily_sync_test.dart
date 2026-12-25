@@ -46,6 +46,36 @@ void main() {
     await w.settled(mac, ios);
   });
 
+  lanTest('开了本地网络权限再切回来，提示消失、恢复查找，连接不断', (w) async {
+    await paired(w);
+    await w.settled(mac, ios);
+    SyncProblem? problem() => mac.service.state.value.problem;
+    mac.discovery.deny();
+    await until(() => problem() == SyncProblem.noPermission, '提示没有权限');
+
+    final seen = <SyncProblem?>{};
+    void note() => seen.add(problem());
+    mac.service.state.addListener(note);
+    final calls = mac.discovery.calls;
+    mac.service.recheckPermission();
+    await until(() => mac.discovery.calls >= calls + 2, '重新查过');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(problem(), SyncProblem.noPermission, reason: '还没开权限');
+    expect(seen, isNot(contains(null)), reason: '提示不能闪');
+    mac.service.state.removeListener(note);
+
+    mac.discovery.denied = false;
+    mac.service.recheckPermission();
+    await until(() => problem() == null, '提示消失');
+    expect(mac.discovery.browsing, isTrue);
+    expect(mac.sees(ios), isTrue, reason: '原来的连接不能断');
+
+    final after = mac.discovery.calls;
+    mac.service.recheckPermission();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(mac.discovery.calls, after, reason: '有权限时不重复查');
+  });
+
   lanTest('立即同步返回时两边已经一样', (w) async {
     await paired(w);
     final a = await mac.add('甲');

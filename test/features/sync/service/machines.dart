@@ -144,6 +144,16 @@ class TestDiscovery implements PeerDiscovery {
   bool browsing = false;
   int calls = 0;
 
+  /// 没给“本地网络”权限
+  bool denied = false;
+
+  /// 用户在系统设置里关掉了权限
+  void deny() {
+    denied = true;
+    browsing = false;
+    emit(const LanFailed(-65570, browsing: true));
+  }
+
   void emit(LanEvent e) => _events.add(e);
 
   @override
@@ -175,6 +185,7 @@ class TestDiscovery implements PeerDiscovery {
   @override
   Future<void> browse() async {
     calls++;
+    if (denied) return deny();
     browsing = true;
     if (!_lan.working) return;
     for (final n in _lan._nodes) {
@@ -572,7 +583,6 @@ void lanTest(
         }
       }, w.net);
     });
-
 
 /// 1×1 的 PNG
 final tinyPng = base64Decode(
