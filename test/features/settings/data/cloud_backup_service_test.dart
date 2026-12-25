@@ -551,6 +551,8 @@ void main() {
   });
 
   test('Google 卡住时 iCloud 照样成功，下一次也不受影响', () async {
+    // 机器忙时写临时文件会超过 50 毫秒，iCloud 会被误算成超时
+    CloudBackupService.uploadTimeout = const Duration(seconds: 1);
     SharedPreferences.setMockInitialValues({
       'cloud_gdrive_enabled': true,
       'cloud_icloud_enabled': true,
