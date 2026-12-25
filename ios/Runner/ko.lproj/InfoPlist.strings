@@ -2,4 +2,5 @@
 "CFBundleDisplayName" = "Keystow";
 "NSFaceIDUsageDescription" = "Face ID로 보관함의 잠금을 해제해요";
 "NSPhotoLibraryUsageDescription" = "보관함 항목의 아이콘으로 쓸 사진을 선택해요";
-"NSCameraUsageDescription" = "QR 코드를 스캔해 이중 인증(TOTP) 키를 가져와요";
+"NSCameraUsageDescription" = "QR 코드를 스캔해 기기를 페어링하거나 이중 인증(TOTP) 키를 가져와요";
+"NSLocalNetworkUsageDescription" = "같은 네트워크에 있는 다른 기기를 찾아 보관함을 직접 동기화해요";

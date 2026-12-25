@@ -53,9 +53,9 @@ final _wordChar = RegExp(r'[\p{L}\p{N}\p{M}\p{Co}]', unicode: true);
 bool _isWordChar(String ch) => _wordChar.hasMatch(ch);
 
 /// 韩文在 keep-all 规则下（把韩文当成拉丁字母看）额外禁止的断点：
-/// 韩文紧跟的开括号前、闭括号和百分号等紧跟韩文时的后面。
+/// 韩文紧跟的开括号前、闭括号、百分号和斜杠等紧跟韩文时的后面。
 const _koNoBreakBefore = '([{<“‘「『';
-const _koNoBreakAfter = ')]}>%”’」』.,';
+const _koNoBreakAfter = ')]}>%”’」』.,/';
 
 /// 韩文：只在空格处换行，近似 CSS `word-break: keep-all`。
 String koreanKeepAll(String s) {

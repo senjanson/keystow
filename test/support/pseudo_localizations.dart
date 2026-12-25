@@ -1630,6 +1630,903 @@ class PseudoLocalizations extends AppLocalizationsEn {
   String get themeModeDark =>
       _real(_long(super.themeModeDark, original.themeModeDark), (l) => l.themeModeDark);
   @override
+  String get syncNameSeparator =>
+      _real(_long(super.syncNameSeparator, original.syncNameSeparator), (l) => l.syncNameSeparator);
+  @override
+  String get syncedJustNow =>
+      _real(_long(super.syncedJustNow, original.syncedJustNow), (l) => l.syncedJustNow);
+  @override
+  String get syncLinkOffline =>
+      _real(_long(super.syncLinkOffline, original.syncLinkOffline), (l) => l.syncLinkOffline);
+  @override
+  String get syncLinkConnecting =>
+      _real(_long(super.syncLinkConnecting, original.syncLinkConnecting), (l) => l.syncLinkConnecting);
+  @override
+  String get syncLinkConnected =>
+      _real(_long(super.syncLinkConnected, original.syncLinkConnected), (l) => l.syncLinkConnected);
+  @override
+  String get syncLinkPeerLocked =>
+      _real(_long(super.syncLinkPeerLocked, original.syncLinkPeerLocked), (l) => l.syncLinkPeerLocked);
+  @override
+  String get syncLinkPeerTooOld =>
+      _real(_long(super.syncLinkPeerTooOld, original.syncLinkPeerTooOld), (l) => l.syncLinkPeerTooOld);
+  @override
+  String get syncLinkSelfTooOld =>
+      _real(_long(super.syncLinkSelfTooOld, original.syncLinkSelfTooOld), (l) => l.syncLinkSelfTooOld);
+  @override
+  String get syncLinkSyncing =>
+      _real(_long(super.syncLinkSyncing, original.syncLinkSyncing), (l) => l.syncLinkSyncing);
+  @override
+  String get syncHintSelfTooOld =>
+      _real(_long(super.syncHintSelfTooOld, original.syncHintSelfTooOld), (l) => l.syncHintSelfTooOld);
+  @override
+  String get syncUnnamedDevice =>
+      _real(_long(super.syncUnnamedDevice, original.syncUnnamedDevice), (l) => l.syncUnnamedDevice);
+  @override
+  String get syncErrBadCodeTitle =>
+      _real(_long(super.syncErrBadCodeTitle, original.syncErrBadCodeTitle), (l) => l.syncErrBadCodeTitle);
+  @override
+  String get syncErrBadCodeBody =>
+      _real(_long(super.syncErrBadCodeBody, original.syncErrBadCodeBody), (l) => l.syncErrBadCodeBody);
+  @override
+  String get syncErrExpiredTitle =>
+      _real(_long(super.syncErrExpiredTitle, original.syncErrExpiredTitle), (l) => l.syncErrExpiredTitle);
+  @override
+  String get syncErrExpiredBody =>
+      _real(_long(super.syncErrExpiredBody, original.syncErrExpiredBody), (l) => l.syncErrExpiredBody);
+  @override
+  String get syncErrUnreachableBody =>
+      _real(_long(super.syncErrUnreachableBody, original.syncErrUnreachableBody), (l) => l.syncErrUnreachableBody);
+  @override
+  String get syncErrRejectedTitle =>
+      _real(_long(super.syncErrRejectedTitle, original.syncErrRejectedTitle), (l) => l.syncErrRejectedTitle);
+  @override
+  String get syncErrPeerTooOldTitle =>
+      _real(_long(super.syncErrPeerTooOldTitle, original.syncErrPeerTooOldTitle), (l) => l.syncErrPeerTooOldTitle);
+  @override
+  String get syncErrSelfTooOldTitle =>
+      _real(_long(super.syncErrSelfTooOldTitle, original.syncErrSelfTooOldTitle), (l) => l.syncErrSelfTooOldTitle);
+  @override
+  String get syncErrNoPermissionTitle =>
+      _real(_long(super.syncErrNoPermissionTitle, original.syncErrNoPermissionTitle), (l) => l.syncErrNoPermissionTitle);
+  @override
+  String get syncErrNoPermissionBody =>
+      _real(_long(super.syncErrNoPermissionBody, original.syncErrNoPermissionBody), (l) => l.syncErrNoPermissionBody);
+  @override
+  String get syncErrFailedTitle =>
+      _real(_long(super.syncErrFailedTitle, original.syncErrFailedTitle), (l) => l.syncErrFailedTitle);
+  @override
+  String get syncErrFailedBody =>
+      _real(_long(super.syncErrFailedBody, original.syncErrFailedBody), (l) => l.syncErrFailedBody);
+  @override
+  String get syncSendTooLong =>
+      _real(_long(super.syncSendTooLong, original.syncSendTooLong), (l) => l.syncSendTooLong);
+  @override
+  String get syncSendEmpty =>
+      _real(_long(super.syncSendEmpty, original.syncSendEmpty), (l) => l.syncSendEmpty);
+  @override
+  String get syncSendOffline =>
+      _real(_long(super.syncSendOffline, original.syncSendOffline), (l) => l.syncSendOffline);
+  @override
+  String get syncTitle =>
+      _real(_long(super.syncTitle, original.syncTitle), (l) => l.syncTitle);
+  @override
+  String get syncNow =>
+      _real(_long(super.syncNow, original.syncNow), (l) => l.syncNow);
+  @override
+  String get syncNowFailed =>
+      _real(_long(super.syncNowFailed, original.syncNowFailed), (l) => l.syncNowFailed);
+  @override
+  String get syncNowDone =>
+      _real(_long(super.syncNowDone, original.syncNowDone), (l) => l.syncNowDone);
+  @override
+  String get syncOtherDevices =>
+      _real(_long(super.syncOtherDevices, original.syncOtherDevices), (l) => l.syncOtherDevices);
+  @override
+  String get syncPairedDevices =>
+      _real(_long(super.syncPairedDevices, original.syncPairedDevices), (l) => l.syncPairedDevices);
+  @override
+  String get syncClipboard =>
+      _real(_long(super.syncClipboard, original.syncClipboard), (l) => l.syncClipboard);
+  @override
+  String get syncClipboardOnNone =>
+      _real(_long(super.syncClipboardOnNone, original.syncClipboardOnNone), (l) => l.syncClipboardOnNone);
+  @override
+  String get syncClipboardOff =>
+      _real(_long(super.syncClipboardOff, original.syncClipboardOff), (l) => l.syncClipboardOff);
+  @override
+  String get syncHowTitle =>
+      _real(_long(super.syncHowTitle, original.syncHowTitle), (l) => l.syncHowTitle);
+  @override
+  String get syncHowBody =>
+      _real(_long(super.syncHowBody, original.syncHowBody), (l) => l.syncHowBody);
+  @override
+  String get syncScanToPair =>
+      _real(_long(super.syncScanToPair, original.syncScanToPair), (l) => l.syncScanToPair);
+  @override
+  String get syncShowMyCode =>
+      _real(_long(super.syncShowMyCode, original.syncShowMyCode), (l) => l.syncShowMyCode);
+  @override
+  String get syncEmptyTitle =>
+      _real(_long(super.syncEmptyTitle, original.syncEmptyTitle), (l) => l.syncEmptyTitle);
+  @override
+  String get syncEmptyBody =>
+      _real(_long(super.syncEmptyBody, original.syncEmptyBody), (l) => l.syncEmptyBody);
+  @override
+  String get syncEmptyStep1 =>
+      _real(_long(super.syncEmptyStep1, original.syncEmptyStep1), (l) => l.syncEmptyStep1);
+  @override
+  String get syncEmptyStep1Body =>
+      _real(_long(super.syncEmptyStep1Body, original.syncEmptyStep1Body), (l) => l.syncEmptyStep1Body);
+  @override
+  String get syncEmptyStep2Body =>
+      _real(_long(super.syncEmptyStep2Body, original.syncEmptyStep2Body), (l) => l.syncEmptyStep2Body);
+  @override
+  String get syncEmptyStep3 =>
+      _real(_long(super.syncEmptyStep3, original.syncEmptyStep3), (l) => l.syncEmptyStep3);
+  @override
+  String get syncEmptyStep3Body =>
+      _real(_long(super.syncEmptyStep3Body, original.syncEmptyStep3Body), (l) => l.syncEmptyStep3Body);
+  @override
+  String get syncUndoTitle =>
+      _real(_long(super.syncUndoTitle, original.syncUndoTitle), (l) => l.syncUndoTitle);
+  @override
+  String get syncUndoConfirm =>
+      _real(_long(super.syncUndoConfirm, original.syncUndoConfirm), (l) => l.syncUndoConfirm);
+  @override
+  String get syncUndoDone =>
+      _real(_long(super.syncUndoDone, original.syncUndoDone), (l) => l.syncUndoDone);
+  @override
+  String get syncPausedTitle =>
+      _real(_long(super.syncPausedTitle, original.syncPausedTitle), (l) => l.syncPausedTitle);
+  @override
+  String get syncPausedBody =>
+      _real(_long(super.syncPausedBody, original.syncPausedBody), (l) => l.syncPausedBody);
+  @override
+  String get syncPausedPush =>
+      _real(_long(super.syncPausedPush, original.syncPausedPush), (l) => l.syncPausedPush);
+  @override
+  String get syncPausedPushConfirm =>
+      _real(_long(super.syncPausedPushConfirm, original.syncPausedPushConfirm), (l) => l.syncPausedPushConfirm);
+  @override
+  String get syncPausedOnlyHere =>
+      _real(_long(super.syncPausedOnlyHere, original.syncPausedOnlyHere), (l) => l.syncPausedOnlyHere);
+  @override
+  String get syncPausedOnlyHereBody =>
+      _real(_long(super.syncPausedOnlyHereBody, original.syncPausedOnlyHereBody), (l) => l.syncPausedOnlyHereBody);
+  @override
+  String get syncPausedOnlyHereConfirm =>
+      _real(_long(super.syncPausedOnlyHereConfirm, original.syncPausedOnlyHereConfirm), (l) => l.syncPausedOnlyHereConfirm);
+  @override
+  String get syncProblemUnavailable =>
+      _real(_long(super.syncProblemUnavailable, original.syncProblemUnavailable), (l) => l.syncProblemUnavailable);
+  @override
+  String get syncOpenSettings =>
+      _real(_long(super.syncOpenSettings, original.syncOpenSettings), (l) => l.syncOpenSettings);
+  @override
+  String get syncOpenSettingsFailed =>
+      _real(_long(super.syncOpenSettingsFailed, original.syncOpenSettingsFailed), (l) => l.syncOpenSettingsFailed);
+  @override
+  String get syncDeviceTitle =>
+      _real(_long(super.syncDeviceTitle, original.syncDeviceTitle), (l) => l.syncDeviceTitle);
+  @override
+  String get syncConnect =>
+      _real(_long(super.syncConnect, original.syncConnect), (l) => l.syncConnect);
+  @override
+  String get syncRename =>
+      _real(_long(super.syncRename, original.syncRename), (l) => l.syncRename);
+  @override
+  String get syncRenameTitle =>
+      _real(_long(super.syncRenameTitle, original.syncRenameTitle), (l) => l.syncRenameTitle);
+  @override
+  String get syncRenameNote =>
+      _real(_long(super.syncRenameNote, original.syncRenameNote), (l) => l.syncRenameNote);
+  @override
+  String get syncVaultSwitch =>
+      _real(_long(super.syncVaultSwitch, original.syncVaultSwitch), (l) => l.syncVaultSwitch);
+  @override
+  String get syncVaultSwitchBody =>
+      _real(_long(super.syncVaultSwitchBody, original.syncVaultSwitchBody), (l) => l.syncVaultSwitchBody);
+  @override
+  String get syncClipboardSwitch =>
+      _real(_long(super.syncClipboardSwitch, original.syncClipboardSwitch), (l) => l.syncClipboardSwitch);
+  @override
+  String get syncClipboardSwitchBody =>
+      _real(_long(super.syncClipboardSwitchBody, original.syncClipboardSwitchBody), (l) => l.syncClipboardSwitchBody);
+  @override
+  String get syncLastSync =>
+      _real(_long(super.syncLastSync, original.syncLastSync), (l) => l.syncLastSync);
+  @override
+  String get syncLastSyncNever =>
+      _real(_long(super.syncLastSyncNever, original.syncLastSyncNever), (l) => l.syncLastSyncNever);
+  @override
+  String get syncPairedAt =>
+      _real(_long(super.syncPairedAt, original.syncPairedAt), (l) => l.syncPairedAt);
+  @override
+  String get syncPairedAtBody =>
+      _real(_long(super.syncPairedAtBody, original.syncPairedAtBody), (l) => l.syncPairedAtBody);
+  @override
+  String get syncRemoveNote =>
+      _real(_long(super.syncRemoveNote, original.syncRemoveNote), (l) => l.syncRemoveNote);
+  @override
+  String get syncRemove =>
+      _real(_long(super.syncRemove, original.syncRemove), (l) => l.syncRemove);
+  @override
+  String get syncRemoveConfirm =>
+      _real(_long(super.syncRemoveConfirm, original.syncRemoveConfirm), (l) => l.syncRemoveConfirm);
+  @override
+  String get syncTroubleLink =>
+      _real(_long(super.syncTroubleLink, original.syncTroubleLink), (l) => l.syncTroubleLink);
+  @override
+  String get syncScanTitle =>
+      _real(_long(super.syncScanTitle, original.syncScanTitle), (l) => l.syncScanTitle);
+  @override
+  String get syncScanHint =>
+      _real(_long(super.syncScanHint, original.syncScanHint), (l) => l.syncScanHint);
+  @override
+  String get syncScanCameraDenied =>
+      _real(_long(super.syncScanCameraDenied, original.syncScanCameraDenied), (l) => l.syncScanCameraDenied);
+  @override
+  String get syncScanCameraError =>
+      _real(_long(super.syncScanCameraError, original.syncScanCameraError), (l) => l.syncScanCameraError);
+  @override
+  String get syncTorch =>
+      _real(_long(super.syncTorch, original.syncTorch), (l) => l.syncTorch);
+  @override
+  String get syncPairTitle =>
+      _real(_long(super.syncPairTitle, original.syncPairTitle), (l) => l.syncPairTitle);
+  @override
+  String get syncPairConnecting =>
+      _real(_long(super.syncPairConnecting, original.syncPairConnecting), (l) => l.syncPairConnecting);
+  @override
+  String get syncPairKeepOpen =>
+      _real(_long(super.syncPairKeepOpen, original.syncPairKeepOpen), (l) => l.syncPairKeepOpen);
+  @override
+  String get syncPairTargetComputer =>
+      _real(_long(super.syncPairTargetComputer, original.syncPairTargetComputer), (l) => l.syncPairTargetComputer);
+  @override
+  String get syncPairTargetPhone =>
+      _real(_long(super.syncPairTargetPhone, original.syncPairTargetPhone), (l) => l.syncPairTargetPhone);
+  @override
+  String get syncPairAfter =>
+      _real(_long(super.syncPairAfter, original.syncPairAfter), (l) => l.syncPairAfter);
+  @override
+  String get syncPairMergeTitle =>
+      _real(_long(super.syncPairMergeTitle, original.syncPairMergeTitle), (l) => l.syncPairMergeTitle);
+  @override
+  String get syncPairMergeBody =>
+      _real(_long(super.syncPairMergeBody, original.syncPairMergeBody), (l) => l.syncPairMergeBody);
+  @override
+  String get syncPairMasterTitle =>
+      _real(_long(super.syncPairMasterTitle, original.syncPairMasterTitle), (l) => l.syncPairMasterTitle);
+  @override
+  String get syncPairMasterBody =>
+      _real(_long(super.syncPairMasterBody, original.syncPairMasterBody), (l) => l.syncPairMasterBody);
+  @override
+  String get syncPairSecureTitleComputer =>
+      _real(_long(super.syncPairSecureTitleComputer, original.syncPairSecureTitleComputer), (l) => l.syncPairSecureTitleComputer);
+  @override
+  String get syncPairSecureTitlePhone =>
+      _real(_long(super.syncPairSecureTitlePhone, original.syncPairSecureTitlePhone), (l) => l.syncPairSecureTitlePhone);
+  @override
+  String get syncPairSecureBody =>
+      _real(_long(super.syncPairSecureBody, original.syncPairSecureBody), (l) => l.syncPairSecureBody);
+  @override
+  String get syncPairConfirmFace =>
+      _real(_long(super.syncPairConfirmFace, original.syncPairConfirmFace), (l) => l.syncPairConfirmFace);
+  @override
+  String get syncPairConfirmTouch =>
+      _real(_long(super.syncPairConfirmTouch, original.syncPairConfirmTouch), (l) => l.syncPairConfirmTouch);
+  @override
+  String get syncPairConfirmBiometric =>
+      _real(_long(super.syncPairConfirmBiometric, original.syncPairConfirmBiometric), (l) => l.syncPairConfirmBiometric);
+  @override
+  String get syncPairConfirmPassword =>
+      _real(_long(super.syncPairConfirmPassword, original.syncPairConfirmPassword), (l) => l.syncPairConfirmPassword);
+  @override
+  String get syncPairNotVerified =>
+      _real(_long(super.syncPairNotVerified, original.syncPairNotVerified), (l) => l.syncPairNotVerified);
+  @override
+  String get syncPairCodeTitle =>
+      _real(_long(super.syncPairCodeTitle, original.syncPairCodeTitle), (l) => l.syncPairCodeTitle);
+  @override
+  String get syncPairCodeSame =>
+      _real(_long(super.syncPairCodeSame, original.syncPairCodeSame), (l) => l.syncPairCodeSame);
+  @override
+  String get syncPairCodeDifferent =>
+      _real(_long(super.syncPairCodeDifferent, original.syncPairCodeDifferent), (l) => l.syncPairCodeDifferent);
+  @override
+  String get syncPairWaitingBody =>
+      _real(_long(super.syncPairWaitingBody, original.syncPairWaitingBody), (l) => l.syncPairWaitingBody);
+  @override
+  String get syncMerging =>
+      _real(_long(super.syncMerging, original.syncMerging), (l) => l.syncMerging);
+  @override
+  String get syncDoneBody =>
+      _real(_long(super.syncDoneBody, original.syncDoneBody), (l) => l.syncDoneBody);
+  @override
+  String get syncPairRescan =>
+      _real(_long(super.syncPairRescan, original.syncPairRescan), (l) => l.syncPairRescan);
+  @override
+  String get syncPairNewCode =>
+      _real(_long(super.syncPairNewCode, original.syncPairNewCode), (l) => l.syncPairNewCode);
+  @override
+  String get syncShowCodeTitle =>
+      _real(_long(super.syncShowCodeTitle, original.syncShowCodeTitle), (l) => l.syncShowCodeTitle);
+  @override
+  String get syncShowCodeBody =>
+      _real(_long(super.syncShowCodeBody, original.syncShowCodeBody), (l) => l.syncShowCodeBody);
+  @override
+  String get syncShowCodeA11y =>
+      _real(_long(super.syncShowCodeA11y, original.syncShowCodeA11y), (l) => l.syncShowCodeA11y);
+  @override
+  String get syncMergeTitle =>
+      _real(_long(super.syncMergeTitle, original.syncMergeTitle), (l) => l.syncMergeTitle);
+  @override
+  String get syncMergeGainPhone =>
+      _real(_long(super.syncMergeGainPhone, original.syncMergeGainPhone), (l) => l.syncMergeGainPhone);
+  @override
+  String get syncMergeGainComputer =>
+      _real(_long(super.syncMergeGainComputer, original.syncMergeGainComputer), (l) => l.syncMergeGainComputer);
+  @override
+  String get syncMergeGainPeer =>
+      _real(_long(super.syncMergeGainPeer, original.syncMergeGainPeer), (l) => l.syncMergeGainPeer);
+  @override
+  String get syncMergeSame =>
+      _real(_long(super.syncMergeSame, original.syncMergeSame), (l) => l.syncMergeSame);
+  @override
+  String get syncMergeSimilar =>
+      _real(_long(super.syncMergeSimilar, original.syncMergeSimilar), (l) => l.syncMergeSimilar);
+  @override
+  String get syncMergeDiffPassword =>
+      _real(_long(super.syncMergeDiffPassword, original.syncMergeDiffPassword), (l) => l.syncMergeDiffPassword);
+  @override
+  String get syncMergeDiffWebsite =>
+      _real(_long(super.syncMergeDiffWebsite, original.syncMergeDiffWebsite), (l) => l.syncMergeDiffWebsite);
+  @override
+  String get syncMergeDiffUsername =>
+      _real(_long(super.syncMergeDiffUsername, original.syncMergeDiffUsername), (l) => l.syncMergeDiffUsername);
+  @override
+  String get syncMergeSnapshot =>
+      _real(_long(super.syncMergeSnapshot, original.syncMergeSnapshot), (l) => l.syncMergeSnapshot);
+  @override
+  String get syncMergeStart =>
+      _real(_long(super.syncMergeStart, original.syncMergeStart), (l) => l.syncMergeStart);
+  @override
+  String get syncMergeLater =>
+      _real(_long(super.syncMergeLater, original.syncMergeLater), (l) => l.syncMergeLater);
+  @override
+  String get syncClipToComputer =>
+      _real(_long(super.syncClipToComputer, original.syncClipToComputer), (l) => l.syncClipToComputer);
+  @override
+  String get syncClipToPhone =>
+      _real(_long(super.syncClipToPhone, original.syncClipToPhone), (l) => l.syncClipToPhone);
+  @override
+  String get syncClipToDevices =>
+      _real(_long(super.syncClipToDevices, original.syncClipToDevices), (l) => l.syncClipToDevices);
+  @override
+  String get syncClipToHint =>
+      _real(_long(super.syncClipToHint, original.syncClipToHint), (l) => l.syncClipToHint);
+  @override
+  String get syncClipToComputerHint =>
+      _real(_long(super.syncClipToComputerHint, original.syncClipToComputerHint), (l) => l.syncClipToComputerHint);
+  @override
+  String get syncClipAllDevices =>
+      _real(_long(super.syncClipAllDevices, original.syncClipAllDevices), (l) => l.syncClipAllDevices);
+  @override
+  String get syncClipPick =>
+      _real(_long(super.syncClipPick, original.syncClipPick), (l) => l.syncClipPick);
+  @override
+  String get syncClipPasteSend =>
+      _real(_long(super.syncClipPasteSend, original.syncClipPasteSend), (l) => l.syncClipPasteSend);
+  @override
+  String get syncClipRecent =>
+      _real(_long(super.syncClipRecent, original.syncClipRecent), (l) => l.syncClipRecent);
+  @override
+  String get syncClipRecentNote =>
+      _real(_long(super.syncClipRecentNote, original.syncClipRecentNote), (l) => l.syncClipRecentNote);
+  @override
+  String get syncClipRecentEmpty =>
+      _real(_long(super.syncClipRecentEmpty, original.syncClipRecentEmpty), (l) => l.syncClipRecentEmpty);
+  @override
+  String get syncClipClear =>
+      _real(_long(super.syncClipClear, original.syncClipClear), (l) => l.syncClipClear);
+  @override
+  String get syncClipThisPhone =>
+      _real(_long(super.syncClipThisPhone, original.syncClipThisPhone), (l) => l.syncClipThisPhone);
+  @override
+  String get syncClipCopied =>
+      _real(_long(super.syncClipCopied, original.syncClipCopied), (l) => l.syncClipCopied);
+  @override
+  String get syncClipLimit =>
+      _real(_long(super.syncClipLimit, original.syncClipLimit), (l) => l.syncClipLimit);
+  @override
+  String get syncClipSwitch =>
+      _real(_long(super.syncClipSwitch, original.syncClipSwitch), (l) => l.syncClipSwitch);
+  @override
+  String get syncClipOffTitle =>
+      _real(_long(super.syncClipOffTitle, original.syncClipOffTitle), (l) => l.syncClipOffTitle);
+  @override
+  String get syncClipOffBody =>
+      _real(_long(super.syncClipOffBody, original.syncClipOffBody), (l) => l.syncClipOffBody);
+  @override
+  String get syncClipOffPrivacy =>
+      _real(_long(super.syncClipOffPrivacy, original.syncClipOffPrivacy), (l) => l.syncClipOffPrivacy);
+  @override
+  String get syncClipChoose =>
+      _real(_long(super.syncClipChoose, original.syncClipChoose), (l) => l.syncClipChoose);
+  @override
+  String get syncClipNoPeer =>
+      _real(_long(super.syncClipNoPeer, original.syncClipNoPeer), (l) => l.syncClipNoPeer);
+  @override
+  String get syncSendTitle =>
+      _real(_long(super.syncSendTitle, original.syncSendTitle), (l) => l.syncSendTitle);
+  @override
+  String get syncSendBody =>
+      _real(_long(super.syncSendBody, original.syncSendBody), (l) => l.syncSendBody);
+  @override
+  String get syncSendPassword =>
+      _real(_long(super.syncSendPassword, original.syncSendPassword), (l) => l.syncSendPassword);
+  @override
+  String get syncSendCode =>
+      _real(_long(super.syncSendCode, original.syncSendCode), (l) => l.syncSendCode);
+  @override
+  String get syncSendUsername =>
+      _real(_long(super.syncSendUsername, original.syncSendUsername), (l) => l.syncSendUsername);
+  @override
+  String get syncSend =>
+      _real(_long(super.syncSend, original.syncSend), (l) => l.syncSend);
+  @override
+  String get syncSendNothing =>
+      _real(_long(super.syncSendNothing, original.syncSendNothing), (l) => l.syncSendNothing);
+  @override
+  String get syncSendNoPeer =>
+      _real(_long(super.syncSendNoPeer, original.syncSendNoPeer), (l) => l.syncSendNoPeer);
+  @override
+  String get syncClose =>
+      _real(_long(super.syncClose, original.syncClose), (l) => l.syncClose);
+  @override
+  String get syncTroubleComputer =>
+      _real(_long(super.syncTroubleComputer, original.syncTroubleComputer), (l) => l.syncTroubleComputer);
+  @override
+  String get syncTroublePhone =>
+      _real(_long(super.syncTroublePhone, original.syncTroublePhone), (l) => l.syncTroublePhone);
+  @override
+  String get syncTroubleSteps =>
+      _real(_long(super.syncTroubleSteps, original.syncTroubleSteps), (l) => l.syncTroubleSteps);
+  @override
+  String get syncTroubleWifi =>
+      _real(_long(super.syncTroubleWifi, original.syncTroubleWifi), (l) => l.syncTroubleWifi);
+  @override
+  String get syncTroubleWifiBody =>
+      _real(_long(super.syncTroubleWifiBody, original.syncTroubleWifiBody), (l) => l.syncTroubleWifiBody);
+  @override
+  String get syncTroubleOpenComputer =>
+      _real(_long(super.syncTroubleOpenComputer, original.syncTroubleOpenComputer), (l) => l.syncTroubleOpenComputer);
+  @override
+  String get syncTroubleOpenComputerBody =>
+      _real(_long(super.syncTroubleOpenComputerBody, original.syncTroubleOpenComputerBody), (l) => l.syncTroubleOpenComputerBody);
+  @override
+  String get syncTroubleOpenPhone =>
+      _real(_long(super.syncTroubleOpenPhone, original.syncTroubleOpenPhone), (l) => l.syncTroubleOpenPhone);
+  @override
+  String get syncTroubleOpenPhoneBody =>
+      _real(_long(super.syncTroubleOpenPhoneBody, original.syncTroubleOpenPhoneBody), (l) => l.syncTroubleOpenPhoneBody);
+  @override
+  String get syncTroublePermission =>
+      _real(_long(super.syncTroublePermission, original.syncTroublePermission), (l) => l.syncTroublePermission);
+  @override
+  String get syncTroublePermissionBody =>
+      _real(_long(super.syncTroublePermissionBody, original.syncTroublePermissionBody), (l) => l.syncTroublePermissionBody);
+  @override
+  String get syncTroubleRetry =>
+      _real(_long(super.syncTroubleRetry, original.syncTroubleRetry), (l) => l.syncTroubleRetry);
+  @override
+  String get syncTroubleManualComputer =>
+      _real(_long(super.syncTroubleManualComputer, original.syncTroubleManualComputer), (l) => l.syncTroubleManualComputer);
+  @override
+  String get syncTroubleManualPhone =>
+      _real(_long(super.syncTroubleManualPhone, original.syncTroubleManualPhone), (l) => l.syncTroubleManualPhone);
+  @override
+  String get syncAddressLabel =>
+      _real(_long(super.syncAddressLabel, original.syncAddressLabel), (l) => l.syncAddressLabel);
+  @override
+  String get syncAddressHint =>
+      _real(_long(super.syncAddressHint, original.syncAddressHint), (l) => l.syncAddressHint);
+  @override
+  String get syncAddressBody =>
+      _real(_long(super.syncAddressBody, original.syncAddressBody), (l) => l.syncAddressBody);
+  @override
+  String get syncAddressInvalid =>
+      _real(_long(super.syncAddressInvalid, original.syncAddressInvalid), (l) => l.syncAddressInvalid);
+  @override
+  String get syncAddressFailed =>
+      _real(_long(super.syncAddressFailed, original.syncAddressFailed), (l) => l.syncAddressFailed);
+  @override
+  String get syncDesktopAdd =>
+      _real(_long(super.syncDesktopAdd, original.syncDesktopAdd), (l) => l.syncDesktopAdd);
+  @override
+  String get syncDesktopIntro =>
+      _real(_long(super.syncDesktopIntro, original.syncDesktopIntro), (l) => l.syncDesktopIntro);
+  @override
+  String get syncDesktopThisComputer =>
+      _real(_long(super.syncDesktopThisComputer, original.syncDesktopThisComputer), (l) => l.syncDesktopThisComputer);
+  @override
+  String get syncDesktopPaired =>
+      _real(_long(super.syncDesktopPaired, original.syncDesktopPaired), (l) => l.syncDesktopPaired);
+  @override
+  String get syncDesktopNearby =>
+      _real(_long(super.syncDesktopNearby, original.syncDesktopNearby), (l) => l.syncDesktopNearby);
+  @override
+  String get syncDesktopNotPaired =>
+      _real(_long(super.syncDesktopNotPaired, original.syncDesktopNotPaired), (l) => l.syncDesktopNotPaired);
+  @override
+  String get syncDesktopClipHintPhone =>
+      _real(_long(super.syncDesktopClipHintPhone, original.syncDesktopClipHintPhone), (l) => l.syncDesktopClipHintPhone);
+  @override
+  String get syncDesktopClipHintComputer =>
+      _real(_long(super.syncDesktopClipHintComputer, original.syncDesktopClipHintComputer), (l) => l.syncDesktopClipHintComputer);
+  @override
+  String get syncDesktopClipNeedsMain =>
+      _real(_long(super.syncDesktopClipNeedsMain, original.syncDesktopClipNeedsMain), (l) => l.syncDesktopClipNeedsMain);
+  @override
+  String get syncDesktopSelfNameNote =>
+      _real(_long(super.syncDesktopSelfNameNote, original.syncDesktopSelfNameNote), (l) => l.syncDesktopSelfNameNote);
+  @override
+  String get syncDesktopTroubleComputer =>
+      _real(_long(super.syncDesktopTroubleComputer, original.syncDesktopTroubleComputer), (l) => l.syncDesktopTroubleComputer);
+  @override
+  String get syncDesktopTroublePhone =>
+      _real(_long(super.syncDesktopTroublePhone, original.syncDesktopTroublePhone), (l) => l.syncDesktopTroublePhone);
+  @override
+  String get syncDesktopAddPhone =>
+      _real(_long(super.syncDesktopAddPhone, original.syncDesktopAddPhone), (l) => l.syncDesktopAddPhone);
+  @override
+  String get syncDesktopAddPhoneSub =>
+      _real(_long(super.syncDesktopAddPhoneSub, original.syncDesktopAddPhoneSub), (l) => l.syncDesktopAddPhoneSub);
+  @override
+  String get syncDesktopStep1 =>
+      _real(_long(super.syncDesktopStep1, original.syncDesktopStep1), (l) => l.syncDesktopStep1);
+  @override
+  String get syncDesktopStep2 =>
+      _real(_long(super.syncDesktopStep2, original.syncDesktopStep2), (l) => l.syncDesktopStep2);
+  @override
+  String get syncDesktopStep3 =>
+      _real(_long(super.syncDesktopStep3, original.syncDesktopStep3), (l) => l.syncDesktopStep3);
+  @override
+  String get syncDesktopCodeExpired =>
+      _real(_long(super.syncDesktopCodeExpired, original.syncDesktopCodeExpired), (l) => l.syncDesktopCodeExpired);
+  @override
+  String get syncDesktopNewCode =>
+      _real(_long(super.syncDesktopNewCode, original.syncDesktopNewCode), (l) => l.syncDesktopNewCode);
+  @override
+  String get syncDesktopPairWithSub =>
+      _real(_long(super.syncDesktopPairWithSub, original.syncDesktopPairWithSub), (l) => l.syncDesktopPairWithSub);
+  @override
+  String get syncDesktopSameTouch =>
+      _real(_long(super.syncDesktopSameTouch, original.syncDesktopSameTouch), (l) => l.syncDesktopSameTouch);
+  @override
+  String get syncDesktopSamePassword =>
+      _real(_long(super.syncDesktopSamePassword, original.syncDesktopSamePassword), (l) => l.syncDesktopSamePassword);
+  @override
+  String get syncDesktopMergeGainSelf =>
+      _real(_long(super.syncDesktopMergeGainSelf, original.syncDesktopMergeGainSelf), (l) => l.syncDesktopMergeGainSelf);
+  @override
+  String get syncDesktopDoneBody =>
+      _real(_long(super.syncDesktopDoneBody, original.syncDesktopDoneBody), (l) => l.syncDesktopDoneBody);
+  @override
+  String get syncDesktopRetry =>
+      _real(_long(super.syncDesktopRetry, original.syncDesktopRetry), (l) => l.syncDesktopRetry);
+  @override
+  String get syncDesktopClipSub =>
+      _real(_long(super.syncDesktopClipSub, original.syncDesktopClipSub), (l) => l.syncDesktopClipSub);
+  @override
+  String get syncDesktopClipMainHint =>
+      _real(_long(super.syncDesktopClipMainHint, original.syncDesktopClipMainHint), (l) => l.syncDesktopClipMainHint);
+  @override
+  String get syncDesktopClipSkip =>
+      _real(_long(super.syncDesktopClipSkip, original.syncDesktopClipSkip), (l) => l.syncDesktopClipSkip);
+  @override
+  String get syncDesktopClipSkipHint =>
+      _real(_long(super.syncDesktopClipSkipHint, original.syncDesktopClipSkipHint), (l) => l.syncDesktopClipSkipHint);
+  @override
+  String get syncDesktopClipFooter =>
+      _real(_long(super.syncDesktopClipFooter, original.syncDesktopClipFooter), (l) => l.syncDesktopClipFooter);
+  @override
+  String get syncDesktopClipBlocked =>
+      _real(_long(super.syncDesktopClipBlocked, original.syncDesktopClipBlocked), (l) => l.syncDesktopClipBlocked);
+  @override
+  String get syncDesktopClipBlockedBody =>
+      _real(_long(super.syncDesktopClipBlockedBody, original.syncDesktopClipBlockedBody), (l) => l.syncDesktopClipBlockedBody);
+  @override
+  String get syncDesktopOpenSettings =>
+      _real(_long(super.syncDesktopOpenSettings, original.syncDesktopOpenSettings), (l) => l.syncDesktopOpenSettings);
+  @override
+  String get syncDesktopConflictTitle =>
+      _real(_long(super.syncDesktopConflictTitle, original.syncDesktopConflictTitle), (l) => l.syncDesktopConflictTitle);
+  @override
+  String get syncDesktopConflictSub =>
+      _real(_long(super.syncDesktopConflictSub, original.syncDesktopConflictSub), (l) => l.syncDesktopConflictSub);
+  @override
+  String get syncDesktopConflictSubLong =>
+      _real(_long(super.syncDesktopConflictSubLong, original.syncDesktopConflictSubLong), (l) => l.syncDesktopConflictSubLong);
+  @override
+  String get syncDesktopConflictIntro =>
+      _real(_long(super.syncDesktopConflictIntro, original.syncDesktopConflictIntro), (l) => l.syncDesktopConflictIntro);
+  @override
+  String get syncDesktopConflictKeep =>
+      _real(_long(super.syncDesktopConflictKeep, original.syncDesktopConflictKeep), (l) => l.syncDesktopConflictKeep);
+  @override
+  String get syncDesktopConflictUse =>
+      _real(_long(super.syncDesktopConflictUse, original.syncDesktopConflictUse), (l) => l.syncDesktopConflictUse);
+  @override
+  String get syncDesktopConflictBoth =>
+      _real(_long(super.syncDesktopConflictBoth, original.syncDesktopConflictBoth), (l) => l.syncDesktopConflictBoth);
+  @override
+  String get syncDesktopConflictNotePassword =>
+      _real(_long(super.syncDesktopConflictNotePassword, original.syncDesktopConflictNotePassword), (l) => l.syncDesktopConflictNotePassword);
+  @override
+  String get syncDesktopConflictEmpty =>
+      _real(_long(super.syncDesktopConflictEmpty, original.syncDesktopConflictEmpty), (l) => l.syncDesktopConflictEmpty);
+  @override
+  String get syncDesktopConflictDone =>
+      _real(_long(super.syncDesktopConflictDone, original.syncDesktopConflictDone), (l) => l.syncDesktopConflictDone);
+  @override
+  String get syncDesktopConflictDoneBody =>
+      _real(_long(super.syncDesktopConflictDoneBody, original.syncDesktopConflictDoneBody), (l) => l.syncDesktopConflictDoneBody);
+  @override
+  String get syncDesktopConflictOtherField =>
+      _real(_long(super.syncDesktopConflictOtherField, original.syncDesktopConflictOtherField), (l) => l.syncDesktopConflictOtherField);
+  @override
+  String get shellMenuAbout =>
+      _real(_long(super.shellMenuAbout, original.shellMenuAbout), (l) => l.shellMenuAbout);
+  @override
+  String get shellMenuSettings =>
+      _real(_long(super.shellMenuSettings, original.shellMenuSettings), (l) => l.shellMenuSettings);
+  @override
+  String get shellMenuServices =>
+      _real(_long(super.shellMenuServices, original.shellMenuServices), (l) => l.shellMenuServices);
+  @override
+  String get shellMenuHide =>
+      _real(_long(super.shellMenuHide, original.shellMenuHide), (l) => l.shellMenuHide);
+  @override
+  String get shellMenuHideOthers =>
+      _real(_long(super.shellMenuHideOthers, original.shellMenuHideOthers), (l) => l.shellMenuHideOthers);
+  @override
+  String get shellMenuShowAll =>
+      _real(_long(super.shellMenuShowAll, original.shellMenuShowAll), (l) => l.shellMenuShowAll);
+  @override
+  String get shellMenuQuit =>
+      _real(_long(super.shellMenuQuit, original.shellMenuQuit), (l) => l.shellMenuQuit);
+  @override
+  String get shellMenuFile =>
+      _real(_long(super.shellMenuFile, original.shellMenuFile), (l) => l.shellMenuFile);
+  @override
+  String get shellMenuLock =>
+      _real(_long(super.shellMenuLock, original.shellMenuLock), (l) => l.shellMenuLock);
+  @override
+  String get shellMenuCloseWindow =>
+      _real(_long(super.shellMenuCloseWindow, original.shellMenuCloseWindow), (l) => l.shellMenuCloseWindow);
+  @override
+  String get shellMenuEdit =>
+      _real(_long(super.shellMenuEdit, original.shellMenuEdit), (l) => l.shellMenuEdit);
+  @override
+  String get shellMenuUndo =>
+      _real(_long(super.shellMenuUndo, original.shellMenuUndo), (l) => l.shellMenuUndo);
+  @override
+  String get shellMenuRedo =>
+      _real(_long(super.shellMenuRedo, original.shellMenuRedo), (l) => l.shellMenuRedo);
+  @override
+  String get shellMenuCut =>
+      _real(_long(super.shellMenuCut, original.shellMenuCut), (l) => l.shellMenuCut);
+  @override
+  String get shellMenuCopy =>
+      _real(_long(super.shellMenuCopy, original.shellMenuCopy), (l) => l.shellMenuCopy);
+  @override
+  String get shellMenuPaste =>
+      _real(_long(super.shellMenuPaste, original.shellMenuPaste), (l) => l.shellMenuPaste);
+  @override
+  String get shellMenuSelectAll =>
+      _real(_long(super.shellMenuSelectAll, original.shellMenuSelectAll), (l) => l.shellMenuSelectAll);
+  @override
+  String get shellMenuFind =>
+      _real(_long(super.shellMenuFind, original.shellMenuFind), (l) => l.shellMenuFind);
+  @override
+  String get shellMenuView =>
+      _real(_long(super.shellMenuView, original.shellMenuView), (l) => l.shellMenuView);
+  @override
+  String get shellMenuFullScreen =>
+      _real(_long(super.shellMenuFullScreen, original.shellMenuFullScreen), (l) => l.shellMenuFullScreen);
+  @override
+  String get shellMenuWindow =>
+      _real(_long(super.shellMenuWindow, original.shellMenuWindow), (l) => l.shellMenuWindow);
+  @override
+  String get shellMenuMinimize =>
+      _real(_long(super.shellMenuMinimize, original.shellMenuMinimize), (l) => l.shellMenuMinimize);
+  @override
+  String get shellMenuZoom =>
+      _real(_long(super.shellMenuZoom, original.shellMenuZoom), (l) => l.shellMenuZoom);
+  @override
+  String get shellMenuBringAllToFront =>
+      _real(_long(super.shellMenuBringAllToFront, original.shellMenuBringAllToFront), (l) => l.shellMenuBringAllToFront);
+  @override
+  String get shellOpenMain =>
+      _real(_long(super.shellOpenMain, original.shellOpenMain), (l) => l.shellOpenMain);
+  @override
+  String get shellOpenItem =>
+      _real(_long(super.shellOpenItem, original.shellOpenItem), (l) => l.shellOpenItem);
+  @override
+  String get shellLocked =>
+      _real(_long(super.shellLocked, original.shellLocked), (l) => l.shellLocked);
+  @override
+  String get shellUnlockTouchId =>
+      _real(_long(super.shellUnlockTouchId, original.shellUnlockTouchId), (l) => l.shellUnlockTouchId);
+  @override
+  String get shellPasswordOr =>
+      _real(_long(super.shellPasswordOr, original.shellPasswordOr), (l) => l.shellPasswordOr);
+  @override
+  String get shellSetup =>
+      _real(_long(super.shellSetup, original.shellSetup), (l) => l.shellSetup);
+  @override
+  String get shellEmpty =>
+      _real(_long(super.shellEmpty, original.shellEmpty), (l) => l.shellEmpty);
+  @override
+  String get desktopSyncOk =>
+      _real(_long(super.desktopSyncOk, original.desktopSyncOk), (l) => l.desktopSyncOk);
+  @override
+  String get desktopSyncBusy =>
+      _real(_long(super.desktopSyncBusy, original.desktopSyncBusy), (l) => l.desktopSyncBusy);
+  @override
+  String get desktopSyncAttention =>
+      _real(_long(super.desktopSyncAttention, original.desktopSyncAttention), (l) => l.desktopSyncAttention);
+  @override
+  String get desktopSyncOffline =>
+      _real(_long(super.desktopSyncOffline, original.desktopSyncOffline), (l) => l.desktopSyncOffline);
+  @override
+  String get desktopSendButton =>
+      _real(_long(super.desktopSendButton, original.desktopSendButton), (l) => l.desktopSendButton);
+  @override
+  String get desktopTotpFromImage =>
+      _real(_long(super.desktopTotpFromImage, original.desktopTotpFromImage), (l) => l.desktopTotpFromImage);
+  @override
+  String get desktopTotpNoCode =>
+      _real(_long(super.desktopTotpNoCode, original.desktopTotpNoCode), (l) => l.desktopTotpNoCode);
+  @override
+  String get desktopClipboardA11y =>
+      _real(_long(super.desktopClipboardA11y, original.desktopClipboardA11y), (l) => l.desktopClipboardA11y);
+  @override
+  String get syncDesktopConflictKeepShort =>
+      _real(_long(super.syncDesktopConflictKeepShort, original.syncDesktopConflictKeepShort), (l) => l.syncDesktopConflictKeepShort);
+  @override
+  String get syncDesktopConflictIconDiff =>
+      _real(_long(super.syncDesktopConflictIconDiff, original.syncDesktopConflictIconDiff), (l) => l.syncDesktopConflictIconDiff);
+  @override
+  String get desktopEntryHint =>
+      _real(_long(super.desktopEntryHint, original.desktopEntryHint), (l) => l.desktopEntryHint);
+  @override
+  String get desktopEntryFromDevice =>
+      _real(_long(super.desktopEntryFromDevice, original.desktopEntryFromDevice), (l) => l.desktopEntryFromDevice);
+  @override
+  String get desktopEntryNew =>
+      _real(_long(super.desktopEntryNew, original.desktopEntryNew), (l) => l.desktopEntryNew);
+  @override
+  String get desktopSetupForSync =>
+      _real(_long(super.desktopSetupForSync, original.desktopSetupForSync), (l) => l.desktopSetupForSync);
+  @override
+  String get desktopUnlockTouchId =>
+      _real(_long(super.desktopUnlockTouchId, original.desktopUnlockTouchId), (l) => l.desktopUnlockTouchId);
+  @override
+  String get desktopOrMasterPassword =>
+      _real(_long(super.desktopOrMasterPassword, original.desktopOrMasterPassword), (l) => l.desktopOrMasterPassword);
+  @override
+  String get desktopLockSyncNote =>
+      _real(_long(super.desktopLockSyncNote, original.desktopLockSyncNote), (l) => l.desktopLockSyncNote);
+  @override
+  String get desktopGenNewItem =>
+      _real(_long(super.desktopGenNewItem, original.desktopGenNewItem), (l) => l.desktopGenNewItem);
+  @override
+  String get desktopSectionBackup =>
+      _real(_long(super.desktopSectionBackup, original.desktopSectionBackup), (l) => l.desktopSectionBackup);
+  @override
+  String get desktopOnlyHere =>
+      _real(_long(super.desktopOnlyHere, original.desktopOnlyHere), (l) => l.desktopOnlyHere);
+  @override
+  String get desktopWindow =>
+      _real(_long(super.desktopWindow, original.desktopWindow), (l) => l.desktopWindow);
+  @override
+  String get desktopOpenAtLogin =>
+      _real(_long(super.desktopOpenAtLogin, original.desktopOpenAtLogin), (l) => l.desktopOpenAtLogin);
+  @override
+  String get desktopOpenAtLoginDetail =>
+      _real(_long(super.desktopOpenAtLoginDetail, original.desktopOpenAtLoginDetail), (l) => l.desktopOpenAtLoginDetail);
+  @override
+  String get desktopMenuBar =>
+      _real(_long(super.desktopMenuBar, original.desktopMenuBar), (l) => l.desktopMenuBar);
+  @override
+  String get desktopMenuBarDetail =>
+      _real(_long(super.desktopMenuBarDetail, original.desktopMenuBarDetail), (l) => l.desktopMenuBarDetail);
+  @override
+  String get desktopHotkey =>
+      _real(_long(super.desktopHotkey, original.desktopHotkey), (l) => l.desktopHotkey);
+  @override
+  String get desktopHotkeyDetail =>
+      _real(_long(super.desktopHotkeyDetail, original.desktopHotkeyDetail), (l) => l.desktopHotkeyDetail);
+  @override
+  String get desktopHotkeyTaken =>
+      _real(_long(super.desktopHotkeyTaken, original.desktopHotkeyTaken), (l) => l.desktopHotkeyTaken);
+  @override
+  String get desktopHotkeyNone =>
+      _real(_long(super.desktopHotkeyNone, original.desktopHotkeyNone), (l) => l.desktopHotkeyNone);
+  @override
+  String get desktopHotkeyPress =>
+      _real(_long(super.desktopHotkeyPress, original.desktopHotkeyPress), (l) => l.desktopHotkeyPress);
+  @override
+  String get desktopHotkeyClear =>
+      _real(_long(super.desktopHotkeyClear, original.desktopHotkeyClear), (l) => l.desktopHotkeyClear);
+  @override
+  String get desktopCloseAfterCopy =>
+      _real(_long(super.desktopCloseAfterCopy, original.desktopCloseAfterCopy), (l) => l.desktopCloseAfterCopy);
+  @override
+  String get desktopAutoLockDetail =>
+      _real(_long(super.desktopAutoLockDetail, original.desktopAutoLockDetail), (l) => l.desktopAutoLockDetail);
+  @override
+  String get desktopSleepLock =>
+      _real(_long(super.desktopSleepLock, original.desktopSleepLock), (l) => l.desktopSleepLock);
+  @override
+  String get desktopSleepLockDetail =>
+      _real(_long(super.desktopSleepLockDetail, original.desktopSleepLockDetail), (l) => l.desktopSleepLockDetail);
+  @override
+  String get desktopTouchIdUnlock =>
+      _real(_long(super.desktopTouchIdUnlock, original.desktopTouchIdUnlock), (l) => l.desktopTouchIdUnlock);
+  @override
+  String get desktopChangePwdDetail =>
+      _real(_long(super.desktopChangePwdDetail, original.desktopChangePwdDetail), (l) => l.desktopChangePwdDetail);
+  @override
+  String get desktopScreenCaptureDetail =>
+      _real(_long(super.desktopScreenCaptureDetail, original.desktopScreenCaptureDetail), (l) => l.desktopScreenCaptureDetail);
+  @override
+  String get desktopClipClear =>
+      _real(_long(super.desktopClipClear, original.desktopClipClear), (l) => l.desktopClipClear);
+  @override
+  String get desktopClipClearDetail =>
+      _real(_long(super.desktopClipClearDetail, original.desktopClipClearDetail), (l) => l.desktopClipClearDetail);
+  @override
+  String get desktopBackupNote =>
+      _real(_long(super.desktopBackupNote, original.desktopBackupNote), (l) => l.desktopBackupNote);
+  @override
+  String get desktopBackupChange =>
+      _real(_long(super.desktopBackupChange, original.desktopBackupChange), (l) => l.desktopBackupChange);
+  @override
+  String get desktopCropHint =>
+      _real(_long(super.desktopCropHint, original.desktopCropHint), (l) => l.desktopCropHint);
+  @override
+  String get syncDesktopScannedSub =>
+      _real(_long(super.syncDesktopScannedSub, original.syncDesktopScannedSub), (l) => l.syncDesktopScannedSub);
+  @override
+  String get syncDesktopPairAfter =>
+      _real(_long(super.syncDesktopPairAfter, original.syncDesktopPairAfter), (l) => l.syncDesktopPairAfter);
+  @override
+  String get syncEmptyStep2 =>
+      _real(_long(super.syncEmptyStep2, original.syncEmptyStep2), (l) => l.syncEmptyStep2);
+  @override
+  String get syncUndoConfirmBody =>
+      _real(_long(super.syncUndoConfirmBody, original.syncUndoConfirmBody), (l) => l.syncUndoConfirmBody);
+  @override
+  String get syncPausedPushBody =>
+      _real(_long(super.syncPausedPushBody, original.syncPausedPushBody), (l) => l.syncPausedPushBody);
+  @override
+  String get navDevices =>
+      _real(_long(super.navDevices, original.navDevices), (l) => l.navDevices);
+  @override
+  String get shellTotpFromClipboard =>
+      _real(_long(super.shellTotpFromClipboard, original.shellTotpFromClipboard), (l) => l.shellTotpFromClipboard);
+  @override
+  String get shellClipboardNoImage =>
+      _real(_long(super.shellClipboardNoImage, original.shellClipboardNoImage), (l) => l.shellClipboardNoImage);
+  @override
+  String get desktopTotpHint =>
+      _real(_long(super.desktopTotpHint, original.desktopTotpHint), (l) => l.desktopTotpHint);
+  @override
   String snackCopyFailed(String error) =>
       _real(_long(super.snackCopyFailed(error), original.snackCopyFailed(error)),
           (l) => l.snackCopyFailed(error));
@@ -1865,6 +2762,198 @@ class PseudoLocalizations extends AppLocalizationsEn {
   String vaultA11yCopyPasswordOf(String title) =>
       _real(_long(super.vaultA11yCopyPasswordOf(title), original.vaultA11yCopyPasswordOf(title)),
           (l) => l.vaultA11yCopyPasswordOf(title));
+  @override
+  String syncJoin(String a, String b) =>
+      _real(_long(super.syncJoin(a, b), original.syncJoin(a, b)),
+          (l) => l.syncJoin(a, b));
+  @override
+  String syncTimeToday(String time) =>
+      _real(_long(super.syncTimeToday(time), original.syncTimeToday(time)),
+          (l) => l.syncTimeToday(time));
+  @override
+  String syncTimeYesterday(String time) =>
+      _real(_long(super.syncTimeYesterday(time), original.syncTimeYesterday(time)),
+          (l) => l.syncTimeYesterday(time));
+  @override
+  String syncHintPeerLocked(String name) =>
+      _real(_long(super.syncHintPeerLocked(name), original.syncHintPeerLocked(name)),
+          (l) => l.syncHintPeerLocked(name));
+  @override
+  String syncHintPeerTooOld(String name) =>
+      _real(_long(super.syncHintPeerTooOld(name), original.syncHintPeerTooOld(name)),
+          (l) => l.syncHintPeerTooOld(name));
+  @override
+  String syncHintOffline(String name) =>
+      _real(_long(super.syncHintOffline(name), original.syncHintOffline(name)),
+          (l) => l.syncHintOffline(name));
+  @override
+  String syncErrUnreachableTitle(String name) =>
+      _real(_long(super.syncErrUnreachableTitle(name), original.syncErrUnreachableTitle(name)),
+          (l) => l.syncErrUnreachableTitle(name));
+  @override
+  String syncErrRejectedBody(String name) =>
+      _real(_long(super.syncErrRejectedBody(name), original.syncErrRejectedBody(name)),
+          (l) => l.syncErrRejectedBody(name));
+  @override
+  String syncClipboardOnWith(String names) =>
+      _real(_long(super.syncClipboardOnWith(names), original.syncClipboardOnWith(names)),
+          (l) => l.syncClipboardOnWith(names));
+  @override
+  String syncConflictsBanner(int n) =>
+      _real(_long(super.syncConflictsBanner(n), original.syncConflictsBanner(n)),
+          (l) => l.syncConflictsBanner(n));
+  @override
+  String syncLastSyncCounts(int received, int sent) =>
+      _real(_long(super.syncLastSyncCounts(received, sent), original.syncLastSyncCounts(received, sent)),
+          (l) => l.syncLastSyncCounts(received, sent));
+  @override
+  String syncRemoveTitle(String name) =>
+      _real(_long(super.syncRemoveTitle(name), original.syncRemoveTitle(name)),
+          (l) => l.syncRemoveTitle(name));
+  @override
+  String syncedAt(String time) =>
+      _real(_long(super.syncedAt(time), original.syncedAt(time)),
+          (l) => l.syncedAt(time));
+  @override
+  String syncedAgo(String time) =>
+      _real(_long(super.syncedAgo(time), original.syncedAgo(time)),
+          (l) => l.syncedAgo(time));
+  @override
+  String syncPairConnectingTo(String name) =>
+      _real(_long(super.syncPairConnectingTo(name), original.syncPairConnectingTo(name)),
+          (l) => l.syncPairConnectingTo(name));
+  @override
+  String syncPairReason(String name) =>
+      _real(_long(super.syncPairReason(name), original.syncPairReason(name)),
+          (l) => l.syncPairReason(name));
+  @override
+  String syncPairCodeBody(String name) =>
+      _real(_long(super.syncPairCodeBody(name), original.syncPairCodeBody(name)),
+          (l) => l.syncPairCodeBody(name));
+  @override
+  String syncPairWaiting(String name) =>
+      _real(_long(super.syncPairWaiting(name), original.syncPairWaiting(name)),
+          (l) => l.syncPairWaiting(name));
+  @override
+  String syncMergingBody(String name) =>
+      _real(_long(super.syncMergingBody(name), original.syncMergingBody(name)),
+          (l) => l.syncMergingBody(name));
+  @override
+  String syncDoneTitle(String name) =>
+      _real(_long(super.syncDoneTitle(name), original.syncDoneTitle(name)),
+          (l) => l.syncDoneTitle(name));
+  @override
+  String syncShowCodeLeft(String time) =>
+      _real(_long(super.syncShowCodeLeft(time), original.syncShowCodeLeft(time)),
+          (l) => l.syncShowCodeLeft(time));
+  @override
+  String syncMergeSummary(int local, String name, int remote, int total) =>
+      _real(_long(super.syncMergeSummary(local, name, remote, total), original.syncMergeSummary(local, name, remote, total)),
+          (l) => l.syncMergeSummary(local, name, remote, total));
+  @override
+  String syncMergeSimilarCount(int n) =>
+      _real(_long(super.syncMergeSimilarCount(n), original.syncMergeSimilarCount(n)),
+          (l) => l.syncMergeSimilarCount(n));
+  @override
+  String syncClipSent(String name) =>
+      _real(_long(super.syncClipSent(name), original.syncClipSent(name)),
+          (l) => l.syncClipSent(name));
+  @override
+  String syncSendTo(String name) =>
+      _real(_long(super.syncSendTo(name), original.syncSendTo(name)),
+          (l) => l.syncSendTo(name));
+  @override
+  String syncSendDone(String name) =>
+      _real(_long(super.syncSendDone(name), original.syncSendDone(name)),
+          (l) => l.syncSendDone(name));
+  @override
+  String syncTroubleNotFound(String name) =>
+      _real(_long(super.syncTroubleNotFound(name), original.syncTroubleNotFound(name)),
+          (l) => l.syncTroubleNotFound(name));
+  @override
+  String syncTroubleStillNot(String name) =>
+      _real(_long(super.syncTroubleStillNot(name), original.syncTroubleStillNot(name)),
+          (l) => l.syncTroubleStillNot(name));
+  @override
+  String syncTroubleFound(String name) =>
+      _real(_long(super.syncTroubleFound(name), original.syncTroubleFound(name)),
+          (l) => l.syncTroubleFound(name));
+  @override
+  String syncDesktopItems(int n) =>
+      _real(_long(super.syncDesktopItems(n), original.syncDesktopItems(n)),
+          (l) => l.syncDesktopItems(n));
+  @override
+  String syncDesktopClipOn(int n) =>
+      _real(_long(super.syncDesktopClipOn(n), original.syncDesktopClipOn(n)),
+          (l) => l.syncDesktopClipOn(n));
+  @override
+  String syncDesktopCodeLeft(String time) =>
+      _real(_long(super.syncDesktopCodeLeft(time), original.syncDesktopCodeLeft(time)),
+          (l) => l.syncDesktopCodeLeft(time));
+  @override
+  String syncDesktopPairWith(String name) =>
+      _real(_long(super.syncDesktopPairWith(name), original.syncDesktopPairWith(name)),
+          (l) => l.syncDesktopPairWith(name));
+  @override
+  String syncDesktopPairCheck(String name, String different) =>
+      _real(_long(super.syncDesktopPairCheck(name, different), original.syncDesktopPairCheck(name, different)),
+          (l) => l.syncDesktopPairCheck(name, different));
+  @override
+  String syncDesktopMergeSummary(int local, String name, int remote, int total) =>
+      _real(_long(super.syncDesktopMergeSummary(local, name, remote, total), original.syncDesktopMergeSummary(local, name, remote, total)),
+          (l) => l.syncDesktopMergeSummary(local, name, remote, total));
+  @override
+  String syncDesktopClipNoDevice(String toggle) =>
+      _real(_long(super.syncDesktopClipNoDevice(toggle), original.syncDesktopClipNoDevice(toggle)),
+          (l) => l.syncDesktopClipNoDevice(toggle));
+  @override
+  String syncDesktopConflictCurrent(String time) =>
+      _real(_long(super.syncDesktopConflictCurrent(time), original.syncDesktopConflictCurrent(time)),
+          (l) => l.syncDesktopConflictCurrent(time));
+  @override
+  String syncDesktopConflictNoteOther(String both) =>
+      _real(_long(super.syncDesktopConflictNoteOther(both), original.syncDesktopConflictNoteOther(both)),
+          (l) => l.syncDesktopConflictNoteOther(both));
+  @override
+  String shellHotkeyHint(String keys) =>
+      _real(_long(super.shellHotkeyHint(keys), original.shellHotkeyHint(keys)),
+          (l) => l.shellHotkeyHint(keys));
+  @override
+  String shellCopied(String label) =>
+      _real(_long(super.shellCopied(label), original.shellCopied(label)),
+          (l) => l.shellCopied(label));
+  @override
+  String shellMissing(String label) =>
+      _real(_long(super.shellMissing(label), original.shellMissing(label)),
+          (l) => l.shellMissing(label));
+  @override
+  String shellSynced(String name) =>
+      _real(_long(super.shellSynced(name), original.shellSynced(name)),
+          (l) => l.shellSynced(name));
+  @override
+  String desktopClipboardOnlineA11y(String name) =>
+      _real(_long(super.desktopClipboardOnlineA11y(name), original.desktopClipboardOnlineA11y(name)),
+          (l) => l.desktopClipboardOnlineA11y(name));
+  @override
+  String syncUndoUntil(String date) =>
+      _real(_long(super.syncUndoUntil(date), original.syncUndoUntil(date)),
+          (l) => l.syncUndoUntil(date));
+  @override
+  String desktopGenAnother(String key) =>
+      _real(_long(super.desktopGenAnother(key), original.desktopGenAnother(key)),
+          (l) => l.desktopGenAnother(key));
+  @override
+  String desktopBackedUpAt(String time) =>
+      _real(_long(super.desktopBackedUpAt(time), original.desktopBackedUpAt(time)),
+          (l) => l.desktopBackedUpAt(time));
+  @override
+  String desktopBackedUpAgo(String time) =>
+      _real(_long(super.desktopBackedUpAgo(time), original.desktopBackedUpAgo(time)),
+          (l) => l.desktopBackedUpAgo(time));
+  @override
+  String syncDesktopScannedBody(String name) =>
+      _real(_long(super.syncDesktopScannedBody(name), original.syncDesktopScannedBody(name)),
+          (l) => l.syncDesktopScannedBody(name));
 }
 
 class PseudoDelegate extends LocalizationsDelegate<AppLocalizations> {

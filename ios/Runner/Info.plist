@@ -96,7 +96,7 @@
 		<string>_keystow._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Scan a QR code to import a two-step verification (TOTP) key</string>
+	<string>Scan a QR code to pair a device or import a two-step verification (TOTP) key</string>
 	<key>NSUbiquitousContainers</key>
 	<dict>
 		<key>iCloud.com.asen.password</key>

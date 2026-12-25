@@ -2,4 +2,5 @@
 "CFBundleDisplayName" = "Keystow";
 "NSFaceIDUsageDescription" = "Face ID используется для разблокировки хранилища";
 "NSPhotoLibraryUsageDescription" = "Выбор изображения в качестве значка записи в хранилище";
-"NSCameraUsageDescription" = "Сканирование QR-кода для импорта ключа двухфакторной аутентификации (TOTP)";
+"NSCameraUsageDescription" = "Сканирование QR-кода для создания пары с устройством или импорта ключа двухфакторной аутентификации (TOTP)";
+"NSLocalNetworkUsageDescription" = "Поиск других ваших устройств в той же сети и прямая синхронизация хранилища с ними";

@@ -2,4 +2,5 @@
 "CFBundleDisplayName" = "Keystow";
 "NSFaceIDUsageDescription" = "Kasanızın kilidini açmak için Face ID'yi kullanın";
 "NSPhotoLibraryUsageDescription" = "Bir kasa öğesinin simgesi olarak bir resim seçin";
-"NSCameraUsageDescription" = "İki faktörlü kimlik doğrulama (TOTP) anahtarını içe aktarmak için QR kodu tarayın";
+"NSCameraUsageDescription" = "Bir aygıtı eşlemek veya iki faktörlü kimlik doğrulama (TOTP) anahtarını içe aktarmak için QR kodu tarayın";
+"NSLocalNetworkUsageDescription" = "Aynı ağdaki diğer aygıtlarınızı bulun ve kasanızı doğrudan onlarla eşzamanlayın";

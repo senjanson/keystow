@@ -1967,7 +1967,1149 @@ class AppLocalizationsZh extends AppLocalizations {
   String get themeModeDark => '深色';
 
   @override
+  String syncJoin(String a, String b) {
+    return '$a，$b';
+  }
+
+  @override
+  String get syncNameSeparator => '、';
+
+  @override
+  String syncTimeToday(String time) {
+    return '今天 $time';
+  }
+
+  @override
+  String syncTimeYesterday(String time) {
+    return '昨天 $time';
+  }
+
+  @override
+  String get syncedJustNow => '刚刚同步';
+
+  @override
+  String get syncLinkOffline => '不在这个网络';
+
+  @override
+  String get syncLinkConnecting => '正在连接';
+
+  @override
+  String get syncLinkConnected => '已连接';
+
+  @override
+  String get syncLinkPeerLocked => '对方已锁定';
+
+  @override
+  String get syncLinkPeerTooOld => '对方要更新 Keystow';
+
+  @override
+  String get syncLinkSelfTooOld => '要更新这台设备上的 Keystow';
+
+  @override
+  String get syncLinkSyncing => '正在同步';
+
+  @override
+  String syncHintPeerLocked(String name) {
+    return '$name 已锁定，解锁后继续同步。';
+  }
+
+  @override
+  String syncHintPeerTooOld(String name) {
+    return '请把 $name 上的 Keystow 更新到最新版。';
+  }
+
+  @override
+  String get syncHintSelfTooOld => '请把这台设备上的 Keystow 更新到最新版。';
+
+  @override
+  String syncHintOffline(String name) {
+    return '没找到 $name。两台设备要连同一个 Wi-Fi。';
+  }
+
+  @override
+  String get syncUnnamedDevice => '另一台设备';
+
+  @override
+  String get syncErrBadCodeTitle => '这不是配对二维码';
+
+  @override
+  String get syncErrBadCodeBody => '请扫另一台设备上 Keystow 显示的二维码。';
+
+  @override
+  String get syncErrExpiredTitle => '二维码过期了';
+
+  @override
+  String get syncErrExpiredBody => '二维码 2 分钟内有效，只能用一次。请在另一台设备上换一个再扫。';
+
+  @override
+  String syncErrUnreachableTitle(String name) {
+    return '连不上 $name';
+  }
+
+  @override
+  String get syncErrUnreachableBody => '两台设备要连同一个 Wi-Fi。访客网络通常会把设备隔开，换一个网络再试。';
+
+  @override
+  String get syncErrRejectedTitle => '配对取消了';
+
+  @override
+  String syncErrRejectedBody(String name) {
+    return '$name 没有确认，或者身份验证没通过。没有传任何数据。';
+  }
+
+  @override
+  String get syncErrPeerTooOldTitle => '对方的版本太旧';
+
+  @override
+  String get syncErrSelfTooOldTitle => '这台设备的版本太旧';
+
+  @override
+  String get syncErrNoPermissionTitle => '没有“本地网络”权限';
+
+  @override
+  String get syncErrNoPermissionBody =>
+      'Keystow 要用它在同一个 Wi-Fi 里找到你的其他设备。请在系统设置里打开。';
+
+  @override
+  String get syncErrFailedTitle => '配对没有完成';
+
+  @override
+  String get syncErrFailedBody => '出了点问题，密码库没有改动。请再试一次。';
+
+  @override
+  String get syncSendTooLong => '文字太长，最多 100 KB';
+
+  @override
+  String get syncSendEmpty => '剪贴板里没有文字';
+
+  @override
+  String get syncSendOffline => '没发出去，对方不在线';
+
+  @override
+  String get syncTitle => '设备与同步';
+
+  @override
+  String get syncNow => '立即同步';
+
+  @override
+  String get syncNowFailed => '没同步成功，请再试一次';
+
+  @override
+  String get syncNowDone => '同步好了';
+
+  @override
+  String get syncOtherDevices => '其他设备';
+
+  @override
+  String get syncPairedDevices => '已配对的设备';
+
+  @override
+  String get syncClipboard => '剪贴板';
+
+  @override
+  String syncClipboardOnWith(String names) {
+    return '已开启，和 $names';
+  }
+
+  @override
+  String get syncClipboardOnNone => '已开启，还没选设备';
+
+  @override
+  String get syncClipboardOff => '未开启';
+
+  @override
+  String get syncHowTitle => '怎么同步';
+
+  @override
+  String get syncHowBody =>
+      '两台设备连同一个 Wi-Fi，都打开并解锁 Keystow，就会自动同步。数据加密后直接传，不经过服务器。';
+
+  @override
+  String get syncScanToPair => '扫码配对新设备';
+
+  @override
+  String get syncShowMyCode => '显示这部手机的二维码';
+
+  @override
+  String syncConflictsBanner(int n) {
+    return '$n 个条目两边都改过';
+  }
+
+  @override
+  String get syncEmptyTitle => '和电脑同步';
+
+  @override
+  String get syncEmptyBody => '密码库和剪贴板在同一个 Wi-Fi 里直接同步。数据加密后直接传，不经过服务器。';
+
+  @override
+  String get syncEmptyStep1 => '在电脑上装 Keystow';
+
+  @override
+  String get syncEmptyStep1Body => '在 Mac App Store 搜索 Keystow';
+
+  @override
+  String get syncEmptyStep2Body => '电脑上会显示一个二维码';
+
+  @override
+  String get syncEmptyStep3 => '用这部手机扫码';
+
+  @override
+  String get syncEmptyStep3Body => '和另一部手机也可以这样配对';
+
+  @override
+  String get syncUndoTitle => '撤销第一次合并';
+
+  @override
+  String get syncUndoConfirm => '撤销合并';
+
+  @override
+  String get syncUndoDone => '已撤销，密码库回到合并前';
+
+  @override
+  String get syncPausedTitle => '同步暂停了';
+
+  @override
+  String get syncPausedBody => '你刚从备份恢复了密码库。请选择其他设备要不要跟着改。';
+
+  @override
+  String get syncPausedPush => '用恢复的内容更新其他设备';
+
+  @override
+  String get syncPausedPushConfirm => '更新';
+
+  @override
+  String get syncPausedOnlyHere => '只恢复这台';
+
+  @override
+  String get syncPausedOnlyHereBody => '会解除全部配对，其他设备保持原样。以后要同步，需要重新配对。';
+
+  @override
+  String get syncPausedOnlyHereConfirm => '解除配对';
+
+  @override
+  String get syncProblemUnavailable => '现在不能同步。请关掉 Keystow 重新打开；还是不行就重启设备。';
+
+  @override
+  String get syncOpenSettings => '去打开';
+
+  @override
+  String get syncOpenSettingsFailed => '打不开系统设置，请自己去系统设置里找到 Keystow';
+
+  @override
+  String get syncDeviceTitle => '设备';
+
+  @override
+  String get syncConnect => '连接';
+
+  @override
+  String get syncRename => '名称';
+
+  @override
+  String get syncRenameTitle => '改名';
+
+  @override
+  String get syncRenameNote => '只改这台设备上看到的名字。';
+
+  @override
+  String get syncVaultSwitch => '同步密码库';
+
+  @override
+  String get syncVaultSwitchBody => '条目、分类、图标、废纸篓';
+
+  @override
+  String get syncClipboardSwitch => '同步剪贴板';
+
+  @override
+  String get syncClipboardSwitchBody => '打开 Keystow 时互相收发文字';
+
+  @override
+  String get syncLastSync => '最近一次同步';
+
+  @override
+  String get syncLastSyncNever => '还没同步过';
+
+  @override
+  String syncLastSyncCounts(int received, int sent) {
+    return '收到 $received 条改动，发出 $sent 条改动';
+  }
+
+  @override
+  String get syncPairedAt => '配对时间';
+
+  @override
+  String get syncPairedAtBody => '连接已加密，每次都会核对设备身份';
+
+  @override
+  String get syncRemoveNote => '移除后不再同步。已经同步到那台设备的数据不会被删除。';
+
+  @override
+  String get syncRemove => '移除设备';
+
+  @override
+  String syncRemoveTitle(String name) {
+    return '移除 $name？';
+  }
+
+  @override
+  String get syncRemoveConfirm => '移除';
+
+  @override
+  String get syncTroubleLink => '连不上怎么办';
+
+  @override
+  String syncedAt(String time) {
+    return '$time 同步过';
+  }
+
+  @override
+  String syncedAgo(String time) {
+    return '$time同步过';
+  }
+
+  @override
+  String get syncScanTitle => '扫码配对';
+
+  @override
+  String get syncScanHint => '对准另一台设备上 Keystow 显示的二维码';
+
+  @override
+  String get syncScanCameraDenied => '扫码需要使用相机。请在系统设置里允许 Keystow 使用相机。';
+
+  @override
+  String get syncScanCameraError => '相机没能启动。可以改成在这部手机上显示二维码，让另一部手机来扫。';
+
+  @override
+  String get syncTorch => '闪光灯';
+
+  @override
+  String get syncPairTitle => '配对';
+
+  @override
+  String get syncPairConnecting => '正在连接';
+
+  @override
+  String syncPairConnectingTo(String name) {
+    return '正在连接 $name';
+  }
+
+  @override
+  String get syncPairKeepOpen => '两台设备都不要关掉 Keystow。';
+
+  @override
+  String get syncPairTargetComputer => '要配对的电脑';
+
+  @override
+  String get syncPairTargetPhone => '要配对的手机';
+
+  @override
+  String get syncPairAfter => '配对后';
+
+  @override
+  String get syncPairMergeTitle => '两台设备的密码库会合并';
+
+  @override
+  String get syncPairMergeBody => '之后任何一边的改动都会同步到另一边';
+
+  @override
+  String get syncPairMasterTitle => '主密码各用各的';
+
+  @override
+  String get syncPairMasterBody => '在一台设备上改主密码，不影响另一台';
+
+  @override
+  String get syncPairSecureTitleComputer => '只和这台电脑加密传输';
+
+  @override
+  String get syncPairSecureTitlePhone => '只和这部手机加密传输';
+
+  @override
+  String get syncPairSecureBody => '同一个 Wi-Fi 里的其他人看不到内容';
+
+  @override
+  String get syncPairConfirmFace => '用面容 ID 确认配对';
+
+  @override
+  String get syncPairConfirmTouch => '用触控 ID 确认配对';
+
+  @override
+  String get syncPairConfirmBiometric => '验证身份并确认配对';
+
+  @override
+  String get syncPairConfirmPassword => '输入主密码确认配对';
+
+  @override
+  String syncPairReason(String name) {
+    return '验证身份，把密码库和 $name 同步';
+  }
+
+  @override
+  String get syncPairNotVerified => '身份没有验证通过，还没有配对';
+
+  @override
+  String get syncPairCodeTitle => '两边的数字一样吗？';
+
+  @override
+  String syncPairCodeBody(String name) {
+    return '$name 上也显示了 6 位数字。一样才能继续。';
+  }
+
+  @override
+  String get syncPairCodeSame => '一样，确认配对';
+
+  @override
+  String get syncPairCodeDifferent => '不一样';
+
+  @override
+  String syncPairWaiting(String name) {
+    return '等 $name 确认';
+  }
+
+  @override
+  String get syncPairWaitingBody => '请在那台设备上确认。';
+
+  @override
+  String get syncMerging => '正在合并';
+
+  @override
+  String syncMergingBody(String name) {
+    return '正在和 $name 合并密码库，很快就好。不要关掉 Keystow。';
+  }
+
+  @override
+  String syncDoneTitle(String name) {
+    return '和 $name 配对好了';
+  }
+
+  @override
+  String get syncDoneBody =>
+      '以后连同一个 Wi-Fi，两台设备都打开 Keystow，就会自动同步。7 天内可以在“设备与同步”里撤销这次合并。';
+
+  @override
+  String get syncPairRescan => '重新扫码';
+
+  @override
+  String get syncPairNewCode => '换一个二维码';
+
+  @override
+  String get syncShowCodeTitle => '用另一部手机扫码';
+
+  @override
+  String get syncShowCodeBody => '在另一部手机上打开 Keystow，进入“设备与同步”，点“扫码配对新设备”。';
+
+  @override
+  String syncShowCodeLeft(String time) {
+    return '$time 后失效，只能用一次';
+  }
+
+  @override
+  String get syncShowCodeA11y => '配对二维码';
+
+  @override
+  String get syncMergeTitle => '合并密码库';
+
+  @override
+  String syncMergeSummary(int local, String name, int remote, int total) {
+    return '手机有 $local 个条目，$name 有 $remote 个。合并后两边都是 $total 个。';
+  }
+
+  @override
+  String get syncMergeGainPhone => '手机新增';
+
+  @override
+  String get syncMergeGainComputer => '电脑新增';
+
+  @override
+  String get syncMergeGainPeer => '对方新增';
+
+  @override
+  String get syncMergeSame => '相同，合并';
+
+  @override
+  String get syncMergeSimilar => '可能重复';
+
+  @override
+  String syncMergeSimilarCount(int n) {
+    return '$n 个，都会留下';
+  }
+
+  @override
+  String get syncMergeDiffPassword => '密码不同';
+
+  @override
+  String get syncMergeDiffWebsite => '网址不同';
+
+  @override
+  String get syncMergeDiffUsername => '用户名不同';
+
+  @override
+  String get syncMergeSnapshot => '合并前，两台设备各存一份快照。7 天内可以撤销。';
+
+  @override
+  String get syncMergeStart => '开始合并';
+
+  @override
+  String get syncMergeLater => '先不合并';
+
+  @override
+  String get syncClipToComputer => '发到电脑';
+
+  @override
+  String get syncClipToPhone => '发到手机';
+
+  @override
+  String get syncClipToDevices => '发到其他设备';
+
+  @override
+  String get syncClipToHint => '发送后，在对方设备上直接粘贴';
+
+  @override
+  String get syncClipToComputerHint => '发送后，在电脑上直接粘贴';
+
+  @override
+  String get syncClipAllDevices => '所有在线设备';
+
+  @override
+  String get syncClipPick => '发给哪台';
+
+  @override
+  String get syncClipPasteSend => '粘贴并发送';
+
+  @override
+  String syncClipSent(String name) {
+    return '已发到 $name';
+  }
+
+  @override
+  String get syncClipRecent => '最近';
+
+  @override
+  String get syncClipRecentNote => '锁定后清空';
+
+  @override
+  String get syncClipRecentEmpty => '还没有收发过文字';
+
+  @override
+  String get syncClipClear => '清空记录';
+
+  @override
+  String get syncClipThisPhone => '这部手机';
+
+  @override
+  String get syncClipCopied => '已复制';
+
+  @override
+  String get syncClipLimit => '只有打开 Keystow 时才能收发，这是手机系统的限制。';
+
+  @override
+  String get syncClipSwitch => '剪贴板同步';
+
+  @override
+  String get syncClipOffTitle => '在电脑和手机之间传文字';
+
+  @override
+  String get syncClipOffBody =>
+      '电脑上复制的文字，手机打开 Keystow 时收到，点一下就复制。手机上点“粘贴并发送”，电脑可以直接粘贴。';
+
+  @override
+  String get syncClipOffPrivacy => '只在配对的设备之间加密传输，不经过服务器。其他密码管理器标记为隐藏的内容不会自动发。';
+
+  @override
+  String get syncClipChoose => '和哪些设备同步';
+
+  @override
+  String get syncClipNoPeer => '先配对一台设备，才能收发文字。';
+
+  @override
+  String get syncSendTitle => '发到其他设备';
+
+  @override
+  String get syncSendBody => '对方可以直接粘贴，30 秒后自动清除。';
+
+  @override
+  String get syncSendPassword => '密码';
+
+  @override
+  String get syncSendCode => '验证码';
+
+  @override
+  String get syncSendUsername => '用户名';
+
+  @override
+  String get syncSend => '发送';
+
+  @override
+  String syncSendTo(String name) {
+    return '发到 $name';
+  }
+
+  @override
+  String syncSendDone(String name) {
+    return '已发到 $name，30 秒后清除';
+  }
+
+  @override
+  String get syncSendNothing => '这个条目没有可以发送的密码、验证码或用户名。';
+
+  @override
+  String get syncSendNoPeer => '还没有配对的设备。';
+
+  @override
+  String get syncClose => '关闭';
+
+  @override
+  String get syncTroubleComputer => '连不上电脑';
+
+  @override
+  String get syncTroublePhone => '连不上手机';
+
+  @override
+  String syncTroubleNotFound(String name) {
+    return '没找到 $name';
+  }
+
+  @override
+  String get syncTroubleSteps => '按下面的顺序检查：';
+
+  @override
+  String get syncTroubleWifi => '连同一个 Wi-Fi';
+
+  @override
+  String get syncTroubleWifiBody => '访客网络通常会把设备隔开';
+
+  @override
+  String get syncTroubleOpenComputer => '电脑上打开并解锁 Keystow';
+
+  @override
+  String get syncTroubleOpenComputerBody => '电脑睡眠时连不上';
+
+  @override
+  String get syncTroubleOpenPhone => '另一部手机上打开并解锁 Keystow';
+
+  @override
+  String get syncTroubleOpenPhoneBody => '切到别的 App 就会断开';
+
+  @override
+  String get syncTroublePermission => '允许使用本地网络';
+
+  @override
+  String get syncTroublePermissionBody => '在系统设置里，找到 Keystow 打开';
+
+  @override
+  String get syncTroubleRetry => '再找一次';
+
+  @override
+  String get syncTroubleManualComputer => '手动输入电脑地址';
+
+  @override
+  String get syncTroubleManualPhone => '手动输入手机地址';
+
+  @override
+  String syncTroubleStillNot(String name) {
+    return '还是没找到 $name';
+  }
+
+  @override
+  String syncTroubleFound(String name) {
+    return '已连上 $name';
+  }
+
+  @override
+  String get syncAddressLabel => '地址';
+
+  @override
+  String get syncAddressHint => '例如 192.168.1.8';
+
+  @override
+  String get syncAddressBody => '地址在那台设备的网络设置里查看。';
+
+  @override
+  String get syncAddressInvalid => '地址格式不对，应该像 192.168.1.8 或 192.168.1.8:51234';
+
+  @override
+  String get syncAddressFailed => '这个地址连不上，请核对后再试';
+
+  @override
+  String get syncDesktopAdd => '添加';
+
+  @override
+  String get syncDesktopIntro => '在同一个局域网里直接同步，不经过服务器。';
+
+  @override
+  String get syncDesktopThisComputer => '这台电脑';
+
+  @override
+  String get syncDesktopPaired => '已配对';
+
+  @override
+  String get syncDesktopNearby => '附近的电脑';
+
+  @override
+  String get syncDesktopNotPaired => '还没配对';
+
+  @override
+  String syncDesktopItems(int n) {
+    return '$n 个条目';
+  }
+
+  @override
+  String syncDesktopClipOn(int n) {
+    return '已开启，和 $n 台设备';
+  }
+
+  @override
+  String get syncDesktopClipHintPhone => '这台电脑复制的文字，手机打开 Keystow 时收到';
+
+  @override
+  String get syncDesktopClipHintComputer => '在一台电脑上复制，另一台直接粘贴';
+
+  @override
+  String get syncDesktopClipNeedsMain => '要先在左边打开“剪贴板同步”才会生效';
+
+  @override
+  String get syncDesktopSelfNameNote => '其他设备上看到的就是这个名字。';
+
+  @override
+  String get syncDesktopTroubleComputer => '另一台电脑上打开并解锁 Keystow';
+
+  @override
+  String get syncDesktopTroublePhone => '手机上打开并解锁 Keystow';
+
+  @override
+  String get syncDesktopAddPhone => '添加手机';
+
+  @override
+  String get syncDesktopAddPhoneSub => '用手机上的 Keystow 扫码';
+
+  @override
+  String get syncDesktopStep1 => '打开手机上的 Keystow';
+
+  @override
+  String get syncDesktopStep2 => '进入“设置”，选“设备与同步”';
+
+  @override
+  String get syncDesktopStep3 => '点“扫码配对新设备”，对准二维码';
+
+  @override
+  String syncDesktopCodeLeft(String time) {
+    return '二维码 $time 后失效，只能用一次。';
+  }
+
+  @override
+  String get syncDesktopCodeExpired => '二维码已失效';
+
+  @override
+  String get syncDesktopNewCode => '换一个';
+
+  @override
+  String syncDesktopPairWith(String name) {
+    return '和 $name 配对';
+  }
+
+  @override
+  String get syncDesktopPairWithSub => '两台电脑上的数字一样，才能继续';
+
+  @override
+  String syncDesktopPairCheck(String name, String different) {
+    return '看一眼 $name 的屏幕。数字不一样，说明有别的设备在冒充它，请点“$different”。';
+  }
+
+  @override
+  String get syncDesktopSameTouch => '一样，用触控 ID 确认';
+
+  @override
+  String get syncDesktopSamePassword => '一样，输入主密码确认';
+
+  @override
+  String syncDesktopMergeSummary(
+      int local, String name, int remote, int total) {
+    return '这台电脑有 $local 个条目，$name 有 $remote 个。合并后两边都是 $total 个。';
+  }
+
+  @override
+  String get syncDesktopMergeGainSelf => '这台电脑新增';
+
+  @override
+  String get syncDesktopDoneBody =>
+      '以后连同一个 Wi-Fi，两台设备都打开并解锁 Keystow，就会自动同步。7 天内可以在“设备”里撤销这次合并。';
+
+  @override
+  String get syncDesktopRetry => '重试';
+
+  @override
+  String get syncDesktopClipSub => '在一台设备上复制，在另一台上粘贴';
+
+  @override
+  String get syncDesktopClipMainHint => '电脑之间自动；手机打开 Keystow 时收发';
+
+  @override
+  String get syncDesktopClipSkip => '跳过隐藏内容';
+
+  @override
+  String get syncDesktopClipSkipHint => '其他密码管理器复制的密码不会发出去';
+
+  @override
+  String get syncDesktopClipFooter => '只同步文字。记录只在内存里，最多 20 条。';
+
+  @override
+  String get syncDesktopClipBlocked => '系统不让 Keystow 读取剪贴板';
+
+  @override
+  String get syncDesktopClipBlockedBody =>
+      '在“系统设置 → 隐私与安全性 → 从其他 App 粘贴”里，把 Keystow 改成“允许”。';
+
+  @override
+  String syncDesktopClipNoDevice(String toggle) {
+    return '还没有设备在用。选一台已配对的设备，打开“$toggle”。';
+  }
+
+  @override
+  String get syncDesktopOpenSettings => '打开系统设置';
+
+  @override
+  String get syncDesktopConflictTitle => '两边都改过';
+
+  @override
+  String get syncDesktopConflictSub => '两台设备都改过';
+
+  @override
+  String get syncDesktopConflictSubLong => '断开期间，两台设备都改过这个条目';
+
+  @override
+  String get syncDesktopConflictIntro => '先用了时间较晚的一份。只列出不一样的地方：';
+
+  @override
+  String syncDesktopConflictCurrent(String time) {
+    return '$time，现在用的';
+  }
+
+  @override
+  String get syncDesktopConflictKeep => '继续用这个';
+
+  @override
+  String get syncDesktopConflictUse => '改用这个';
+
+  @override
+  String get syncDesktopConflictBoth => '两份都留';
+
+  @override
+  String get syncDesktopConflictNotePassword => '没选的密码会放进密码历史，不会丢。';
+
+  @override
+  String syncDesktopConflictNoteOther(String both) {
+    return '没选的那份不会保留。都想要就选“$both”。';
+  }
+
+  @override
+  String get syncDesktopConflictEmpty => '没有填';
+
+  @override
+  String get syncDesktopConflictDone => '都处理完了';
+
+  @override
+  String get syncDesktopConflictDoneBody => '没有两边都改过的条目。';
+
+  @override
+  String get syncDesktopConflictOtherField => '其他内容';
+
+  @override
+  String get shellMenuAbout => '关于 Keystow';
+
+  @override
+  String get shellMenuSettings => '设置…';
+
+  @override
+  String get shellMenuServices => '服务';
+
+  @override
+  String get shellMenuHide => '隐藏 Keystow';
+
+  @override
+  String get shellMenuHideOthers => '隐藏其他';
+
+  @override
+  String get shellMenuShowAll => '全部显示';
+
+  @override
+  String get shellMenuQuit => '退出 Keystow';
+
+  @override
+  String get shellMenuFile => '文件';
+
+  @override
+  String get shellMenuLock => '锁定密码库';
+
+  @override
+  String get shellMenuCloseWindow => '关闭窗口';
+
+  @override
+  String get shellMenuEdit => '编辑';
+
+  @override
+  String get shellMenuUndo => '撤销';
+
+  @override
+  String get shellMenuRedo => '重做';
+
+  @override
+  String get shellMenuCut => '剪切';
+
+  @override
+  String get shellMenuCopy => '拷贝';
+
+  @override
+  String get shellMenuPaste => '粘贴';
+
+  @override
+  String get shellMenuSelectAll => '全选';
+
+  @override
+  String get shellMenuFind => '查找';
+
+  @override
+  String get shellMenuView => '显示';
+
+  @override
+  String get shellMenuFullScreen => '进入或退出全屏';
+
+  @override
+  String get shellMenuWindow => '窗口';
+
+  @override
+  String get shellMenuMinimize => '最小化';
+
+  @override
+  String get shellMenuZoom => '缩放';
+
+  @override
+  String get shellMenuBringAllToFront => '前置全部窗口';
+
+  @override
+  String get shellOpenMain => '打开主窗口';
+
+  @override
+  String shellHotkeyHint(String keys) {
+    return '$keys 打开';
+  }
+
+  @override
+  String get shellOpenItem => '打开';
+
+  @override
+  String get shellLocked => '密码库已锁定';
+
+  @override
+  String get shellUnlockTouchId => '用触控 ID 解锁';
+
+  @override
+  String get shellPasswordOr => '或输入主密码';
+
+  @override
+  String get shellSetup => '还没有密码库，请在主窗口里新建';
+
+  @override
+  String get shellEmpty => '还没有条目';
+
+  @override
+  String shellCopied(String label) {
+    return '已复制$label，30 秒后清除';
+  }
+
+  @override
+  String shellMissing(String label) {
+    return '这个条目没有$label';
+  }
+
+  @override
+  String shellSynced(String name) {
+    return '$name 已同步';
+  }
+
+  @override
+  String get desktopSyncOk => '已同步';
+
+  @override
+  String get desktopSyncBusy => '同步中';
+
+  @override
+  String get desktopSyncAttention => '待处理';
+
+  @override
+  String get desktopSyncOffline => '未连接';
+
+  @override
+  String get desktopSendButton => '发到设备';
+
+  @override
+  String get desktopTotpFromImage => '从图片识别';
+
+  @override
+  String get desktopTotpNoCode => '这张图片里没有找到验证码二维码';
+
+  @override
+  String get desktopClipboardA11y => '剪贴板';
+
+  @override
+  String desktopClipboardOnlineA11y(String name) {
+    return '剪贴板，已连接 $name';
+  }
+
+  @override
+  String get syncDesktopConflictKeepShort => '继续用';
+
+  @override
+  String get syncDesktopConflictIconDiff => '和另一份不一样';
+
+  @override
+  String syncUndoUntil(String date) {
+    return '$date前可以撤销';
+  }
+
+  @override
+  String get desktopEntryHint => '手机上已经在用？直接从手机同步过来。';
+
+  @override
+  String get desktopEntryFromDevice => '从其他设备同步';
+
+  @override
+  String get desktopEntryNew => '新建密码库';
+
+  @override
+  String get desktopSetupForSync => '先给这台电脑设一个主密码，和手机上的可以不一样。';
+
+  @override
+  String get desktopUnlockTouchId => '用触控 ID 解锁';
+
+  @override
+  String get desktopOrMasterPassword => '或输入主密码';
+
+  @override
+  String get desktopLockSyncNote => '锁定时密码库暂停同步，解锁后自动补上。';
+
+  @override
+  String get desktopGenNewItem => '用它新建条目';
+
+  @override
+  String desktopGenAnother(String key) {
+    return '换一个（$key）';
+  }
+
+  @override
+  String get desktopSectionBackup => '备份';
+
+  @override
+  String get desktopOnlyHere => '只影响这台电脑，不会同步';
+
+  @override
+  String get desktopWindow => '窗口';
+
+  @override
+  String get desktopOpenAtLogin => '登录电脑时自动打开';
+
+  @override
+  String get desktopOpenAtLoginDetail => '只在菜单栏运行，不弹出窗口';
+
+  @override
+  String get desktopMenuBar => '显示在菜单栏';
+
+  @override
+  String get desktopMenuBarDetail => '关闭后，关掉窗口就会退出，剪贴板和同步也会停止';
+
+  @override
+  String get desktopHotkey => '打开小窗的快捷键';
+
+  @override
+  String get desktopHotkeyDetail => '在任何 App 里都能用';
+
+  @override
+  String get desktopHotkeyTaken => '这个快捷键被别的 App 占用了，请换一个';
+
+  @override
+  String get desktopHotkeyNone => '未设置';
+
+  @override
+  String get desktopHotkeyPress => '直接按下新的快捷键，要带上 ⌘、⌥ 或 ⌃。';
+
+  @override
+  String get desktopHotkeyClear => '不用快捷键';
+
+  @override
+  String get desktopCloseAfterCopy => '复制后关闭小窗';
+
+  @override
+  String get desktopAutoLockDetail => '没有操作多久后锁定';
+
+  @override
+  String get desktopSleepLock => '电脑睡眠或锁屏时锁定';
+
+  @override
+  String get desktopSleepLockDetail => '一直开启，不能关闭';
+
+  @override
+  String get desktopTouchIdUnlock => '触控 ID 解锁';
+
+  @override
+  String get desktopChangePwdDetail => '不影响其他设备的主密码';
+
+  @override
+  String get desktopScreenCaptureDetail => '关闭时，截屏和录屏里看不到 Keystow 的窗口';
+
+  @override
+  String get desktopClipClear => '自动清除剪贴板';
+
+  @override
+  String get desktopClipClearDetail => '复制密码或验证码后';
+
+  @override
+  String get desktopBackupNote => '同步不能代替备份。误删的条目也会同步到其他设备，备份能找回来。';
+
+  @override
+  String get desktopBackupChange => '更换';
+
+  @override
+  String desktopBackedUpAt(String time) {
+    return '$time 备份过';
+  }
+
+  @override
+  String get desktopCropHint => '拖动调整位置，滚轮或双指缩放';
+
+  @override
+  String desktopBackedUpAgo(String time) {
+    return '$time备份过';
+  }
+
+  @override
+  String get syncDesktopScannedSub => '刚才扫了二维码';
+
+  @override
+  String syncDesktopScannedBody(String name) {
+    return '确认“$name”是你的设备，再继续。不是你扫的，请点“取消”。';
+  }
+
+  @override
+  String get syncDesktopPairAfter => '确认后，两台设备会合并各自的密码库。主密码保持不变。';
+
+  @override
+  String get syncEmptyStep2 => '打开“设备”，点“添加”';
+
+  @override
+  String get syncUndoConfirmBody =>
+      '这台设备的密码库会回到合并前的样子，对方带来的条目会去掉。合并之后你在这里新增或改过的条目会保留。\n\n撤销后会解除这台设备的全部配对。另一台设备不受影响，要在那台设备上另外撤销。';
+
+  @override
+  String get syncPausedPushBody => '其他设备会换成这次恢复的内容。那边有还没同步过的改动时，两份都留着让你选。';
+
+  @override
   String get navDevices => '设备';
+
+  @override
+  String get shellTotpFromClipboard => '识别剪贴板里的图片';
+
+  @override
+  String get shellClipboardNoImage => '剪贴板里没有图片';
+
+  @override
+  String get desktopTotpHint => '扫码或输入密钥';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -3964,5 +5106,1167 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get themeModeDark => '深色';
 
   @override
-  String get navDevices => 'Devices';
+  String syncJoin(String a, String b) {
+    return '$a，$b';
+  }
+
+  @override
+  String get syncNameSeparator => '、';
+
+  @override
+  String syncTimeToday(String time) {
+    return '今天 $time';
+  }
+
+  @override
+  String syncTimeYesterday(String time) {
+    return '昨天 $time';
+  }
+
+  @override
+  String get syncedJustNow => '剛剛同步';
+
+  @override
+  String get syncLinkOffline => '不在這個網路上';
+
+  @override
+  String get syncLinkConnecting => '正在連線';
+
+  @override
+  String get syncLinkConnected => '已連線';
+
+  @override
+  String get syncLinkPeerLocked => '對方已鎖定';
+
+  @override
+  String get syncLinkPeerTooOld => '對方需要更新 Keystow';
+
+  @override
+  String get syncLinkSelfTooOld => '需要更新這部裝置上的 Keystow';
+
+  @override
+  String get syncLinkSyncing => '正在同步';
+
+  @override
+  String syncHintPeerLocked(String name) {
+    return '$name 已鎖定，解鎖後會繼續同步。';
+  }
+
+  @override
+  String syncHintPeerTooOld(String name) {
+    return '請將 $name 上的 Keystow 更新到最新版本。';
+  }
+
+  @override
+  String get syncHintSelfTooOld => '請將這部裝置上的 Keystow 更新到最新版本。';
+
+  @override
+  String syncHintOffline(String name) {
+    return '找不到 $name。兩部裝置必須連接同一個 Wi-Fi。';
+  }
+
+  @override
+  String get syncUnnamedDevice => '另一部裝置';
+
+  @override
+  String get syncErrBadCodeTitle => '這不是配對 QR 碼';
+
+  @override
+  String get syncErrBadCodeBody => '請掃描另一部裝置上 Keystow 顯示的 QR 碼。';
+
+  @override
+  String get syncErrExpiredTitle => 'QR 碼已過期';
+
+  @override
+  String get syncErrExpiredBody =>
+      'QR 碼的有效時間為 2 分鐘，只能使用一次。請在另一部裝置上更換 QR 碼，再重新掃描。';
+
+  @override
+  String syncErrUnreachableTitle(String name) {
+    return '無法連線到 $name';
+  }
+
+  @override
+  String get syncErrUnreachableBody =>
+      '兩部裝置必須連接同一個 Wi-Fi。訪客網路通常會隔離裝置，請換一個網路再試。';
+
+  @override
+  String get syncErrRejectedTitle => '配對已取消';
+
+  @override
+  String syncErrRejectedBody(String name) {
+    return '$name 沒有確認，或身分驗證未通過。沒有傳送任何資料。';
+  }
+
+  @override
+  String get syncErrPeerTooOldTitle => '對方裝置的版本過舊';
+
+  @override
+  String get syncErrSelfTooOldTitle => '這部裝置的版本過舊';
+
+  @override
+  String get syncErrNoPermissionTitle => '沒有「區域網路」權限';
+
+  @override
+  String get syncErrNoPermissionBody =>
+      'Keystow 需要這項權限，才能在同一個 Wi-Fi 中找到你的其他裝置。請在系統設定中開啟。';
+
+  @override
+  String get syncErrFailedTitle => '配對未完成';
+
+  @override
+  String get syncErrFailedBody => '發生錯誤，你的密碼庫沒有更動。請再試一次。';
+
+  @override
+  String get syncSendTooLong => '文字太長，上限為 100 KB';
+
+  @override
+  String get syncSendEmpty => '剪貼板上沒有文字';
+
+  @override
+  String get syncSendOffline => '未送出，對方裝置離線';
+
+  @override
+  String get syncTitle => '裝置與同步';
+
+  @override
+  String get syncNow => '立即同步';
+
+  @override
+  String get syncNowFailed => '同步未完成，請再試一次';
+
+  @override
+  String get syncNowDone => '同步完成';
+
+  @override
+  String get syncOtherDevices => '其他裝置';
+
+  @override
+  String get syncPairedDevices => '已配對的裝置';
+
+  @override
+  String get syncClipboard => '剪貼板';
+
+  @override
+  String syncClipboardOnWith(String names) {
+    return '已開啟，與 $names';
+  }
+
+  @override
+  String get syncClipboardOnNone => '已開啟，尚未選擇裝置';
+
+  @override
+  String get syncClipboardOff => '未開啟';
+
+  @override
+  String get syncHowTitle => '如何同步';
+
+  @override
+  String get syncHowBody =>
+      '讓兩部裝置連接同一個 Wi-Fi，並在兩邊都開啟並解鎖 Keystow，就會自動同步。資料加密後直接傳輸，不經過伺服器。';
+
+  @override
+  String get syncScanToPair => '掃描以配對新裝置';
+
+  @override
+  String get syncShowMyCode => '顯示這部手機的 QR 碼';
+
+  @override
+  String syncConflictsBanner(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n 個項目在兩邊都更改過',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncEmptyTitle => '與電腦同步';
+
+  @override
+  String get syncEmptyBody => '密碼庫和剪貼板透過同一個 Wi-Fi 直接同步。資料加密後直接傳輸，不經過伺服器。';
+
+  @override
+  String get syncEmptyStep1 => '在電腦上安裝 Keystow';
+
+  @override
+  String get syncEmptyStep1Body => '在 Mac App Store 搜尋 Keystow';
+
+  @override
+  String get syncEmptyStep2Body => '電腦上會顯示 QR 碼';
+
+  @override
+  String get syncEmptyStep3 => '用這部手機掃描';
+
+  @override
+  String get syncEmptyStep3Body => '也可以用同樣的方式與另一部手機配對';
+
+  @override
+  String get syncUndoTitle => '還原第一次合併';
+
+  @override
+  String get syncUndoConfirm => '還原合併';
+
+  @override
+  String get syncUndoDone => '已還原，密碼庫回到合併前的狀態';
+
+  @override
+  String get syncPausedTitle => '同步已暫停';
+
+  @override
+  String get syncPausedBody => '你剛剛從備份回復了密碼庫。請選擇其他裝置是否要跟著更改。';
+
+  @override
+  String get syncPausedPush => '用回復的內容更新其他裝置';
+
+  @override
+  String get syncPausedPushConfirm => '更新';
+
+  @override
+  String get syncPausedOnlyHere => '只回復這部裝置';
+
+  @override
+  String get syncPausedOnlyHereBody => '將取消所有裝置的配對，其他裝置維持原樣。之後如果要同步，需要重新配對。';
+
+  @override
+  String get syncPausedOnlyHereConfirm => '取消配對';
+
+  @override
+  String get syncProblemUnavailable =>
+      '目前無法同步。請結束 Keystow 再重新開啟；如果還是不行，請重新啟動裝置。';
+
+  @override
+  String get syncOpenSettings => '開啟設定';
+
+  @override
+  String get syncOpenSettingsFailed => '無法開啟系統設定，請自行前往系統設定並找到 Keystow';
+
+  @override
+  String get syncDeviceTitle => '裝置';
+
+  @override
+  String get syncConnect => '連線';
+
+  @override
+  String get syncRename => '名稱';
+
+  @override
+  String get syncRenameTitle => '重新命名';
+
+  @override
+  String get syncRenameNote => '只會更改你在這部裝置上看到的名稱。';
+
+  @override
+  String get syncVaultSwitch => '同步密碼庫';
+
+  @override
+  String get syncVaultSwitchBody => '項目、分類、圖示和垃圾桶';
+
+  @override
+  String get syncClipboardSwitch => '同步剪貼板';
+
+  @override
+  String get syncClipboardSwitchBody => 'Keystow 開啟時互相收發文字';
+
+  @override
+  String get syncLastSync => '上次同步';
+
+  @override
+  String get syncLastSyncNever => '尚未同步過';
+
+  @override
+  String syncLastSyncCounts(int received, int sent) {
+    return '收到 $received 筆更改，送出 $sent 筆更改';
+  }
+
+  @override
+  String get syncPairedAt => '配對時間';
+
+  @override
+  String get syncPairedAtBody => '連線已加密，每次都會核對裝置身分';
+
+  @override
+  String get syncRemoveNote => '移除後就不再同步。已同步到那部裝置的資料不會被刪除。';
+
+  @override
+  String get syncRemove => '移除裝置';
+
+  @override
+  String syncRemoveTitle(String name) {
+    return '要移除 $name 嗎？';
+  }
+
+  @override
+  String get syncRemoveConfirm => '移除';
+
+  @override
+  String get syncTroubleLink => '無法連線怎麼辦';
+
+  @override
+  String syncedAt(String time) {
+    return '$time 同步過';
+  }
+
+  @override
+  String syncedAgo(String time) {
+    return '$time同步過';
+  }
+
+  @override
+  String get syncScanTitle => '掃描配對';
+
+  @override
+  String get syncScanHint => '對準另一部裝置上 Keystow 顯示的 QR 碼';
+
+  @override
+  String get syncScanCameraDenied => '掃描需要使用相機。請在系統設定中允許 Keystow 使用相機。';
+
+  @override
+  String get syncScanCameraError => '相機無法啟動。你可以改在這部手機上顯示 QR 碼，再用另一部手機掃描。';
+
+  @override
+  String get syncTorch => '手電筒';
+
+  @override
+  String get syncPairTitle => '配對';
+
+  @override
+  String get syncPairConnecting => '正在連線';
+
+  @override
+  String syncPairConnectingTo(String name) {
+    return '正在連線到 $name';
+  }
+
+  @override
+  String get syncPairKeepOpen => '請讓兩部裝置上的 Keystow 都保持開啟。';
+
+  @override
+  String get syncPairTargetComputer => '要配對的電腦';
+
+  @override
+  String get syncPairTargetPhone => '要配對的手機';
+
+  @override
+  String get syncPairAfter => '配對後';
+
+  @override
+  String get syncPairMergeTitle => '兩部裝置的密碼庫會合併';
+
+  @override
+  String get syncPairMergeBody => '之後任何一邊的更改都會同步到另一邊';
+
+  @override
+  String get syncPairMasterTitle => '兩部裝置各用各的主密碼';
+
+  @override
+  String get syncPairMasterBody => '在一部裝置上更改主密碼，不會影響另一部';
+
+  @override
+  String get syncPairSecureTitleComputer => '只與這台電腦加密傳輸';
+
+  @override
+  String get syncPairSecureTitlePhone => '只與這部手機加密傳輸';
+
+  @override
+  String get syncPairSecureBody => '同一個 Wi-Fi 上的其他人看不到任何內容';
+
+  @override
+  String get syncPairConfirmFace => '使用 Face ID 確認配對';
+
+  @override
+  String get syncPairConfirmTouch => '使用 Touch ID 確認配對';
+
+  @override
+  String get syncPairConfirmBiometric => '驗證身分並確認配對';
+
+  @override
+  String get syncPairConfirmPassword => '輸入主密碼確認配對';
+
+  @override
+  String syncPairReason(String name) {
+    return '驗證身分，以便與 $name 同步密碼庫';
+  }
+
+  @override
+  String get syncPairNotVerified => '身分驗證未通過，尚未配對';
+
+  @override
+  String get syncPairCodeTitle => '兩邊的數字相同嗎？';
+
+  @override
+  String syncPairCodeBody(String name) {
+    return '$name 上也會顯示 6 位數字。數字相同才能繼續。';
+  }
+
+  @override
+  String get syncPairCodeSame => '數字相同，確認配對';
+
+  @override
+  String get syncPairCodeDifferent => '數字不同';
+
+  @override
+  String syncPairWaiting(String name) {
+    return '正在等待 $name 確認';
+  }
+
+  @override
+  String get syncPairWaitingBody => '請在那部裝置上確認。';
+
+  @override
+  String get syncMerging => '正在合併';
+
+  @override
+  String syncMergingBody(String name) {
+    return '正在與 $name 合併密碼庫，很快就會完成。請不要關閉 Keystow。';
+  }
+
+  @override
+  String syncDoneTitle(String name) {
+    return '已與 $name 配對';
+  }
+
+  @override
+  String get syncDoneBody =>
+      '之後只要連接同一個 Wi-Fi，且兩部裝置都開啟 Keystow，就會自動同步。7 天內可以在「裝置與同步」中還原這次合併。';
+
+  @override
+  String get syncPairRescan => '重新掃描';
+
+  @override
+  String get syncPairNewCode => '更換 QR 碼';
+
+  @override
+  String get syncShowCodeTitle => '用另一部手機掃描';
+
+  @override
+  String get syncShowCodeBody => '在另一部手機上開啟 Keystow，前往「裝置與同步」，點「掃描以配對新裝置」。';
+
+  @override
+  String syncShowCodeLeft(String time) {
+    return '$time 後失效，只能使用一次';
+  }
+
+  @override
+  String get syncShowCodeA11y => '配對 QR 碼';
+
+  @override
+  String get syncMergeTitle => '合併密碼庫';
+
+  @override
+  String syncMergeSummary(int local, String name, int remote, int total) {
+    return '這部手機有 $local 個項目，$name 有 $remote 個。合併後兩邊都是 $total 個。';
+  }
+
+  @override
+  String get syncMergeGainPhone => '手機新增';
+
+  @override
+  String get syncMergeGainComputer => '電腦新增';
+
+  @override
+  String get syncMergeGainPeer => '對方新增';
+
+  @override
+  String get syncMergeSame => '相同，合併';
+
+  @override
+  String get syncMergeSimilar => '可能重複';
+
+  @override
+  String syncMergeSimilarCount(int n) {
+    return '$n 個，全部保留';
+  }
+
+  @override
+  String get syncMergeDiffPassword => '密碼不同';
+
+  @override
+  String get syncMergeDiffWebsite => '網址不同';
+
+  @override
+  String get syncMergeDiffUsername => '使用者名稱不同';
+
+  @override
+  String get syncMergeSnapshot => '合併前，兩部裝置會各自儲存一份快照。7 天內可以還原。';
+
+  @override
+  String get syncMergeStart => '開始合併';
+
+  @override
+  String get syncMergeLater => '先不合併';
+
+  @override
+  String get syncClipToComputer => '傳送到電腦';
+
+  @override
+  String get syncClipToPhone => '傳送到手機';
+
+  @override
+  String get syncClipToDevices => '傳送到其他裝置';
+
+  @override
+  String get syncClipToHint => '傳送後，在對方裝置上直接貼上';
+
+  @override
+  String get syncClipToComputerHint => '傳送後，在電腦上直接貼上';
+
+  @override
+  String get syncClipAllDevices => '所有連線中的裝置';
+
+  @override
+  String get syncClipPick => '傳送到';
+
+  @override
+  String get syncClipPasteSend => '貼上並傳送';
+
+  @override
+  String syncClipSent(String name) {
+    return '已傳送到 $name';
+  }
+
+  @override
+  String get syncClipRecent => '最近';
+
+  @override
+  String get syncClipRecentNote => '鎖定後清除';
+
+  @override
+  String get syncClipRecentEmpty => '還沒有收發過文字';
+
+  @override
+  String get syncClipClear => '清除記錄';
+
+  @override
+  String get syncClipThisPhone => '這部手機';
+
+  @override
+  String get syncClipCopied => '已拷貝';
+
+  @override
+  String get syncClipLimit => '只有在 Keystow 開啟時才能收發，這是手機系統的限制。';
+
+  @override
+  String get syncClipSwitch => '剪貼板同步';
+
+  @override
+  String get syncClipOffTitle => '在電腦和手機之間傳送文字';
+
+  @override
+  String get syncClipOffBody =>
+      '在電腦上拷貝的文字，手機開啟 Keystow 時就會收到，點一下即可拷貝。在手機上點「貼上並傳送」，就能在電腦上直接貼上。';
+
+  @override
+  String get syncClipOffPrivacy =>
+      '只在已配對的裝置之間加密傳輸，不經過伺服器。其他密碼管理器標記為隱藏的內容不會自動傳送。';
+
+  @override
+  String get syncClipChoose => '要與哪些裝置同步';
+
+  @override
+  String get syncClipNoPeer => '請先配對一部裝置，才能收發文字。';
+
+  @override
+  String get syncSendTitle => '傳送到其他裝置';
+
+  @override
+  String get syncSendBody => '對方可以直接貼上，30 秒後自動清除。';
+
+  @override
+  String get syncSendPassword => '密碼';
+
+  @override
+  String get syncSendCode => '驗證碼';
+
+  @override
+  String get syncSendUsername => '使用者名稱';
+
+  @override
+  String get syncSend => '傳送';
+
+  @override
+  String syncSendTo(String name) {
+    return '傳送到 $name';
+  }
+
+  @override
+  String syncSendDone(String name) {
+    return '已傳送到 $name，30 秒後清除';
+  }
+
+  @override
+  String get syncSendNothing => '這個項目沒有可以傳送的密碼、驗證碼或使用者名稱。';
+
+  @override
+  String get syncSendNoPeer => '還沒有已配對的裝置。';
+
+  @override
+  String get syncClose => '關閉';
+
+  @override
+  String get syncTroubleComputer => '無法連線到電腦';
+
+  @override
+  String get syncTroublePhone => '無法連線到手機';
+
+  @override
+  String syncTroubleNotFound(String name) {
+    return '找不到 $name';
+  }
+
+  @override
+  String get syncTroubleSteps => '請依序檢查：';
+
+  @override
+  String get syncTroubleWifi => '連接同一個 Wi-Fi';
+
+  @override
+  String get syncTroubleWifiBody => '訪客網路通常會隔離裝置';
+
+  @override
+  String get syncTroubleOpenComputer => '在電腦上開啟並解鎖 Keystow';
+
+  @override
+  String get syncTroubleOpenComputerBody => '電腦睡眠時無法連線';
+
+  @override
+  String get syncTroubleOpenPhone => '在另一部手機上開啟並解鎖 Keystow';
+
+  @override
+  String get syncTroubleOpenPhoneBody => '切換到其他 App 就會中斷連線';
+
+  @override
+  String get syncTroublePermission => '允許使用區域網路';
+
+  @override
+  String get syncTroublePermissionBody => '在系統設定中找到 Keystow 並開啟';
+
+  @override
+  String get syncTroubleRetry => '重新尋找';
+
+  @override
+  String get syncTroubleManualComputer => '手動輸入電腦的位址';
+
+  @override
+  String get syncTroubleManualPhone => '手動輸入手機的位址';
+
+  @override
+  String syncTroubleStillNot(String name) {
+    return '還是找不到 $name';
+  }
+
+  @override
+  String syncTroubleFound(String name) {
+    return '已連線到 $name';
+  }
+
+  @override
+  String get syncAddressLabel => '位址';
+
+  @override
+  String get syncAddressHint => '例如 192.168.1.8';
+
+  @override
+  String get syncAddressBody => '請在那部裝置的網路設定中查看位址。';
+
+  @override
+  String get syncAddressInvalid =>
+      '位址格式不正確，請使用 192.168.1.8 或 192.168.1.8:51234';
+
+  @override
+  String get syncAddressFailed => '無法連線到這個位址，請確認後再試一次';
+
+  @override
+  String get syncDesktopAdd => '加入';
+
+  @override
+  String get syncDesktopIntro => '透過區域網路直接同步，不經過伺服器。';
+
+  @override
+  String get syncDesktopThisComputer => '這台電腦';
+
+  @override
+  String get syncDesktopPaired => '已配對';
+
+  @override
+  String get syncDesktopNearby => '附近的電腦';
+
+  @override
+  String get syncDesktopNotPaired => '尚未配對';
+
+  @override
+  String syncDesktopItems(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n 個項目',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String syncDesktopClipOn(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '已開啟，與 $n 部裝置',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncDesktopClipHintPhone => '在這台電腦上拷貝的文字，手機開啟 Keystow 時就會收到';
+
+  @override
+  String get syncDesktopClipHintComputer => '在一台電腦上拷貝，在另一台上直接貼上';
+
+  @override
+  String get syncDesktopClipNeedsMain => '要先在左側開啟「剪貼板同步」才會生效';
+
+  @override
+  String get syncDesktopSelfNameNote => '這是你的其他裝置上看到的名稱。';
+
+  @override
+  String get syncDesktopTroubleComputer => '在另一台電腦上開啟並解鎖 Keystow';
+
+  @override
+  String get syncDesktopTroublePhone => '在手機上開啟並解鎖 Keystow';
+
+  @override
+  String get syncDesktopAddPhone => '加入手機';
+
+  @override
+  String get syncDesktopAddPhoneSub => '用手機上的 Keystow 掃描';
+
+  @override
+  String get syncDesktopStep1 => '在手機上開啟 Keystow';
+
+  @override
+  String get syncDesktopStep2 => '前往「設定」，選擇「裝置與同步」';
+
+  @override
+  String get syncDesktopStep3 => '點「掃描以配對新裝置」，對準 QR 碼';
+
+  @override
+  String syncDesktopCodeLeft(String time) {
+    return 'QR 碼將在 $time 後失效，只能使用一次。';
+  }
+
+  @override
+  String get syncDesktopCodeExpired => 'QR 碼已失效';
+
+  @override
+  String get syncDesktopNewCode => '更換 QR 碼';
+
+  @override
+  String syncDesktopPairWith(String name) {
+    return '與 $name 配對';
+  }
+
+  @override
+  String get syncDesktopPairWithSub => '兩台電腦上的數字相同，才能繼續';
+
+  @override
+  String syncDesktopPairCheck(String name, String different) {
+    return '請查看 $name 的螢幕。如果數字不同，表示有其他裝置在冒充它，請按一下「$different」。';
+  }
+
+  @override
+  String get syncDesktopSameTouch => '數字相同，使用 Touch ID 確認';
+
+  @override
+  String get syncDesktopSamePassword => '數字相同，輸入主密碼確認';
+
+  @override
+  String syncDesktopMergeSummary(
+      int local, String name, int remote, int total) {
+    return '這台電腦有 $local 個項目，$name 有 $remote 個。合併後兩邊都是 $total 個。';
+  }
+
+  @override
+  String get syncDesktopMergeGainSelf => '這台電腦新增';
+
+  @override
+  String get syncDesktopDoneBody =>
+      '之後只要連接同一個 Wi-Fi，且兩部裝置都已開啟並解鎖 Keystow，就會自動同步。7 天內可以在「裝置」中還原這次合併。';
+
+  @override
+  String get syncDesktopRetry => '再試一次';
+
+  @override
+  String get syncDesktopClipSub => '在一部裝置上拷貝，在另一部上貼上';
+
+  @override
+  String get syncDesktopClipMainHint => '電腦之間自動同步；手機在 Keystow 開啟時收發';
+
+  @override
+  String get syncDesktopClipSkip => '略過隱藏內容';
+
+  @override
+  String get syncDesktopClipSkipHint => '從其他密碼管理器拷貝的密碼不會傳送出去';
+
+  @override
+  String get syncDesktopClipFooter => '只同步文字。記錄只存在記憶體中，最多 20 筆。';
+
+  @override
+  String get syncDesktopClipBlocked => '系統不允許 Keystow 讀取剪貼板';
+
+  @override
+  String get syncDesktopClipBlockedBody =>
+      '請在「系統設定 › 隱私權與安全性 › 從其他 App 貼上」中，將 Keystow 設為「允許」。';
+
+  @override
+  String syncDesktopClipNoDevice(String toggle) {
+    return '還沒有裝置在使用。請選擇一部已配對的裝置，然後開啟「$toggle」。';
+  }
+
+  @override
+  String get syncDesktopOpenSettings => '開啟系統設定';
+
+  @override
+  String get syncDesktopConflictTitle => '兩邊都更改過';
+
+  @override
+  String get syncDesktopConflictSub => '兩部裝置都更改過';
+
+  @override
+  String get syncDesktopConflictSubLong => '中斷連線期間，兩部裝置都更改過這個項目';
+
+  @override
+  String get syncDesktopConflictIntro => '目前先使用時間較晚的一份。只列出不同的地方：';
+
+  @override
+  String syncDesktopConflictCurrent(String time) {
+    return '$time，目前使用';
+  }
+
+  @override
+  String get syncDesktopConflictKeep => '繼續使用這份';
+
+  @override
+  String get syncDesktopConflictUse => '改用這份';
+
+  @override
+  String get syncDesktopConflictBoth => '兩者皆保留';
+
+  @override
+  String get syncDesktopConflictNotePassword => '沒有選擇的密碼會保留在密碼記錄中，不會遺失。';
+
+  @override
+  String syncDesktopConflictNoteOther(String both) {
+    return '沒有選擇的那份不會保留。如果兩份都要，請選擇「$both」。';
+  }
+
+  @override
+  String get syncDesktopConflictEmpty => '未填寫';
+
+  @override
+  String get syncDesktopConflictDone => '全部處理完成';
+
+  @override
+  String get syncDesktopConflictDoneBody => '沒有兩邊都更改過的項目。';
+
+  @override
+  String get syncDesktopConflictOtherField => '其他內容';
+
+  @override
+  String get shellMenuAbout => '關於 Keystow';
+
+  @override
+  String get shellMenuSettings => '設定…';
+
+  @override
+  String get shellMenuServices => '服務';
+
+  @override
+  String get shellMenuHide => '隱藏 Keystow';
+
+  @override
+  String get shellMenuHideOthers => '隱藏其他';
+
+  @override
+  String get shellMenuShowAll => '顯示全部';
+
+  @override
+  String get shellMenuQuit => '結束 Keystow';
+
+  @override
+  String get shellMenuFile => '檔案';
+
+  @override
+  String get shellMenuLock => '鎖定密碼庫';
+
+  @override
+  String get shellMenuCloseWindow => '關閉視窗';
+
+  @override
+  String get shellMenuEdit => '編輯';
+
+  @override
+  String get shellMenuUndo => '還原';
+
+  @override
+  String get shellMenuRedo => '重做';
+
+  @override
+  String get shellMenuCut => '剪下';
+
+  @override
+  String get shellMenuCopy => '拷貝';
+
+  @override
+  String get shellMenuPaste => '貼上';
+
+  @override
+  String get shellMenuSelectAll => '全選';
+
+  @override
+  String get shellMenuFind => '尋找';
+
+  @override
+  String get shellMenuView => '顯示方式';
+
+  @override
+  String get shellMenuFullScreen => '進入或離開全螢幕';
+
+  @override
+  String get shellMenuWindow => '視窗';
+
+  @override
+  String get shellMenuMinimize => '縮到最小';
+
+  @override
+  String get shellMenuZoom => '縮放';
+
+  @override
+  String get shellMenuBringAllToFront => '將此程式所有視窗移至最前';
+
+  @override
+  String get shellOpenMain => '開啟主視窗';
+
+  @override
+  String shellHotkeyHint(String keys) {
+    return '$keys 開啟';
+  }
+
+  @override
+  String get shellOpenItem => '開啟';
+
+  @override
+  String get shellLocked => '密碼庫已鎖定';
+
+  @override
+  String get shellUnlockTouchId => '使用 Touch ID 解鎖';
+
+  @override
+  String get shellPasswordOr => '或輸入主密碼';
+
+  @override
+  String get shellSetup => '還沒有密碼庫，請在主視窗中建立。';
+
+  @override
+  String get shellEmpty => '還沒有項目';
+
+  @override
+  String shellCopied(String label) {
+    return '已拷貝$label，30 秒後清除。';
+  }
+
+  @override
+  String shellMissing(String label) {
+    return '這個項目沒有$label';
+  }
+
+  @override
+  String shellSynced(String name) {
+    return '$name 已同步';
+  }
+
+  @override
+  String get desktopSyncOk => '已同步';
+
+  @override
+  String get desktopSyncBusy => '同步中';
+
+  @override
+  String get desktopSyncAttention => '待處理';
+
+  @override
+  String get desktopSyncOffline => '未連線';
+
+  @override
+  String get desktopSendButton => '傳送到裝置';
+
+  @override
+  String get desktopTotpFromImage => '從圖片讀取';
+
+  @override
+  String get desktopTotpNoCode => '在這張圖片中找不到驗證碼 QR 碼';
+
+  @override
+  String get desktopClipboardA11y => '剪貼板';
+
+  @override
+  String desktopClipboardOnlineA11y(String name) {
+    return '剪貼板，已連線到 $name';
+  }
+
+  @override
+  String get syncDesktopConflictKeepShort => '繼續使用';
+
+  @override
+  String get syncDesktopConflictIconDiff => '與另一份不同';
+
+  @override
+  String syncUndoUntil(String date) {
+    return '$date前可以還原';
+  }
+
+  @override
+  String get desktopEntryHint => '手機上已經在使用了嗎？直接從手機同步過來。';
+
+  @override
+  String get desktopEntryFromDevice => '從其他裝置同步';
+
+  @override
+  String get desktopEntryNew => '建立新的密碼庫';
+
+  @override
+  String get desktopSetupForSync => '請先為這台電腦設定主密碼，可以和手機上的不同。';
+
+  @override
+  String get desktopUnlockTouchId => '使用 Touch ID 解鎖';
+
+  @override
+  String get desktopOrMasterPassword => '或輸入主密碼';
+
+  @override
+  String get desktopLockSyncNote => '鎖定時密碼庫會暫停同步，解鎖後自動補上。';
+
+  @override
+  String get desktopGenNewItem => '用它新增項目';
+
+  @override
+  String desktopGenAnother(String key) {
+    return '重新產生（$key）';
+  }
+
+  @override
+  String get desktopSectionBackup => '備份';
+
+  @override
+  String get desktopOnlyHere => '只影響這台電腦，不會同步。';
+
+  @override
+  String get desktopWindow => '視窗';
+
+  @override
+  String get desktopOpenAtLogin => '登入時開啟';
+
+  @override
+  String get desktopOpenAtLoginDetail => '只在選單列執行，不開啟視窗';
+
+  @override
+  String get desktopMenuBar => '顯示在選單列';
+
+  @override
+  String get desktopMenuBarDetail => '關閉時，關閉視窗就會結束 App，剪貼板和密碼庫也會停止同步';
+
+  @override
+  String get desktopHotkey => '小視窗快速鍵';
+
+  @override
+  String get desktopHotkeyDetail => '在任何 App 中都能使用';
+
+  @override
+  String get desktopHotkeyTaken => '其他 App 正在使用這個快速鍵，請換一個。';
+
+  @override
+  String get desktopHotkeyNone => '未設定';
+
+  @override
+  String get desktopHotkeyPress => '請直接按下新的快速鍵，需包含 ⌘、⌥ 或 ⌃。';
+
+  @override
+  String get desktopHotkeyClear => '不使用快速鍵';
+
+  @override
+  String get desktopCloseAfterCopy => '拷貝後關閉小視窗';
+
+  @override
+  String get desktopAutoLockDetail => '閒置這段時間後鎖定';
+
+  @override
+  String get desktopSleepLock => '電腦睡眠或鎖定時鎖定';
+
+  @override
+  String get desktopSleepLockDetail => '永遠開啟，無法關閉';
+
+  @override
+  String get desktopTouchIdUnlock => 'Touch ID 解鎖';
+
+  @override
+  String get desktopChangePwdDetail => '不影響其他裝置的主密碼';
+
+  @override
+  String get desktopScreenCaptureDetail => '關閉時，截圖和螢幕錄影中不會出現 Keystow 的視窗';
+
+  @override
+  String get desktopClipClear => '自動清除剪貼板';
+
+  @override
+  String get desktopClipClearDetail => '拷貝密碼或驗證碼後';
+
+  @override
+  String get desktopBackupNote => '同步不能取代備份。刪除的項目也會從其他裝置上消失，備份可以把它們找回來。';
+
+  @override
+  String get desktopBackupChange => '更換';
+
+  @override
+  String desktopBackedUpAt(String time) {
+    return '$time 備份過';
+  }
+
+  @override
+  String get desktopCropHint => '拖移來調整位置，捲動或用兩指開合來縮放。';
+
+  @override
+  String desktopBackedUpAgo(String time) {
+    return '$time備份過';
+  }
+
+  @override
+  String get syncDesktopScannedSub => '剛剛掃描了 QR 碼';
+
+  @override
+  String syncDesktopScannedBody(String name) {
+    return '請先確認「$name」是你的裝置，再繼續。如果不是你掃描的，請按一下「取消」。';
+  }
+
+  @override
+  String get syncDesktopPairAfter => '確認後，兩部裝置的密碼庫會合併。各自的主密碼維持不變。';
+
+  @override
+  String get syncEmptyStep2 => '開啟「裝置」，按一下「加入」';
+
+  @override
+  String get syncUndoConfirmBody =>
+      '這部裝置的密碼庫會回到合併前的狀態，來自對方裝置的項目會被移除。合併之後你在這裡新增或更改過的項目會保留。\n\n還原後，這部裝置會取消所有配對。另一部裝置不受影響，需要在那部裝置上另外還原。';
+
+  @override
+  String get syncPausedPushBody => '其他裝置會換成這次回復的內容。如果那邊有尚未同步的更改，兩份都會保留，讓你選擇。';
+
+  @override
+  String get navDevices => '裝置';
+
+  @override
+  String get shellTotpFromClipboard => '從剪貼板讀取圖片';
+
+  @override
+  String get shellClipboardNoImage => '剪貼板上沒有圖片';
+
+  @override
+  String get desktopTotpHint => '掃描或輸入金鑰';
 }

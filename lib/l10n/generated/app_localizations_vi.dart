@@ -2064,5 +2064,1234 @@ class AppLocalizationsVi extends AppLocalizations {
   String get themeModeDark => 'Tối';
 
   @override
-  String get navDevices => 'Devices';
+  String syncJoin(String a, String b) {
+    return '$a, $b';
+  }
+
+  @override
+  String get syncNameSeparator => ', ';
+
+  @override
+  String syncTimeToday(String time) {
+    return 'hôm nay $time';
+  }
+
+  @override
+  String syncTimeYesterday(String time) {
+    return 'hôm qua $time';
+  }
+
+  @override
+  String get syncedJustNow => 'vừa đồng bộ xong';
+
+  @override
+  String get syncLinkOffline => 'Không ở trên mạng này';
+
+  @override
+  String get syncLinkConnecting => 'Đang kết nối';
+
+  @override
+  String get syncLinkConnected => 'Đã kết nối';
+
+  @override
+  String get syncLinkPeerLocked => 'Thiết bị kia đang khóa';
+
+  @override
+  String get syncLinkPeerTooOld => 'Cần cập nhật Keystow trên thiết bị kia';
+
+  @override
+  String get syncLinkSelfTooOld => 'Cần cập nhật Keystow trên thiết bị này';
+
+  @override
+  String get syncLinkSyncing => 'Đang đồng bộ';
+
+  @override
+  String syncHintPeerLocked(String name) {
+    return '$name đang khóa. Đồng bộ sẽ tiếp tục sau khi mở khóa.';
+  }
+
+  @override
+  String syncHintPeerTooOld(String name) {
+    return 'Hãy cập nhật Keystow trên $name lên phiên bản mới nhất.';
+  }
+
+  @override
+  String get syncHintSelfTooOld =>
+      'Hãy cập nhật Keystow trên thiết bị này lên phiên bản mới nhất.';
+
+  @override
+  String syncHintOffline(String name) {
+    return 'Không tìm thấy $name. Cả hai thiết bị phải dùng cùng mạng Wi-Fi.';
+  }
+
+  @override
+  String get syncUnnamedDevice => 'thiết bị kia';
+
+  @override
+  String get syncErrBadCodeTitle => 'Đây không phải mã ghép đôi';
+
+  @override
+  String get syncErrBadCodeBody =>
+      'Hãy quét mã QR hiển thị trong Keystow trên thiết bị kia.';
+
+  @override
+  String get syncErrExpiredTitle => 'Mã QR đã hết hạn';
+
+  @override
+  String get syncErrExpiredBody =>
+      'Mã QR có hiệu lực trong 2 phút và chỉ dùng được một lần. Hãy lấy mã mới trên thiết bị kia rồi quét lại.';
+
+  @override
+  String syncErrUnreachableTitle(String name) {
+    return 'Không thể kết nối với $name';
+  }
+
+  @override
+  String get syncErrUnreachableBody =>
+      'Cả hai thiết bị phải dùng cùng mạng Wi-Fi. Mạng khách thường không cho các thiết bị kết nối với nhau, vì vậy hãy thử mạng khác.';
+
+  @override
+  String get syncErrRejectedTitle => 'Đã hủy ghép đôi';
+
+  @override
+  String syncErrRejectedBody(String name) {
+    return '$name chưa xác nhận hoặc xác minh danh tính thất bại. Không có dữ liệu nào được gửi đi.';
+  }
+
+  @override
+  String get syncErrPeerTooOldTitle => 'Phiên bản trên thiết bị kia quá cũ';
+
+  @override
+  String get syncErrSelfTooOldTitle => 'Phiên bản trên thiết bị này quá cũ';
+
+  @override
+  String get syncErrNoPermissionTitle =>
+      'Không có quyền truy cập “Mạng cục bộ”';
+
+  @override
+  String get syncErrNoPermissionBody =>
+      'Keystow dùng quyền này để tìm các thiết bị khác của bạn trên cùng mạng Wi-Fi. Hãy bật quyền này trong cài đặt hệ thống.';
+
+  @override
+  String get syncErrFailedTitle => 'Chưa hoàn tất ghép đôi';
+
+  @override
+  String get syncErrFailedBody =>
+      'Đã xảy ra lỗi. Kho mật khẩu của bạn không bị thay đổi. Vui lòng thử lại.';
+
+  @override
+  String get syncSendTooLong => 'Văn bản quá dài. Giới hạn là 100 KB';
+
+  @override
+  String get syncSendEmpty => 'Không có văn bản nào trong bảng nhớ tạm';
+
+  @override
+  String get syncSendOffline => 'Chưa gửi được. Thiết bị kia đang ngoại tuyến';
+
+  @override
+  String get syncTitle => 'Thiết bị & đồng bộ';
+
+  @override
+  String get syncNow => 'Đồng bộ ngay';
+
+  @override
+  String get syncNowFailed => 'Đồng bộ chưa hoàn tất. Hãy thử lại';
+
+  @override
+  String get syncNowDone => 'Đã đồng bộ';
+
+  @override
+  String get syncOtherDevices => 'Các thiết bị khác';
+
+  @override
+  String get syncPairedDevices => 'Thiết bị đã ghép đôi';
+
+  @override
+  String get syncClipboard => 'Bảng nhớ tạm';
+
+  @override
+  String syncClipboardOnWith(String names) {
+    return 'Bật, với $names';
+  }
+
+  @override
+  String get syncClipboardOnNone => 'Bật, chưa chọn thiết bị';
+
+  @override
+  String get syncClipboardOff => 'Tắt';
+
+  @override
+  String get syncHowTitle => 'Cách đồng bộ';
+
+  @override
+  String get syncHowBody =>
+      'Kết nối cả hai thiết bị với cùng mạng Wi-Fi, rồi mở và mở khóa Keystow trên từng thiết bị. Chúng sẽ tự động đồng bộ. Dữ liệu được mã hóa và gửi trực tiếp, không qua máy chủ.';
+
+  @override
+  String get syncScanToPair => 'Quét để ghép đôi thiết bị';
+
+  @override
+  String get syncShowMyCode => 'Hiện mã của điện thoại này';
+
+  @override
+  String syncConflictsBanner(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n mục đã bị thay đổi trên cả hai thiết bị',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncEmptyTitle => 'Đồng bộ với máy tính';
+
+  @override
+  String get syncEmptyBody =>
+      'Kho mật khẩu và bảng nhớ tạm đồng bộ trực tiếp qua cùng mạng Wi-Fi. Dữ liệu được mã hóa, truyền trực tiếp và không qua máy chủ.';
+
+  @override
+  String get syncEmptyStep1 => 'Cài đặt Keystow trên máy tính';
+
+  @override
+  String get syncEmptyStep1Body => 'Tìm Keystow trên Mac App Store';
+
+  @override
+  String get syncEmptyStep2Body => 'Máy tính sẽ hiển thị một mã QR';
+
+  @override
+  String get syncEmptyStep3 => 'Quét bằng điện thoại này';
+
+  @override
+  String get syncEmptyStep3Body =>
+      'Cũng có thể ghép đôi với điện thoại khác theo cách này';
+
+  @override
+  String get syncUndoTitle => 'Hoàn tác lần gộp đầu tiên';
+
+  @override
+  String get syncUndoConfirm => 'Hoàn tác gộp';
+
+  @override
+  String get syncUndoDone =>
+      'Đã hoàn tác. Kho mật khẩu đã trở về trước khi gộp';
+
+  @override
+  String get syncPausedTitle => 'Đồng bộ đang tạm dừng';
+
+  @override
+  String get syncPausedBody =>
+      'Bạn vừa khôi phục kho mật khẩu từ bản sao lưu. Hãy chọn xem các thiết bị khác có thay đổi theo hay không.';
+
+  @override
+  String get syncPausedPush =>
+      'Cập nhật các thiết bị khác theo nội dung đã khôi phục';
+
+  @override
+  String get syncPausedPushConfirm => 'Cập nhật';
+
+  @override
+  String get syncPausedOnlyHere => 'Chỉ khôi phục thiết bị này';
+
+  @override
+  String get syncPausedOnlyHereBody =>
+      'Tất cả thiết bị sẽ bị hủy ghép đôi, còn dữ liệu trên các thiết bị khác giữ nguyên. Để đồng bộ lại, bạn cần ghép đôi lại.';
+
+  @override
+  String get syncPausedOnlyHereConfirm => 'Hủy ghép đôi';
+
+  @override
+  String get syncProblemUnavailable =>
+      'Hiện không thể đồng bộ. Hãy thoát và mở lại Keystow. Nếu vẫn không được, hãy khởi động lại thiết bị.';
+
+  @override
+  String get syncOpenSettings => 'Mở cài đặt';
+
+  @override
+  String get syncOpenSettingsFailed =>
+      'Không thể mở cài đặt hệ thống. Hãy tự mở cài đặt hệ thống và tìm Keystow';
+
+  @override
+  String get syncDeviceTitle => 'Thiết bị';
+
+  @override
+  String get syncConnect => 'Kết nối';
+
+  @override
+  String get syncRename => 'Tên';
+
+  @override
+  String get syncRenameTitle => 'Đổi tên';
+
+  @override
+  String get syncRenameNote => 'Chỉ thay đổi tên bạn thấy trên thiết bị này.';
+
+  @override
+  String get syncVaultSwitch => 'Đồng bộ kho mật khẩu';
+
+  @override
+  String get syncVaultSwitchBody => 'Mục, danh mục, biểu tượng và thùng rác';
+
+  @override
+  String get syncClipboardSwitch => 'Đồng bộ bảng nhớ tạm';
+
+  @override
+  String get syncClipboardSwitchBody =>
+      'Gửi và nhận văn bản khi Keystow đang mở';
+
+  @override
+  String get syncLastSync => 'Lần đồng bộ gần nhất';
+
+  @override
+  String get syncLastSyncNever => 'Chưa đồng bộ lần nào';
+
+  @override
+  String syncLastSyncCounts(int received, int sent) {
+    return 'Đã nhận $received thay đổi, đã gửi $sent thay đổi';
+  }
+
+  @override
+  String get syncPairedAt => 'Ngày ghép đôi';
+
+  @override
+  String get syncPairedAtBody =>
+      'Kết nối được mã hóa, danh tính thiết bị được kiểm tra mỗi lần';
+
+  @override
+  String get syncRemoveNote =>
+      'Gỡ thiết bị sẽ ngừng đồng bộ. Dữ liệu đã có trên thiết bị đó không bị xóa.';
+
+  @override
+  String get syncRemove => 'Gỡ thiết bị';
+
+  @override
+  String syncRemoveTitle(String name) {
+    return 'Gỡ $name?';
+  }
+
+  @override
+  String get syncRemoveConfirm => 'Gỡ';
+
+  @override
+  String get syncTroubleLink => 'Không kết nối được?';
+
+  @override
+  String syncedAt(String time) {
+    return 'đã đồng bộ $time';
+  }
+
+  @override
+  String syncedAgo(String time) {
+    return 'đã đồng bộ $time';
+  }
+
+  @override
+  String get syncScanTitle => 'Quét để ghép đôi';
+
+  @override
+  String get syncScanHint =>
+      'Hướng vào mã QR hiển thị trong Keystow trên thiết bị kia';
+
+  @override
+  String get syncScanCameraDenied =>
+      'Cần camera để quét. Hãy cho phép Keystow dùng camera trong cài đặt hệ thống.';
+
+  @override
+  String get syncScanCameraError =>
+      'Không thể khởi động camera. Bạn có thể hiển thị mã QR trên điện thoại này rồi quét bằng điện thoại kia.';
+
+  @override
+  String get syncTorch => 'Đèn pin';
+
+  @override
+  String get syncPairTitle => 'Ghép đôi';
+
+  @override
+  String get syncPairConnecting => 'Đang kết nối';
+
+  @override
+  String syncPairConnectingTo(String name) {
+    return 'Đang kết nối với $name';
+  }
+
+  @override
+  String get syncPairKeepOpen => 'Hãy giữ Keystow mở trên cả hai thiết bị.';
+
+  @override
+  String get syncPairTargetComputer => 'Máy tính cần ghép đôi';
+
+  @override
+  String get syncPairTargetPhone => 'Điện thoại cần ghép đôi';
+
+  @override
+  String get syncPairAfter => 'Sau khi ghép đôi';
+
+  @override
+  String get syncPairMergeTitle => 'Kho mật khẩu của hai thiết bị sẽ được gộp';
+
+  @override
+  String get syncPairMergeBody =>
+      'Sau đó, thay đổi ở bên nào cũng được đồng bộ sang bên kia';
+
+  @override
+  String get syncPairMasterTitle => 'Mỗi thiết bị giữ mật khẩu chính riêng';
+
+  @override
+  String get syncPairMasterBody =>
+      'Đổi mật khẩu chính trên một thiết bị không ảnh hưởng đến thiết bị kia';
+
+  @override
+  String get syncPairSecureTitleComputer => 'Được mã hóa, chỉ với máy tính này';
+
+  @override
+  String get syncPairSecureTitlePhone => 'Được mã hóa, chỉ với điện thoại này';
+
+  @override
+  String get syncPairSecureBody =>
+      'Người khác trên cùng mạng Wi-Fi không xem được gì';
+
+  @override
+  String get syncPairConfirmFace => 'Xác nhận bằng Face ID';
+
+  @override
+  String get syncPairConfirmTouch => 'Xác nhận bằng Touch ID';
+
+  @override
+  String get syncPairConfirmBiometric => 'Xác minh và ghép đôi';
+
+  @override
+  String get syncPairConfirmPassword => 'Xác nhận bằng mật khẩu chính';
+
+  @override
+  String syncPairReason(String name) {
+    return 'Xác minh danh tính để đồng bộ kho mật khẩu với $name';
+  }
+
+  @override
+  String get syncPairNotVerified =>
+      'Chưa xác minh được danh tính nên chưa ghép đôi';
+
+  @override
+  String get syncPairCodeTitle => 'Các số có khớp nhau không?';
+
+  @override
+  String syncPairCodeBody(String name) {
+    return '$name cũng hiển thị 6 chữ số. Chỉ tiếp tục nếu chúng khớp nhau.';
+  }
+
+  @override
+  String get syncPairCodeSame => 'Khớp, xác nhận ghép đôi';
+
+  @override
+  String get syncPairCodeDifferent => 'Không khớp';
+
+  @override
+  String syncPairWaiting(String name) {
+    return 'Đang chờ $name xác nhận';
+  }
+
+  @override
+  String get syncPairWaitingBody => 'Hãy xác nhận trên thiết bị đó.';
+
+  @override
+  String get syncMerging => 'Đang gộp';
+
+  @override
+  String syncMergingBody(String name) {
+    return 'Đang gộp kho mật khẩu với $name, sẽ xong ngay thôi. Đừng đóng Keystow.';
+  }
+
+  @override
+  String syncDoneTitle(String name) {
+    return 'Đã ghép đôi với $name';
+  }
+
+  @override
+  String get syncDoneBody =>
+      'Từ giờ, hai thiết bị sẽ tự động đồng bộ khi cùng mở Keystow trên cùng mạng Wi-Fi. Bạn có thể hoàn tác lần gộp này trong “Thiết bị & đồng bộ” trong vòng 7 ngày.';
+
+  @override
+  String get syncPairRescan => 'Quét lại';
+
+  @override
+  String get syncPairNewCode => 'Lấy mã mới';
+
+  @override
+  String get syncShowCodeTitle => 'Quét bằng điện thoại kia';
+
+  @override
+  String get syncShowCodeBody =>
+      'Trên điện thoại kia, mở Keystow, vào “Thiết bị & đồng bộ” rồi chạm vào “Quét để ghép đôi thiết bị”.';
+
+  @override
+  String syncShowCodeLeft(String time) {
+    return 'Hết hạn sau $time, chỉ dùng được một lần';
+  }
+
+  @override
+  String get syncShowCodeA11y => 'Mã QR ghép đôi';
+
+  @override
+  String get syncMergeTitle => 'Gộp kho mật khẩu';
+
+  @override
+  String syncMergeSummary(int local, String name, int remote, int total) {
+    return 'Điện thoại này có $local mục và $name có $remote mục. Sau khi gộp, cả hai đều có $total mục.';
+  }
+
+  @override
+  String get syncMergeGainPhone => 'Mới trên điện thoại';
+
+  @override
+  String get syncMergeGainComputer => 'Mới trên máy tính';
+
+  @override
+  String get syncMergeGainPeer => 'Mới trên thiết bị kia';
+
+  @override
+  String get syncMergeSame => 'Giống nhau, gộp lại';
+
+  @override
+  String get syncMergeSimilar => 'Có thể trùng lặp';
+
+  @override
+  String syncMergeSimilarCount(int n) {
+    return '$n mục, giữ tất cả';
+  }
+
+  @override
+  String get syncMergeDiffPassword => 'khác mật khẩu';
+
+  @override
+  String get syncMergeDiffWebsite => 'khác trang web';
+
+  @override
+  String get syncMergeDiffUsername => 'khác tên người dùng';
+
+  @override
+  String get syncMergeSnapshot =>
+      'Trước khi gộp, mỗi thiết bị sẽ lưu một ảnh chụp nhanh. Bạn có thể hoàn tác trong vòng 7 ngày.';
+
+  @override
+  String get syncMergeStart => 'Bắt đầu gộp';
+
+  @override
+  String get syncMergeLater => 'Để sau';
+
+  @override
+  String get syncClipToComputer => 'Gửi đến máy tính';
+
+  @override
+  String get syncClipToPhone => 'Gửi đến điện thoại';
+
+  @override
+  String get syncClipToDevices => 'Gửi đến thiết bị khác';
+
+  @override
+  String get syncClipToHint => 'Sau đó chỉ cần dán trên thiết bị kia';
+
+  @override
+  String get syncClipToComputerHint => 'Sau đó chỉ cần dán trên máy tính';
+
+  @override
+  String get syncClipAllDevices => 'Tất cả thiết bị trực tuyến';
+
+  @override
+  String get syncClipPick => 'Gửi đến';
+
+  @override
+  String get syncClipPasteSend => 'Dán và gửi';
+
+  @override
+  String syncClipSent(String name) {
+    return 'Đã gửi đến $name';
+  }
+
+  @override
+  String get syncClipRecent => 'Gần đây';
+
+  @override
+  String get syncClipRecentNote => 'Bị xóa khi khóa';
+
+  @override
+  String get syncClipRecentEmpty => 'Chưa gửi hoặc nhận văn bản nào';
+
+  @override
+  String get syncClipClear => 'Xóa lịch sử';
+
+  @override
+  String get syncClipThisPhone => 'Điện thoại này';
+
+  @override
+  String get syncClipCopied => 'Đã sao chép';
+
+  @override
+  String get syncClipLimit =>
+      'Chỉ gửi và nhận được khi Keystow đang mở. Đây là giới hạn của hệ thống điện thoại.';
+
+  @override
+  String get syncClipSwitch => 'Đồng bộ bảng nhớ tạm';
+
+  @override
+  String get syncClipOffTitle => 'Chuyển văn bản giữa máy tính và điện thoại';
+
+  @override
+  String get syncClipOffBody =>
+      'Văn bản bạn sao chép trên máy tính sẽ đến khi Keystow đang mở trên điện thoại. Chạm để sao chép. Trên điện thoại, chạm vào “Dán và gửi”, rồi dán trên máy tính.';
+
+  @override
+  String get syncClipOffPrivacy =>
+      'Chỉ truyền giữa các thiết bị đã ghép đôi, có mã hóa và không qua máy chủ. Nội dung mà trình quản lý mật khẩu khác đánh dấu là ẩn sẽ không được tự động gửi.';
+
+  @override
+  String get syncClipChoose => 'Đồng bộ với';
+
+  @override
+  String get syncClipNoPeer =>
+      'Hãy ghép đôi một thiết bị trước để gửi và nhận văn bản.';
+
+  @override
+  String get syncSendTitle => 'Gửi đến thiết bị khác';
+
+  @override
+  String get syncSendBody =>
+      'Có thể dán ngay trên thiết bị kia. Tự động xóa sau 30 giây.';
+
+  @override
+  String get syncSendPassword => 'Mật khẩu';
+
+  @override
+  String get syncSendCode => 'Mã xác minh';
+
+  @override
+  String get syncSendUsername => 'Tên người dùng';
+
+  @override
+  String get syncSend => 'Gửi';
+
+  @override
+  String syncSendTo(String name) {
+    return 'Gửi đến $name';
+  }
+
+  @override
+  String syncSendDone(String name) {
+    return 'Đã gửi đến $name. Tự xóa sau 30 giây';
+  }
+
+  @override
+  String get syncSendNothing =>
+      'Mục này không có mật khẩu, mã xác minh hoặc tên người dùng để gửi.';
+
+  @override
+  String get syncSendNoPeer => 'Chưa có thiết bị nào được ghép đôi.';
+
+  @override
+  String get syncClose => 'Đóng';
+
+  @override
+  String get syncTroubleComputer => 'Không thể kết nối với máy tính';
+
+  @override
+  String get syncTroublePhone => 'Không thể kết nối với điện thoại';
+
+  @override
+  String syncTroubleNotFound(String name) {
+    return 'Không tìm thấy $name';
+  }
+
+  @override
+  String get syncTroubleSteps => 'Kiểm tra theo thứ tự sau:';
+
+  @override
+  String get syncTroubleWifi => 'Dùng cùng mạng Wi-Fi';
+
+  @override
+  String get syncTroubleWifiBody =>
+      'Mạng khách thường không cho các thiết bị kết nối với nhau';
+
+  @override
+  String get syncTroubleOpenComputer => 'Mở và mở khóa Keystow trên máy tính';
+
+  @override
+  String get syncTroubleOpenComputerBody =>
+      'Không thể kết nối khi máy tính đang ngủ';
+
+  @override
+  String get syncTroubleOpenPhone =>
+      'Mở và mở khóa Keystow trên điện thoại kia';
+
+  @override
+  String get syncTroubleOpenPhoneBody =>
+      'Chuyển sang ứng dụng khác sẽ ngắt kết nối';
+
+  @override
+  String get syncTroublePermission => 'Cho phép truy cập mạng cục bộ';
+
+  @override
+  String get syncTroublePermissionBody =>
+      'Trong cài đặt hệ thống, tìm Keystow và bật lên';
+
+  @override
+  String get syncTroubleRetry => 'Tìm lại';
+
+  @override
+  String get syncTroubleManualComputer => 'Nhập địa chỉ của máy tính';
+
+  @override
+  String get syncTroubleManualPhone => 'Nhập địa chỉ của điện thoại';
+
+  @override
+  String syncTroubleStillNot(String name) {
+    return 'Vẫn không tìm thấy $name';
+  }
+
+  @override
+  String syncTroubleFound(String name) {
+    return 'Đã kết nối với $name';
+  }
+
+  @override
+  String get syncAddressLabel => 'Địa chỉ';
+
+  @override
+  String get syncAddressHint => 'Ví dụ: 192.168.1.8';
+
+  @override
+  String get syncAddressBody =>
+      'Xem địa chỉ trong cài đặt mạng của thiết bị đó.';
+
+  @override
+  String get syncAddressInvalid =>
+      'Địa chỉ không hợp lệ. Hãy dùng dạng 192.168.1.8 hoặc 192.168.1.8:51234';
+
+  @override
+  String get syncAddressFailed =>
+      'Không thể kết nối với địa chỉ này. Hãy kiểm tra và thử lại';
+
+  @override
+  String get syncDesktopAdd => 'Thêm';
+
+  @override
+  String get syncDesktopIntro =>
+      'Đồng bộ trực tiếp qua mạng cục bộ, không qua máy chủ.';
+
+  @override
+  String get syncDesktopThisComputer => 'Máy tính này';
+
+  @override
+  String get syncDesktopPaired => 'Đã ghép đôi';
+
+  @override
+  String get syncDesktopNearby => 'Máy tính ở gần';
+
+  @override
+  String get syncDesktopNotPaired => 'Chưa ghép đôi';
+
+  @override
+  String syncDesktopItems(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n mục',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String syncDesktopClipOn(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Bật, với $n thiết bị',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncDesktopClipHintPhone =>
+      'Văn bản sao chép ở đây sẽ đến điện thoại khi Keystow đang mở trên đó';
+
+  @override
+  String get syncDesktopClipHintComputer =>
+      'Sao chép trên một máy tính, dán trên máy kia';
+
+  @override
+  String get syncDesktopClipNeedsMain =>
+      'Chỉ có hiệu lực sau khi bạn bật “Đồng bộ bảng nhớ tạm” ở bên trái';
+
+  @override
+  String get syncDesktopSelfNameNote =>
+      'Đây là tên mà các thiết bị khác của bạn nhìn thấy.';
+
+  @override
+  String get syncDesktopTroubleComputer =>
+      'Mở và mở khóa Keystow trên máy tính kia';
+
+  @override
+  String get syncDesktopTroublePhone => 'Mở và mở khóa Keystow trên điện thoại';
+
+  @override
+  String get syncDesktopAddPhone => 'Thêm điện thoại';
+
+  @override
+  String get syncDesktopAddPhoneSub => 'Quét bằng Keystow trên điện thoại';
+
+  @override
+  String get syncDesktopStep1 => 'Mở Keystow trên điện thoại';
+
+  @override
+  String get syncDesktopStep2 => 'Vào “Cài đặt”, chọn “Thiết bị & đồng bộ”';
+
+  @override
+  String get syncDesktopStep3 =>
+      'Chạm vào “Quét để ghép đôi thiết bị”, rồi hướng vào mã QR';
+
+  @override
+  String syncDesktopCodeLeft(String time) {
+    return 'Mã QR hết hạn sau $time và chỉ dùng được một lần.';
+  }
+
+  @override
+  String get syncDesktopCodeExpired => 'Mã QR đã hết hạn';
+
+  @override
+  String get syncDesktopNewCode => 'Mã mới';
+
+  @override
+  String syncDesktopPairWith(String name) {
+    return 'Ghép đôi với $name';
+  }
+
+  @override
+  String get syncDesktopPairWithSub =>
+      'Chỉ tiếp tục nếu hai máy tính hiển thị cùng một dãy số';
+
+  @override
+  String syncDesktopPairCheck(String name, String different) {
+    return 'Hãy nhìn màn hình của $name. Nếu các số khác nhau, có thiết bị khác đang mạo danh $name. Hãy bấm “$different”.';
+  }
+
+  @override
+  String get syncDesktopSameTouch => 'Khớp, xác nhận bằng Touch ID';
+
+  @override
+  String get syncDesktopSamePassword => 'Khớp, nhập mật khẩu chính';
+
+  @override
+  String syncDesktopMergeSummary(
+      int local, String name, int remote, int total) {
+    return 'Máy tính này có $local mục và $name có $remote mục. Sau khi gộp, cả hai đều có $total mục.';
+  }
+
+  @override
+  String get syncDesktopMergeGainSelf => 'Mới trên máy tính này';
+
+  @override
+  String get syncDesktopDoneBody =>
+      'Từ giờ, hai thiết bị sẽ tự động đồng bộ khi cùng mạng Wi-Fi và Keystow đang mở và đã mở khóa trên cả hai. Bạn có thể hoàn tác lần gộp này trong “Thiết bị” trong vòng 7 ngày.';
+
+  @override
+  String get syncDesktopRetry => 'Thử lại';
+
+  @override
+  String get syncDesktopClipSub =>
+      'Sao chép trên một thiết bị, dán trên thiết bị khác';
+
+  @override
+  String get syncDesktopClipMainHint =>
+      'Tự động giữa các máy tính; trên điện thoại thì khi Keystow đang mở';
+
+  @override
+  String get syncDesktopClipSkip => 'Bỏ qua nội dung ẩn';
+
+  @override
+  String get syncDesktopClipSkipHint =>
+      'Mật khẩu sao chép từ trình quản lý mật khẩu khác sẽ không được gửi đi';
+
+  @override
+  String get syncDesktopClipFooter =>
+      'Chỉ đồng bộ văn bản. Lịch sử chỉ được giữ trong bộ nhớ, tối đa 20 mục.';
+
+  @override
+  String get syncDesktopClipBlocked =>
+      'Hệ thống đang chặn Keystow đọc bảng nhớ tạm';
+
+  @override
+  String get syncDesktopClipBlockedBody =>
+      'Trong Cài đặt hệ thống › Quyền riêng tư & Bảo mật › Dán từ các ứng dụng khác, hãy đặt Keystow thành “Cho phép”.';
+
+  @override
+  String syncDesktopClipNoDevice(String toggle) {
+    return 'Chưa có thiết bị nào sử dụng. Hãy chọn một thiết bị đã ghép đôi và bật “$toggle”.';
+  }
+
+  @override
+  String get syncDesktopOpenSettings => 'Mở Cài đặt hệ thống';
+
+  @override
+  String get syncDesktopConflictTitle => 'Cả hai đều đã sửa';
+
+  @override
+  String get syncDesktopConflictSub => 'Cả hai thiết bị đều đã sửa';
+
+  @override
+  String get syncDesktopConflictSubLong =>
+      'Cả hai thiết bị đều đã sửa mục này trong lúc mất kết nối';
+
+  @override
+  String get syncDesktopConflictIntro =>
+      'Hiện đang dùng bản có thời gian muộn hơn. Chỉ hiển thị những điểm khác nhau:';
+
+  @override
+  String syncDesktopConflictCurrent(String time) {
+    return '$time, đang dùng';
+  }
+
+  @override
+  String get syncDesktopConflictKeep => 'Tiếp tục dùng bản này';
+
+  @override
+  String get syncDesktopConflictUse => 'Dùng bản này';
+
+  @override
+  String get syncDesktopConflictBoth => 'Giữ cả hai';
+
+  @override
+  String get syncDesktopConflictNotePassword =>
+      'Mật khẩu bạn không chọn sẽ được giữ trong lịch sử mật khẩu.';
+
+  @override
+  String syncDesktopConflictNoteOther(String both) {
+    return 'Bản bạn không chọn sẽ bị loại bỏ. Nếu muốn có cả hai, hãy chọn “$both”.';
+  }
+
+  @override
+  String get syncDesktopConflictEmpty => 'Trống';
+
+  @override
+  String get syncDesktopConflictDone => 'Đã xử lý xong';
+
+  @override
+  String get syncDesktopConflictDoneBody =>
+      'Không có mục nào bị thay đổi trên cả hai thiết bị.';
+
+  @override
+  String get syncDesktopConflictOtherField => 'Nội dung khác';
+
+  @override
+  String get shellMenuAbout => 'Giới thiệu về Keystow';
+
+  @override
+  String get shellMenuSettings => 'Cài đặt…';
+
+  @override
+  String get shellMenuServices => 'Dịch vụ';
+
+  @override
+  String get shellMenuHide => 'Ẩn Keystow';
+
+  @override
+  String get shellMenuHideOthers => 'Ẩn các mục khác';
+
+  @override
+  String get shellMenuShowAll => 'Hiển thị tất cả';
+
+  @override
+  String get shellMenuQuit => 'Thoát Keystow';
+
+  @override
+  String get shellMenuFile => 'Tệp';
+
+  @override
+  String get shellMenuLock => 'Khóa kho mật khẩu';
+
+  @override
+  String get shellMenuCloseWindow => 'Đóng cửa sổ';
+
+  @override
+  String get shellMenuEdit => 'Sửa';
+
+  @override
+  String get shellMenuUndo => 'Hoàn tác';
+
+  @override
+  String get shellMenuRedo => 'Làm lại';
+
+  @override
+  String get shellMenuCut => 'Cắt';
+
+  @override
+  String get shellMenuCopy => 'Sao chép';
+
+  @override
+  String get shellMenuPaste => 'Dán';
+
+  @override
+  String get shellMenuSelectAll => 'Chọn tất cả';
+
+  @override
+  String get shellMenuFind => 'Tìm';
+
+  @override
+  String get shellMenuView => 'Xem';
+
+  @override
+  String get shellMenuFullScreen => 'Vào/thoát toàn màn hình';
+
+  @override
+  String get shellMenuWindow => 'Cửa sổ';
+
+  @override
+  String get shellMenuMinimize => 'Thu nhỏ';
+
+  @override
+  String get shellMenuZoom => 'Thu phóng';
+
+  @override
+  String get shellMenuBringAllToFront => 'Đưa tất cả lên phía trước';
+
+  @override
+  String get shellOpenMain => 'Mở cửa sổ chính';
+
+  @override
+  String shellHotkeyHint(String keys) {
+    return '$keys để mở';
+  }
+
+  @override
+  String get shellOpenItem => 'Mở';
+
+  @override
+  String get shellLocked => 'Kho mật khẩu đang khóa';
+
+  @override
+  String get shellUnlockTouchId => 'Mở khóa bằng Touch ID';
+
+  @override
+  String get shellPasswordOr => 'Hoặc nhập mật khẩu chính';
+
+  @override
+  String get shellSetup => 'Chưa có kho mật khẩu. Hãy tạo trong cửa sổ chính.';
+
+  @override
+  String get shellEmpty => 'Chưa có mục nào';
+
+  @override
+  String shellCopied(String label) {
+    return 'Đã sao chép $label. Tự xóa sau 30 giây.';
+  }
+
+  @override
+  String shellMissing(String label) {
+    return 'Mục này không có $label';
+  }
+
+  @override
+  String shellSynced(String name) {
+    return 'Đã đồng bộ $name';
+  }
+
+  @override
+  String get desktopSyncOk => 'Đã đồng bộ';
+
+  @override
+  String get desktopSyncBusy => 'Đang đồng bộ';
+
+  @override
+  String get desktopSyncAttention => 'Cần xử lý';
+
+  @override
+  String get desktopSyncOffline => 'Chưa kết nối';
+
+  @override
+  String get desktopSendButton => 'Gửi đến thiết bị';
+
+  @override
+  String get desktopTotpFromImage => 'Đọc từ ảnh';
+
+  @override
+  String get desktopTotpNoCode =>
+      'Không tìm thấy mã QR của mã xác minh trong ảnh này';
+
+  @override
+  String get desktopClipboardA11y => 'Bảng nhớ tạm';
+
+  @override
+  String desktopClipboardOnlineA11y(String name) {
+    return 'Bảng nhớ tạm, đã kết nối với $name';
+  }
+
+  @override
+  String get syncDesktopConflictKeepShort => 'Giữ';
+
+  @override
+  String get syncDesktopConflictIconDiff => 'Khác với bản kia';
+
+  @override
+  String syncUndoUntil(String date) {
+    return 'Có thể hoàn tác đến $date';
+  }
+
+  @override
+  String get desktopEntryHint =>
+      'Đã dùng trên điện thoại? Hãy đồng bộ trực tiếp từ đó.';
+
+  @override
+  String get desktopEntryFromDevice => 'Đồng bộ từ thiết bị khác';
+
+  @override
+  String get desktopEntryNew => 'Tạo kho mật khẩu mới';
+
+  @override
+  String get desktopSetupForSync =>
+      'Trước tiên, hãy đặt mật khẩu chính cho máy tính này. Mật khẩu này có thể khác với trên điện thoại.';
+
+  @override
+  String get desktopUnlockTouchId => 'Mở khóa bằng Touch ID';
+
+  @override
+  String get desktopOrMasterPassword => 'Hoặc nhập mật khẩu chính';
+
+  @override
+  String get desktopLockSyncNote =>
+      'Khi khóa, kho mật khẩu tạm dừng đồng bộ và tự động đồng bộ bù sau khi mở khóa.';
+
+  @override
+  String get desktopGenNewItem => 'Tạo mục mới';
+
+  @override
+  String desktopGenAnother(String key) {
+    return 'Tạo mật khẩu khác ($key)';
+  }
+
+  @override
+  String get desktopSectionBackup => 'Sao lưu';
+
+  @override
+  String get desktopOnlyHere =>
+      'Chỉ ảnh hưởng đến máy tính này. Không được đồng bộ.';
+
+  @override
+  String get desktopWindow => 'Cửa sổ';
+
+  @override
+  String get desktopOpenAtLogin => 'Mở khi đăng nhập';
+
+  @override
+  String get desktopOpenAtLoginDetail =>
+      'Chạy trên thanh menu mà không mở cửa sổ';
+
+  @override
+  String get desktopMenuBar => 'Hiển thị trên thanh menu';
+
+  @override
+  String get desktopMenuBarDetail =>
+      'Khi tắt, đóng cửa sổ sẽ thoát ứng dụng và dừng đồng bộ bảng nhớ tạm lẫn kho mật khẩu';
+
+  @override
+  String get desktopHotkey => 'Phím tắt mở cửa sổ nhanh';
+
+  @override
+  String get desktopHotkeyDetail => 'Dùng được trong mọi ứng dụng';
+
+  @override
+  String get desktopHotkeyTaken =>
+      'Ứng dụng khác đang dùng phím tắt này. Hãy chọn phím tắt khác.';
+
+  @override
+  String get desktopHotkeyNone => 'Chưa đặt';
+
+  @override
+  String get desktopHotkeyPress => 'Nhấn phím tắt mới. Phải có ⌘, ⌥ hoặc ⌃.';
+
+  @override
+  String get desktopHotkeyClear => 'Không dùng phím tắt';
+
+  @override
+  String get desktopCloseAfterCopy => 'Đóng cửa sổ nhanh sau khi sao chép';
+
+  @override
+  String get desktopAutoLockDetail =>
+      'Khóa sau khoảng thời gian này nếu không có thao tác';
+
+  @override
+  String get desktopSleepLock => 'Khóa khi máy tính ngủ hoặc khóa màn hình';
+
+  @override
+  String get desktopSleepLockDetail => 'Luôn bật, không thể tắt';
+
+  @override
+  String get desktopTouchIdUnlock => 'Mở khóa bằng Touch ID';
+
+  @override
+  String get desktopChangePwdDetail =>
+      'Các thiết bị khác vẫn giữ mật khẩu chính riêng';
+
+  @override
+  String get desktopScreenCaptureDetail =>
+      'Khi tắt, cửa sổ Keystow không xuất hiện trong ảnh chụp hoặc bản ghi màn hình';
+
+  @override
+  String get desktopClipClear => 'Tự động xóa bảng nhớ tạm';
+
+  @override
+  String get desktopClipClearDetail =>
+      'Sau khi sao chép mật khẩu hoặc mã xác minh';
+
+  @override
+  String get desktopBackupNote =>
+      'Đồng bộ không thay thế được sao lưu. Mục đã xóa cũng biến mất khỏi các thiết bị khác; bản sao lưu có thể lấy lại chúng.';
+
+  @override
+  String get desktopBackupChange => 'Thay đổi';
+
+  @override
+  String desktopBackedUpAt(String time) {
+    return 'Đã sao lưu: $time';
+  }
+
+  @override
+  String get desktopCropHint =>
+      'Kéo để di chuyển. Cuộn hoặc chụm hai ngón để thu phóng.';
+
+  @override
+  String desktopBackedUpAgo(String time) {
+    return 'Đã sao lưu: $time';
+  }
+
+  @override
+  String get syncDesktopScannedSub => 'Vừa quét mã QR';
+
+  @override
+  String syncDesktopScannedBody(String name) {
+    return 'Chỉ tiếp tục nếu “$name” là thiết bị của bạn. Nếu bạn không quét mã, hãy bấm “Hủy”.';
+  }
+
+  @override
+  String get syncDesktopPairAfter =>
+      'Sau khi bạn xác nhận, kho mật khẩu của hai thiết bị sẽ được gộp lại. Mỗi thiết bị vẫn giữ mật khẩu chính riêng.';
+
+  @override
+  String get syncEmptyStep2 => 'Mở “Thiết bị”, bấm “Thêm”';
+
+  @override
+  String get syncUndoConfirmBody =>
+      'Kho mật khẩu trên thiết bị này sẽ trở về trạng thái trước khi gộp, và các mục đến từ thiết bị kia sẽ bị gỡ bỏ. Các mục bạn đã thêm hoặc thay đổi tại đây sau khi gộp sẽ được giữ lại.\n\nSau khi hoàn tác, thiết bị này sẽ hủy ghép đôi với tất cả thiết bị. Thiết bị kia không bị ảnh hưởng; bạn cần hoàn tác riêng trên thiết bị đó.';
+
+  @override
+  String get syncPausedPushBody =>
+      'Nội dung trên các thiết bị khác sẽ được thay bằng nội dung bạn vừa khôi phục. Nếu ở đó có thay đổi chưa đồng bộ, cả hai bản đều được giữ lại để bạn chọn.';
+
+  @override
+  String get navDevices => 'Thiết bị';
+
+  @override
+  String get shellTotpFromClipboard => 'Đọc ảnh từ bảng nhớ tạm';
+
+  @override
+  String get shellClipboardNoImage => 'Không có ảnh nào trong bảng nhớ tạm';
+
+  @override
+  String get desktopTotpHint => 'Quét hoặc nhập khóa';
 }

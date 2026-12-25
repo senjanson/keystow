@@ -2015,5 +2015,1182 @@ class AppLocalizationsKo extends AppLocalizations {
   String get themeModeDark => '다크';
 
   @override
-  String get navDevices => 'Devices';
+  String syncJoin(String a, String b) {
+    return '$a, $b';
+  }
+
+  @override
+  String get syncNameSeparator => ', ';
+
+  @override
+  String syncTimeToday(String time) {
+    return '오늘 $time';
+  }
+
+  @override
+  String syncTimeYesterday(String time) {
+    return '어제 $time';
+  }
+
+  @override
+  String get syncedJustNow => '방금 동기화됨';
+
+  @override
+  String get syncLinkOffline => '이 네트워크에 없음';
+
+  @override
+  String get syncLinkConnecting => '연결 중';
+
+  @override
+  String get syncLinkConnected => '연결됨';
+
+  @override
+  String get syncLinkPeerLocked => '상대 기기 잠김';
+
+  @override
+  String get syncLinkPeerTooOld => '상대 기기의 Keystow 업데이트 필요';
+
+  @override
+  String get syncLinkSelfTooOld => '이 기기의 Keystow 업데이트 필요';
+
+  @override
+  String get syncLinkSyncing => '동기화 중';
+
+  @override
+  String syncHintPeerLocked(String name) {
+    return '$name 기기가 잠겨 있어요. 잠금을 해제하면 동기화가 다시 시작돼요.';
+  }
+
+  @override
+  String syncHintPeerTooOld(String name) {
+    return '$name의 Keystow를 최신 버전으로 업데이트하세요.';
+  }
+
+  @override
+  String get syncHintSelfTooOld => '이 기기의 Keystow를 최신 버전으로 업데이트하세요.';
+
+  @override
+  String syncHintOffline(String name) {
+    return '$name 기기를 찾을 수 없어요. 두 기기가 같은 Wi-Fi에 연결되어 있어야 해요.';
+  }
+
+  @override
+  String get syncUnnamedDevice => '다른 기기';
+
+  @override
+  String get syncErrBadCodeTitle => '페어링 코드가 아니에요';
+
+  @override
+  String get syncErrBadCodeBody => '다른 기기의 Keystow에 표시된 QR 코드를 스캔하세요.';
+
+  @override
+  String get syncErrExpiredTitle => 'QR 코드가 만료되었어요';
+
+  @override
+  String get syncErrExpiredBody =>
+      'QR 코드는 2분 동안 유효하고 한 번만 사용할 수 있어요. 다른 기기에서 새 코드를 표시한 다음 다시 스캔하세요.';
+
+  @override
+  String syncErrUnreachableTitle(String name) {
+    return '$name에 연결할 수 없어요';
+  }
+
+  @override
+  String get syncErrUnreachableBody =>
+      '두 기기가 같은 Wi-Fi에 연결되어 있어야 해요. 방문자 네트워크는 기기 간 연결을 막는 경우가 많으니 다른 네트워크로 시도하세요.';
+
+  @override
+  String get syncErrRejectedTitle => '페어링이 취소되었어요';
+
+  @override
+  String syncErrRejectedBody(String name) {
+    return '$name에서 확인하지 않았거나 본인 확인에 실패했어요. 데이터는 전혀 전송되지 않았어요.';
+  }
+
+  @override
+  String get syncErrPeerTooOldTitle => '상대 기기의 버전이 너무 오래되었어요';
+
+  @override
+  String get syncErrSelfTooOldTitle => '이 기기의 버전이 너무 오래되었어요';
+
+  @override
+  String get syncErrNoPermissionTitle => '‘로컬 네트워크’ 권한이 없어요';
+
+  @override
+  String get syncErrNoPermissionBody =>
+      'Keystow가 같은 Wi-Fi에 있는 다른 기기를 찾는 데 필요해요. 시스템 설정에서 켜세요.';
+
+  @override
+  String get syncErrFailedTitle => '페어링이 완료되지 않았어요';
+
+  @override
+  String get syncErrFailedBody => '문제가 발생했어요. 보관함은 변경되지 않았어요. 다시 시도하세요.';
+
+  @override
+  String get syncSendTooLong => '텍스트가 너무 길어요. 최대 100 KB까지 보낼 수 있어요';
+
+  @override
+  String get syncSendEmpty => '클립보드에 텍스트가 없어요';
+
+  @override
+  String get syncSendOffline => '보내지 못했어요. 상대 기기가 오프라인이에요';
+
+  @override
+  String get syncTitle => '기기 및 동기화';
+
+  @override
+  String get syncNow => '지금 동기화';
+
+  @override
+  String get syncNowFailed => '동기화를 완료하지 못했어요. 다시 시도하세요';
+
+  @override
+  String get syncNowDone => '동기화 완료';
+
+  @override
+  String get syncOtherDevices => '다른 기기';
+
+  @override
+  String get syncPairedDevices => '페어링된 기기';
+
+  @override
+  String get syncClipboard => '클립보드';
+
+  @override
+  String syncClipboardOnWith(String names) {
+    return '켜짐, $names';
+  }
+
+  @override
+  String get syncClipboardOnNone => '켜짐, 선택한 기기 없음';
+
+  @override
+  String get syncClipboardOff => '꺼짐';
+
+  @override
+  String get syncHowTitle => '동기화 방법';
+
+  @override
+  String get syncHowBody =>
+      '두 기기를 같은 Wi-Fi에 연결하고 각각 Keystow를 열어 잠금 해제하면 자동으로 동기화돼요. 데이터는 암호화되어 직접 전송되고 서버를 거치지 않아요.';
+
+  @override
+  String get syncScanToPair => '스캔해서 새 기기 페어링';
+
+  @override
+  String get syncShowMyCode => '이 휴대폰의 코드 표시';
+
+  @override
+  String syncConflictsBanner(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '항목 $n개가 양쪽 기기에서 변경되었어요',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncEmptyTitle => '컴퓨터와 동기화';
+
+  @override
+  String get syncEmptyBody =>
+      '보관함과 클립보드를 같은 Wi-Fi에서 직접 동기화해요. 데이터는 암호화되어 직접 전송되고 서버를 거치지 않아요.';
+
+  @override
+  String get syncEmptyStep1 => '컴퓨터에 Keystow 설치';
+
+  @override
+  String get syncEmptyStep1Body => 'Mac App Store에서 Keystow를 검색하세요';
+
+  @override
+  String get syncEmptyStep2Body => '컴퓨터에 QR 코드가 표시돼요';
+
+  @override
+  String get syncEmptyStep3 => '이 휴대폰으로 스캔';
+
+  @override
+  String get syncEmptyStep3Body => '다른 휴대폰과도 같은 방법으로 페어링할 수 있어요';
+
+  @override
+  String get syncUndoTitle => '첫 병합 실행 취소';
+
+  @override
+  String get syncUndoConfirm => '병합 실행 취소';
+
+  @override
+  String get syncUndoDone => '실행 취소했어요. 보관함이 병합 전 상태로 돌아갔어요';
+
+  @override
+  String get syncPausedTitle => '동기화가 일시 정지됨';
+
+  @override
+  String get syncPausedBody => '방금 백업에서 보관함을 복원했어요. 다른 기기에도 반영할지 선택하세요.';
+
+  @override
+  String get syncPausedPush => '복원한 내용으로 다른 기기 업데이트';
+
+  @override
+  String get syncPausedPushConfirm => '업데이트';
+
+  @override
+  String get syncPausedOnlyHere => '이 기기만 복원';
+
+  @override
+  String get syncPausedOnlyHereBody =>
+      '모든 기기의 페어링이 해제되고 다른 기기는 그대로 유지돼요. 다시 동기화하려면 다시 페어링해야 해요.';
+
+  @override
+  String get syncPausedOnlyHereConfirm => '페어링 해제';
+
+  @override
+  String get syncProblemUnavailable =>
+      '지금은 동기화할 수 없어요. Keystow를 종료했다가 다시 여세요. 그래도 안 되면 기기를 재시동하세요.';
+
+  @override
+  String get syncOpenSettings => '설정 열기';
+
+  @override
+  String get syncOpenSettingsFailed =>
+      '시스템 설정을 열 수 없어요. 직접 시스템 설정을 열고 Keystow를 찾으세요';
+
+  @override
+  String get syncDeviceTitle => '기기';
+
+  @override
+  String get syncConnect => '연결';
+
+  @override
+  String get syncRename => '이름';
+
+  @override
+  String get syncRenameTitle => '이름 변경';
+
+  @override
+  String get syncRenameNote => '이 기기에서 보이는 이름만 바뀌어요.';
+
+  @override
+  String get syncVaultSwitch => '보관함 동기화';
+
+  @override
+  String get syncVaultSwitchBody => '항목, 카테고리, 아이콘, 휴지통';
+
+  @override
+  String get syncClipboardSwitch => '클립보드 동기화';
+
+  @override
+  String get syncClipboardSwitchBody => 'Keystow가 열려 있는 동안 텍스트를 주고받아요';
+
+  @override
+  String get syncLastSync => '마지막 동기화';
+
+  @override
+  String get syncLastSyncNever => '아직 동기화한 적 없음';
+
+  @override
+  String syncLastSyncCounts(int received, int sent) {
+    return '변경 사항 $received개 받음, $sent개 보냄';
+  }
+
+  @override
+  String get syncPairedAt => '페어링 날짜';
+
+  @override
+  String get syncPairedAtBody => '연결이 암호화되고 매번 기기의 신원을 확인해요';
+
+  @override
+  String get syncRemoveNote =>
+      '제거하면 더 이상 동기화되지 않아요. 해당 기기에 이미 동기화된 데이터는 삭제되지 않아요.';
+
+  @override
+  String get syncRemove => '기기 제거';
+
+  @override
+  String syncRemoveTitle(String name) {
+    return '$name을(를) 제거할까요?';
+  }
+
+  @override
+  String get syncRemoveConfirm => '제거';
+
+  @override
+  String get syncTroubleLink => '연결이 안 되나요?';
+
+  @override
+  String syncedAt(String time) {
+    return '$time 동기화됨';
+  }
+
+  @override
+  String syncedAgo(String time) {
+    return '$time 동기화됨';
+  }
+
+  @override
+  String get syncScanTitle => '스캔해서 페어링';
+
+  @override
+  String get syncScanHint => '다른 기기의 Keystow에 표시된 QR 코드에 맞추세요';
+
+  @override
+  String get syncScanCameraDenied =>
+      '스캔하려면 카메라가 필요해요. 시스템 설정에서 Keystow의 카메라 사용을 허용하세요.';
+
+  @override
+  String get syncScanCameraError =>
+      '카메라를 시작하지 못했어요. 대신 이 휴대폰에 QR 코드를 표시하고 다른 휴대폰으로 스캔할 수 있어요.';
+
+  @override
+  String get syncTorch => '손전등';
+
+  @override
+  String get syncPairTitle => '페어링';
+
+  @override
+  String get syncPairConnecting => '연결 중';
+
+  @override
+  String syncPairConnectingTo(String name) {
+    return '$name에 연결 중';
+  }
+
+  @override
+  String get syncPairKeepOpen => '두 기기 모두에서 Keystow를 닫지 마세요.';
+
+  @override
+  String get syncPairTargetComputer => '페어링할 컴퓨터';
+
+  @override
+  String get syncPairTargetPhone => '페어링할 휴대폰';
+
+  @override
+  String get syncPairAfter => '페어링하면';
+
+  @override
+  String get syncPairMergeTitle => '두 기기의 보관함이 병합돼요';
+
+  @override
+  String get syncPairMergeBody => '이후에는 어느 쪽에서 변경해도 다른 쪽에 동기화돼요';
+
+  @override
+  String get syncPairMasterTitle => '마스터 비밀번호는 기기마다 따로 사용해요';
+
+  @override
+  String get syncPairMasterBody => '한 기기에서 변경해도 다른 기기에는 영향을 주지 않아요';
+
+  @override
+  String get syncPairSecureTitleComputer => '이 컴퓨터하고만 암호화하여 전송';
+
+  @override
+  String get syncPairSecureTitlePhone => '이 휴대폰하고만 암호화하여 전송';
+
+  @override
+  String get syncPairSecureBody => '같은 Wi-Fi에 있는 다른 사람은 아무 내용도 볼 수 없어요';
+
+  @override
+  String get syncPairConfirmFace => 'Face ID로 페어링 확인';
+
+  @override
+  String get syncPairConfirmTouch => 'Touch ID로 페어링 확인';
+
+  @override
+  String get syncPairConfirmBiometric => '본인 확인 후 페어링';
+
+  @override
+  String get syncPairConfirmPassword => '마스터 비밀번호로 페어링 확인';
+
+  @override
+  String syncPairReason(String name) {
+    return '$name에 보관함을 동기화하려면 본인 확인을 해 주세요';
+  }
+
+  @override
+  String get syncPairNotVerified => '본인 확인이 되지 않아 페어링하지 않았어요';
+
+  @override
+  String get syncPairCodeTitle => '숫자가 일치하나요?';
+
+  @override
+  String syncPairCodeBody(String name) {
+    return '$name에도 숫자 6자리가 표시돼요. 숫자가 같을 때만 계속하세요.';
+  }
+
+  @override
+  String get syncPairCodeSame => '일치함, 페어링 확인';
+
+  @override
+  String get syncPairCodeDifferent => '일치하지 않음';
+
+  @override
+  String syncPairWaiting(String name) {
+    return '$name의 확인을 기다리는 중';
+  }
+
+  @override
+  String get syncPairWaitingBody => '해당 기기에서 확인하세요.';
+
+  @override
+  String get syncMerging => '병합 중';
+
+  @override
+  String syncMergingBody(String name) {
+    return '$name의 보관함과 병합하고 있어요. 곧 끝나요. Keystow를 닫지 마세요.';
+  }
+
+  @override
+  String syncDoneTitle(String name) {
+    return '$name 페어링 완료';
+  }
+
+  @override
+  String get syncDoneBody =>
+      '이제 두 기기가 같은 Wi-Fi에 연결되어 있고 양쪽에서 Keystow가 열려 있으면 자동으로 동기화돼요. 7일 이내에는 ‘기기 및 동기화’에서 이 병합을 실행 취소할 수 있어요.';
+
+  @override
+  String get syncPairRescan => '다시 스캔';
+
+  @override
+  String get syncPairNewCode => '새 코드 받기';
+
+  @override
+  String get syncShowCodeTitle => '다른 휴대폰으로 스캔';
+
+  @override
+  String get syncShowCodeBody =>
+      '다른 휴대폰에서 Keystow를 열고 ‘기기 및 동기화’로 이동해 ‘스캔해서 새 기기 페어링’을 탭하세요.';
+
+  @override
+  String syncShowCodeLeft(String time) {
+    return '$time 후 만료, 한 번만 사용 가능';
+  }
+
+  @override
+  String get syncShowCodeA11y => '페어링 QR 코드';
+
+  @override
+  String get syncMergeTitle => '보관함 병합';
+
+  @override
+  String syncMergeSummary(int local, String name, int remote, int total) {
+    return '이 휴대폰에는 항목이 $local개, $name에는 $remote개 있어요. 병합하면 양쪽 모두 $total개가 돼요.';
+  }
+
+  @override
+  String get syncMergeGainPhone => '휴대폰에 추가';
+
+  @override
+  String get syncMergeGainComputer => '컴퓨터에 추가';
+
+  @override
+  String get syncMergeGainPeer => '상대 기기에 추가';
+
+  @override
+  String get syncMergeSame => '동일, 병합';
+
+  @override
+  String get syncMergeSimilar => '중복 가능성 있음';
+
+  @override
+  String syncMergeSimilarCount(int n) {
+    return '$n개, 모두 유지';
+  }
+
+  @override
+  String get syncMergeDiffPassword => '비밀번호 다름';
+
+  @override
+  String get syncMergeDiffWebsite => '웹 사이트 다름';
+
+  @override
+  String get syncMergeDiffUsername => '사용자 이름 다름';
+
+  @override
+  String get syncMergeSnapshot =>
+      '병합하기 전에 두 기기에 각각 스냅샷을 저장해요. 7일 이내에는 실행 취소할 수 있어요.';
+
+  @override
+  String get syncMergeStart => '병합 시작';
+
+  @override
+  String get syncMergeLater => '나중에';
+
+  @override
+  String get syncClipToComputer => '컴퓨터로 보내기';
+
+  @override
+  String get syncClipToPhone => '휴대폰으로 보내기';
+
+  @override
+  String get syncClipToDevices => '다른 기기로 보내기';
+
+  @override
+  String get syncClipToHint => '보낸 다음 상대 기기에서 바로 붙여넣으세요';
+
+  @override
+  String get syncClipToComputerHint => '보낸 다음 컴퓨터에서 바로 붙여넣으세요';
+
+  @override
+  String get syncClipAllDevices => '온라인 상태인 모든 기기';
+
+  @override
+  String get syncClipPick => '받는 기기';
+
+  @override
+  String get syncClipPasteSend => '붙여넣고 보내기';
+
+  @override
+  String syncClipSent(String name) {
+    return '$name에 보냈어요';
+  }
+
+  @override
+  String get syncClipRecent => '최근';
+
+  @override
+  String get syncClipRecentNote => '잠그면 지워져요';
+
+  @override
+  String get syncClipRecentEmpty => '아직 주고받은 텍스트가 없어요';
+
+  @override
+  String get syncClipClear => '기록 지우기';
+
+  @override
+  String get syncClipThisPhone => '이 휴대폰';
+
+  @override
+  String get syncClipCopied => '복사됨';
+
+  @override
+  String get syncClipLimit => 'Keystow가 열려 있을 때만 주고받을 수 있어요. 휴대폰 시스템의 제한이에요.';
+
+  @override
+  String get syncClipSwitch => '클립보드 동기화';
+
+  @override
+  String get syncClipOffTitle => '컴퓨터와 휴대폰 간에 텍스트 주고받기';
+
+  @override
+  String get syncClipOffBody =>
+      '컴퓨터에서 복사한 텍스트는 휴대폰에서 Keystow가 열려 있을 때 도착해요. 탭하면 복사돼요. 휴대폰에서 ‘붙여넣고 보내기’를 탭하면 컴퓨터에서 바로 붙여넣을 수 있어요.';
+
+  @override
+  String get syncClipOffPrivacy =>
+      '페어링된 기기 사이에서만 암호화되어 전송되고 서버를 거치지 않아요. 다른 비밀번호 관리자가 가려진 것으로 표시한 내용은 자동으로 보내지 않아요.';
+
+  @override
+  String get syncClipChoose => '동기화할 기기';
+
+  @override
+  String get syncClipNoPeer => '텍스트를 주고받으려면 먼저 기기를 페어링하세요.';
+
+  @override
+  String get syncSendTitle => '다른 기기로 보내기';
+
+  @override
+  String get syncSendBody => '상대 기기에서 바로 붙여넣을 수 있어요. 30초 후 자동으로 지워져요.';
+
+  @override
+  String get syncSendPassword => '비밀번호';
+
+  @override
+  String get syncSendCode => '인증 코드';
+
+  @override
+  String get syncSendUsername => '사용자 이름';
+
+  @override
+  String get syncSend => '보내기';
+
+  @override
+  String syncSendTo(String name) {
+    return '$name에 보내기';
+  }
+
+  @override
+  String syncSendDone(String name) {
+    return '$name에 보냈어요. 30초 후 지워져요';
+  }
+
+  @override
+  String get syncSendNothing => '이 항목에는 보낼 수 있는 비밀번호, 인증 코드, 사용자 이름이 없어요.';
+
+  @override
+  String get syncSendNoPeer => '아직 페어링된 기기가 없어요.';
+
+  @override
+  String get syncClose => '닫기';
+
+  @override
+  String get syncTroubleComputer => '컴퓨터에 연결할 수 없어요';
+
+  @override
+  String get syncTroublePhone => '휴대폰에 연결할 수 없어요';
+
+  @override
+  String syncTroubleNotFound(String name) {
+    return '$name 기기를 찾을 수 없어요';
+  }
+
+  @override
+  String get syncTroubleSteps => '다음 순서대로 확인하세요:';
+
+  @override
+  String get syncTroubleWifi => '같은 Wi-Fi 사용';
+
+  @override
+  String get syncTroubleWifiBody => '방문자 네트워크는 기기 간 연결을 막는 경우가 많아요';
+
+  @override
+  String get syncTroubleOpenComputer => '컴퓨터에서 Keystow를 열고 잠금 해제하세요';
+
+  @override
+  String get syncTroubleOpenComputerBody => '컴퓨터가 잠자기 상태이면 연결할 수 없어요';
+
+  @override
+  String get syncTroubleOpenPhone => '다른 휴대폰에서 Keystow를 열고 잠금 해제하세요';
+
+  @override
+  String get syncTroubleOpenPhoneBody => '다른 앱으로 전환하면 연결이 끊겨요';
+
+  @override
+  String get syncTroublePermission => '로컬 네트워크 접근 허용';
+
+  @override
+  String get syncTroublePermissionBody => '시스템 설정에서 Keystow를 찾아 켜세요';
+
+  @override
+  String get syncTroubleRetry => '다시 찾기';
+
+  @override
+  String get syncTroubleManualComputer => '컴퓨터 주소 직접 입력';
+
+  @override
+  String get syncTroubleManualPhone => '휴대폰 주소 직접 입력';
+
+  @override
+  String syncTroubleStillNot(String name) {
+    return '아직 $name 기기를 찾을 수 없어요';
+  }
+
+  @override
+  String syncTroubleFound(String name) {
+    return '$name에 연결됨';
+  }
+
+  @override
+  String get syncAddressLabel => '주소';
+
+  @override
+  String get syncAddressHint => '예: 192.168.1.8';
+
+  @override
+  String get syncAddressBody => '해당 기기의 네트워크 설정에서 확인할 수 있어요.';
+
+  @override
+  String get syncAddressInvalid =>
+      '올바른 주소가 아니에요. 192.168.1.8 또는 192.168.1.8:51234 형식으로 입력하세요';
+
+  @override
+  String get syncAddressFailed => '이 주소에 연결할 수 없어요. 확인한 다음 다시 시도하세요';
+
+  @override
+  String get syncDesktopAdd => '추가';
+
+  @override
+  String get syncDesktopIntro => '로컬 네트워크에서 직접 동기화하고 서버를 거치지 않아요.';
+
+  @override
+  String get syncDesktopThisComputer => '이 컴퓨터';
+
+  @override
+  String get syncDesktopPaired => '페어링됨';
+
+  @override
+  String get syncDesktopNearby => '근처 컴퓨터';
+
+  @override
+  String get syncDesktopNotPaired => '아직 페어링 안 됨';
+
+  @override
+  String syncDesktopItems(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '항목 $n개',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String syncDesktopClipOn(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '켜짐, 기기 $n대',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncDesktopClipHintPhone =>
+      '여기서 복사한 텍스트는 휴대폰에서 Keystow가 열려 있을 때 도착해요';
+
+  @override
+  String get syncDesktopClipHintComputer => '한 컴퓨터에서 복사하고 다른 컴퓨터에서 바로 붙여넣기';
+
+  @override
+  String get syncDesktopClipNeedsMain => '왼쪽에서 ‘클립보드 동기화’를 먼저 켜야 적용돼요';
+
+  @override
+  String get syncDesktopSelfNameNote => '다른 기기에 이 이름으로 표시돼요.';
+
+  @override
+  String get syncDesktopTroubleComputer => '다른 컴퓨터에서 Keystow를 열고 잠금 해제하세요';
+
+  @override
+  String get syncDesktopTroublePhone => '휴대폰에서 Keystow를 열고 잠금 해제하세요';
+
+  @override
+  String get syncDesktopAddPhone => '휴대폰 추가';
+
+  @override
+  String get syncDesktopAddPhoneSub => '휴대폰의 Keystow로 스캔';
+
+  @override
+  String get syncDesktopStep1 => '휴대폰에서 Keystow 열기';
+
+  @override
+  String get syncDesktopStep2 => '‘설정’에서 ‘기기 및 동기화’ 선택';
+
+  @override
+  String get syncDesktopStep3 => '‘스캔해서 새 기기 페어링’을 탭하고 QR 코드에 맞추기';
+
+  @override
+  String syncDesktopCodeLeft(String time) {
+    return 'QR 코드는 $time 후에 만료되고 한 번만 사용할 수 있어요.';
+  }
+
+  @override
+  String get syncDesktopCodeExpired => 'QR 코드가 만료되었어요';
+
+  @override
+  String get syncDesktopNewCode => '새 코드';
+
+  @override
+  String syncDesktopPairWith(String name) {
+    return '$name 페어링';
+  }
+
+  @override
+  String get syncDesktopPairWithSub => '두 컴퓨터에 같은 숫자가 표시될 때만 계속하세요';
+
+  @override
+  String syncDesktopPairCheck(String name, String different) {
+    return '$name의 화면을 확인하세요. 숫자가 다르면 다른 기기가 $name 기기를 사칭하고 있는 거예요. ‘$different’을 클릭하세요.';
+  }
+
+  @override
+  String get syncDesktopSameTouch => '일치함, Touch ID로 확인';
+
+  @override
+  String get syncDesktopSamePassword => '일치함, 마스터 비밀번호로 확인';
+
+  @override
+  String syncDesktopMergeSummary(
+      int local, String name, int remote, int total) {
+    return '이 컴퓨터에는 항목이 $local개, $name에는 $remote개 있어요. 병합하면 양쪽 모두 $total개가 돼요.';
+  }
+
+  @override
+  String get syncDesktopMergeGainSelf => '이 컴퓨터에 추가';
+
+  @override
+  String get syncDesktopDoneBody =>
+      '이제 두 기기가 같은 Wi-Fi에 연결되어 있고 양쪽에서 Keystow가 열려 있고 잠금 해제되어 있으면 자동으로 동기화돼요. 7일 이내에는 ‘기기’에서 이 병합을 실행 취소할 수 있어요.';
+
+  @override
+  String get syncDesktopRetry => '다시 시도';
+
+  @override
+  String get syncDesktopClipSub => '한 기기에서 복사하고 다른 기기에서 붙여넣기';
+
+  @override
+  String get syncDesktopClipMainHint =>
+      '컴퓨터끼리는 자동으로, 휴대폰은 Keystow가 열려 있을 때 주고받아요';
+
+  @override
+  String get syncDesktopClipSkip => '가려진 내용 건너뛰기';
+
+  @override
+  String get syncDesktopClipSkipHint => '다른 비밀번호 관리자에서 복사한 비밀번호는 보내지 않아요';
+
+  @override
+  String get syncDesktopClipFooter => '텍스트만 동기화해요. 기록은 메모리에만 최대 20개까지 보관돼요.';
+
+  @override
+  String get syncDesktopClipBlocked => '시스템이 Keystow의 클립보드 접근을 차단하고 있어요';
+
+  @override
+  String get syncDesktopClipBlockedBody =>
+      '‘시스템 설정 › 개인정보 보호 및 보안 › 다른 앱에서 붙여넣기’에서 Keystow를 ‘허용’으로 설정하세요.';
+
+  @override
+  String syncDesktopClipNoDevice(String toggle) {
+    return '아직 사용 중인 기기가 없어요. 페어링된 기기를 선택하고 ‘$toggle’를 켜세요.';
+  }
+
+  @override
+  String get syncDesktopOpenSettings => '시스템 설정 열기';
+
+  @override
+  String get syncDesktopConflictTitle => '양쪽에서 변경됨';
+
+  @override
+  String get syncDesktopConflictSub => '양쪽 기기에서 변경됨';
+
+  @override
+  String get syncDesktopConflictSubLong => '연결이 끊긴 동안 양쪽 기기에서 이 항목을 변경했어요';
+
+  @override
+  String get syncDesktopConflictIntro => '지금은 더 나중 버전을 사용하고 있어요. 다른 부분만 표시돼요:';
+
+  @override
+  String syncDesktopConflictCurrent(String time) {
+    return '$time, 사용 중';
+  }
+
+  @override
+  String get syncDesktopConflictKeep => '이 버전 계속 사용';
+
+  @override
+  String get syncDesktopConflictUse => '이 버전 사용';
+
+  @override
+  String get syncDesktopConflictBoth => '둘 다 유지';
+
+  @override
+  String get syncDesktopConflictNotePassword => '선택하지 않은 비밀번호는 비밀번호 기록에 보관돼요.';
+
+  @override
+  String syncDesktopConflictNoteOther(String both) {
+    return '선택하지 않은 버전은 삭제돼요. 둘 다 필요하면 ‘$both’를 선택하세요.';
+  }
+
+  @override
+  String get syncDesktopConflictEmpty => '비어 있음';
+
+  @override
+  String get syncDesktopConflictDone => '모두 처리했어요';
+
+  @override
+  String get syncDesktopConflictDoneBody => '양쪽 기기에서 변경된 항목이 없어요.';
+
+  @override
+  String get syncDesktopConflictOtherField => '기타 내용';
+
+  @override
+  String get shellMenuAbout => 'Keystow에 관하여';
+
+  @override
+  String get shellMenuSettings => '설정…';
+
+  @override
+  String get shellMenuServices => '서비스';
+
+  @override
+  String get shellMenuHide => 'Keystow 가리기';
+
+  @override
+  String get shellMenuHideOthers => '기타 가리기';
+
+  @override
+  String get shellMenuShowAll => '모두 보기';
+
+  @override
+  String get shellMenuQuit => 'Keystow 종료';
+
+  @override
+  String get shellMenuFile => '파일';
+
+  @override
+  String get shellMenuLock => '보관함 잠그기';
+
+  @override
+  String get shellMenuCloseWindow => '윈도우 닫기';
+
+  @override
+  String get shellMenuEdit => '편집';
+
+  @override
+  String get shellMenuUndo => '실행 취소';
+
+  @override
+  String get shellMenuRedo => '실행 복귀';
+
+  @override
+  String get shellMenuCut => '오려두기';
+
+  @override
+  String get shellMenuCopy => '복사하기';
+
+  @override
+  String get shellMenuPaste => '붙여넣기';
+
+  @override
+  String get shellMenuSelectAll => '전체 선택';
+
+  @override
+  String get shellMenuFind => '찾기';
+
+  @override
+  String get shellMenuView => '보기';
+
+  @override
+  String get shellMenuFullScreen => '전체 화면 시작/종료';
+
+  @override
+  String get shellMenuWindow => '윈도우';
+
+  @override
+  String get shellMenuMinimize => '최소화';
+
+  @override
+  String get shellMenuZoom => '확대/축소';
+
+  @override
+  String get shellMenuBringAllToFront => '모두 앞으로 가져오기';
+
+  @override
+  String get shellOpenMain => '메인 윈도우 열기';
+
+  @override
+  String shellHotkeyHint(String keys) {
+    return '$keys 눌러서 열기';
+  }
+
+  @override
+  String get shellOpenItem => '열기';
+
+  @override
+  String get shellLocked => '보관함이 잠겨 있어요';
+
+  @override
+  String get shellUnlockTouchId => 'Touch ID로 잠금 해제';
+
+  @override
+  String get shellPasswordOr => '또는 마스터 비밀번호 입력';
+
+  @override
+  String get shellSetup => '아직 보관함이 없어요. 메인 윈도우에서 만드세요.';
+
+  @override
+  String get shellEmpty => '아직 항목이 없어요';
+
+  @override
+  String shellCopied(String label) {
+    return '$label 복사됨. 30초 후 지워져요.';
+  }
+
+  @override
+  String shellMissing(String label) {
+    return '이 항목에는 $label 정보가 없어요';
+  }
+
+  @override
+  String shellSynced(String name) {
+    return '$name 동기화됨';
+  }
+
+  @override
+  String get desktopSyncOk => '동기화됨';
+
+  @override
+  String get desktopSyncBusy => '동기화 중';
+
+  @override
+  String get desktopSyncAttention => '확인 필요';
+
+  @override
+  String get desktopSyncOffline => '연결 안 됨';
+
+  @override
+  String get desktopSendButton => '기기로 보내기';
+
+  @override
+  String get desktopTotpFromImage => '이미지에서 읽기';
+
+  @override
+  String get desktopTotpNoCode => '이 이미지에서 인증 코드 QR 코드를 찾지 못했어요';
+
+  @override
+  String get desktopClipboardA11y => '클립보드';
+
+  @override
+  String desktopClipboardOnlineA11y(String name) {
+    return '클립보드, $name에 연결됨';
+  }
+
+  @override
+  String get syncDesktopConflictKeepShort => '계속 사용';
+
+  @override
+  String get syncDesktopConflictIconDiff => '다른 버전과 달라요';
+
+  @override
+  String syncUndoUntil(String date) {
+    return '$date까지 실행 취소할 수 있어요';
+  }
+
+  @override
+  String get desktopEntryHint => '이미 휴대폰에서 사용 중인가요? 휴대폰에서 바로 동기화하세요.';
+
+  @override
+  String get desktopEntryFromDevice => '다른 기기에서 동기화';
+
+  @override
+  String get desktopEntryNew => '새 보관함 만들기';
+
+  @override
+  String get desktopSetupForSync => '먼저 이 컴퓨터의 마스터 비밀번호를 설정하세요. 휴대폰과 달라도 돼요.';
+
+  @override
+  String get desktopUnlockTouchId => 'Touch ID로 잠금 해제';
+
+  @override
+  String get desktopOrMasterPassword => '또는 마스터 비밀번호 입력';
+
+  @override
+  String get desktopLockSyncNote =>
+      '잠겨 있는 동안 보관함 동기화가 일시 정지되고, 잠금 해제하면 자동으로 이어져요.';
+
+  @override
+  String get desktopGenNewItem => '이걸로 새 항목 만들기';
+
+  @override
+  String desktopGenAnother(String key) {
+    return '다시 생성($key)';
+  }
+
+  @override
+  String get desktopSectionBackup => '백업';
+
+  @override
+  String get desktopOnlyHere => '이 컴퓨터에만 적용되고 동기화되지 않아요.';
+
+  @override
+  String get desktopWindow => '윈도우';
+
+  @override
+  String get desktopOpenAtLogin => '로그인 시 열기';
+
+  @override
+  String get desktopOpenAtLoginDetail => '윈도우를 열지 않고 메뉴 막대에서 실행돼요';
+
+  @override
+  String get desktopMenuBar => '메뉴 막대에 표시';
+
+  @override
+  String get desktopMenuBarDetail => '끄면 윈도우를 닫을 때 앱이 종료되고 클립보드와 보관함 동기화도 중단돼요';
+
+  @override
+  String get desktopHotkey => '빠른 패널 단축키';
+
+  @override
+  String get desktopHotkeyDetail => '어느 앱에서나 사용할 수 있어요';
+
+  @override
+  String get desktopHotkeyTaken => '다른 앱에서 이 단축키를 사용하고 있어요. 다른 단축키를 선택하세요.';
+
+  @override
+  String get desktopHotkeyNone => '설정 안 됨';
+
+  @override
+  String get desktopHotkeyPress => '새 단축키를 누르세요. ⌘, ⌥, ⌃ 중 하나를 포함해야 해요.';
+
+  @override
+  String get desktopHotkeyClear => '단축키 사용 안 함';
+
+  @override
+  String get desktopCloseAfterCopy => '복사 후 빠른 패널 닫기';
+
+  @override
+  String get desktopAutoLockDetail => '이 시간 동안 사용하지 않으면 잠겨요';
+
+  @override
+  String get desktopSleepLock => '컴퓨터가 잠자거나 화면이 잠기면 잠금';
+
+  @override
+  String get desktopSleepLockDetail => '항상 켜져 있으며 끌 수 없어요';
+
+  @override
+  String get desktopTouchIdUnlock => 'Touch ID 잠금 해제';
+
+  @override
+  String get desktopChangePwdDetail => '다른 기기의 마스터 비밀번호는 그대로 유지돼요';
+
+  @override
+  String get desktopScreenCaptureDetail =>
+      '끄면 Keystow 윈도우가 스크린샷이나 화면 기록에 담기지 않아요';
+
+  @override
+  String get desktopClipClear => '클립보드 자동 지우기';
+
+  @override
+  String get desktopClipClearDetail => '비밀번호나 인증 코드를 복사한 후';
+
+  @override
+  String get desktopBackupNote =>
+      '동기화는 백업을 대신할 수 없어요. 삭제한 항목은 다른 기기에서도 사라지지만 백업이 있으면 되찾을 수 있어요.';
+
+  @override
+  String get desktopBackupChange => '변경';
+
+  @override
+  String desktopBackedUpAt(String time) {
+    return '$time 백업됨';
+  }
+
+  @override
+  String get desktopCropHint => '드래그해서 이동하고, 스크롤하거나 두 손가락으로 확대 및 축소하세요.';
+
+  @override
+  String desktopBackedUpAgo(String time) {
+    return '$time 백업됨';
+  }
+
+  @override
+  String get syncDesktopScannedSub => '방금 QR 코드를 스캔했어요';
+
+  @override
+  String syncDesktopScannedBody(String name) {
+    return '‘$name’이(가) 내 기기일 때만 계속하세요. 직접 스캔한 것이 아니라면 ‘취소’를 클릭하세요.';
+  }
+
+  @override
+  String get syncDesktopPairAfter =>
+      '확인하면 두 기기의 보관함이 병합돼요. 마스터 비밀번호는 기기마다 그대로 유지돼요.';
+
+  @override
+  String get syncEmptyStep2 => '‘기기’를 열고 ‘추가’ 클릭';
+
+  @override
+  String get syncUndoConfirmBody =>
+      '이 기기의 보관함이 병합 전 상태로 돌아가고 상대 기기에서 온 항목은 제거돼요. 병합 후 여기에서 추가하거나 변경한 항목은 유지돼요.\n\n이 기기의 페어링이 모두 해제돼요. 다른 기기는 영향을 받지 않으므로 그 기기에서 따로 실행 취소해야 해요.';
+
+  @override
+  String get syncPausedPushBody =>
+      '다른 기기의 내용이 이번에 복원한 내용으로 바뀌어요. 아직 동기화되지 않은 변경 사항이 있으면 두 버전을 모두 유지해 선택할 수 있게 해요.';
+
+  @override
+  String get navDevices => '기기';
+
+  @override
+  String get shellTotpFromClipboard => '클립보드 이미지 읽기';
+
+  @override
+  String get shellClipboardNoImage => '클립보드에 이미지가 없어요';
+
+  @override
+  String get desktopTotpHint => '스캔하거나 키 입력';
 }

@@ -2074,5 +2074,1224 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeModeDark => 'Dark';
 
   @override
+  String syncJoin(String a, String b) {
+    return '$a, $b';
+  }
+
+  @override
+  String get syncNameSeparator => ', ';
+
+  @override
+  String syncTimeToday(String time) {
+    return 'today $time';
+  }
+
+  @override
+  String syncTimeYesterday(String time) {
+    return 'yesterday $time';
+  }
+
+  @override
+  String get syncedJustNow => 'synced just now';
+
+  @override
+  String get syncLinkOffline => 'Not on this network';
+
+  @override
+  String get syncLinkConnecting => 'Connecting';
+
+  @override
+  String get syncLinkConnected => 'Connected';
+
+  @override
+  String get syncLinkPeerLocked => 'Locked';
+
+  @override
+  String get syncLinkPeerTooOld => 'Needs a Keystow update';
+
+  @override
+  String get syncLinkSelfTooOld => 'Update Keystow on this device';
+
+  @override
+  String get syncLinkSyncing => 'Syncing';
+
+  @override
+  String syncHintPeerLocked(String name) {
+    return '$name is locked. Sync resumes once it’s unlocked.';
+  }
+
+  @override
+  String syncHintPeerTooOld(String name) {
+    return 'Update Keystow on $name to the latest version.';
+  }
+
+  @override
+  String get syncHintSelfTooOld =>
+      'Update Keystow on this device to the latest version.';
+
+  @override
+  String syncHintOffline(String name) {
+    return 'Can’t find $name. Both devices must be on the same Wi-Fi.';
+  }
+
+  @override
+  String get syncUnnamedDevice => 'the other device';
+
+  @override
+  String get syncErrBadCodeTitle => 'Not a pairing code';
+
+  @override
+  String get syncErrBadCodeBody =>
+      'Scan the QR code shown in Keystow on the other device.';
+
+  @override
+  String get syncErrExpiredTitle => 'This code has expired';
+
+  @override
+  String get syncErrExpiredBody =>
+      'Codes last 2 minutes and work once. Get a new one on the other device, then scan again.';
+
+  @override
+  String syncErrUnreachableTitle(String name) {
+    return 'Can’t reach $name';
+  }
+
+  @override
+  String get syncErrUnreachableBody =>
+      'Both devices must be on the same Wi-Fi. Guest networks often keep devices apart, so try another network.';
+
+  @override
+  String get syncErrRejectedTitle => 'Pairing was cancelled';
+
+  @override
+  String syncErrRejectedBody(String name) {
+    return '$name didn’t confirm, or the identity check failed. No data was sent.';
+  }
+
+  @override
+  String get syncErrPeerTooOldTitle => 'The other device is out of date';
+
+  @override
+  String get syncErrSelfTooOldTitle => 'This device is out of date';
+
+  @override
+  String get syncErrNoPermissionTitle => 'No local network access';
+
+  @override
+  String get syncErrNoPermissionBody =>
+      'Keystow uses it to find your other devices on the same Wi-Fi. Turn it on in system settings.';
+
+  @override
+  String get syncErrFailedTitle => 'Pairing didn’t finish';
+
+  @override
+  String get syncErrFailedBody =>
+      'Something went wrong. Your vault wasn’t changed. Please try again.';
+
+  @override
+  String get syncSendTooLong => 'Too long. The limit is 100 KB';
+
+  @override
+  String get syncSendEmpty => 'No text on the clipboard';
+
+  @override
+  String get syncSendOffline => 'Not sent. The device is offline';
+
+  @override
+  String get syncTitle => 'Devices & sync';
+
+  @override
+  String get syncNow => 'Sync now';
+
+  @override
+  String get syncNowFailed => 'Sync didn’t finish. Try again';
+
+  @override
+  String get syncNowDone => 'Synced';
+
+  @override
+  String get syncOtherDevices => 'Other devices';
+
+  @override
+  String get syncPairedDevices => 'Paired devices';
+
+  @override
+  String get syncClipboard => 'Clipboard';
+
+  @override
+  String syncClipboardOnWith(String names) {
+    return 'On, with $names';
+  }
+
+  @override
+  String get syncClipboardOnNone => 'On, no device selected';
+
+  @override
+  String get syncClipboardOff => 'Off';
+
+  @override
+  String get syncHowTitle => 'How it works';
+
+  @override
+  String get syncHowBody =>
+      'Put both devices on the same Wi-Fi and unlock Keystow on each. They sync on their own. Data is encrypted and sent directly, never through a server.';
+
+  @override
+  String get syncScanToPair => 'Scan to pair a device';
+
+  @override
+  String get syncShowMyCode => 'Show this phone’s code';
+
+  @override
+  String syncConflictsBanner(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n items were changed on both devices',
+      one: '1 item was changed on both devices',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncEmptyTitle => 'Sync with your computer';
+
+  @override
+  String get syncEmptyBody =>
+      'Your vault and clipboard sync directly over the same Wi-Fi. Data is encrypted and never goes through a server.';
+
+  @override
+  String get syncEmptyStep1 => 'Install Keystow on your computer';
+
+  @override
+  String get syncEmptyStep1Body => 'Search for Keystow in the Mac App Store';
+
+  @override
+  String get syncEmptyStep2Body => 'A QR code appears on the computer';
+
+  @override
+  String get syncEmptyStep3 => 'Scan it with this phone';
+
+  @override
+  String get syncEmptyStep3Body => 'This also works with another phone';
+
+  @override
+  String get syncUndoTitle => 'Undo the first merge';
+
+  @override
+  String get syncUndoConfirm => 'Undo merge';
+
+  @override
+  String get syncUndoDone => 'Undone. Your vault is back to before the merge';
+
+  @override
+  String get syncPausedTitle => 'Sync is paused';
+
+  @override
+  String get syncPausedBody =>
+      'You just restored your vault from a backup. Choose whether your other devices should follow.';
+
+  @override
+  String get syncPausedPush => 'Update other devices too';
+
+  @override
+  String get syncPausedPushConfirm => 'Update';
+
+  @override
+  String get syncPausedOnlyHere => 'Restore this device only';
+
+  @override
+  String get syncPausedOnlyHereBody =>
+      'All devices will be unpaired and stay as they are. To sync again, pair them again.';
+
+  @override
+  String get syncPausedOnlyHereConfirm => 'Unpair';
+
+  @override
+  String get syncProblemUnavailable =>
+      'Sync isn’t available right now. Quit and reopen Keystow. If that doesn’t help, restart the device.';
+
+  @override
+  String get syncOpenSettings => 'Open settings';
+
+  @override
+  String get syncOpenSettingsFailed =>
+      'Couldn’t open system settings. Open them yourself and find Keystow';
+
+  @override
+  String get syncDeviceTitle => 'Device';
+
+  @override
+  String get syncConnect => 'Connect';
+
+  @override
+  String get syncRename => 'Name';
+
+  @override
+  String get syncRenameTitle => 'Rename';
+
+  @override
+  String get syncRenameNote =>
+      'This only changes the name you see on this device.';
+
+  @override
+  String get syncVaultSwitch => 'Sync vault';
+
+  @override
+  String get syncVaultSwitchBody => 'Items, categories, icons and trash';
+
+  @override
+  String get syncClipboardSwitch => 'Sync clipboard';
+
+  @override
+  String get syncClipboardSwitchBody =>
+      'Send and receive text while Keystow is open';
+
+  @override
+  String get syncLastSync => 'Last sync';
+
+  @override
+  String get syncLastSyncNever => 'Not synced yet';
+
+  @override
+  String syncLastSyncCounts(int received, int sent) {
+    return 'Received $received, sent $sent';
+  }
+
+  @override
+  String get syncPairedAt => 'Paired on';
+
+  @override
+  String get syncPairedAtBody =>
+      'Encrypted. The device’s identity is checked every time';
+
+  @override
+  String get syncRemoveNote =>
+      'Removing stops syncing. Data already on that device is not deleted.';
+
+  @override
+  String get syncRemove => 'Remove device';
+
+  @override
+  String syncRemoveTitle(String name) {
+    return 'Remove $name?';
+  }
+
+  @override
+  String get syncRemoveConfirm => 'Remove';
+
+  @override
+  String get syncTroubleLink => 'Can’t connect?';
+
+  @override
+  String syncedAt(String time) {
+    return 'synced $time';
+  }
+
+  @override
+  String syncedAgo(String time) {
+    return 'synced $time';
+  }
+
+  @override
+  String get syncScanTitle => 'Scan to pair';
+
+  @override
+  String get syncScanHint =>
+      'Point at the code shown in Keystow on the other device';
+
+  @override
+  String get syncScanCameraDenied =>
+      'Scanning needs the camera. Allow Keystow to use it in system settings.';
+
+  @override
+  String get syncScanCameraError =>
+      'The camera didn’t start. You can show a code on this phone and scan it with another phone instead.';
+
+  @override
+  String get syncTorch => 'Flashlight';
+
+  @override
+  String get syncPairTitle => 'Pair';
+
+  @override
+  String get syncPairConnecting => 'Connecting';
+
+  @override
+  String syncPairConnectingTo(String name) {
+    return 'Connecting to $name';
+  }
+
+  @override
+  String get syncPairKeepOpen => 'Keep Keystow open on both devices.';
+
+  @override
+  String get syncPairTargetComputer => 'Computer to pair';
+
+  @override
+  String get syncPairTargetPhone => 'Phone to pair';
+
+  @override
+  String get syncPairAfter => 'After pairing';
+
+  @override
+  String get syncPairMergeTitle => 'Both vaults are merged';
+
+  @override
+  String get syncPairMergeBody =>
+      'Changes on either side then sync to the other';
+
+  @override
+  String get syncPairMasterTitle => 'Each keeps its own master password';
+
+  @override
+  String get syncPairMasterBody =>
+      'Changing it on one device doesn’t affect the other';
+
+  @override
+  String get syncPairSecureTitleComputer =>
+      'Encrypted, only with this computer';
+
+  @override
+  String get syncPairSecureTitlePhone => 'Encrypted, only with this phone';
+
+  @override
+  String get syncPairSecureBody =>
+      'Others on the same Wi-Fi can’t see anything';
+
+  @override
+  String get syncPairConfirmFace => 'Confirm with Face ID';
+
+  @override
+  String get syncPairConfirmTouch => 'Confirm with Touch ID';
+
+  @override
+  String get syncPairConfirmBiometric => 'Verify and confirm';
+
+  @override
+  String get syncPairConfirmPassword => 'Confirm with master password';
+
+  @override
+  String syncPairReason(String name) {
+    return 'Verify it’s you to sync your vault with $name';
+  }
+
+  @override
+  String get syncPairNotVerified => 'Not verified, so nothing was paired';
+
+  @override
+  String get syncPairCodeTitle => 'Do the numbers match?';
+
+  @override
+  String syncPairCodeBody(String name) {
+    return '$name shows 6 digits too. Continue only if they match.';
+  }
+
+  @override
+  String get syncPairCodeSame => 'They match';
+
+  @override
+  String get syncPairCodeDifferent => 'They don’t match';
+
+  @override
+  String syncPairWaiting(String name) {
+    return 'Waiting for $name';
+  }
+
+  @override
+  String get syncPairWaitingBody => 'Confirm on that device.';
+
+  @override
+  String get syncMerging => 'Merging';
+
+  @override
+  String syncMergingBody(String name) {
+    return 'Merging your vault with $name. This won’t take long. Keep Keystow open.';
+  }
+
+  @override
+  String syncDoneTitle(String name) {
+    return 'Paired with $name';
+  }
+
+  @override
+  String get syncDoneBody =>
+      'From now on they sync whenever both have Keystow open on the same Wi-Fi. You can undo this merge in Devices & sync for 7 days.';
+
+  @override
+  String get syncPairRescan => 'Scan again';
+
+  @override
+  String get syncPairNewCode => 'Get a new code';
+
+  @override
+  String get syncShowCodeTitle => 'Scan with your other phone';
+
+  @override
+  String get syncShowCodeBody =>
+      'On the other phone, open Keystow, go to Devices & sync and tap Scan to pair a device.';
+
+  @override
+  String syncShowCodeLeft(String time) {
+    return 'Expires in $time. Works once';
+  }
+
+  @override
+  String get syncShowCodeA11y => 'Pairing QR code';
+
+  @override
+  String get syncMergeTitle => 'Merge vaults';
+
+  @override
+  String syncMergeSummary(int local, String name, int remote, int total) {
+    return 'This phone has $local items and $name has $remote. After merging, both have $total.';
+  }
+
+  @override
+  String get syncMergeGainPhone => 'New on phone';
+
+  @override
+  String get syncMergeGainComputer => 'New on computer';
+
+  @override
+  String get syncMergeGainPeer => 'New on the other';
+
+  @override
+  String get syncMergeSame => 'Same, merged';
+
+  @override
+  String get syncMergeSimilar => 'Possible duplicates';
+
+  @override
+  String syncMergeSimilarCount(int n) {
+    return '$n, all kept';
+  }
+
+  @override
+  String get syncMergeDiffPassword => 'different password';
+
+  @override
+  String get syncMergeDiffWebsite => 'different website';
+
+  @override
+  String get syncMergeDiffUsername => 'different username';
+
+  @override
+  String get syncMergeSnapshot =>
+      'Both devices save a snapshot before merging. You can undo for 7 days.';
+
+  @override
+  String get syncMergeStart => 'Start merging';
+
+  @override
+  String get syncMergeLater => 'Not now';
+
+  @override
+  String get syncClipToComputer => 'Send to computer';
+
+  @override
+  String get syncClipToPhone => 'Send to phone';
+
+  @override
+  String get syncClipToDevices => 'Send to other devices';
+
+  @override
+  String get syncClipToHint => 'Then just paste on that device';
+
+  @override
+  String get syncClipToComputerHint => 'Then just paste on the computer';
+
+  @override
+  String get syncClipAllDevices => 'All online devices';
+
+  @override
+  String get syncClipPick => 'Send to';
+
+  @override
+  String get syncClipPasteSend => 'Paste and send';
+
+  @override
+  String syncClipSent(String name) {
+    return 'Sent to $name';
+  }
+
+  @override
+  String get syncClipRecent => 'Recent';
+
+  @override
+  String get syncClipRecentNote => 'Cleared when locked';
+
+  @override
+  String get syncClipRecentEmpty => 'Nothing sent or received yet';
+
+  @override
+  String get syncClipClear => 'Clear history';
+
+  @override
+  String get syncClipThisPhone => 'This phone';
+
+  @override
+  String get syncClipCopied => 'Copied';
+
+  @override
+  String get syncClipLimit =>
+      'Works only while Keystow is open. This is a limit of phone systems.';
+
+  @override
+  String get syncClipSwitch => 'Clipboard sync';
+
+  @override
+  String get syncClipOffTitle => 'Move text between computer and phone';
+
+  @override
+  String get syncClipOffBody =>
+      'Text you copy on the computer arrives when Keystow is open on the phone. Tap to copy it. On the phone, tap Paste and send, then paste on the computer.';
+
+  @override
+  String get syncClipOffPrivacy =>
+      'Encrypted between paired devices only, never through a server. Text that other password managers mark as hidden isn’t sent automatically.';
+
+  @override
+  String get syncClipChoose => 'Sync with';
+
+  @override
+  String get syncClipNoPeer => 'Pair a device first.';
+
+  @override
+  String get syncSendTitle => 'Send to another device';
+
+  @override
+  String get syncSendBody =>
+      'Paste it there right away. It clears after 30 seconds.';
+
+  @override
+  String get syncSendPassword => 'Password';
+
+  @override
+  String get syncSendCode => 'Code';
+
+  @override
+  String get syncSendUsername => 'Username';
+
+  @override
+  String get syncSend => 'Send';
+
+  @override
+  String syncSendTo(String name) {
+    return 'Send to $name';
+  }
+
+  @override
+  String syncSendDone(String name) {
+    return 'Sent to $name. Clears in 30 seconds';
+  }
+
+  @override
+  String get syncSendNothing =>
+      'This item has no password, code or username to send.';
+
+  @override
+  String get syncSendNoPeer => 'No paired devices yet.';
+
+  @override
+  String get syncClose => 'Close';
+
+  @override
+  String get syncTroubleComputer => 'Can’t reach the computer';
+
+  @override
+  String get syncTroublePhone => 'Can’t reach the phone';
+
+  @override
+  String syncTroubleNotFound(String name) {
+    return 'Can’t find $name';
+  }
+
+  @override
+  String get syncTroubleSteps => 'Check these in order:';
+
+  @override
+  String get syncTroubleWifi => 'Use the same Wi-Fi';
+
+  @override
+  String get syncTroubleWifiBody => 'Guest networks often keep devices apart';
+
+  @override
+  String get syncTroubleOpenComputer =>
+      'Open and unlock Keystow on the computer';
+
+  @override
+  String get syncTroubleOpenComputerBody => 'It can’t connect while asleep';
+
+  @override
+  String get syncTroubleOpenPhone =>
+      'Open and unlock Keystow on the other phone';
+
+  @override
+  String get syncTroubleOpenPhoneBody => 'Switching apps disconnects it';
+
+  @override
+  String get syncTroublePermission => 'Allow local network access';
+
+  @override
+  String get syncTroublePermissionBody =>
+      'In system settings, find Keystow and turn it on';
+
+  @override
+  String get syncTroubleRetry => 'Search again';
+
+  @override
+  String get syncTroubleManualComputer => 'Enter the computer’s address';
+
+  @override
+  String get syncTroubleManualPhone => 'Enter the phone’s address';
+
+  @override
+  String syncTroubleStillNot(String name) {
+    return 'Still can’t find $name';
+  }
+
+  @override
+  String syncTroubleFound(String name) {
+    return 'Connected to $name';
+  }
+
+  @override
+  String get syncAddressLabel => 'Address';
+
+  @override
+  String get syncAddressHint => 'For example 192.168.1.8';
+
+  @override
+  String get syncAddressBody => 'Find it in that device’s network settings.';
+
+  @override
+  String get syncAddressInvalid =>
+      'That’s not a valid address. Use 192.168.1.8 or 192.168.1.8:51234';
+
+  @override
+  String get syncAddressFailed =>
+      'Couldn’t connect to this address. Check it and try again';
+
+  @override
+  String get syncDesktopAdd => 'Add';
+
+  @override
+  String get syncDesktopIntro =>
+      'Syncs directly over your local network, with no server in between.';
+
+  @override
+  String get syncDesktopThisComputer => 'This computer';
+
+  @override
+  String get syncDesktopPaired => 'Paired';
+
+  @override
+  String get syncDesktopNearby => 'Nearby computers';
+
+  @override
+  String get syncDesktopNotPaired => 'Not paired yet';
+
+  @override
+  String syncDesktopItems(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n items',
+      one: '1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String syncDesktopClipOn(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'On, with $n devices',
+      one: 'On, with 1 device',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncDesktopClipHintPhone =>
+      'Text copied here reaches the phone while Keystow is open on it';
+
+  @override
+  String get syncDesktopClipHintComputer =>
+      'Copy on one computer, paste on the other';
+
+  @override
+  String get syncDesktopClipNeedsMain =>
+      'Takes effect after you turn on Clipboard sync on the left';
+
+  @override
+  String get syncDesktopSelfNameNote =>
+      'This is the name your other devices see.';
+
+  @override
+  String get syncDesktopTroubleComputer =>
+      'Open and unlock Keystow on the other computer';
+
+  @override
+  String get syncDesktopTroublePhone => 'Open and unlock Keystow on the phone';
+
+  @override
+  String get syncDesktopAddPhone => 'Add a phone';
+
+  @override
+  String get syncDesktopAddPhoneSub => 'Scan with Keystow on your phone';
+
+  @override
+  String get syncDesktopStep1 => 'Open Keystow on your phone';
+
+  @override
+  String get syncDesktopStep2 => 'Go to Settings, then Devices & sync';
+
+  @override
+  String get syncDesktopStep3 =>
+      'Tap Scan to pair a device, then point at the code';
+
+  @override
+  String syncDesktopCodeLeft(String time) {
+    return 'Expires in $time. Works only once.';
+  }
+
+  @override
+  String get syncDesktopCodeExpired => 'This code has expired';
+
+  @override
+  String get syncDesktopNewCode => 'New code';
+
+  @override
+  String syncDesktopPairWith(String name) {
+    return 'Pair with $name';
+  }
+
+  @override
+  String get syncDesktopPairWithSub =>
+      'Continue only if both computers show the same number';
+
+  @override
+  String syncDesktopPairCheck(String name, String different) {
+    return 'Look at the screen of $name. If the numbers differ, another device is posing as it. Click “$different”.';
+  }
+
+  @override
+  String get syncDesktopSameTouch => 'They match, confirm with Touch ID';
+
+  @override
+  String get syncDesktopSamePassword => 'They match, enter master password';
+
+  @override
+  String syncDesktopMergeSummary(
+      int local, String name, int remote, int total) {
+    return 'This computer has $local items and $name has $remote. After merging, both have $total.';
+  }
+
+  @override
+  String get syncDesktopMergeGainSelf => 'New on this computer';
+
+  @override
+  String get syncDesktopDoneBody =>
+      'From now on they sync whenever both are on the same Wi-Fi with Keystow open and unlocked. You can undo this merge in Devices within 7 days.';
+
+  @override
+  String get syncDesktopRetry => 'Try again';
+
+  @override
+  String get syncDesktopClipSub => 'Copy on one device, paste on another';
+
+  @override
+  String get syncDesktopClipMainHint =>
+      'Automatic between computers; on phones while Keystow is open';
+
+  @override
+  String get syncDesktopClipSkip => 'Skip hidden content';
+
+  @override
+  String get syncDesktopClipSkipHint =>
+      'Passwords copied by other password managers are never sent';
+
+  @override
+  String get syncDesktopClipFooter =>
+      'Text only. Up to 20 entries, kept in memory.';
+
+  @override
+  String get syncDesktopClipBlocked =>
+      'The system is blocking clipboard access';
+
+  @override
+  String get syncDesktopClipBlockedBody =>
+      'In System Settings → Privacy & Security → Paste from Other Apps, set Keystow to Allow.';
+
+  @override
+  String syncDesktopClipNoDevice(String toggle) {
+    return 'No device is using it yet. Pick a paired device and turn on “$toggle”.';
+  }
+
+  @override
+  String get syncDesktopOpenSettings => 'Open System Settings';
+
+  @override
+  String get syncDesktopConflictTitle => 'Changed on both';
+
+  @override
+  String get syncDesktopConflictSub => 'Changed on both devices';
+
+  @override
+  String get syncDesktopConflictSubLong =>
+      'Both devices changed this item while disconnected';
+
+  @override
+  String get syncDesktopConflictIntro =>
+      'The later version is in use for now. Only the differences are shown:';
+
+  @override
+  String syncDesktopConflictCurrent(String time) {
+    return '$time, in use';
+  }
+
+  @override
+  String get syncDesktopConflictKeep => 'Keep this one';
+
+  @override
+  String get syncDesktopConflictUse => 'Use this one';
+
+  @override
+  String get syncDesktopConflictBoth => 'Keep both';
+
+  @override
+  String get syncDesktopConflictNotePassword =>
+      'The password you don’t pick is kept in password history.';
+
+  @override
+  String syncDesktopConflictNoteOther(String both) {
+    return 'The version you don’t pick is discarded. To have both, choose “$both”.';
+  }
+
+  @override
+  String get syncDesktopConflictEmpty => 'Empty';
+
+  @override
+  String get syncDesktopConflictDone => 'All done';
+
+  @override
+  String get syncDesktopConflictDoneBody =>
+      'No items were changed on both devices.';
+
+  @override
+  String get syncDesktopConflictOtherField => 'Other content';
+
+  @override
+  String get shellMenuAbout => 'About Keystow';
+
+  @override
+  String get shellMenuSettings => 'Settings…';
+
+  @override
+  String get shellMenuServices => 'Services';
+
+  @override
+  String get shellMenuHide => 'Hide Keystow';
+
+  @override
+  String get shellMenuHideOthers => 'Hide Others';
+
+  @override
+  String get shellMenuShowAll => 'Show All';
+
+  @override
+  String get shellMenuQuit => 'Quit Keystow';
+
+  @override
+  String get shellMenuFile => 'File';
+
+  @override
+  String get shellMenuLock => 'Lock Vault';
+
+  @override
+  String get shellMenuCloseWindow => 'Close Window';
+
+  @override
+  String get shellMenuEdit => 'Edit';
+
+  @override
+  String get shellMenuUndo => 'Undo';
+
+  @override
+  String get shellMenuRedo => 'Redo';
+
+  @override
+  String get shellMenuCut => 'Cut';
+
+  @override
+  String get shellMenuCopy => 'Copy';
+
+  @override
+  String get shellMenuPaste => 'Paste';
+
+  @override
+  String get shellMenuSelectAll => 'Select All';
+
+  @override
+  String get shellMenuFind => 'Find';
+
+  @override
+  String get shellMenuView => 'View';
+
+  @override
+  String get shellMenuFullScreen => 'Toggle Full Screen';
+
+  @override
+  String get shellMenuWindow => 'Window';
+
+  @override
+  String get shellMenuMinimize => 'Minimize';
+
+  @override
+  String get shellMenuZoom => 'Zoom';
+
+  @override
+  String get shellMenuBringAllToFront => 'Bring All to Front';
+
+  @override
+  String get shellOpenMain => 'Open main window';
+
+  @override
+  String shellHotkeyHint(String keys) {
+    return '$keys to open';
+  }
+
+  @override
+  String get shellOpenItem => 'Open';
+
+  @override
+  String get shellLocked => 'Vault is locked';
+
+  @override
+  String get shellUnlockTouchId => 'Unlock with Touch ID';
+
+  @override
+  String get shellPasswordOr => 'Or enter master password';
+
+  @override
+  String get shellSetup => 'No vault yet. Create one in the main window.';
+
+  @override
+  String get shellEmpty => 'No items yet';
+
+  @override
+  String shellCopied(String label) {
+    return '$label copied. Clears in 30 seconds.';
+  }
+
+  @override
+  String shellMissing(String label) {
+    return 'This item has no $label';
+  }
+
+  @override
+  String shellSynced(String name) {
+    return '$name synced';
+  }
+
+  @override
+  String get desktopSyncOk => 'Synced';
+
+  @override
+  String get desktopSyncBusy => 'Syncing';
+
+  @override
+  String get desktopSyncAttention => 'Needs you';
+
+  @override
+  String get desktopSyncOffline => 'Offline';
+
+  @override
+  String get desktopSendButton => 'Send to device';
+
+  @override
+  String get desktopTotpFromImage => 'Read from image';
+
+  @override
+  String get desktopTotpNoCode => 'No verification code QR found in this image';
+
+  @override
+  String get desktopClipboardA11y => 'Clipboard';
+
+  @override
+  String desktopClipboardOnlineA11y(String name) {
+    return 'Clipboard, connected to $name';
+  }
+
+  @override
+  String get syncDesktopConflictKeepShort => 'Keep';
+
+  @override
+  String get syncDesktopConflictIconDiff => 'Different from the other one';
+
+  @override
+  String syncUndoUntil(String date) {
+    return 'Available until $date';
+  }
+
+  @override
+  String get desktopEntryHint =>
+      'Already using it on your phone? Sync straight from there.';
+
+  @override
+  String get desktopEntryFromDevice => 'Sync from another device';
+
+  @override
+  String get desktopEntryNew => 'Create a new vault';
+
+  @override
+  String get desktopSetupForSync =>
+      'First set a master password for this computer. It can differ from the one on your phone.';
+
+  @override
+  String get desktopUnlockTouchId => 'Unlock with Touch ID';
+
+  @override
+  String get desktopOrMasterPassword => 'Or enter master password';
+
+  @override
+  String get desktopLockSyncNote =>
+      'Vault sync pauses while locked and catches up after you unlock.';
+
+  @override
+  String get desktopGenNewItem => 'New item with it';
+
+  @override
+  String desktopGenAnother(String key) {
+    return 'Generate another ($key)';
+  }
+
+  @override
+  String get desktopSectionBackup => 'Backup';
+
+  @override
+  String get desktopOnlyHere => 'Only affects this computer. Not synced.';
+
+  @override
+  String get desktopWindow => 'Window';
+
+  @override
+  String get desktopOpenAtLogin => 'Open at login';
+
+  @override
+  String get desktopOpenAtLoginDetail =>
+      'Runs in the menu bar without opening a window';
+
+  @override
+  String get desktopMenuBar => 'Show in menu bar';
+
+  @override
+  String get desktopMenuBarDetail =>
+      'When off, closing the window quits the app and stops clipboard and vault sync';
+
+  @override
+  String get desktopHotkey => 'Quick panel shortcut';
+
+  @override
+  String get desktopHotkeyDetail => 'Works in any app';
+
+  @override
+  String get desktopHotkeyTaken =>
+      'Another app is using this shortcut. Choose a different one.';
+
+  @override
+  String get desktopHotkeyNone => 'Not set';
+
+  @override
+  String get desktopHotkeyPress => 'Press the new shortcut. Include ⌘, ⌥ or ⌃.';
+
+  @override
+  String get desktopHotkeyClear => 'No shortcut';
+
+  @override
+  String get desktopCloseAfterCopy => 'Close quick panel after copying';
+
+  @override
+  String get desktopAutoLockDetail => 'Locks after this long without activity';
+
+  @override
+  String get desktopSleepLock => 'Lock when the computer sleeps or locks';
+
+  @override
+  String get desktopSleepLockDetail => 'Always on';
+
+  @override
+  String get desktopTouchIdUnlock => 'Touch ID unlock';
+
+  @override
+  String get desktopChangePwdDetail =>
+      'Other devices keep their own master password';
+
+  @override
+  String get desktopScreenCaptureDetail =>
+      'When off, Keystow windows don\'t appear in screenshots or recordings';
+
+  @override
+  String get desktopClipClear => 'Clear clipboard automatically';
+
+  @override
+  String get desktopClipClearDetail => 'After copying a password or code';
+
+  @override
+  String get desktopBackupNote =>
+      'Sync is not a backup. Deleted items disappear from your other devices too; a backup can bring them back.';
+
+  @override
+  String get desktopBackupChange => 'Change';
+
+  @override
+  String desktopBackedUpAt(String time) {
+    return 'Backed up $time';
+  }
+
+  @override
+  String get desktopCropHint => 'Drag to move. Scroll or pinch to zoom.';
+
+  @override
+  String desktopBackedUpAgo(String time) {
+    return 'Backed up $time';
+  }
+
+  @override
+  String get syncDesktopScannedSub => 'Just scanned the code';
+
+  @override
+  String syncDesktopScannedBody(String name) {
+    return 'Continue only if “$name” is your device. If you didn’t scan the code, click Cancel.';
+  }
+
+  @override
+  String get syncDesktopPairAfter =>
+      'After you confirm, both vaults are merged. Each device keeps its own master password.';
+
+  @override
+  String get syncEmptyStep2 => 'Open Devices and choose Add';
+
+  @override
+  String get syncUndoConfirmBody =>
+      'The vault on this device goes back to how it was before the merge, and items from the other device are removed. Items you added or changed here since then are kept.\n\nAll devices are unpaired from this one. The other device isn’t affected. Undo it there separately.';
+
+  @override
+  String get syncPausedPushBody =>
+      'Your other devices get what you restored. If they have changes that weren’t synced yet, both versions are kept for you to choose from.';
+
+  @override
   String get navDevices => 'Devices';
+
+  @override
+  String get shellTotpFromClipboard => 'Read image from clipboard';
+
+  @override
+  String get shellClipboardNoImage => 'There is no image on the clipboard';
+
+  @override
+  String get desktopTotpHint => 'Scan or enter key';
 }

@@ -2,4 +2,5 @@
 "CFBundleDisplayName" = "Keystow";
 "NSFaceIDUsageDescription" = "Utilisez Face ID pour déverrouiller votre coffre-fort";
 "NSPhotoLibraryUsageDescription" = "Choisissez une image comme icône d’un élément du coffre-fort";
-"NSCameraUsageDescription" = "Scannez un QR code pour importer une clé d’identification à deux facteurs (TOTP)";
+"NSCameraUsageDescription" = "Scannez un QR code pour jumeler un appareil ou importer une clé d’identification à deux facteurs (TOTP)";
+"NSLocalNetworkUsageDescription" = "Trouvez vos autres appareils sur le même réseau et synchronisez directement votre coffre-fort avec eux";

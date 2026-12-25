@@ -2,4 +2,5 @@
 "CFBundleDisplayName" = "Keystow";
 "NSFaceIDUsageDescription" = "Dùng Face ID để mở khóa kho mật khẩu của bạn";
 "NSPhotoLibraryUsageDescription" = "Chọn một hình ảnh làm biểu tượng cho mục trong kho mật khẩu";
-"NSCameraUsageDescription" = "Quét mã QR để nhập khóa xác thực hai yếu tố (TOTP)";
+"NSCameraUsageDescription" = "Quét mã QR để ghép đôi thiết bị hoặc nhập khóa xác thực hai yếu tố (TOTP)";
+"NSLocalNetworkUsageDescription" = "Tìm các thiết bị khác của bạn trong cùng mạng và đồng bộ kho mật khẩu trực tiếp với chúng";

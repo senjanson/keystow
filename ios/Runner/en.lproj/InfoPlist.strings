@@ -5,4 +5,5 @@
 /* Photo library permission */
 "NSPhotoLibraryUsageDescription" = "Choose a picture as the icon of a vault item";
 /* Camera permission */
-"NSCameraUsageDescription" = "Scan a QR code to import a two-step verification (TOTP) key";
+"NSCameraUsageDescription" = "Scan a QR code to pair a device or import a two-step verification (TOTP) key";
+"NSLocalNetworkUsageDescription" = "Find your other devices on the same network and sync your vault with them directly";

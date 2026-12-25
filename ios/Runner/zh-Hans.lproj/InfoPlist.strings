@@ -5,4 +5,6 @@
 /* 相册权限 */
 "NSPhotoLibraryUsageDescription" = "选择图片作为密码条目的图标";
 /* 相机权限 */
-"NSCameraUsageDescription" = "扫描二维码以导入 TOTP 两步验证密钥";
+"NSCameraUsageDescription" = "扫描二维码，用来配对设备或导入 TOTP 两步验证密钥";
+/* 本地网络权限 */
+"NSLocalNetworkUsageDescription" = "查找同一网络里你的其他设备，直接同步密码库";

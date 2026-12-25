@@ -520,8 +520,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get vaultEditNoteRequired => 'Введите текст';
 
   @override
-  String get vaultEditPasswordHintAutoGenerate =>
-      'Нажмите кнопку, чтобы сгенерировать';
+  String get vaultEditPasswordHintAutoGenerate => 'Нажмите для генерации';
 
   @override
   String get vaultEditTotpHint => 'Отсканируйте QR-код или введите вручную';
@@ -2120,5 +2119,1252 @@ class AppLocalizationsRu extends AppLocalizations {
   String get themeModeDark => 'Тёмное';
 
   @override
-  String get navDevices => 'Devices';
+  String syncJoin(String a, String b) {
+    return '$a, $b';
+  }
+
+  @override
+  String get syncNameSeparator => ', ';
+
+  @override
+  String syncTimeToday(String time) {
+    return 'сегодня $time';
+  }
+
+  @override
+  String syncTimeYesterday(String time) {
+    return 'вчера $time';
+  }
+
+  @override
+  String get syncedJustNow => 'только что синхронизировано';
+
+  @override
+  String get syncLinkOffline => 'Не в этой сети';
+
+  @override
+  String get syncLinkConnecting => 'Подключение';
+
+  @override
+  String get syncLinkConnected => 'Подключено';
+
+  @override
+  String get syncLinkPeerLocked => 'Заблокировано';
+
+  @override
+  String get syncLinkPeerTooOld => 'Там нужно обновить Keystow';
+
+  @override
+  String get syncLinkSelfTooOld => 'Обновите Keystow на этом устройстве';
+
+  @override
+  String get syncLinkSyncing => 'Синхронизация';
+
+  @override
+  String syncHintPeerLocked(String name) {
+    return '$name: заблокировано. Синхронизация продолжится после разблокировки.';
+  }
+
+  @override
+  String syncHintPeerTooOld(String name) {
+    return '$name: обновите Keystow на этом устройстве до последней версии.';
+  }
+
+  @override
+  String get syncHintSelfTooOld =>
+      'Обновите Keystow на этом устройстве до последней версии.';
+
+  @override
+  String syncHintOffline(String name) {
+    return 'Не удалось найти $name. Оба устройства должны быть в одной сети Wi-Fi.';
+  }
+
+  @override
+  String get syncUnnamedDevice => 'Другое устройство';
+
+  @override
+  String get syncErrBadCodeTitle => 'Это не код для создания пары';
+
+  @override
+  String get syncErrBadCodeBody =>
+      'Отсканируйте QR-код, который показывает Keystow на другом устройстве.';
+
+  @override
+  String get syncErrExpiredTitle => 'Срок действия QR-кода истёк';
+
+  @override
+  String get syncErrExpiredBody =>
+      'QR-код действует 2 минуты, и использовать его можно только один раз. Создайте новый на другом устройстве и отсканируйте его.';
+
+  @override
+  String syncErrUnreachableTitle(String name) {
+    return '$name: нет связи';
+  }
+
+  @override
+  String get syncErrUnreachableBody =>
+      'Оба устройства должны быть в одной сети Wi-Fi. Гостевые сети часто изолируют устройства друг от друга, попробуйте другую сеть.';
+
+  @override
+  String get syncErrRejectedTitle => 'Создание пары отменено';
+
+  @override
+  String syncErrRejectedBody(String name) {
+    return '$name: нет подтверждения или не пройдена проверка личности. Никакие данные не передавались.';
+  }
+
+  @override
+  String get syncErrPeerTooOldTitle =>
+      'На другом устройстве устаревшая версия Keystow';
+
+  @override
+  String get syncErrSelfTooOldTitle =>
+      'На этом устройстве устаревшая версия Keystow';
+
+  @override
+  String get syncErrNoPermissionTitle => 'Нет доступа к локальной сети';
+
+  @override
+  String get syncErrNoPermissionBody =>
+      'Он нужен Keystow, чтобы находить другие ваши устройства в той же сети Wi-Fi. Включите его в настройках системы.';
+
+  @override
+  String get syncErrFailedTitle => 'Не удалось создать пару';
+
+  @override
+  String get syncErrFailedBody =>
+      'Что-то пошло не так. Хранилище не изменилось. Попробуйте ещё раз.';
+
+  @override
+  String get syncSendTooLong => 'Текст слишком длинный, максимум 100 КБ';
+
+  @override
+  String get syncSendEmpty => 'В буфере обмена нет текста';
+
+  @override
+  String get syncSendOffline => 'Не отправлено, другое устройство не в сети';
+
+  @override
+  String get syncTitle => 'Устройства и синхронизация';
+
+  @override
+  String get syncNow => 'Синхронизировать';
+
+  @override
+  String get syncNowFailed => 'Не удалось синхронизировать. Попробуйте ещё раз';
+
+  @override
+  String get syncNowDone => 'Синхронизировано';
+
+  @override
+  String get syncOtherDevices => 'Другие устройства';
+
+  @override
+  String get syncPairedDevices => 'Устройства в паре';
+
+  @override
+  String get syncClipboard => 'Буфер обмена';
+
+  @override
+  String syncClipboardOnWith(String names) {
+    return 'Включено: $names';
+  }
+
+  @override
+  String get syncClipboardOnNone => 'Включено, устройство не выбрано';
+
+  @override
+  String get syncClipboardOff => 'Выключено';
+
+  @override
+  String get syncHowTitle => 'Как это работает';
+
+  @override
+  String get syncHowBody =>
+      'Подключите оба устройства к одной сети Wi-Fi, откройте и разблокируйте Keystow на каждом. Они синхронизируются автоматически. Данные шифруются и передаются напрямую, никогда не через сервер.';
+
+  @override
+  String get syncScanToPair => 'Создать пару по QR-коду';
+
+  @override
+  String get syncShowMyCode => 'Показать QR-код этого телефона';
+
+  @override
+  String syncConflictsBanner(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n записи изменено на обоих устройствах',
+      many: '$n записей изменено на обоих устройствах',
+      few: '$n записи изменены на обоих устройствах',
+      one: '$n запись изменена на обоих устройствах',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncEmptyTitle => 'Синхронизация с компьютером';
+
+  @override
+  String get syncEmptyBody =>
+      'Хранилище и буфер обмена синхронизируются напрямую в одной сети Wi-Fi. Данные шифруются и никогда не проходят через сервер.';
+
+  @override
+  String get syncEmptyStep1 => 'Установите Keystow на компьютер';
+
+  @override
+  String get syncEmptyStep1Body => 'Найдите Keystow в Mac App Store';
+
+  @override
+  String get syncEmptyStep2Body => 'На компьютере появится QR-код';
+
+  @override
+  String get syncEmptyStep3 => 'Отсканируйте его этим телефоном';
+
+  @override
+  String get syncEmptyStep3Body =>
+      'Так же можно создать пару с другим телефоном';
+
+  @override
+  String get syncUndoTitle => 'Отменить первое объединение';
+
+  @override
+  String get syncUndoConfirm => 'Отменить объединение';
+
+  @override
+  String get syncUndoDone =>
+      'Объединение отменено. Хранилище вернулось к прежнему состоянию';
+
+  @override
+  String get syncPausedTitle => 'Синхронизация приостановлена';
+
+  @override
+  String get syncPausedBody =>
+      'Вы только что восстановили хранилище из резервной копии. Выберите, нужно ли изменить и другие устройства.';
+
+  @override
+  String get syncPausedPush => 'Обновить и другие устройства';
+
+  @override
+  String get syncPausedPushConfirm => 'Обновить';
+
+  @override
+  String get syncPausedOnlyHere => 'Восстановить только это устройство';
+
+  @override
+  String get syncPausedOnlyHereBody =>
+      'Все пары будут разорваны, другие устройства останутся без изменений. Чтобы синхронизировать снова, нужно будет заново создать пары.';
+
+  @override
+  String get syncPausedOnlyHereConfirm => 'Разорвать пары';
+
+  @override
+  String get syncProblemUnavailable =>
+      'Сейчас синхронизация недоступна. Закройте Keystow и откройте снова. Если не поможет, перезагрузите устройство.';
+
+  @override
+  String get syncOpenSettings => 'Открыть настройки';
+
+  @override
+  String get syncOpenSettingsFailed =>
+      'Не удалось открыть настройки системы. Откройте их сами и найдите Keystow';
+
+  @override
+  String get syncDeviceTitle => 'Устройство';
+
+  @override
+  String get syncConnect => 'Подключиться';
+
+  @override
+  String get syncRename => 'Имя';
+
+  @override
+  String get syncRenameTitle => 'Переименовать';
+
+  @override
+  String get syncRenameNote =>
+      'Изменится только имя, которое видно на этом устройстве.';
+
+  @override
+  String get syncVaultSwitch => 'Синхронизировать хранилище';
+
+  @override
+  String get syncVaultSwitchBody => 'Записи, категории, значки и корзина';
+
+  @override
+  String get syncClipboardSwitch => 'Синхронизировать буфер обмена';
+
+  @override
+  String get syncClipboardSwitchBody =>
+      'Отправка и получение текста, пока открыт Keystow';
+
+  @override
+  String get syncLastSync => 'Последняя синхронизация';
+
+  @override
+  String get syncLastSyncNever => 'Ещё не синхронизировалось';
+
+  @override
+  String syncLastSyncCounts(int received, int sent) {
+    return 'Изменений получено: $received, отправлено: $sent';
+  }
+
+  @override
+  String get syncPairedAt => 'Пара создана';
+
+  @override
+  String get syncPairedAtBody =>
+      'Соединение зашифровано, подлинность устройства проверяется каждый раз';
+
+  @override
+  String get syncRemoveNote =>
+      'После удаления синхронизация прекратится. Данные, которые уже есть на том устройстве, не удаляются.';
+
+  @override
+  String get syncRemove => 'Удалить устройство';
+
+  @override
+  String syncRemoveTitle(String name) {
+    return 'Удалить $name?';
+  }
+
+  @override
+  String get syncRemoveConfirm => 'Удалить';
+
+  @override
+  String get syncTroubleLink => 'Не подключается?';
+
+  @override
+  String syncedAt(String time) {
+    return 'синхронизировано: $time';
+  }
+
+  @override
+  String syncedAgo(String time) {
+    return 'синхронизировано $time';
+  }
+
+  @override
+  String get syncScanTitle => 'Сканировать код';
+
+  @override
+  String get syncScanHint =>
+      'Наведите камеру на QR-код, который показывает Keystow на другом устройстве';
+
+  @override
+  String get syncScanCameraDenied =>
+      'Для сканирования нужна камера. Разрешите Keystow доступ к камере в настройках системы.';
+
+  @override
+  String get syncScanCameraError =>
+      'Не удалось запустить камеру. Можно показать QR-код на этом телефоне и отсканировать его другим телефоном.';
+
+  @override
+  String get syncTorch => 'Фонарик';
+
+  @override
+  String get syncPairTitle => 'Создать пару';
+
+  @override
+  String get syncPairConnecting => 'Подключение';
+
+  @override
+  String syncPairConnectingTo(String name) {
+    return 'Подключение к $name';
+  }
+
+  @override
+  String get syncPairKeepOpen =>
+      'Не закрывайте Keystow ни на одном из устройств.';
+
+  @override
+  String get syncPairTargetComputer => 'Компьютер для создания пары';
+
+  @override
+  String get syncPairTargetPhone => 'Телефон для создания пары';
+
+  @override
+  String get syncPairAfter => 'После создания пары';
+
+  @override
+  String get syncPairMergeTitle => 'Хранилища обоих устройств будут объединены';
+
+  @override
+  String get syncPairMergeBody =>
+      'Затем изменения на одном устройстве синхронизируются с другим';
+
+  @override
+  String get syncPairMasterTitle => 'У каждого устройства свой мастер-пароль';
+
+  @override
+  String get syncPairMasterBody =>
+      'Смена мастер-пароля на одном устройстве не влияет на другое';
+
+  @override
+  String get syncPairSecureTitleComputer =>
+      'Зашифровано, только с этим компьютером';
+
+  @override
+  String get syncPairSecureTitlePhone => 'Зашифровано, только с этим телефоном';
+
+  @override
+  String get syncPairSecureBody =>
+      'Другие люди в той же сети Wi-Fi ничего не увидят';
+
+  @override
+  String get syncPairConfirmFace => 'Подтвердить с Face ID';
+
+  @override
+  String get syncPairConfirmTouch => 'Подтвердить с Touch ID';
+
+  @override
+  String get syncPairConfirmBiometric => 'Подтвердить личность и создать пару';
+
+  @override
+  String get syncPairConfirmPassword => 'Подтвердить мастер-паролем';
+
+  @override
+  String syncPairReason(String name) {
+    return 'Подтвердите личность, чтобы синхронизировать хранилище с $name';
+  }
+
+  @override
+  String get syncPairNotVerified => 'Личность не подтверждена, пара не создана';
+
+  @override
+  String get syncPairCodeTitle => 'Числа совпадают?';
+
+  @override
+  String syncPairCodeBody(String name) {
+    return '$name тоже показывает 6 цифр. Продолжайте, только если они совпадают.';
+  }
+
+  @override
+  String get syncPairCodeSame => 'Совпадают, подтвердить';
+
+  @override
+  String get syncPairCodeDifferent => 'Не совпадают';
+
+  @override
+  String syncPairWaiting(String name) {
+    return 'Ожидание $name';
+  }
+
+  @override
+  String get syncPairWaitingBody => 'Подтвердите на том устройстве.';
+
+  @override
+  String get syncMerging => 'Объединение';
+
+  @override
+  String syncMergingBody(String name) {
+    return 'Хранилище объединяется с хранилищем на $name. Это не займёт много времени. Не закрывайте Keystow.';
+  }
+
+  @override
+  String syncDoneTitle(String name) {
+    return 'Пара с $name создана';
+  }
+
+  @override
+  String get syncDoneBody =>
+      'Теперь устройства будут синхронизироваться автоматически, когда они в одной сети Wi-Fi и Keystow открыт на обоих. Отменить это объединение можно в разделе «Устройства и синхронизация» в течение 7 дней.';
+
+  @override
+  String get syncPairRescan => 'Сканировать снова';
+
+  @override
+  String get syncPairNewCode => 'Новый QR-код';
+
+  @override
+  String get syncShowCodeTitle => 'Отсканируйте другим телефоном';
+
+  @override
+  String get syncShowCodeBody =>
+      'На другом телефоне откройте Keystow, перейдите в раздел «Устройства и синхронизация» и нажмите «Создать пару по QR-коду».';
+
+  @override
+  String syncShowCodeLeft(String time) {
+    return 'Действителен ещё $time, только для одного раза';
+  }
+
+  @override
+  String get syncShowCodeA11y => 'QR-код для создания пары';
+
+  @override
+  String get syncMergeTitle => 'Объединение хранилищ';
+
+  @override
+  String syncMergeSummary(int local, String name, int remote, int total) {
+    return 'Записей: $local на телефоне, $remote на $name. После объединения на обоих будет $total.';
+  }
+
+  @override
+  String get syncMergeGainPhone => 'Новые на телефоне';
+
+  @override
+  String get syncMergeGainComputer => 'Новые на компьютере';
+
+  @override
+  String get syncMergeGainPeer => 'Новые на другом устройстве';
+
+  @override
+  String get syncMergeSame => 'Совпадают, одна копия';
+
+  @override
+  String get syncMergeSimilar => 'Возможные дубликаты';
+
+  @override
+  String syncMergeSimilarCount(int n) {
+    return '$n, все сохранятся';
+  }
+
+  @override
+  String get syncMergeDiffPassword => 'другой пароль';
+
+  @override
+  String get syncMergeDiffWebsite => 'другой сайт';
+
+  @override
+  String get syncMergeDiffUsername => 'другое имя пользователя';
+
+  @override
+  String get syncMergeSnapshot =>
+      'Перед объединением каждое устройство сохранит моментальную копию. Отменить объединение можно в течение 7 дней.';
+
+  @override
+  String get syncMergeStart => 'Объединить';
+
+  @override
+  String get syncMergeLater => 'Не сейчас';
+
+  @override
+  String get syncClipToComputer => 'Отправить на компьютер';
+
+  @override
+  String get syncClipToPhone => 'Отправить на телефон';
+
+  @override
+  String get syncClipToDevices => 'Отправить на другие устройства';
+
+  @override
+  String get syncClipToHint => 'Затем просто вставьте текст на том устройстве';
+
+  @override
+  String get syncClipToComputerHint =>
+      'Затем просто вставьте текст на компьютере';
+
+  @override
+  String get syncClipAllDevices => 'Все устройства в сети';
+
+  @override
+  String get syncClipPick => 'Куда отправить';
+
+  @override
+  String get syncClipPasteSend => 'Вставить и отправить';
+
+  @override
+  String syncClipSent(String name) {
+    return 'Отправлено на $name';
+  }
+
+  @override
+  String get syncClipRecent => 'Недавние';
+
+  @override
+  String get syncClipRecentNote => 'Очищается при блокировке';
+
+  @override
+  String get syncClipRecentEmpty => 'Пока ничего не отправлено и не получено';
+
+  @override
+  String get syncClipClear => 'Очистить историю';
+
+  @override
+  String get syncClipThisPhone => 'Этот телефон';
+
+  @override
+  String get syncClipCopied => 'Скопировано';
+
+  @override
+  String get syncClipLimit =>
+      'Отправлять и получать текст можно, только пока Keystow открыт. Это ограничение системы телефона.';
+
+  @override
+  String get syncClipSwitch => 'Синхронизация буфера обмена';
+
+  @override
+  String get syncClipOffTitle =>
+      'Передача текста между компьютером и телефоном';
+
+  @override
+  String get syncClipOffBody =>
+      'Текст, скопированный на компьютере, придёт на телефон, когда на нём открыт Keystow. Нажмите на текст, чтобы скопировать его. На телефоне нажмите «Вставить и отправить», и текст можно сразу вставить на компьютере.';
+
+  @override
+  String get syncClipOffPrivacy =>
+      'Данные передаются в зашифрованном виде и только между устройствами в паре, никогда не через сервер. Содержимое, которое другие менеджеры паролей помечают как скрытое, не отправляется автоматически.';
+
+  @override
+  String get syncClipChoose => 'Синхронизировать с';
+
+  @override
+  String get syncClipNoPeer =>
+      'Чтобы отправлять и получать текст, сначала создайте пару с устройством.';
+
+  @override
+  String get syncSendTitle => 'Отправить на другое устройство';
+
+  @override
+  String get syncSendBody =>
+      'Сразу вставьте на другом устройстве. Через 30 секунд данные автоматически очистятся.';
+
+  @override
+  String get syncSendPassword => 'Пароль';
+
+  @override
+  String get syncSendCode => 'Код проверки';
+
+  @override
+  String get syncSendUsername => 'Имя пользователя';
+
+  @override
+  String get syncSend => 'Отправить';
+
+  @override
+  String syncSendTo(String name) {
+    return 'Отправить на $name';
+  }
+
+  @override
+  String syncSendDone(String name) {
+    return 'Отправлено на $name, очистится через 30 секунд';
+  }
+
+  @override
+  String get syncSendNothing =>
+      'В этой записи нет пароля, кода проверки или имени пользователя, которые можно отправить.';
+
+  @override
+  String get syncSendNoPeer => 'Устройств в паре пока нет.';
+
+  @override
+  String get syncClose => 'Закрыть';
+
+  @override
+  String get syncTroubleComputer => 'Нет связи с компьютером';
+
+  @override
+  String get syncTroublePhone => 'Нет связи с телефоном';
+
+  @override
+  String syncTroubleNotFound(String name) {
+    return 'Не удалось найти $name';
+  }
+
+  @override
+  String get syncTroubleSteps => 'Проверьте по порядку:';
+
+  @override
+  String get syncTroubleWifi => 'Подключитесь к одной сети Wi-Fi';
+
+  @override
+  String get syncTroubleWifiBody =>
+      'Гостевые сети часто изолируют устройства друг от друга';
+
+  @override
+  String get syncTroubleOpenComputer =>
+      'Откройте и разблокируйте Keystow на компьютере';
+
+  @override
+  String get syncTroubleOpenComputerBody => 'Во сне компьютер не подключается';
+
+  @override
+  String get syncTroubleOpenPhone =>
+      'Откройте и разблокируйте Keystow на другом телефоне';
+
+  @override
+  String get syncTroubleOpenPhoneBody =>
+      'При переходе в другое приложение связь прервётся';
+
+  @override
+  String get syncTroublePermission => 'Разрешите доступ к локальной сети';
+
+  @override
+  String get syncTroublePermissionBody =>
+      'В настройках системы найдите Keystow и включите доступ';
+
+  @override
+  String get syncTroubleRetry => 'Искать снова';
+
+  @override
+  String get syncTroubleManualComputer => 'Ввести адрес компьютера';
+
+  @override
+  String get syncTroubleManualPhone => 'Ввести адрес телефона';
+
+  @override
+  String syncTroubleStillNot(String name) {
+    return '$name всё ещё не удаётся найти';
+  }
+
+  @override
+  String syncTroubleFound(String name) {
+    return 'Подключено к $name';
+  }
+
+  @override
+  String get syncAddressLabel => 'Адрес';
+
+  @override
+  String get syncAddressHint => 'Например, 192.168.1.8';
+
+  @override
+  String get syncAddressBody =>
+      'Его можно найти в настройках сети на том устройстве.';
+
+  @override
+  String get syncAddressInvalid =>
+      'Неверный формат адреса. Введите, например, 192.168.1.8 или 192.168.1.8:51234';
+
+  @override
+  String get syncAddressFailed =>
+      'Не удалось подключиться к этому адресу. Проверьте его и попробуйте ещё раз';
+
+  @override
+  String get syncDesktopAdd => 'Добавить';
+
+  @override
+  String get syncDesktopIntro =>
+      'Прямая синхронизация по локальной сети, без сервера.';
+
+  @override
+  String get syncDesktopThisComputer => 'Этот компьютер';
+
+  @override
+  String get syncDesktopPaired => 'В паре';
+
+  @override
+  String get syncDesktopNearby => 'Компьютеры рядом';
+
+  @override
+  String get syncDesktopNotPaired => 'Пара ещё не создана';
+
+  @override
+  String syncDesktopItems(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n записи',
+      many: '$n записей',
+      few: '$n записи',
+      one: '$n запись',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String syncDesktopClipOn(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Включено, $n устройства',
+      many: 'Включено, $n устройств',
+      few: 'Включено, $n устройства',
+      one: 'Включено, $n устройство',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncDesktopClipHintPhone =>
+      'Скопированный здесь текст придёт на телефон, когда на нём открыт Keystow';
+
+  @override
+  String get syncDesktopClipHintComputer =>
+      'Скопируйте на одном компьютере и сразу вставьте на другом';
+
+  @override
+  String get syncDesktopClipNeedsMain =>
+      'Заработает, когда вы включите параметр «Синхронизация буфера обмена» слева';
+
+  @override
+  String get syncDesktopSelfNameNote =>
+      'Это имя видно на других ваших устройствах.';
+
+  @override
+  String get syncDesktopTroubleComputer =>
+      'Откройте и разблокируйте Keystow на другом компьютере';
+
+  @override
+  String get syncDesktopTroublePhone =>
+      'Откройте и разблокируйте Keystow на телефоне';
+
+  @override
+  String get syncDesktopAddPhone => 'Добавить телефон';
+
+  @override
+  String get syncDesktopAddPhoneSub => 'Отсканируйте код в Keystow на телефоне';
+
+  @override
+  String get syncDesktopStep1 => 'Откройте Keystow на телефоне';
+
+  @override
+  String get syncDesktopStep2 =>
+      'Откройте «Настройки» и выберите «Устройства и синхронизация»';
+
+  @override
+  String get syncDesktopStep3 =>
+      'Нажмите «Создать пару по QR-коду» и наведите камеру на QR-код';
+
+  @override
+  String syncDesktopCodeLeft(String time) {
+    return 'QR-код действителен ещё $time, использовать его можно только один раз.';
+  }
+
+  @override
+  String get syncDesktopCodeExpired => 'Срок действия QR-кода истёк';
+
+  @override
+  String get syncDesktopNewCode => 'Новый код';
+
+  @override
+  String syncDesktopPairWith(String name) {
+    return 'Создать пару с $name';
+  }
+
+  @override
+  String get syncDesktopPairWithSub =>
+      'Продолжайте, только если на обоих компьютерах одинаковое число';
+
+  @override
+  String syncDesktopPairCheck(String name, String different) {
+    return 'Посмотрите на экран $name. Если числа разные, другое устройство выдаёт себя за него. В этом случае нажмите «$different».';
+  }
+
+  @override
+  String get syncDesktopSameTouch => 'Совпадают, подтвердить с Touch ID';
+
+  @override
+  String get syncDesktopSamePassword => 'Совпадают, ввести мастер-пароль';
+
+  @override
+  String syncDesktopMergeSummary(
+      int local, String name, int remote, int total) {
+    return 'Записей: $local на этом компьютере, $remote на $name. После объединения на обоих будет $total.';
+  }
+
+  @override
+  String get syncDesktopMergeGainSelf => 'Новые на этом компьютере';
+
+  @override
+  String get syncDesktopDoneBody =>
+      'Теперь устройства будут синхронизироваться автоматически, когда они в одной сети Wi-Fi, а Keystow открыт и разблокирован на обоих. Отменить это объединение можно в разделе «Устройства» в течение 7 дней.';
+
+  @override
+  String get syncDesktopRetry => 'Повторить';
+
+  @override
+  String get syncDesktopClipSub =>
+      'Копируйте на одном устройстве, вставляйте на другом';
+
+  @override
+  String get syncDesktopClipMainHint =>
+      'Между компьютерами — автоматически, на телефоне — пока открыт Keystow';
+
+  @override
+  String get syncDesktopClipSkip => 'Пропускать скрытое содержимое';
+
+  @override
+  String get syncDesktopClipSkipHint =>
+      'Пароли, скопированные другими менеджерами паролей, никогда не отправляются';
+
+  @override
+  String get syncDesktopClipFooter =>
+      'Только текст. История хранится лишь в оперативной памяти, не более 20 фрагментов.';
+
+  @override
+  String get syncDesktopClipBlocked =>
+      'Система не даёт Keystow читать буфер обмена';
+
+  @override
+  String get syncDesktopClipBlockedBody =>
+      'В разделе «Системные настройки › Конфиденциальность и безопасность › Вставка из других приложений» выберите для Keystow вариант «Разрешить».';
+
+  @override
+  String syncDesktopClipNoDevice(String toggle) {
+    return 'Пока ни одно устройство её не использует. Выберите устройство в паре и включите параметр «$toggle».';
+  }
+
+  @override
+  String get syncDesktopOpenSettings => 'Открыть Системные настройки';
+
+  @override
+  String get syncDesktopConflictTitle => 'Изменено на обоих';
+
+  @override
+  String get syncDesktopConflictSub => 'Изменено на обоих устройствах';
+
+  @override
+  String get syncDesktopConflictSubLong =>
+      'Запись изменили на обоих устройствах, пока они были отключены друг от друга';
+
+  @override
+  String get syncDesktopConflictIntro =>
+      'Пока используется более поздняя версия. Показаны только различия:';
+
+  @override
+  String syncDesktopConflictCurrent(String time) {
+    return '$time, текущая';
+  }
+
+  @override
+  String get syncDesktopConflictKeep => 'Оставить эту';
+
+  @override
+  String get syncDesktopConflictUse => 'Выбрать эту';
+
+  @override
+  String get syncDesktopConflictBoth => 'Оставить обе';
+
+  @override
+  String get syncDesktopConflictNotePassword =>
+      'Невыбранный пароль сохранится в истории паролей и не потеряется.';
+
+  @override
+  String syncDesktopConflictNoteOther(String both) {
+    return 'Невыбранная версия не сохранится. Если нужны обе, выберите «$both».';
+  }
+
+  @override
+  String get syncDesktopConflictEmpty => 'Не заполнено';
+
+  @override
+  String get syncDesktopConflictDone => 'Всё готово';
+
+  @override
+  String get syncDesktopConflictDoneBody =>
+      'Нет записей, изменённых на обоих устройствах.';
+
+  @override
+  String get syncDesktopConflictOtherField => 'Другие данные';
+
+  @override
+  String get shellMenuAbout => 'О приложении «Keystow»';
+
+  @override
+  String get shellMenuSettings => 'Настройки…';
+
+  @override
+  String get shellMenuServices => 'Службы';
+
+  @override
+  String get shellMenuHide => 'Скрыть Keystow';
+
+  @override
+  String get shellMenuHideOthers => 'Скрыть остальные';
+
+  @override
+  String get shellMenuShowAll => 'Показать все';
+
+  @override
+  String get shellMenuQuit => 'Завершить Keystow';
+
+  @override
+  String get shellMenuFile => 'Файл';
+
+  @override
+  String get shellMenuLock => 'Заблокировать хранилище';
+
+  @override
+  String get shellMenuCloseWindow => 'Закрыть окно';
+
+  @override
+  String get shellMenuEdit => 'Правка';
+
+  @override
+  String get shellMenuUndo => 'Отменить';
+
+  @override
+  String get shellMenuRedo => 'Повторить';
+
+  @override
+  String get shellMenuCut => 'Вырезать';
+
+  @override
+  String get shellMenuCopy => 'Скопировать';
+
+  @override
+  String get shellMenuPaste => 'Вставить';
+
+  @override
+  String get shellMenuSelectAll => 'Выбрать все';
+
+  @override
+  String get shellMenuFind => 'Найти';
+
+  @override
+  String get shellMenuView => 'Вид';
+
+  @override
+  String get shellMenuFullScreen => 'Полноэкранный режим';
+
+  @override
+  String get shellMenuWindow => 'Окно';
+
+  @override
+  String get shellMenuMinimize => 'Убрать в Dock';
+
+  @override
+  String get shellMenuZoom => 'Изменить масштаб';
+
+  @override
+  String get shellMenuBringAllToFront => 'Все окна — на передний план';
+
+  @override
+  String get shellOpenMain => 'Открыть главное окно';
+
+  @override
+  String shellHotkeyHint(String keys) {
+    return '$keys — открыть';
+  }
+
+  @override
+  String get shellOpenItem => 'Открыть';
+
+  @override
+  String get shellLocked => 'Хранилище заблокировано';
+
+  @override
+  String get shellUnlockTouchId => 'Разблокировать с Touch ID';
+
+  @override
+  String get shellPasswordOr => 'Или введите мастер-пароль';
+
+  @override
+  String get shellSetup => 'Хранилища пока нет. Создайте его в главном окне.';
+
+  @override
+  String get shellEmpty => 'Записей пока нет';
+
+  @override
+  String shellCopied(String label) {
+    return 'Скопировано: $label. Очистится через 30 секунд.';
+  }
+
+  @override
+  String shellMissing(String label) {
+    return 'В этой записи нет данных: $label';
+  }
+
+  @override
+  String shellSynced(String name) {
+    return '$name: синхронизировано';
+  }
+
+  @override
+  String get desktopSyncOk => 'Актуально';
+
+  @override
+  String get desktopSyncBusy => 'Синхронизация';
+
+  @override
+  String get desktopSyncAttention => 'Внимание';
+
+  @override
+  String get desktopSyncOffline => 'Не в сети';
+
+  @override
+  String get desktopSendButton => 'Отправить на устройство';
+
+  @override
+  String get desktopTotpFromImage => 'Из изображения';
+
+  @override
+  String get desktopTotpNoCode =>
+      'На этом изображении не найден QR-код для кодов проверки';
+
+  @override
+  String get desktopClipboardA11y => 'Буфер обмена';
+
+  @override
+  String desktopClipboardOnlineA11y(String name) {
+    return 'Буфер обмена, подключено к $name';
+  }
+
+  @override
+  String get syncDesktopConflictKeepShort => 'Оставить';
+
+  @override
+  String get syncDesktopConflictIconDiff => 'Отличается от другой версии';
+
+  @override
+  String syncUndoUntil(String date) {
+    return 'Доступно до $date';
+  }
+
+  @override
+  String get desktopEntryHint =>
+      'Уже пользуетесь на телефоне? Синхронизируйте прямо с него.';
+
+  @override
+  String get desktopEntryFromDevice => 'Синхронизировать с другого устройства';
+
+  @override
+  String get desktopEntryNew => 'Создать хранилище';
+
+  @override
+  String get desktopSetupForSync =>
+      'Сначала задайте мастер-пароль для этого компьютера. Он может отличаться от мастер-пароля на телефоне.';
+
+  @override
+  String get desktopUnlockTouchId => 'Разблокировать с Touch ID';
+
+  @override
+  String get desktopOrMasterPassword => 'Или введите мастер-пароль';
+
+  @override
+  String get desktopLockSyncNote =>
+      'Пока хранилище заблокировано, синхронизация приостановлена. После разблокировки всё обновится автоматически.';
+
+  @override
+  String get desktopGenNewItem => 'Новая запись с ним';
+
+  @override
+  String desktopGenAnother(String key) {
+    return 'Другой вариант ($key)';
+  }
+
+  @override
+  String get desktopSectionBackup => 'Резервная копия';
+
+  @override
+  String get desktopOnlyHere =>
+      'Действует только на этом компьютере, не синхронизируется';
+
+  @override
+  String get desktopWindow => 'Окно';
+
+  @override
+  String get desktopOpenAtLogin => 'Открывать при входе';
+
+  @override
+  String get desktopOpenAtLoginDetail =>
+      'Работает только в строке меню, не открывая окно';
+
+  @override
+  String get desktopMenuBar => 'Показывать в строке меню';
+
+  @override
+  String get desktopMenuBarDetail =>
+      'Если выключено, при закрытии окна приложение завершится, а буфер обмена и синхронизация остановятся';
+
+  @override
+  String get desktopHotkey => 'Сочетание клавиш для быстрого окна';
+
+  @override
+  String get desktopHotkeyDetail => 'Работает в любом приложении';
+
+  @override
+  String get desktopHotkeyTaken =>
+      'Это сочетание клавиш занято другим приложением. Выберите другое.';
+
+  @override
+  String get desktopHotkeyNone => 'Не задано';
+
+  @override
+  String get desktopHotkeyPress =>
+      'Нажмите новое сочетание клавиш. В нём должна быть клавиша ⌘, ⌥ или ⌃.';
+
+  @override
+  String get desktopHotkeyClear => 'Без сочетания клавиш';
+
+  @override
+  String get desktopCloseAfterCopy =>
+      'Закрывать быстрое окно после копирования';
+
+  @override
+  String get desktopAutoLockDetail =>
+      'Блокирует после такого времени бездействия';
+
+  @override
+  String get desktopSleepLock =>
+      'Блокировать при переходе компьютера в сон или блокировке экрана';
+
+  @override
+  String get desktopSleepLockDetail => 'Всегда включено, отключить нельзя';
+
+  @override
+  String get desktopTouchIdUnlock => 'Разблокировка с Touch ID';
+
+  @override
+  String get desktopChangePwdDetail =>
+      'Не влияет на мастер-пароль других устройств';
+
+  @override
+  String get desktopScreenCaptureDetail =>
+      'Если выключено, окна Keystow не видны на снимках экрана и в записях экрана';
+
+  @override
+  String get desktopClipClear => 'Автоматически очищать буфер обмена';
+
+  @override
+  String get desktopClipClearDetail =>
+      'После копирования пароля или кода проверки';
+
+  @override
+  String get desktopBackupNote =>
+      'Синхронизация не заменяет резервную копию. Удалённые записи исчезнут и с других ваших устройств, а из копии их можно вернуть.';
+
+  @override
+  String get desktopBackupChange => 'Изменить';
+
+  @override
+  String desktopBackedUpAt(String time) {
+    return 'Копия: $time';
+  }
+
+  @override
+  String get desktopCropHint =>
+      'Перетащите, чтобы переместить. Масштаб меняется прокруткой или двумя пальцами.';
+
+  @override
+  String desktopBackedUpAgo(String time) {
+    return 'Копия: $time';
+  }
+
+  @override
+  String get syncDesktopScannedSub => 'Только что отсканирован QR-код';
+
+  @override
+  String syncDesktopScannedBody(String name) {
+    return 'Продолжайте, только если «$name» — ваше устройство. Если код сканировали не вы, нажмите «Отменить».';
+  }
+
+  @override
+  String get syncDesktopPairAfter =>
+      'После подтверждения хранилища обоих устройств будут объединены. Мастер-пароли не изменятся.';
+
+  @override
+  String get syncEmptyStep2 => 'Откройте «Устройства» и нажмите «Добавить»';
+
+  @override
+  String get syncUndoConfirmBody =>
+      'Хранилище на этом устройстве вернётся к состоянию до объединения, а записи с другого устройства будут удалены. Записи, которые вы добавили или изменили здесь после объединения, сохранятся.\n\nВсе пары этого устройства будут разорваны. Другое устройство не изменится: на нём объединение нужно отменить отдельно.';
+
+  @override
+  String get syncPausedPushBody =>
+      'Содержимое других устройств будет заменено восстановленным. Если на них есть ещё не синхронизированные изменения, сохранятся обе версии и вы сможете выбрать.';
+
+  @override
+  String get navDevices => 'Устройства';
+
+  @override
+  String get shellTotpFromClipboard => 'Изображение из буфера обмена';
+
+  @override
+  String get shellClipboardNoImage => 'В буфере обмена нет изображения';
+
+  @override
+  String get desktopTotpHint => 'Скан или ввод ключа';
 }

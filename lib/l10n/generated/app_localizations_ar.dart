@@ -2134,5 +2134,1236 @@ class AppLocalizationsAr extends AppLocalizations {
   String get themeModeDark => 'داكن';
 
   @override
-  String get navDevices => 'Devices';
+  String syncJoin(String a, String b) {
+    return '$a، $b';
+  }
+
+  @override
+  String get syncNameSeparator => '، ';
+
+  @override
+  String syncTimeToday(String time) {
+    return 'اليوم $time';
+  }
+
+  @override
+  String syncTimeYesterday(String time) {
+    return 'أمس $time';
+  }
+
+  @override
+  String get syncedJustNow => 'تمت المزامنة الآن';
+
+  @override
+  String get syncLinkOffline => 'ليس على هذه الشبكة';
+
+  @override
+  String get syncLinkConnecting => 'جارٍ الاتصال';
+
+  @override
+  String get syncLinkConnected => 'متصل';
+
+  @override
+  String get syncLinkPeerLocked => 'الجهاز الآخر مقفل';
+
+  @override
+  String get syncLinkPeerTooOld => 'يحتاج إلى تحديث Keystow';
+
+  @override
+  String get syncLinkSelfTooOld => 'حدّث Keystow على هذا الجهاز';
+
+  @override
+  String get syncLinkSyncing => 'تجري المزامنة';
+
+  @override
+  String syncHintPeerLocked(String name) {
+    return '$name مقفل. تُستأنف المزامنة بعد فتح قفله.';
+  }
+
+  @override
+  String syncHintPeerTooOld(String name) {
+    return 'حدّث Keystow على $name إلى أحدث إصدار.';
+  }
+
+  @override
+  String get syncHintSelfTooOld =>
+      'حدّث Keystow على هذا الجهاز إلى أحدث إصدار.';
+
+  @override
+  String syncHintOffline(String name) {
+    return 'تعذّر العثور على $name. يجب أن يكون الجهازان على شبكة Wi-Fi نفسها.';
+  }
+
+  @override
+  String get syncUnnamedDevice => 'الجهاز الآخر';
+
+  @override
+  String get syncErrBadCodeTitle => 'هذا ليس رمز إقران';
+
+  @override
+  String get syncErrBadCodeBody =>
+      'امسح رمز QR الظاهر في Keystow على الجهاز الآخر.';
+
+  @override
+  String get syncErrExpiredTitle => 'انتهت صلاحية رمز QR';
+
+  @override
+  String get syncErrExpiredBody =>
+      'رمز QR صالح لمدة دقيقتين ويُستخدم مرة واحدة فقط. اعرض رمزًا جديدًا على الجهاز الآخر، ثم امسحه مرة أخرى.';
+
+  @override
+  String syncErrUnreachableTitle(String name) {
+    return 'تعذّر الوصول إلى $name';
+  }
+
+  @override
+  String get syncErrUnreachableBody =>
+      'يجب أن يكون الجهازان على شبكة Wi-Fi نفسها. غالبًا ما تعزل شبكات الضيوف الأجهزة بعضها عن بعض، لذا جرّب شبكة أخرى.';
+
+  @override
+  String get syncErrRejectedTitle => 'أُلغي الإقران';
+
+  @override
+  String syncErrRejectedBody(String name) {
+    return 'لم يؤكّد $name الإقران، أو فشل التحقق من الهوية. لم تُرسل أي بيانات.';
+  }
+
+  @override
+  String get syncErrPeerTooOldTitle => 'الإصدار على الجهاز الآخر قديم جدًا';
+
+  @override
+  String get syncErrSelfTooOldTitle => 'الإصدار على هذا الجهاز قديم جدًا';
+
+  @override
+  String get syncErrNoPermissionTitle => 'لا يوجد إذن «الشبكة المحلية»';
+
+  @override
+  String get syncErrNoPermissionBody =>
+      'يحتاج Keystow إلى هذا الإذن للعثور على أجهزتك الأخرى على شبكة Wi-Fi نفسها. شغّله في إعدادات النظام.';
+
+  @override
+  String get syncErrFailedTitle => 'لم يكتمل الإقران';
+
+  @override
+  String get syncErrFailedBody =>
+      'حدث خطأ ما. لم تتغيّر خزنتك. يُرجى المحاولة مرة أخرى.';
+
+  @override
+  String get syncSendTooLong => 'النص طويل جدًا. الحد الأقصى 100 KB';
+
+  @override
+  String get syncSendEmpty => 'لا يوجد نص في الحافظة';
+
+  @override
+  String get syncSendOffline => 'لم يُرسل. الجهاز الآخر غير متصل';
+
+  @override
+  String get syncTitle => 'الأجهزة والمزامنة';
+
+  @override
+  String get syncNow => 'المزامنة الآن';
+
+  @override
+  String get syncNowFailed => 'لم تكتمل المزامنة. حاول مرة أخرى';
+
+  @override
+  String get syncNowDone => 'تمت المزامنة';
+
+  @override
+  String get syncOtherDevices => 'الأجهزة الأخرى';
+
+  @override
+  String get syncPairedDevices => 'الأجهزة المقترنة';
+
+  @override
+  String get syncClipboard => 'الحافظة';
+
+  @override
+  String syncClipboardOnWith(String names) {
+    return 'مشغّلة، مع $names';
+  }
+
+  @override
+  String get syncClipboardOnNone => 'مشغّلة، لم يُحدَّد جهاز';
+
+  @override
+  String get syncClipboardOff => 'متوقفة';
+
+  @override
+  String get syncHowTitle => 'كيف تتم المزامنة';
+
+  @override
+  String get syncHowBody =>
+      'صِل الجهازين بشبكة Wi-Fi نفسها، ثم افتح Keystow وافتح قفله على كل منهما، وستتم المزامنة تلقائيًا. تُشفَّر البيانات وتُرسل مباشرةً، ولا تمر عبر أي خادم.';
+
+  @override
+  String get syncScanToPair => 'مسح رمز لإقران جهاز';
+
+  @override
+  String get syncShowMyCode => 'عرض رمز هذا الهاتف';
+
+  @override
+  String syncConflictsBanner(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'تغيّر $n عنصر على الجهازين',
+      many: 'تغيّر $n عنصرًا على الجهازين',
+      few: 'تغيّرت $n عناصر على الجهازين',
+      two: 'تغيّر عنصران على الجهازين',
+      one: 'تغيّر عنصر واحد على الجهازين',
+      zero: 'لا توجد عناصر تغيّرت على الجهازين',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncEmptyTitle => 'المزامنة مع الكمبيوتر';
+
+  @override
+  String get syncEmptyBody =>
+      'تتم مزامنة خزنتك وحافظتك مباشرةً عبر شبكة Wi-Fi نفسها. تُشفَّر البيانات وتُنقل مباشرةً، ولا تمر عبر أي خادم.';
+
+  @override
+  String get syncEmptyStep1 => 'ثبّت Keystow على الكمبيوتر';
+
+  @override
+  String get syncEmptyStep1Body => 'ابحث عن Keystow في Mac App Store';
+
+  @override
+  String get syncEmptyStep2Body => 'يظهر رمز QR على الكمبيوتر';
+
+  @override
+  String get syncEmptyStep3 => 'امسحه بهذا الهاتف';
+
+  @override
+  String get syncEmptyStep3Body => 'يمكن الإقران مع هاتف آخر بالطريقة نفسها';
+
+  @override
+  String get syncUndoTitle => 'التراجع عن أول دمج';
+
+  @override
+  String get syncUndoConfirm => 'التراجع عن الدمج';
+
+  @override
+  String get syncUndoDone => 'تم التراجع. عادت خزنتك إلى ما قبل الدمج';
+
+  @override
+  String get syncPausedTitle => 'المزامنة متوقفة مؤقتًا';
+
+  @override
+  String get syncPausedBody =>
+      'لقد استعدت خزنتك للتو من نسخة احتياطية. اختر ما إذا كانت أجهزتك الأخرى ستتغيّر أيضًا.';
+
+  @override
+  String get syncPausedPush => 'تحديث الأجهزة الأخرى بالمحتوى المستعاد';
+
+  @override
+  String get syncPausedPushConfirm => 'تحديث';
+
+  @override
+  String get syncPausedOnlyHere => 'استعادة هذا الجهاز فقط';
+
+  @override
+  String get syncPausedOnlyHereBody =>
+      'سيُلغى اقتران جميع الأجهزة، وتبقى الأجهزة الأخرى كما هي. للمزامنة مجددًا، عليك إقرانها من جديد.';
+
+  @override
+  String get syncPausedOnlyHereConfirm => 'إلغاء الاقتران';
+
+  @override
+  String get syncProblemUnavailable =>
+      'المزامنة غير متاحة الآن. أنهِ Keystow وافتحه من جديد. وإذا لم ينجح ذلك، فأعد تشغيل الجهاز.';
+
+  @override
+  String get syncOpenSettings => 'فتح الإعدادات';
+
+  @override
+  String get syncOpenSettingsFailed =>
+      'تعذّر فتح إعدادات النظام. افتحها بنفسك وابحث عن Keystow';
+
+  @override
+  String get syncDeviceTitle => 'الجهاز';
+
+  @override
+  String get syncConnect => 'اتصال';
+
+  @override
+  String get syncRename => 'الاسم';
+
+  @override
+  String get syncRenameTitle => 'إعادة التسمية';
+
+  @override
+  String get syncRenameNote => 'يغيّر هذا الاسم الذي تراه على هذا الجهاز فقط.';
+
+  @override
+  String get syncVaultSwitch => 'مزامنة الخزنة';
+
+  @override
+  String get syncVaultSwitchBody => 'العناصر والفئات والأيقونات وسلة المهملات';
+
+  @override
+  String get syncClipboardSwitch => 'مزامنة الحافظة';
+
+  @override
+  String get syncClipboardSwitchBody =>
+      'إرسال النصوص واستقبالها أثناء فتح Keystow';
+
+  @override
+  String get syncLastSync => 'آخر مزامنة';
+
+  @override
+  String get syncLastSyncNever => 'لم تتم المزامنة بعد';
+
+  @override
+  String syncLastSyncCounts(int received, int sent) {
+    return 'التغييرات المستلمة: $received، المرسلة: $sent';
+  }
+
+  @override
+  String get syncPairedAt => 'تاريخ الإقران';
+
+  @override
+  String get syncPairedAtBody =>
+      'الاتصال مشفّر، ويتم التحقق من هوية الجهاز في كل مرة';
+
+  @override
+  String get syncRemoveNote =>
+      'تتوقف المزامنة بعد الإزالة. لا تُحذف البيانات التي سبقت مزامنتها مع ذلك الجهاز.';
+
+  @override
+  String get syncRemove => 'إزالة الجهاز';
+
+  @override
+  String syncRemoveTitle(String name) {
+    return 'هل تريد إزالة $name؟';
+  }
+
+  @override
+  String get syncRemoveConfirm => 'إزالة';
+
+  @override
+  String get syncTroubleLink => 'ألا يمكنك الاتصال؟';
+
+  @override
+  String syncedAt(String time) {
+    return 'تمت المزامنة $time';
+  }
+
+  @override
+  String syncedAgo(String time) {
+    return 'تمت المزامنة $time';
+  }
+
+  @override
+  String get syncScanTitle => 'مسح رمز للإقران';
+
+  @override
+  String get syncScanHint =>
+      'وجّه الكاميرا نحو رمز QR الظاهر في Keystow على الجهاز الآخر';
+
+  @override
+  String get syncScanCameraDenied =>
+      'يحتاج المسح إلى الكاميرا. اسمح لـ Keystow باستخدامها في إعدادات النظام.';
+
+  @override
+  String get syncScanCameraError =>
+      'تعذّر تشغيل الكاميرا. يمكنك بدلًا من ذلك عرض رمز QR على هذا الهاتف ومسحه بهاتف آخر.';
+
+  @override
+  String get syncTorch => 'ضوء الفلاش';
+
+  @override
+  String get syncPairTitle => 'إقران';
+
+  @override
+  String get syncPairConnecting => 'جارٍ الاتصال';
+
+  @override
+  String syncPairConnectingTo(String name) {
+    return 'جارٍ الاتصال بـ $name';
+  }
+
+  @override
+  String get syncPairKeepOpen => 'أبقِ Keystow مفتوحًا على الجهازين.';
+
+  @override
+  String get syncPairTargetComputer => 'الكمبيوتر المراد إقرانه';
+
+  @override
+  String get syncPairTargetPhone => 'الهاتف المراد إقرانه';
+
+  @override
+  String get syncPairAfter => 'بعد الإقران';
+
+  @override
+  String get syncPairMergeTitle => 'تُدمج خزنتا الجهازين';
+
+  @override
+  String get syncPairMergeBody =>
+      'بعد ذلك، يُزامَن أي تغيير على أحد الجهازين مع الآخر';
+
+  @override
+  String get syncPairMasterTitle => 'لكل جهاز كلمة مرور رئيسية خاصة به';
+
+  @override
+  String get syncPairMasterBody => 'تغييرها على أحد الجهازين لا يؤثر في الآخر';
+
+  @override
+  String get syncPairSecureTitleComputer => 'نقل مشفّر مع هذا الكمبيوتر فقط';
+
+  @override
+  String get syncPairSecureTitlePhone => 'نقل مشفّر مع هذا الهاتف فقط';
+
+  @override
+  String get syncPairSecureBody =>
+      'لا يمكن للآخرين على شبكة Wi-Fi نفسها رؤية أي محتوى';
+
+  @override
+  String get syncPairConfirmFace => 'التأكيد باستخدام Face ID';
+
+  @override
+  String get syncPairConfirmTouch => 'التأكيد باستخدام Touch ID';
+
+  @override
+  String get syncPairConfirmBiometric => 'التحقق من الهوية وتأكيد الإقران';
+
+  @override
+  String get syncPairConfirmPassword => 'التأكيد بكلمة المرور الرئيسية';
+
+  @override
+  String syncPairReason(String name) {
+    return 'تحقّق من هويتك لمزامنة خزنتك مع $name';
+  }
+
+  @override
+  String get syncPairNotVerified =>
+      'لم يتم التحقق من الهوية، لذا لم يتم الإقران';
+
+  @override
+  String get syncPairCodeTitle => 'هل الأرقام متطابقة؟';
+
+  @override
+  String syncPairCodeBody(String name) {
+    return 'يعرض $name أيضًا 6 أرقام. تابع فقط إذا كانت متطابقة.';
+  }
+
+  @override
+  String get syncPairCodeSame => 'متطابقة، تأكيد الإقران';
+
+  @override
+  String get syncPairCodeDifferent => 'غير متطابقة';
+
+  @override
+  String syncPairWaiting(String name) {
+    return 'بانتظار تأكيد $name';
+  }
+
+  @override
+  String get syncPairWaitingBody => 'أكّد على ذلك الجهاز.';
+
+  @override
+  String get syncMerging => 'جارٍ الدمج';
+
+  @override
+  String syncMergingBody(String name) {
+    return 'جارٍ دمج خزنتك مع $name. لن يستغرق ذلك طويلًا. لا تغلق Keystow.';
+  }
+
+  @override
+  String syncDoneTitle(String name) {
+    return 'تم الإقران مع $name';
+  }
+
+  @override
+  String get syncDoneBody =>
+      'من الآن فصاعدًا، تتم المزامنة تلقائيًا كلما كان Keystow مفتوحًا على الجهازين على شبكة Wi-Fi نفسها. يمكنك التراجع عن هذا الدمج من «الأجهزة والمزامنة» خلال 7 أيام.';
+
+  @override
+  String get syncPairRescan => 'المسح مرة أخرى';
+
+  @override
+  String get syncPairNewCode => 'عرض رمز جديد';
+
+  @override
+  String get syncShowCodeTitle => 'امسح الرمز بهاتفك الآخر';
+
+  @override
+  String get syncShowCodeBody =>
+      'على الهاتف الآخر، افتح Keystow وانتقل إلى «الأجهزة والمزامنة»، ثم اضغط على «مسح رمز لإقران جهاز».';
+
+  @override
+  String syncShowCodeLeft(String time) {
+    return 'تنتهي صلاحيته بعد $time، ويُستخدم مرة واحدة فقط';
+  }
+
+  @override
+  String get syncShowCodeA11y => 'رمز QR للإقران';
+
+  @override
+  String get syncMergeTitle => 'دمج الخزنتين';
+
+  @override
+  String syncMergeSummary(int local, String name, int remote, int total) {
+    return 'عدد العناصر: $local على هذا الهاتف، و$remote على $name. بعد الدمج يصبح $total على كل منهما.';
+  }
+
+  @override
+  String get syncMergeGainPhone => 'جديدة على الهاتف';
+
+  @override
+  String get syncMergeGainComputer => 'جديدة على الكمبيوتر';
+
+  @override
+  String get syncMergeGainPeer => 'جديدة على الجهاز الآخر';
+
+  @override
+  String get syncMergeSame => 'متطابقة، تُدمج';
+
+  @override
+  String get syncMergeSimilar => 'تكرارات محتملة';
+
+  @override
+  String syncMergeSimilarCount(int n) {
+    return 'العدد $n، تبقى كلها';
+  }
+
+  @override
+  String get syncMergeDiffPassword => 'كلمة المرور مختلفة';
+
+  @override
+  String get syncMergeDiffWebsite => 'موقع الويب مختلف';
+
+  @override
+  String get syncMergeDiffUsername => 'اسم المستخدم مختلف';
+
+  @override
+  String get syncMergeSnapshot =>
+      'قبل الدمج، يحفظ كل من الجهازين لقطة سريعة للخزنة. يمكنك التراجع خلال 7 أيام.';
+
+  @override
+  String get syncMergeStart => 'بدء الدمج';
+
+  @override
+  String get syncMergeLater => 'ليس الآن';
+
+  @override
+  String get syncClipToComputer => 'إرسال إلى الكمبيوتر';
+
+  @override
+  String get syncClipToPhone => 'إرسال إلى الهاتف';
+
+  @override
+  String get syncClipToDevices => 'إرسال إلى أجهزة أخرى';
+
+  @override
+  String get syncClipToHint => 'ثم الصق مباشرةً على ذلك الجهاز';
+
+  @override
+  String get syncClipToComputerHint => 'ثم الصق مباشرةً على الكمبيوتر';
+
+  @override
+  String get syncClipAllDevices => 'كل الأجهزة المتصلة';
+
+  @override
+  String get syncClipPick => 'إرسال إلى';
+
+  @override
+  String get syncClipPasteSend => 'لصق وإرسال';
+
+  @override
+  String syncClipSent(String name) {
+    return 'تم الإرسال إلى $name';
+  }
+
+  @override
+  String get syncClipRecent => 'الأخيرة';
+
+  @override
+  String get syncClipRecentNote => 'تُمسح عند القفل';
+
+  @override
+  String get syncClipRecentEmpty => 'لم يُرسل أو يُستقبل أي نص بعد';
+
+  @override
+  String get syncClipClear => 'مسح السجل';
+
+  @override
+  String get syncClipThisPhone => 'هذا الهاتف';
+
+  @override
+  String get syncClipCopied => 'تم النسخ';
+
+  @override
+  String get syncClipLimit =>
+      'لا يعمل الإرسال والاستقبال إلا عندما يكون Keystow مفتوحًا. هذا قيد من أنظمة الهواتف.';
+
+  @override
+  String get syncClipSwitch => 'مزامنة الحافظة';
+
+  @override
+  String get syncClipOffTitle => 'نقل النصوص بين الكمبيوتر والهاتف';
+
+  @override
+  String get syncClipOffBody =>
+      'يصل النص الذي تنسخه على الكمبيوتر عندما يكون Keystow مفتوحًا على الهاتف. اضغط عليه لنسخه. وعلى الهاتف، اضغط على «لصق وإرسال»، ثم الصق على الكمبيوتر.';
+
+  @override
+  String get syncClipOffPrivacy =>
+      'يُنقل مشفّرًا بين الأجهزة المقترنة فقط، ولا يمر عبر أي خادم. المحتوى الذي تضع عليه تطبيقات إدارة كلمات المرور الأخرى علامة مخفي لا يُرسل تلقائيًا.';
+
+  @override
+  String get syncClipChoose => 'المزامنة مع';
+
+  @override
+  String get syncClipNoPeer => 'أقرن جهازًا أولًا لإرسال النصوص واستقبالها.';
+
+  @override
+  String get syncSendTitle => 'إرسال إلى جهاز آخر';
+
+  @override
+  String get syncSendBody =>
+      'يمكن لصقه مباشرةً على الجهاز الآخر. يُمسح تلقائيًا بعد 30 ثانية.';
+
+  @override
+  String get syncSendPassword => 'كلمة المرور';
+
+  @override
+  String get syncSendCode => 'رمز التحقق';
+
+  @override
+  String get syncSendUsername => 'اسم المستخدم';
+
+  @override
+  String get syncSend => 'إرسال';
+
+  @override
+  String syncSendTo(String name) {
+    return 'إرسال إلى $name';
+  }
+
+  @override
+  String syncSendDone(String name) {
+    return 'تم الإرسال إلى $name. يُمسح بعد 30 ثانية';
+  }
+
+  @override
+  String get syncSendNothing =>
+      'لا يحتوي هذا العنصر على كلمة مرور أو رمز تحقق أو اسم مستخدم لإرساله.';
+
+  @override
+  String get syncSendNoPeer => 'لا توجد أجهزة مقترنة بعد.';
+
+  @override
+  String get syncClose => 'إغلاق';
+
+  @override
+  String get syncTroubleComputer => 'تعذّر الوصول إلى الكمبيوتر';
+
+  @override
+  String get syncTroublePhone => 'تعذّر الوصول إلى الهاتف';
+
+  @override
+  String syncTroubleNotFound(String name) {
+    return 'تعذّر العثور على $name';
+  }
+
+  @override
+  String get syncTroubleSteps => 'تحقّق مما يلي بالترتيب:';
+
+  @override
+  String get syncTroubleWifi => 'استخدم شبكة Wi-Fi نفسها';
+
+  @override
+  String get syncTroubleWifiBody =>
+      'غالبًا ما تعزل شبكات الضيوف الأجهزة بعضها عن بعض';
+
+  @override
+  String get syncTroubleOpenComputer => 'افتح Keystow وافتح قفله على الكمبيوتر';
+
+  @override
+  String get syncTroubleOpenComputerBody =>
+      'لا يمكن الاتصال بالكمبيوتر وهو في وضع الإسبات';
+
+  @override
+  String get syncTroubleOpenPhone => 'افتح Keystow وافتح قفله على الهاتف الآخر';
+
+  @override
+  String get syncTroubleOpenPhoneBody =>
+      'ينقطع الاتصال عند الانتقال إلى تطبيق آخر';
+
+  @override
+  String get syncTroublePermission => 'اسمح بالوصول إلى الشبكة المحلية';
+
+  @override
+  String get syncTroublePermissionBody =>
+      'في إعدادات النظام، ابحث عن Keystow وشغّل الإذن';
+
+  @override
+  String get syncTroubleRetry => 'البحث مرة أخرى';
+
+  @override
+  String get syncTroubleManualComputer => 'إدخال عنوان الكمبيوتر';
+
+  @override
+  String get syncTroubleManualPhone => 'إدخال عنوان الهاتف';
+
+  @override
+  String syncTroubleStillNot(String name) {
+    return 'لا يزال العثور على $name متعذّرًا';
+  }
+
+  @override
+  String syncTroubleFound(String name) {
+    return 'تم الاتصال بـ $name';
+  }
+
+  @override
+  String get syncAddressLabel => 'العنوان';
+
+  @override
+  String get syncAddressHint => 'مثال: 192.168.1.8';
+
+  @override
+  String get syncAddressBody =>
+      'ستجد العنوان في إعدادات الشبكة على ذلك الجهاز.';
+
+  @override
+  String get syncAddressInvalid =>
+      'هذا العنوان غير صالح. استخدم 192.168.1.8 أو 192.168.1.8:51234';
+
+  @override
+  String get syncAddressFailed =>
+      'تعذّر الاتصال بهذا العنوان. تحقّق منه وحاول مرة أخرى';
+
+  @override
+  String get syncDesktopAdd => 'إضافة';
+
+  @override
+  String get syncDesktopIntro =>
+      'مزامنة مباشرة عبر الشبكة المحلية، دون المرور بأي خادم.';
+
+  @override
+  String get syncDesktopThisComputer => 'هذا الكمبيوتر';
+
+  @override
+  String get syncDesktopPaired => 'مقترن';
+
+  @override
+  String get syncDesktopNearby => 'أجهزة الكمبيوتر القريبة';
+
+  @override
+  String get syncDesktopNotPaired => 'غير مقترن بعد';
+
+  @override
+  String syncDesktopItems(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n عنصر',
+      many: '$n عنصرًا',
+      few: '$n عناصر',
+      two: 'عنصران',
+      one: 'عنصر واحد',
+      zero: 'لا توجد عناصر',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String syncDesktopClipOn(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'مشغّلة، مع $n جهاز',
+      many: 'مشغّلة، مع $n جهازًا',
+      few: 'مشغّلة، مع $n أجهزة',
+      two: 'مشغّلة، مع جهازين',
+      one: 'مشغّلة، مع جهاز واحد',
+      zero: 'مشغّلة، بلا أجهزة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncDesktopClipHintPhone =>
+      'يصل النص المنسوخ هنا إلى الهاتف عندما يكون Keystow مفتوحًا عليه';
+
+  @override
+  String get syncDesktopClipHintComputer => 'انسخ على كمبيوتر والصق على الآخر';
+
+  @override
+  String get syncDesktopClipNeedsMain =>
+      'يسري بعد تشغيل «مزامنة الحافظة» على الجانب الآخر من النافذة';
+
+  @override
+  String get syncDesktopSelfNameNote => 'هذا هو الاسم الذي تراه أجهزتك الأخرى.';
+
+  @override
+  String get syncDesktopTroubleComputer =>
+      'افتح Keystow وافتح قفله على الكمبيوتر الآخر';
+
+  @override
+  String get syncDesktopTroublePhone => 'افتح Keystow وافتح قفله على الهاتف';
+
+  @override
+  String get syncDesktopAddPhone => 'إضافة هاتف';
+
+  @override
+  String get syncDesktopAddPhoneSub => 'امسح الرمز بتطبيق Keystow على هاتفك';
+
+  @override
+  String get syncDesktopStep1 => 'افتح Keystow على هاتفك';
+
+  @override
+  String get syncDesktopStep2 =>
+      'انتقل إلى «الإعدادات»، ثم «الأجهزة والمزامنة»';
+
+  @override
+  String get syncDesktopStep3 =>
+      'اضغط على «مسح رمز لإقران جهاز»، ثم وجّه الكاميرا نحو رمز QR';
+
+  @override
+  String syncDesktopCodeLeft(String time) {
+    return 'تنتهي صلاحية رمز QR بعد $time، ويُستخدم مرة واحدة فقط.';
+  }
+
+  @override
+  String get syncDesktopCodeExpired => 'انتهت صلاحية رمز QR';
+
+  @override
+  String get syncDesktopNewCode => 'رمز جديد';
+
+  @override
+  String syncDesktopPairWith(String name) {
+    return 'إقران مع $name';
+  }
+
+  @override
+  String get syncDesktopPairWithSub =>
+      'تابع فقط إذا ظهر الرقم نفسه على جهازي الكمبيوتر';
+
+  @override
+  String syncDesktopPairCheck(String name, String different) {
+    return 'انظر إلى شاشة $name. إذا اختلفت الأرقام، فهناك جهاز آخر ينتحل هويته. انقر على «$different».';
+  }
+
+  @override
+  String get syncDesktopSameTouch => 'متطابقة، أكّد باستخدام Touch ID';
+
+  @override
+  String get syncDesktopSamePassword => 'متطابقة، أكّد بكلمة المرور الرئيسية';
+
+  @override
+  String syncDesktopMergeSummary(
+      int local, String name, int remote, int total) {
+    return 'عدد العناصر: $local على هذا الكمبيوتر، و$remote على $name. بعد الدمج يصبح $total على كل منهما.';
+  }
+
+  @override
+  String get syncDesktopMergeGainSelf => 'جديدة على هذا الكمبيوتر';
+
+  @override
+  String get syncDesktopDoneBody =>
+      'من الآن فصاعدًا، تتم المزامنة تلقائيًا كلما كان الجهازان على شبكة Wi-Fi نفسها وكان Keystow مفتوحًا وقفله مفتوحًا على كليهما. يمكنك التراجع عن هذا الدمج من «الأجهزة» خلال 7 أيام.';
+
+  @override
+  String get syncDesktopRetry => 'إعادة المحاولة';
+
+  @override
+  String get syncDesktopClipSub => 'انسخ على جهاز والصق على جهاز آخر';
+
+  @override
+  String get syncDesktopClipMainHint =>
+      'تلقائيًا بين أجهزة الكمبيوتر، وعلى الهواتف أثناء فتح Keystow';
+
+  @override
+  String get syncDesktopClipSkip => 'تخطي المحتوى المخفي';
+
+  @override
+  String get syncDesktopClipSkipHint =>
+      'لا تُرسل كلمات المرور المنسوخة من تطبيقات إدارة كلمات المرور الأخرى';
+
+  @override
+  String get syncDesktopClipFooter =>
+      'النصوص فقط. يُحفظ السجل في الذاكرة فقط، بحد أقصى 20 نصًا.';
+
+  @override
+  String get syncDesktopClipBlocked => 'يمنع النظام Keystow من قراءة الحافظة';
+
+  @override
+  String get syncDesktopClipBlockedBody =>
+      'في «إعدادات النظام › الخصوصية والأمن › اللصق من تطبيقات أخرى»، اضبط Keystow على «السماح».';
+
+  @override
+  String syncDesktopClipNoDevice(String toggle) {
+    return 'لا يوجد جهاز يستخدمها بعد. اختر جهازًا مقترنًا وشغّل «$toggle».';
+  }
+
+  @override
+  String get syncDesktopOpenSettings => 'فتح إعدادات النظام';
+
+  @override
+  String get syncDesktopConflictTitle => 'تغيّر على الجهازين';
+
+  @override
+  String get syncDesktopConflictSub => 'تغيّر على الجهازين';
+
+  @override
+  String get syncDesktopConflictSubLong =>
+      'تغيّر هذا العنصر على الجهازين أثناء انقطاع الاتصال';
+
+  @override
+  String get syncDesktopConflictIntro =>
+      'تُستخدم النسخة الأحدث وقتًا حاليًا. تظهر الاختلافات فقط:';
+
+  @override
+  String syncDesktopConflictCurrent(String time) {
+    return '$time، قيد الاستخدام';
+  }
+
+  @override
+  String get syncDesktopConflictKeep => 'متابعة استخدام هذه';
+
+  @override
+  String get syncDesktopConflictUse => 'استخدام هذه';
+
+  @override
+  String get syncDesktopConflictBoth => 'الاحتفاظ بكليهما';
+
+  @override
+  String get syncDesktopConflictNotePassword =>
+      'تُحفظ كلمة المرور التي لا تختارها في سجل كلمات المرور.';
+
+  @override
+  String syncDesktopConflictNoteOther(String both) {
+    return 'تُحذف النسخة التي لا تختارها. للاحتفاظ بالنسختين، اختر «$both».';
+  }
+
+  @override
+  String get syncDesktopConflictEmpty => 'فارغ';
+
+  @override
+  String get syncDesktopConflictDone => 'اكتملت المعالجة';
+
+  @override
+  String get syncDesktopConflictDoneBody =>
+      'لا توجد عناصر تغيّرت على الجهازين.';
+
+  @override
+  String get syncDesktopConflictOtherField => 'محتوى آخر';
+
+  @override
+  String get shellMenuAbout => 'حول Keystow';
+
+  @override
+  String get shellMenuSettings => 'الإعدادات…';
+
+  @override
+  String get shellMenuServices => 'خدمات';
+
+  @override
+  String get shellMenuHide => 'إخفاء Keystow';
+
+  @override
+  String get shellMenuHideOthers => 'إخفاء الأخرى';
+
+  @override
+  String get shellMenuShowAll => 'إظهار الكل';
+
+  @override
+  String get shellMenuQuit => 'إنهاء Keystow';
+
+  @override
+  String get shellMenuFile => 'ملف';
+
+  @override
+  String get shellMenuLock => 'قفل الخزنة';
+
+  @override
+  String get shellMenuCloseWindow => 'إغلاق النافذة';
+
+  @override
+  String get shellMenuEdit => 'تعديل';
+
+  @override
+  String get shellMenuUndo => 'تراجع';
+
+  @override
+  String get shellMenuRedo => 'إعادة';
+
+  @override
+  String get shellMenuCut => 'قص';
+
+  @override
+  String get shellMenuCopy => 'نسخ';
+
+  @override
+  String get shellMenuPaste => 'لصق';
+
+  @override
+  String get shellMenuSelectAll => 'تحديد الكل';
+
+  @override
+  String get shellMenuFind => 'بحث';
+
+  @override
+  String get shellMenuView => 'عرض';
+
+  @override
+  String get shellMenuFullScreen => 'دخول وضع ملء الشاشة أو إنهاؤه';
+
+  @override
+  String get shellMenuWindow => 'نافذة';
+
+  @override
+  String get shellMenuMinimize => 'تصغير';
+
+  @override
+  String get shellMenuZoom => 'تكبير/تصغير';
+
+  @override
+  String get shellMenuBringAllToFront => 'إحضار الكل إلى الأمام';
+
+  @override
+  String get shellOpenMain => 'فتح النافذة الرئيسية';
+
+  @override
+  String shellHotkeyHint(String keys) {
+    return '$keys للفتح';
+  }
+
+  @override
+  String get shellOpenItem => 'فتح';
+
+  @override
+  String get shellLocked => 'الخزنة مقفلة';
+
+  @override
+  String get shellUnlockTouchId => 'فتح القفل باستخدام Touch ID';
+
+  @override
+  String get shellPasswordOr => 'أو أدخل كلمة المرور الرئيسية';
+
+  @override
+  String get shellSetup => 'لا توجد خزنة بعد. أنشئ واحدة في النافذة الرئيسية.';
+
+  @override
+  String get shellEmpty => 'لا توجد عناصر بعد';
+
+  @override
+  String shellCopied(String label) {
+    return 'تم نسخ $label. يُمسح بعد 30 ثانية.';
+  }
+
+  @override
+  String shellMissing(String label) {
+    return 'لا يحتوي هذا العنصر على $label';
+  }
+
+  @override
+  String shellSynced(String name) {
+    return 'تمت مزامنة $name';
+  }
+
+  @override
+  String get desktopSyncOk => 'تمت المزامنة';
+
+  @override
+  String get desktopSyncBusy => 'تجري المزامنة';
+
+  @override
+  String get desktopSyncAttention => 'بحاجة إلى إجراء';
+
+  @override
+  String get desktopSyncOffline => 'غير متصل';
+
+  @override
+  String get desktopSendButton => 'إرسال إلى جهاز';
+
+  @override
+  String get desktopTotpFromImage => 'قراءة من صورة';
+
+  @override
+  String get desktopTotpNoCode =>
+      'لم يُعثر على رمز QR لرمز التحقق في هذه الصورة';
+
+  @override
+  String get desktopClipboardA11y => 'الحافظة';
+
+  @override
+  String desktopClipboardOnlineA11y(String name) {
+    return 'الحافظة، متصلة بـ $name';
+  }
+
+  @override
+  String get syncDesktopConflictKeepShort => 'إبقاء هذه';
+
+  @override
+  String get syncDesktopConflictIconDiff => 'مختلفة عن النسخة الأخرى';
+
+  @override
+  String syncUndoUntil(String date) {
+    return 'يمكن التراجع حتى $date';
+  }
+
+  @override
+  String get desktopEntryHint =>
+      'هل تستخدمه على هاتفك بالفعل؟ زامن منه مباشرةً.';
+
+  @override
+  String get desktopEntryFromDevice => 'المزامنة من جهاز آخر';
+
+  @override
+  String get desktopEntryNew => 'إنشاء خزنة جديدة';
+
+  @override
+  String get desktopSetupForSync =>
+      'عيّن أولًا كلمة مرور رئيسية لهذا الكمبيوتر. يمكن أن تختلف عن تلك التي على هاتفك.';
+
+  @override
+  String get desktopUnlockTouchId => 'فتح القفل باستخدام Touch ID';
+
+  @override
+  String get desktopOrMasterPassword => 'أو أدخل كلمة المرور الرئيسية';
+
+  @override
+  String get desktopLockSyncNote =>
+      'تتوقف مزامنة الخزنة مؤقتًا أثناء القفل، وتُستكمل تلقائيًا بعد فتح القفل.';
+
+  @override
+  String get desktopGenNewItem => 'عنصر جديد بها';
+
+  @override
+  String desktopGenAnother(String key) {
+    return 'توليد أخرى ($key)';
+  }
+
+  @override
+  String get desktopSectionBackup => 'النسخ الاحتياطي';
+
+  @override
+  String get desktopOnlyHere => 'يؤثر في هذا الكمبيوتر فقط، ولا تتم مزامنته.';
+
+  @override
+  String get desktopWindow => 'النافذة';
+
+  @override
+  String get desktopOpenAtLogin => 'فتح عند تسجيل الدخول';
+
+  @override
+  String get desktopOpenAtLoginDetail => 'يعمل في شريط القوائم دون فتح نافذة';
+
+  @override
+  String get desktopMenuBar => 'إظهار في شريط القوائم';
+
+  @override
+  String get desktopMenuBarDetail =>
+      'عند الإيقاف، يؤدي إغلاق النافذة إلى إنهاء التطبيق وإيقاف مزامنة الحافظة والخزنة';
+
+  @override
+  String get desktopHotkey => 'اختصار اللوحة السريعة';
+
+  @override
+  String get desktopHotkeyDetail => 'يعمل في أي تطبيق';
+
+  @override
+  String get desktopHotkeyTaken =>
+      'يستخدم تطبيق آخر هذا الاختصار. اختر اختصارًا مختلفًا.';
+
+  @override
+  String get desktopHotkeyNone => 'لم يتم التعيين';
+
+  @override
+  String get desktopHotkeyPress =>
+      'اضغط على الاختصار الجديد. يجب أن يتضمن ⌘ أو ⌥ أو ⌃.';
+
+  @override
+  String get desktopHotkeyClear => 'بلا اختصار';
+
+  @override
+  String get desktopCloseAfterCopy => 'إغلاق اللوحة السريعة بعد النسخ';
+
+  @override
+  String get desktopAutoLockDetail => 'يُقفل بعد هذه المدة من عدم النشاط';
+
+  @override
+  String get desktopSleepLock => 'القفل عند إسبات الكمبيوتر أو قفل شاشته';
+
+  @override
+  String get desktopSleepLockDetail => 'مشغّل دائمًا ولا يمكن إيقافه';
+
+  @override
+  String get desktopTouchIdUnlock => 'فتح القفل باستخدام Touch ID';
+
+  @override
+  String get desktopChangePwdDetail =>
+      'تحتفظ الأجهزة الأخرى بكلمة المرور الرئيسية الخاصة بها';
+
+  @override
+  String get desktopScreenCaptureDetail =>
+      'عند الإيقاف، لا تظهر نوافذ Keystow في لقطات الشاشة أو تسجيلات الشاشة';
+
+  @override
+  String get desktopClipClear => 'مسح الحافظة تلقائيًا';
+
+  @override
+  String get desktopClipClearDetail => 'بعد نسخ كلمة مرور أو رمز تحقق';
+
+  @override
+  String get desktopBackupNote =>
+      'المزامنة لا تغني عن النسخ الاحتياطي. العناصر المحذوفة تختفي من أجهزتك الأخرى أيضًا، ويمكن للنسخة الاحتياطية إعادتها.';
+
+  @override
+  String get desktopBackupChange => 'تغيير';
+
+  @override
+  String desktopBackedUpAt(String time) {
+    return 'تم النسخ الاحتياطي $time';
+  }
+
+  @override
+  String get desktopCropHint =>
+      'اسحب للتحريك. مرّر أو استخدم إصبعين للتكبير والتصغير.';
+
+  @override
+  String desktopBackedUpAgo(String time) {
+    return 'تم النسخ الاحتياطي $time';
+  }
+
+  @override
+  String get syncDesktopScannedSub => 'مسح رمز QR للتو';
+
+  @override
+  String syncDesktopScannedBody(String name) {
+    return 'تابع فقط إذا كان «$name» جهازك. إذا لم تمسح الرمز بنفسك، فانقر على «إلغاء».';
+  }
+
+  @override
+  String get syncDesktopPairAfter =>
+      'بعد التأكيد، تُدمج خزنتا الجهازين. ويحتفظ كل جهاز بكلمة المرور الرئيسية الخاصة به.';
+
+  @override
+  String get syncEmptyStep2 => 'افتح «الأجهزة» وانقر على «إضافة»';
+
+  @override
+  String get syncUndoConfirmBody =>
+      'تعود الخزنة على هذا الجهاز إلى ما كانت عليه قبل الدمج، وتُزال العناصر التي جاءت من الجهاز الآخر. وتبقى العناصر التي أضفتها أو غيّرتها هنا بعد الدمج.\n\nيُلغى اقتران هذا الجهاز بجميع الأجهزة. ولا يتأثر الجهاز الآخر، وعليك التراجع عن الدمج عليه بشكل منفصل.';
+
+  @override
+  String get syncPausedPushBody =>
+      'سيُستبدل محتوى أجهزتك الأخرى بما استعدته. وإذا كانت عليها تغييرات لم تتم مزامنتها بعد، فستُحفظ النسختان لتختار بينهما.';
+
+  @override
+  String get navDevices => 'الأجهزة';
+
+  @override
+  String get shellTotpFromClipboard => 'قراءة صورة من الحافظة';
+
+  @override
+  String get shellClipboardNoImage => 'لا توجد صورة في الحافظة';
+
+  @override
+  String get desktopTotpHint => 'امسح أو أدخل المفتاح';
 }

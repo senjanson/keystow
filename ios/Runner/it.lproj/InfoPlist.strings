@@ -2,4 +2,5 @@
 "CFBundleDisplayName" = "Keystow";
 "NSFaceIDUsageDescription" = "Usa Face ID per sbloccare la tua cassaforte";
 "NSPhotoLibraryUsageDescription" = "Scegli un’immagine come icona di un elemento della cassaforte";
-"NSCameraUsageDescription" = "Scansiona un codice QR per importare una chiave di autenticazione a due fattori (TOTP)";
+"NSCameraUsageDescription" = "Scansiona un codice QR per abbinare un dispositivo o importare una chiave di autenticazione a due fattori (TOTP)";
+"NSLocalNetworkUsageDescription" = "Trova gli altri tuoi dispositivi sulla stessa rete e sincronizza direttamente la cassaforte";

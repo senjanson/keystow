@@ -2,4 +2,5 @@
 "CFBundleDisplayName" = "Keystow";
 "NSFaceIDUsageDescription" = "Use o Face ID para desbloquear seu cofre";
 "NSPhotoLibraryUsageDescription" = "Escolha uma imagem como ícone de um item do cofre";
-"NSCameraUsageDescription" = "Escaneie um código QR para importar uma chave de autenticação de dois fatores (TOTP)";
+"NSCameraUsageDescription" = "Escaneie um código QR para emparelhar um dispositivo ou importar uma chave de autenticação de dois fatores (TOTP)";
+"NSLocalNetworkUsageDescription" = "Encontre seus outros dispositivos na mesma rede e sincronize o cofre diretamente com eles";

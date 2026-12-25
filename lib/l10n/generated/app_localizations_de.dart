@@ -2099,5 +2099,1250 @@ class AppLocalizationsDe extends AppLocalizations {
   String get themeModeDark => 'Dunkel';
 
   @override
-  String get navDevices => 'Devices';
+  String syncJoin(String a, String b) {
+    return '$a, $b';
+  }
+
+  @override
+  String get syncNameSeparator => ', ';
+
+  @override
+  String syncTimeToday(String time) {
+    return 'heute $time';
+  }
+
+  @override
+  String syncTimeYesterday(String time) {
+    return 'gestern $time';
+  }
+
+  @override
+  String get syncedJustNow => 'gerade synchronisiert';
+
+  @override
+  String get syncLinkOffline => 'Nicht in diesem Netzwerk';
+
+  @override
+  String get syncLinkConnecting => 'Wird verbunden';
+
+  @override
+  String get syncLinkConnected => 'Verbunden';
+
+  @override
+  String get syncLinkPeerLocked => 'Gesperrt';
+
+  @override
+  String get syncLinkPeerTooOld => 'Keystow-Update dort nötig';
+
+  @override
+  String get syncLinkSelfTooOld => 'Keystow auf diesem Gerät aktualisieren';
+
+  @override
+  String get syncLinkSyncing => 'Wird synchronisiert';
+
+  @override
+  String syncHintPeerLocked(String name) {
+    return '$name ist gesperrt. Die Synchronisierung läuft nach dem Entsperren weiter.';
+  }
+
+  @override
+  String syncHintPeerTooOld(String name) {
+    return '$name: Aktualisiere Keystow dort auf die neueste Version.';
+  }
+
+  @override
+  String get syncHintSelfTooOld =>
+      'Aktualisiere Keystow auf diesem Gerät auf die neueste Version.';
+
+  @override
+  String syncHintOffline(String name) {
+    return '$name wurde nicht gefunden. Beide Geräte müssen im selben WLAN sein.';
+  }
+
+  @override
+  String get syncUnnamedDevice => 'Anderes Gerät';
+
+  @override
+  String get syncErrBadCodeTitle => 'Das ist kein Kopplungscode';
+
+  @override
+  String get syncErrBadCodeBody =>
+      'Scanne den QR-Code, den Keystow auf dem anderen Gerät anzeigt.';
+
+  @override
+  String get syncErrExpiredTitle => 'QR-Code ist abgelaufen';
+
+  @override
+  String get syncErrExpiredBody =>
+      'QR-Codes gelten 2 Minuten und nur einmal. Erzeuge auf dem anderen Gerät einen neuen und scanne ihn.';
+
+  @override
+  String syncErrUnreachableTitle(String name) {
+    return '$name ist nicht erreichbar';
+  }
+
+  @override
+  String get syncErrUnreachableBody =>
+      'Beide Geräte müssen im selben WLAN sein. Gastnetzwerke trennen Geräte oft voneinander. Versuche es dann mit einem anderen Netzwerk.';
+
+  @override
+  String get syncErrRejectedTitle => 'Kopplung abgebrochen';
+
+  @override
+  String syncErrRejectedBody(String name) {
+    return '$name hat nicht bestätigt oder die Identitätsprüfung ist fehlgeschlagen. Es wurden keine Daten übertragen.';
+  }
+
+  @override
+  String get syncErrPeerTooOldTitle =>
+      'Keystow ist auf dem anderen Gerät veraltet';
+
+  @override
+  String get syncErrSelfTooOldTitle => 'Keystow ist auf diesem Gerät veraltet';
+
+  @override
+  String get syncErrNoPermissionTitle => 'Kein Zugriff auf „Lokales Netzwerk“';
+
+  @override
+  String get syncErrNoPermissionBody =>
+      'Keystow braucht diesen Zugriff, um deine anderen Geräte im selben WLAN zu finden. Aktiviere ihn in den Systemeinstellungen.';
+
+  @override
+  String get syncErrFailedTitle => 'Kopplung nicht abgeschlossen';
+
+  @override
+  String get syncErrFailedBody =>
+      'Etwas ist schiefgelaufen. Dein Tresor wurde nicht verändert. Bitte versuche es erneut.';
+
+  @override
+  String get syncSendTooLong => 'Text zu lang, höchstens 100 KB';
+
+  @override
+  String get syncSendEmpty => 'Kein Text in der Zwischenablage';
+
+  @override
+  String get syncSendOffline => 'Nicht gesendet, das andere Gerät ist offline';
+
+  @override
+  String get syncTitle => 'Geräte & Synchronisierung';
+
+  @override
+  String get syncNow => 'Jetzt synchronisieren';
+
+  @override
+  String get syncNowFailed =>
+      'Synchronisierung fehlgeschlagen. Versuche es erneut';
+
+  @override
+  String get syncNowDone => 'Synchronisiert';
+
+  @override
+  String get syncOtherDevices => 'Andere Geräte';
+
+  @override
+  String get syncPairedDevices => 'Gekoppelte Geräte';
+
+  @override
+  String get syncClipboard => 'Zwischenablage';
+
+  @override
+  String syncClipboardOnWith(String names) {
+    return 'Ein, mit $names';
+  }
+
+  @override
+  String get syncClipboardOnNone => 'Ein, kein Gerät ausgewählt';
+
+  @override
+  String get syncClipboardOff => 'Aus';
+
+  @override
+  String get syncHowTitle => 'So funktioniert’s';
+
+  @override
+  String get syncHowBody =>
+      'Verbinde beide Geräte mit demselben WLAN und öffne und entsperre Keystow auf beiden. Sie synchronisieren sich dann automatisch. Die Daten werden verschlüsselt und direkt übertragen, nie über einen Server.';
+
+  @override
+  String get syncScanToPair => 'Zum Koppeln scannen';
+
+  @override
+  String get syncShowMyCode => 'QR-Code dieses Handys anzeigen';
+
+  @override
+  String syncConflictsBanner(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Einträge wurden auf beiden Geräten geändert',
+      one: '1 Eintrag wurde auf beiden Geräten geändert',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncEmptyTitle => 'Mit dem Computer synchronisieren';
+
+  @override
+  String get syncEmptyBody =>
+      'Tresor und Zwischenablage werden direkt im selben WLAN synchronisiert. Die Daten werden verschlüsselt und direkt übertragen, nie über einen Server.';
+
+  @override
+  String get syncEmptyStep1 => 'Keystow auf dem Computer installieren';
+
+  @override
+  String get syncEmptyStep1Body => 'Suche im Mac App Store nach Keystow';
+
+  @override
+  String get syncEmptyStep2Body => 'Der Computer zeigt einen QR-Code an';
+
+  @override
+  String get syncEmptyStep3 => 'Mit diesem Handy scannen';
+
+  @override
+  String get syncEmptyStep3Body =>
+      'So kannst du auch ein anderes Handy koppeln';
+
+  @override
+  String get syncUndoTitle => 'Erste Zusammenführung widerrufen';
+
+  @override
+  String get syncUndoConfirm => 'Zusammenführung widerrufen';
+
+  @override
+  String get syncUndoDone =>
+      'Widerrufen. Dein Tresor ist wieder auf dem Stand vor dem Zusammenführen';
+
+  @override
+  String get syncPausedTitle => 'Synchronisierung ist angehalten';
+
+  @override
+  String get syncPausedBody =>
+      'Du hast deinen Tresor gerade aus einem Backup wiederhergestellt. Wähle, ob deine anderen Geräte ebenfalls aktualisiert werden sollen.';
+
+  @override
+  String get syncPausedPush => 'Andere Geräte ebenfalls aktualisieren';
+
+  @override
+  String get syncPausedPushConfirm => 'Aktualisieren';
+
+  @override
+  String get syncPausedOnlyHere => 'Nur dieses Gerät wiederherstellen';
+
+  @override
+  String get syncPausedOnlyHereBody =>
+      'Alle Geräte werden entkoppelt, die anderen bleiben unverändert. Um wieder zu synchronisieren, musst du sie neu koppeln.';
+
+  @override
+  String get syncPausedOnlyHereConfirm => 'Entkoppeln';
+
+  @override
+  String get syncProblemUnavailable =>
+      'Synchronisierung ist gerade nicht möglich. Beende Keystow und öffne es erneut. Hilft das nicht, starte das Gerät neu.';
+
+  @override
+  String get syncOpenSettings => 'Einstellungen öffnen';
+
+  @override
+  String get syncOpenSettingsFailed =>
+      'Systemeinstellungen konnten nicht geöffnet werden. Öffne sie selbst und suche dort nach Keystow';
+
+  @override
+  String get syncDeviceTitle => 'Gerät';
+
+  @override
+  String get syncConnect => 'Verbinden';
+
+  @override
+  String get syncRename => 'Name';
+
+  @override
+  String get syncRenameTitle => 'Umbenennen';
+
+  @override
+  String get syncRenameNote =>
+      'Ändert nur den Namen, den du auf diesem Gerät siehst.';
+
+  @override
+  String get syncVaultSwitch => 'Tresor synchronisieren';
+
+  @override
+  String get syncVaultSwitchBody =>
+      'Einträge, Kategorien, Symbole und Papierkorb';
+
+  @override
+  String get syncClipboardSwitch => 'Zwischenablage synchronisieren';
+
+  @override
+  String get syncClipboardSwitchBody =>
+      'Text senden und empfangen, solange Keystow geöffnet ist';
+
+  @override
+  String get syncLastSync => 'Letzte Synchronisierung';
+
+  @override
+  String get syncLastSyncNever => 'Noch nie synchronisiert';
+
+  @override
+  String syncLastSyncCounts(int received, int sent) {
+    return 'Änderungen empfangen: $received, gesendet: $sent';
+  }
+
+  @override
+  String get syncPairedAt => 'Gekoppelt';
+
+  @override
+  String get syncPairedAtBody =>
+      'Die Verbindung ist verschlüsselt, die Identität des Geräts wird jedes Mal geprüft';
+
+  @override
+  String get syncRemoveNote =>
+      'Nach dem Entfernen wird nicht mehr synchronisiert. Bereits auf dieses Gerät übertragene Daten werden dort nicht gelöscht.';
+
+  @override
+  String get syncRemove => 'Gerät entfernen';
+
+  @override
+  String syncRemoveTitle(String name) {
+    return '$name entfernen?';
+  }
+
+  @override
+  String get syncRemoveConfirm => 'Entfernen';
+
+  @override
+  String get syncTroubleLink => 'Keine Verbindung?';
+
+  @override
+  String syncedAt(String time) {
+    return '$time synchronisiert';
+  }
+
+  @override
+  String syncedAgo(String time) {
+    return '$time synchronisiert';
+  }
+
+  @override
+  String get syncScanTitle => 'QR-Code scannen';
+
+  @override
+  String get syncScanHint =>
+      'Richte die Kamera auf den QR-Code, den Keystow auf dem anderen Gerät anzeigt';
+
+  @override
+  String get syncScanCameraDenied =>
+      'Zum Scannen wird die Kamera benötigt. Erlaube Keystow in den Systemeinstellungen den Zugriff auf die Kamera.';
+
+  @override
+  String get syncScanCameraError =>
+      'Die Kamera konnte nicht gestartet werden. Du kannst stattdessen auf diesem Handy einen QR-Code anzeigen und ihn mit dem anderen Handy scannen.';
+
+  @override
+  String get syncTorch => 'Taschenlampe';
+
+  @override
+  String get syncPairTitle => 'Koppeln';
+
+  @override
+  String get syncPairConnecting => 'Wird verbunden';
+
+  @override
+  String syncPairConnectingTo(String name) {
+    return 'Verbindung mit $name wird hergestellt';
+  }
+
+  @override
+  String get syncPairKeepOpen => 'Lass Keystow auf beiden Geräten geöffnet.';
+
+  @override
+  String get syncPairTargetComputer => 'Zu koppelnder Computer';
+
+  @override
+  String get syncPairTargetPhone => 'Zu koppelndes Handy';
+
+  @override
+  String get syncPairAfter => 'Nach dem Koppeln';
+
+  @override
+  String get syncPairMergeTitle =>
+      'Die Tresore beider Geräte werden zusammengeführt';
+
+  @override
+  String get syncPairMergeBody =>
+      'Danach werden Änderungen immer mit dem anderen Gerät synchronisiert';
+
+  @override
+  String get syncPairMasterTitle =>
+      'Jedes Gerät behält sein eigenes Master-Passwort';
+
+  @override
+  String get syncPairMasterBody =>
+      'Änderst du es auf einem Gerät, bleibt es auf dem anderen gleich';
+
+  @override
+  String get syncPairSecureTitleComputer =>
+      'Verschlüsselt, nur mit diesem Computer';
+
+  @override
+  String get syncPairSecureTitlePhone => 'Verschlüsselt, nur mit diesem Handy';
+
+  @override
+  String get syncPairSecureBody =>
+      'Andere im selben WLAN können nichts davon sehen';
+
+  @override
+  String get syncPairConfirmFace => 'Kopplung mit Face ID bestätigen';
+
+  @override
+  String get syncPairConfirmTouch => 'Kopplung mit Touch ID bestätigen';
+
+  @override
+  String get syncPairConfirmBiometric => 'Identität bestätigen und koppeln';
+
+  @override
+  String get syncPairConfirmPassword => 'Mit Master-Passwort bestätigen';
+
+  @override
+  String syncPairReason(String name) {
+    return 'Bestätige deine Identität, um deinen Tresor mit $name zu synchronisieren';
+  }
+
+  @override
+  String get syncPairNotVerified =>
+      'Identität nicht bestätigt, es wurde nichts gekoppelt';
+
+  @override
+  String get syncPairCodeTitle => 'Sind die Zahlen gleich?';
+
+  @override
+  String syncPairCodeBody(String name) {
+    return '$name zeigt ebenfalls 6 Ziffern an. Fahre nur fort, wenn sie gleich sind.';
+  }
+
+  @override
+  String get syncPairCodeSame => 'Gleich, Kopplung bestätigen';
+
+  @override
+  String get syncPairCodeDifferent => 'Nicht gleich';
+
+  @override
+  String syncPairWaiting(String name) {
+    return 'Warten auf $name';
+  }
+
+  @override
+  String get syncPairWaitingBody =>
+      'Bestätige die Kopplung auf dem anderen Gerät.';
+
+  @override
+  String get syncMerging => 'Wird zusammengeführt';
+
+  @override
+  String syncMergingBody(String name) {
+    return 'Dein Tresor wird mit dem von $name zusammengeführt. Das dauert nicht lange. Lass Keystow geöffnet.';
+  }
+
+  @override
+  String syncDoneTitle(String name) {
+    return 'Mit $name gekoppelt';
+  }
+
+  @override
+  String get syncDoneBody =>
+      'Ab jetzt synchronisieren sich beide Geräte automatisch, sobald sie im selben WLAN sind und Keystow auf beiden geöffnet ist. Du kannst diese Zusammenführung 7 Tage lang unter „Geräte & Synchronisierung“ widerrufen.';
+
+  @override
+  String get syncPairRescan => 'Erneut scannen';
+
+  @override
+  String get syncPairNewCode => 'Neuer QR-Code';
+
+  @override
+  String get syncShowCodeTitle => 'Mit dem anderen Handy scannen';
+
+  @override
+  String get syncShowCodeBody =>
+      'Öffne Keystow auf dem anderen Handy, gehe zu „Geräte & Synchronisierung“ und tippe auf „Zum Koppeln scannen“.';
+
+  @override
+  String syncShowCodeLeft(String time) {
+    return 'Läuft in $time ab, nur einmal verwendbar';
+  }
+
+  @override
+  String get syncShowCodeA11y => 'QR-Code zum Koppeln';
+
+  @override
+  String get syncMergeTitle => 'Tresore zusammenführen';
+
+  @override
+  String syncMergeSummary(int local, String name, int remote, int total) {
+    return 'Einträge: $local auf dem Handy, $remote auf $name. Nach dem Zusammenführen sind es auf beiden $total.';
+  }
+
+  @override
+  String get syncMergeGainPhone => 'Neu auf dem Handy';
+
+  @override
+  String get syncMergeGainComputer => 'Neu auf dem Computer';
+
+  @override
+  String get syncMergeGainPeer => 'Neu auf dem anderen Gerät';
+
+  @override
+  String get syncMergeSame => 'Gleich, nur einmal behalten';
+
+  @override
+  String get syncMergeSimilar => 'Mögliche Duplikate';
+
+  @override
+  String syncMergeSimilarCount(int n) {
+    return '$n, alle bleiben erhalten';
+  }
+
+  @override
+  String get syncMergeDiffPassword => 'anderes Passwort';
+
+  @override
+  String get syncMergeDiffWebsite => 'andere Website';
+
+  @override
+  String get syncMergeDiffUsername => 'anderer Benutzername';
+
+  @override
+  String get syncMergeSnapshot =>
+      'Vor dem Zusammenführen speichern beide Geräte je einen Schnappschuss. Du kannst 7 Tage lang widerrufen.';
+
+  @override
+  String get syncMergeStart => 'Zusammenführen';
+
+  @override
+  String get syncMergeLater => 'Später';
+
+  @override
+  String get syncClipToComputer => 'An Computer senden';
+
+  @override
+  String get syncClipToPhone => 'An Handy senden';
+
+  @override
+  String get syncClipToDevices => 'An andere Geräte senden';
+
+  @override
+  String get syncClipToHint => 'Danach auf dem anderen Gerät direkt einsetzen';
+
+  @override
+  String get syncClipToComputerHint => 'Danach am Computer direkt einsetzen';
+
+  @override
+  String get syncClipAllDevices => 'Alle Geräte, die online sind';
+
+  @override
+  String get syncClipPick => 'Senden an';
+
+  @override
+  String get syncClipPasteSend => 'Einsetzen und senden';
+
+  @override
+  String syncClipSent(String name) {
+    return 'An $name gesendet';
+  }
+
+  @override
+  String get syncClipRecent => 'Zuletzt';
+
+  @override
+  String get syncClipRecentNote => 'Wird beim Sperren gelöscht';
+
+  @override
+  String get syncClipRecentEmpty => 'Noch nichts gesendet oder empfangen';
+
+  @override
+  String get syncClipClear => 'Verlauf löschen';
+
+  @override
+  String get syncClipThisPhone => 'Dieses Handy';
+
+  @override
+  String get syncClipCopied => 'Kopiert';
+
+  @override
+  String get syncClipLimit =>
+      'Senden und Empfangen geht nur, solange Keystow geöffnet ist. Das ist eine Einschränkung des Handysystems.';
+
+  @override
+  String get syncClipSwitch => 'Zwischenablage synchronisieren';
+
+  @override
+  String get syncClipOffTitle => 'Text zwischen Computer und Handy übertragen';
+
+  @override
+  String get syncClipOffBody =>
+      'Text, den du am Computer kopierst, kommt auf dem Handy an, wenn Keystow dort geöffnet ist. Tippe darauf, um ihn zu kopieren. Tippe auf dem Handy auf „Einsetzen und senden“, dann kannst du ihn am Computer direkt einsetzen.';
+
+  @override
+  String get syncClipOffPrivacy =>
+      'Wird nur zwischen gekoppelten Geräten und immer verschlüsselt übertragen, nie über einen Server. Inhalte, die andere Passwortmanager als verborgen markieren, werden nicht automatisch gesendet.';
+
+  @override
+  String get syncClipChoose => 'Synchronisieren mit';
+
+  @override
+  String get syncClipNoPeer =>
+      'Kopple zuerst ein Gerät, um Text zu senden und zu empfangen.';
+
+  @override
+  String get syncSendTitle => 'An anderes Gerät senden';
+
+  @override
+  String get syncSendBody =>
+      'Auf dem anderen Gerät direkt einsetzen. Wird nach 30 Sekunden automatisch gelöscht.';
+
+  @override
+  String get syncSendPassword => 'Passwort';
+
+  @override
+  String get syncSendCode => 'Bestätigungscode';
+
+  @override
+  String get syncSendUsername => 'Benutzername';
+
+  @override
+  String get syncSend => 'Senden';
+
+  @override
+  String syncSendTo(String name) {
+    return 'An $name senden';
+  }
+
+  @override
+  String syncSendDone(String name) {
+    return 'An $name gesendet, wird nach 30 Sekunden gelöscht';
+  }
+
+  @override
+  String get syncSendNothing =>
+      'Dieser Eintrag enthält kein Passwort, keinen Bestätigungscode und keinen Benutzernamen zum Senden.';
+
+  @override
+  String get syncSendNoPeer => 'Noch keine gekoppelten Geräte.';
+
+  @override
+  String get syncClose => 'Schließen';
+
+  @override
+  String get syncTroubleComputer => 'Computer nicht erreichbar';
+
+  @override
+  String get syncTroublePhone => 'Handy nicht erreichbar';
+
+  @override
+  String syncTroubleNotFound(String name) {
+    return '$name wurde nicht gefunden';
+  }
+
+  @override
+  String get syncTroubleSteps => 'Prüfe diese Punkte der Reihe nach:';
+
+  @override
+  String get syncTroubleWifi => 'Beide Geräte mit demselben WLAN verbinden';
+
+  @override
+  String get syncTroubleWifiBody =>
+      'Gastnetzwerke trennen Geräte oft voneinander';
+
+  @override
+  String get syncTroubleOpenComputer =>
+      'Keystow auf dem Computer öffnen und entsperren';
+
+  @override
+  String get syncTroubleOpenComputerBody =>
+      'Im Ruhezustand ist keine Verbindung möglich';
+
+  @override
+  String get syncTroubleOpenPhone =>
+      'Keystow auf dem anderen Handy öffnen und entsperren';
+
+  @override
+  String get syncTroubleOpenPhoneBody =>
+      'Beim Wechsel zu einer anderen App wird die Verbindung getrennt';
+
+  @override
+  String get syncTroublePermission => 'Zugriff auf „Lokales Netzwerk“ erlauben';
+
+  @override
+  String get syncTroublePermissionBody =>
+      'Suche Keystow in den Einstellungen und schalte den Zugriff ein';
+
+  @override
+  String get syncTroubleRetry => 'Erneut suchen';
+
+  @override
+  String get syncTroubleManualComputer => 'Adresse des Computers eingeben';
+
+  @override
+  String get syncTroubleManualPhone => 'Adresse des Handys eingeben';
+
+  @override
+  String syncTroubleStillNot(String name) {
+    return '$name wurde immer noch nicht gefunden';
+  }
+
+  @override
+  String syncTroubleFound(String name) {
+    return 'Mit $name verbunden';
+  }
+
+  @override
+  String get syncAddressLabel => 'Adresse';
+
+  @override
+  String get syncAddressHint => 'Zum Beispiel 192.168.1.8';
+
+  @override
+  String get syncAddressBody =>
+      'Du findest sie in den Netzwerkeinstellungen des anderen Geräts.';
+
+  @override
+  String get syncAddressInvalid =>
+      'Ungültige Adresse. Richtig ist zum Beispiel 192.168.1.8 oder 192.168.1.8:51234';
+
+  @override
+  String get syncAddressFailed =>
+      'Keine Verbindung zu dieser Adresse. Prüfe sie und versuche es erneut';
+
+  @override
+  String get syncDesktopAdd => 'Hinzufügen';
+
+  @override
+  String get syncDesktopIntro =>
+      'Direkte Synchronisierung im lokalen Netzwerk, ohne Server.';
+
+  @override
+  String get syncDesktopThisComputer => 'Dieser Computer';
+
+  @override
+  String get syncDesktopPaired => 'Gekoppelt';
+
+  @override
+  String get syncDesktopNearby => 'Computer in der Nähe';
+
+  @override
+  String get syncDesktopNotPaired => 'Noch nicht gekoppelt';
+
+  @override
+  String syncDesktopItems(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Einträge',
+      one: '1 Eintrag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String syncDesktopClipOn(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Ein, mit $n Geräten',
+      one: 'Ein, mit 1 Gerät',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncDesktopClipHintPhone =>
+      'Hier kopierter Text kommt auf dem Handy an, wenn Keystow dort geöffnet ist';
+
+  @override
+  String get syncDesktopClipHintComputer =>
+      'Auf einem Computer kopieren, auf dem anderen direkt einsetzen';
+
+  @override
+  String get syncDesktopClipNeedsMain =>
+      'Wirkt erst, wenn du links „Zwischenablage synchronisieren“ einschaltest';
+
+  @override
+  String get syncDesktopSelfNameNote =>
+      'Unter diesem Namen erscheint er auf deinen anderen Geräten.';
+
+  @override
+  String get syncDesktopTroubleComputer =>
+      'Keystow auf dem anderen Computer öffnen und entsperren';
+
+  @override
+  String get syncDesktopTroublePhone =>
+      'Keystow auf dem Handy öffnen und entsperren';
+
+  @override
+  String get syncDesktopAddPhone => 'Handy hinzufügen';
+
+  @override
+  String get syncDesktopAddPhoneSub => 'Mit Keystow auf deinem Handy scannen';
+
+  @override
+  String get syncDesktopStep1 => 'Öffne Keystow auf deinem Handy';
+
+  @override
+  String get syncDesktopStep2 =>
+      'Gehe zu Einstellungen > „Geräte & Synchronisierung“';
+
+  @override
+  String get syncDesktopStep3 =>
+      'Tippe auf „Zum Koppeln scannen“ und richte die Kamera auf den QR-Code';
+
+  @override
+  String syncDesktopCodeLeft(String time) {
+    return 'Der QR-Code läuft in $time ab und kann nur einmal verwendet werden.';
+  }
+
+  @override
+  String get syncDesktopCodeExpired => 'QR-Code ist abgelaufen';
+
+  @override
+  String get syncDesktopNewCode => 'Neuer Code';
+
+  @override
+  String syncDesktopPairWith(String name) {
+    return 'Mit $name koppeln';
+  }
+
+  @override
+  String get syncDesktopPairWithSub =>
+      'Fahre nur fort, wenn beide Computer dieselbe Zahl zeigen';
+
+  @override
+  String syncDesktopPairCheck(String name, String different) {
+    return 'Sieh auf den Bildschirm von $name. Sind die Zahlen verschieden, gibt sich ein anderes Gerät dafür aus. Klicke dann auf „$different“.';
+  }
+
+  @override
+  String get syncDesktopSameTouch => 'Gleich, mit Touch ID bestätigen';
+
+  @override
+  String get syncDesktopSamePassword =>
+      'Gleich, mit Master-Passwort bestätigen';
+
+  @override
+  String syncDesktopMergeSummary(
+      int local, String name, int remote, int total) {
+    return 'Einträge: $local auf diesem Computer, $remote auf $name. Nach dem Zusammenführen sind es auf beiden $total.';
+  }
+
+  @override
+  String get syncDesktopMergeGainSelf => 'Neu auf diesem Computer';
+
+  @override
+  String get syncDesktopDoneBody =>
+      'Ab jetzt synchronisieren sich beide Geräte automatisch, sobald sie im selben WLAN sind und Keystow auf beiden geöffnet und entsperrt ist. Du kannst diese Zusammenführung 7 Tage lang unter „Geräte“ widerrufen.';
+
+  @override
+  String get syncDesktopRetry => 'Erneut versuchen';
+
+  @override
+  String get syncDesktopClipSub =>
+      'Auf einem Gerät kopieren, auf einem anderen einsetzen';
+
+  @override
+  String get syncDesktopClipMainHint =>
+      'Zwischen Computern automatisch, auf dem Handy bei geöffnetem Keystow';
+
+  @override
+  String get syncDesktopClipSkip => 'Verborgene Inhalte überspringen';
+
+  @override
+  String get syncDesktopClipSkipHint =>
+      'Von anderen Passwortmanagern kopierte Passwörter werden nie gesendet';
+
+  @override
+  String get syncDesktopClipFooter =>
+      'Nur Text. Der Verlauf liegt nur im Arbeitsspeicher und umfasst höchstens 20 Einträge.';
+
+  @override
+  String get syncDesktopClipBlocked =>
+      'Das System blockiert den Zugriff auf die Zwischenablage';
+
+  @override
+  String get syncDesktopClipBlockedBody =>
+      'Stelle Keystow unter „Systemeinstellungen › Datenschutz & Sicherheit › Aus anderen Apps einsetzen“ auf „Erlauben“.';
+
+  @override
+  String syncDesktopClipNoDevice(String toggle) {
+    return 'Noch kein Gerät nutzt sie. Wähle ein gekoppeltes Gerät und schalte „$toggle“ ein.';
+  }
+
+  @override
+  String get syncDesktopOpenSettings => 'Systemeinstellungen öffnen';
+
+  @override
+  String get syncDesktopConflictTitle => 'Auf beiden geändert';
+
+  @override
+  String get syncDesktopConflictSub => 'Auf beiden Geräten geändert';
+
+  @override
+  String get syncDesktopConflictSubLong =>
+      'Dieser Eintrag wurde ohne Verbindung auf beiden Geräten geändert';
+
+  @override
+  String get syncDesktopConflictIntro =>
+      'Vorerst wird die neuere Version verwendet. Nur die Unterschiede sind aufgeführt:';
+
+  @override
+  String syncDesktopConflictCurrent(String time) {
+    return '$time, wird verwendet';
+  }
+
+  @override
+  String get syncDesktopConflictKeep => 'Diese behalten';
+
+  @override
+  String get syncDesktopConflictUse => 'Diese verwenden';
+
+  @override
+  String get syncDesktopConflictBoth => 'Beide behalten';
+
+  @override
+  String get syncDesktopConflictNotePassword =>
+      'Das Passwort, das du nicht auswählst, bleibt im Passwortverlauf erhalten.';
+
+  @override
+  String syncDesktopConflictNoteOther(String both) {
+    return 'Die Version, die du nicht auswählst, wird nicht aufbewahrt. Wenn du beide willst, wähle „$both“.';
+  }
+
+  @override
+  String get syncDesktopConflictEmpty => 'Leer';
+
+  @override
+  String get syncDesktopConflictDone => 'Alles erledigt';
+
+  @override
+  String get syncDesktopConflictDoneBody =>
+      'Es gibt keine Einträge, die auf beiden Geräten geändert wurden.';
+
+  @override
+  String get syncDesktopConflictOtherField => 'Weitere Inhalte';
+
+  @override
+  String get shellMenuAbout => 'Über Keystow';
+
+  @override
+  String get shellMenuSettings => 'Einstellungen …';
+
+  @override
+  String get shellMenuServices => 'Dienste';
+
+  @override
+  String get shellMenuHide => 'Keystow ausblenden';
+
+  @override
+  String get shellMenuHideOthers => 'Andere ausblenden';
+
+  @override
+  String get shellMenuShowAll => 'Alle einblenden';
+
+  @override
+  String get shellMenuQuit => 'Keystow beenden';
+
+  @override
+  String get shellMenuFile => 'Ablage';
+
+  @override
+  String get shellMenuLock => 'Tresor sperren';
+
+  @override
+  String get shellMenuCloseWindow => 'Fenster schließen';
+
+  @override
+  String get shellMenuEdit => 'Bearbeiten';
+
+  @override
+  String get shellMenuUndo => 'Widerrufen';
+
+  @override
+  String get shellMenuRedo => 'Wiederholen';
+
+  @override
+  String get shellMenuCut => 'Ausschneiden';
+
+  @override
+  String get shellMenuCopy => 'Kopieren';
+
+  @override
+  String get shellMenuPaste => 'Einsetzen';
+
+  @override
+  String get shellMenuSelectAll => 'Alles auswählen';
+
+  @override
+  String get shellMenuFind => 'Suchen';
+
+  @override
+  String get shellMenuView => 'Darstellung';
+
+  @override
+  String get shellMenuFullScreen => 'Vollbildmodus';
+
+  @override
+  String get shellMenuWindow => 'Fenster';
+
+  @override
+  String get shellMenuMinimize => 'Minimieren';
+
+  @override
+  String get shellMenuZoom => 'Zoomen';
+
+  @override
+  String get shellMenuBringAllToFront => 'Alle nach vorne bringen';
+
+  @override
+  String get shellOpenMain => 'Hauptfenster öffnen';
+
+  @override
+  String shellHotkeyHint(String keys) {
+    return '$keys zum Öffnen';
+  }
+
+  @override
+  String get shellOpenItem => 'Öffnen';
+
+  @override
+  String get shellLocked => 'Tresor ist gesperrt';
+
+  @override
+  String get shellUnlockTouchId => 'Mit Touch ID entsperren';
+
+  @override
+  String get shellPasswordOr => 'Oder Master-Passwort eingeben';
+
+  @override
+  String get shellSetup => 'Noch kein Tresor. Erstelle einen im Hauptfenster.';
+
+  @override
+  String get shellEmpty => 'Noch keine Einträge';
+
+  @override
+  String shellCopied(String label) {
+    return 'Kopiert: $label. Wird nach 30 Sekunden gelöscht.';
+  }
+
+  @override
+  String shellMissing(String label) {
+    return 'In diesem Eintrag nicht vorhanden: $label';
+  }
+
+  @override
+  String shellSynced(String name) {
+    return '$name synchronisiert';
+  }
+
+  @override
+  String get desktopSyncOk => 'Aktuell';
+
+  @override
+  String get desktopSyncBusy => 'Abgleich';
+
+  @override
+  String get desktopSyncAttention => 'Zu prüfen';
+
+  @override
+  String get desktopSyncOffline => 'Offline';
+
+  @override
+  String get desktopSendButton => 'An Gerät senden';
+
+  @override
+  String get desktopTotpFromImage => 'Aus Bild lesen';
+
+  @override
+  String get desktopTotpNoCode =>
+      'In diesem Bild wurde kein QR-Code für Bestätigungscodes gefunden';
+
+  @override
+  String get desktopClipboardA11y => 'Zwischenablage';
+
+  @override
+  String desktopClipboardOnlineA11y(String name) {
+    return 'Zwischenablage, verbunden mit $name';
+  }
+
+  @override
+  String get syncDesktopConflictKeepShort => 'Behalten';
+
+  @override
+  String get syncDesktopConflictIconDiff => 'Anders als in der anderen Version';
+
+  @override
+  String syncUndoUntil(String date) {
+    return 'Möglich bis $date';
+  }
+
+  @override
+  String get desktopEntryHint =>
+      'Nutzt du Keystow schon auf dem Handy? Synchronisiere direkt von dort.';
+
+  @override
+  String get desktopEntryFromDevice => 'Von anderem Gerät synchronisieren';
+
+  @override
+  String get desktopEntryNew => 'Neuen Tresor erstellen';
+
+  @override
+  String get desktopSetupForSync =>
+      'Lege zuerst ein Master-Passwort für diesen Computer fest. Es kann sich von dem auf deinem Handy unterscheiden.';
+
+  @override
+  String get desktopUnlockTouchId => 'Mit Touch ID entsperren';
+
+  @override
+  String get desktopOrMasterPassword => 'Oder Master-Passwort eingeben';
+
+  @override
+  String get desktopLockSyncNote =>
+      'Bei gesperrtem Tresor wird die Synchronisierung angehalten und nach dem Entsperren automatisch nachgeholt.';
+
+  @override
+  String get desktopGenNewItem => 'Neuer Eintrag damit';
+
+  @override
+  String desktopGenAnother(String key) {
+    return 'Neu generieren ($key)';
+  }
+
+  @override
+  String get desktopSectionBackup => 'Backup';
+
+  @override
+  String get desktopOnlyHere =>
+      'Betrifft nur diesen Computer, wird nicht synchronisiert';
+
+  @override
+  String get desktopWindow => 'Fenster';
+
+  @override
+  String get desktopOpenAtLogin => 'Bei der Anmeldung öffnen';
+
+  @override
+  String get desktopOpenAtLoginDetail =>
+      'Läuft nur in der Menüleiste, ohne ein Fenster zu öffnen';
+
+  @override
+  String get desktopMenuBar => 'In Menüleiste anzeigen';
+
+  @override
+  String get desktopMenuBarDetail =>
+      'Wenn deaktiviert, wird die App beim Schließen des Fensters beendet, und Zwischenablage und Synchronisierung stoppen ebenfalls';
+
+  @override
+  String get desktopHotkey => 'Tastaturkurzbefehl für Schnellfenster';
+
+  @override
+  String get desktopHotkeyDetail => 'Funktioniert in jeder App';
+
+  @override
+  String get desktopHotkeyTaken =>
+      'Dieser Kurzbefehl wird von einer anderen App verwendet. Wähle einen anderen.';
+
+  @override
+  String get desktopHotkeyNone => 'Nicht festgelegt';
+
+  @override
+  String get desktopHotkeyPress =>
+      'Drücke den neuen Kurzbefehl. Er muss ⌘, ⌥ oder ⌃ enthalten.';
+
+  @override
+  String get desktopHotkeyClear => 'Kein Kurzbefehl';
+
+  @override
+  String get desktopCloseAfterCopy =>
+      'Schnellfenster nach dem Kopieren schließen';
+
+  @override
+  String get desktopAutoLockDetail => 'Sperrt nach dieser Zeit ohne Aktivität';
+
+  @override
+  String get desktopSleepLock =>
+      'Bei Ruhezustand oder Bildschirmsperre sperren';
+
+  @override
+  String get desktopSleepLockDetail =>
+      'Immer aktiviert, kann nicht ausgeschaltet werden';
+
+  @override
+  String get desktopTouchIdUnlock => 'Entsperren mit Touch ID';
+
+  @override
+  String get desktopChangePwdDetail =>
+      'Andere Geräte behalten ihr eigenes Master-Passwort';
+
+  @override
+  String get desktopScreenCaptureDetail =>
+      'Wenn deaktiviert, sind Keystow-Fenster in Bildschirmfotos und Bildschirmaufnahmen nicht zu sehen';
+
+  @override
+  String get desktopClipClear => 'Zwischenablage automatisch löschen';
+
+  @override
+  String get desktopClipClearDetail =>
+      'Nach dem Kopieren von Passwörtern oder Bestätigungscodes';
+
+  @override
+  String get desktopBackupNote =>
+      'Synchronisierung ersetzt kein Backup. Gelöschte Einträge verschwinden auch von deinen anderen Geräten. Mit einem Backup kannst du sie zurückholen.';
+
+  @override
+  String get desktopBackupChange => 'Ändern';
+
+  @override
+  String desktopBackedUpAt(String time) {
+    return 'Backup: $time';
+  }
+
+  @override
+  String get desktopCropHint =>
+      'Zum Verschieben ziehen. Zum Zoomen scrollen oder zwei Finger auf- oder zuziehen.';
+
+  @override
+  String desktopBackedUpAgo(String time) {
+    return 'Backup: $time';
+  }
+
+  @override
+  String get syncDesktopScannedSub => 'Hat gerade den QR-Code gescannt';
+
+  @override
+  String syncDesktopScannedBody(String name) {
+    return 'Fahre nur fort, wenn „$name“ dein Gerät ist. Wenn du den Code nicht selbst gescannt hast, klicke auf „Abbrechen“.';
+  }
+
+  @override
+  String get syncDesktopPairAfter =>
+      'Nach deiner Bestätigung werden die Tresore beider Geräte zusammengeführt. Die Master-Passwörter bleiben unverändert.';
+
+  @override
+  String get syncEmptyStep2 => '„Geräte“ öffnen und auf „Hinzufügen“ klicken';
+
+  @override
+  String get syncUndoConfirmBody =>
+      'Der Tresor auf diesem Gerät wird auf den Stand vor dem Zusammenführen zurückgesetzt, und die Einträge vom anderen Gerät werden entfernt. Einträge, die du seitdem hier hinzugefügt oder geändert hast, bleiben erhalten.\n\nAlle Geräte werden von diesem Gerät entkoppelt. Das andere Gerät ist nicht betroffen. Dort musst du die Zusammenführung separat widerrufen.';
+
+  @override
+  String get syncPausedPushBody =>
+      'Die Inhalte auf deinen anderen Geräten werden durch die wiederhergestellten ersetzt. Gibt es dort noch nicht synchronisierte Änderungen, bleiben beide Versionen erhalten und du kannst wählen.';
+
+  @override
+  String get navDevices => 'Geräte';
+
+  @override
+  String get shellTotpFromClipboard => 'Bild aus Zwischenablage lesen';
+
+  @override
+  String get shellClipboardNoImage => 'In der Zwischenablage ist kein Bild';
+
+  @override
+  String get desktopTotpHint => 'Scannen oder eingeben';
 }

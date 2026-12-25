@@ -2066,5 +2066,1239 @@ class AppLocalizationsTr extends AppLocalizations {
   String get themeModeDark => 'Koyu';
 
   @override
-  String get navDevices => 'Devices';
+  String syncJoin(String a, String b) {
+    return '$a, $b';
+  }
+
+  @override
+  String get syncNameSeparator => ', ';
+
+  @override
+  String syncTimeToday(String time) {
+    return 'bugün $time';
+  }
+
+  @override
+  String syncTimeYesterday(String time) {
+    return 'dün $time';
+  }
+
+  @override
+  String get syncedJustNow => 'az önce eşzamanlandı';
+
+  @override
+  String get syncLinkOffline => 'Bu ağda değil';
+
+  @override
+  String get syncLinkConnecting => 'Bağlanıyor';
+
+  @override
+  String get syncLinkConnected => 'Bağlı';
+
+  @override
+  String get syncLinkPeerLocked => 'Diğer aygıt kilitli';
+
+  @override
+  String get syncLinkPeerTooOld => 'Diğer aygıtta Keystow güncellenmeli';
+
+  @override
+  String get syncLinkSelfTooOld => 'Bu aygıtta Keystow güncellenmeli';
+
+  @override
+  String get syncLinkSyncing => 'Eşzamanlanıyor';
+
+  @override
+  String syncHintPeerLocked(String name) {
+    return '$name kilitli. Kilidi açılınca eşzamanlama devam eder.';
+  }
+
+  @override
+  String syncHintPeerTooOld(String name) {
+    return 'Şu aygıtta Keystow\'u en son sürüme güncelleyin: $name.';
+  }
+
+  @override
+  String get syncHintSelfTooOld =>
+      'Bu aygıtta Keystow\'u en son sürüme güncelleyin.';
+
+  @override
+  String syncHintOffline(String name) {
+    return '$name bulunamıyor. İki aygıt da aynı Wi-Fi ağında olmalıdır.';
+  }
+
+  @override
+  String get syncUnnamedDevice => 'diğer aygıt';
+
+  @override
+  String get syncErrBadCodeTitle => 'Bu bir eşleme kodu değil';
+
+  @override
+  String get syncErrBadCodeBody =>
+      'Diğer aygıtta Keystow\'da gösterilen QR kodunu tarayın.';
+
+  @override
+  String get syncErrExpiredTitle => 'QR kodunun süresi doldu';
+
+  @override
+  String get syncErrExpiredBody =>
+      'QR kodu 2 dakika geçerlidir ve yalnızca bir kez kullanılabilir. Diğer aygıtta yeni bir kod alıp tekrar tarayın.';
+
+  @override
+  String syncErrUnreachableTitle(String name) {
+    return 'Ulaşılamıyor: $name';
+  }
+
+  @override
+  String get syncErrUnreachableBody =>
+      'İki aygıt da aynı Wi-Fi ağında olmalıdır. Konuk ağları genellikle aygıtların birbirine bağlanmasını engeller; başka bir ağ deneyin.';
+
+  @override
+  String get syncErrRejectedTitle => 'Eşleme iptal edildi';
+
+  @override
+  String syncErrRejectedBody(String name) {
+    return '$name onaylamadı veya kimlik doğrulama başarısız oldu. Hiçbir veri gönderilmedi.';
+  }
+
+  @override
+  String get syncErrPeerTooOldTitle => 'Diğer aygıttaki sürüm çok eski';
+
+  @override
+  String get syncErrSelfTooOldTitle => 'Bu aygıttaki sürüm çok eski';
+
+  @override
+  String get syncErrNoPermissionTitle => '“Yerel Ağ” izni yok';
+
+  @override
+  String get syncErrNoPermissionBody =>
+      'Keystow, aynı Wi-Fi ağındaki diğer aygıtlarınızı bulmak için bunu kullanır. Sistem ayarlarından açın.';
+
+  @override
+  String get syncErrFailedTitle => 'Eşleme tamamlanmadı';
+
+  @override
+  String get syncErrFailedBody =>
+      'Bir sorun oluştu. Kasanız değiştirilmedi. Lütfen tekrar deneyin.';
+
+  @override
+  String get syncSendTooLong => 'Metin çok uzun. Sınır 100 KB';
+
+  @override
+  String get syncSendEmpty => 'Panoda metin yok';
+
+  @override
+  String get syncSendOffline => 'Gönderilemedi. Diğer aygıt çevrimdışı';
+
+  @override
+  String get syncTitle => 'Aygıtlar ve eşzamanlama';
+
+  @override
+  String get syncNow => 'Şimdi eşzamanla';
+
+  @override
+  String get syncNowFailed => 'Eşzamanlama tamamlanmadı. Tekrar deneyin';
+
+  @override
+  String get syncNowDone => 'Eşzamanlandı';
+
+  @override
+  String get syncOtherDevices => 'Diğer aygıtlar';
+
+  @override
+  String get syncPairedDevices => 'Eşlenmiş aygıtlar';
+
+  @override
+  String get syncClipboard => 'Pano';
+
+  @override
+  String syncClipboardOnWith(String names) {
+    return 'Açık, $names ile';
+  }
+
+  @override
+  String get syncClipboardOnNone => 'Açık, aygıt seçilmedi';
+
+  @override
+  String get syncClipboardOff => 'Kapalı';
+
+  @override
+  String get syncHowTitle => 'Nasıl çalışır?';
+
+  @override
+  String get syncHowBody =>
+      'İki aygıtı da aynı Wi-Fi ağına bağlayın, ikisinde de Keystow\'u açın ve kilidini açın. Otomatik olarak eşzamanlanırlar. Veriler şifrelenip doğrudan gönderilir, hiçbir zaman bir sunucudan geçmez.';
+
+  @override
+  String get syncScanToPair => 'Aygıt eşlemek için tara';
+
+  @override
+  String get syncShowMyCode => 'Bu telefonun kodunu göster';
+
+  @override
+  String syncConflictsBanner(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n öğe iki aygıtta da değiştirildi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncEmptyTitle => 'Bilgisayarınızla eşzamanlayın';
+
+  @override
+  String get syncEmptyBody =>
+      'Kasanız ve panonuz aynı Wi-Fi ağı üzerinden doğrudan eşzamanlanır. Veriler şifrelenip doğrudan aktarılır, hiçbir zaman bir sunucudan geçmez.';
+
+  @override
+  String get syncEmptyStep1 => 'Bilgisayarınıza Keystow\'u yükleyin';
+
+  @override
+  String get syncEmptyStep1Body => 'Mac App Store\'da Keystow\'u arayın';
+
+  @override
+  String get syncEmptyStep2Body => 'Bilgisayarda bir QR kodu görünür';
+
+  @override
+  String get syncEmptyStep3 => 'Bu telefonla tarayın';
+
+  @override
+  String get syncEmptyStep3Body =>
+      'Başka bir telefonla da aynı şekilde eşleyebilirsiniz';
+
+  @override
+  String get syncUndoTitle => 'İlk birleştirmeyi geri al';
+
+  @override
+  String get syncUndoConfirm => 'Birleştirmeyi geri al';
+
+  @override
+  String get syncUndoDone =>
+      'Geri alındı. Kasanız birleştirmeden önceki hâline döndü';
+
+  @override
+  String get syncPausedTitle => 'Eşzamanlama duraklatıldı';
+
+  @override
+  String get syncPausedBody =>
+      'Kasanızı az önce bir yedekten geri yüklediniz. Diğer aygıtlarınızın da buna uyup uymayacağını seçin.';
+
+  @override
+  String get syncPausedPush =>
+      'Diğer aygıtları da geri yüklenen içerikle güncelle';
+
+  @override
+  String get syncPausedPushConfirm => 'Güncelle';
+
+  @override
+  String get syncPausedOnlyHere => 'Yalnızca bu aygıtı geri yükle';
+
+  @override
+  String get syncPausedOnlyHereBody =>
+      'Tüm aygıtların eşlemesi kaldırılır ve diğer aygıtlar olduğu gibi kalır. Tekrar eşzamanlamak için yeniden eşlemeniz gerekir.';
+
+  @override
+  String get syncPausedOnlyHereConfirm => 'Eşlemeyi kaldır';
+
+  @override
+  String get syncProblemUnavailable =>
+      'Şu anda eşzamanlama yapılamıyor. Keystow\'dan çıkıp yeniden açın. İşe yaramazsa aygıtı yeniden başlatın.';
+
+  @override
+  String get syncOpenSettings => 'Ayarları aç';
+
+  @override
+  String get syncOpenSettingsFailed =>
+      'Sistem ayarları açılamadı. Kendiniz açıp Keystow\'u bulun';
+
+  @override
+  String get syncDeviceTitle => 'Aygıt';
+
+  @override
+  String get syncConnect => 'Bağlan';
+
+  @override
+  String get syncRename => 'Ad';
+
+  @override
+  String get syncRenameTitle => 'Adını değiştir';
+
+  @override
+  String get syncRenameNote => 'Yalnızca bu aygıtta gördüğünüz ad değişir.';
+
+  @override
+  String get syncVaultSwitch => 'Kasayı eşzamanla';
+
+  @override
+  String get syncVaultSwitchBody =>
+      'Öğeler, kategoriler, simgeler ve Çöp Kutusu';
+
+  @override
+  String get syncClipboardSwitch => 'Panoyu eşzamanla';
+
+  @override
+  String get syncClipboardSwitchBody =>
+      'Keystow açıkken karşılıklı metin gönderip alın';
+
+  @override
+  String get syncLastSync => 'Son eşzamanlama';
+
+  @override
+  String get syncLastSyncNever => 'Henüz eşzamanlanmadı';
+
+  @override
+  String syncLastSyncCounts(int received, int sent) {
+    return '$received değişiklik alındı, $sent değişiklik gönderildi';
+  }
+
+  @override
+  String get syncPairedAt => 'Eşleme tarihi';
+
+  @override
+  String get syncPairedAtBody =>
+      'Bağlantı şifrelidir ve aygıtın kimliği her seferinde kontrol edilir';
+
+  @override
+  String get syncRemoveNote =>
+      'Kaldırınca eşzamanlama durur. O aygıta daha önce eşzamanlanmış veriler silinmez.';
+
+  @override
+  String get syncRemove => 'Aygıtı kaldır';
+
+  @override
+  String syncRemoveTitle(String name) {
+    return '$name kaldırılsın mı?';
+  }
+
+  @override
+  String get syncRemoveConfirm => 'Kaldır';
+
+  @override
+  String get syncTroubleLink => 'Bağlanamıyor musunuz?';
+
+  @override
+  String syncedAt(String time) {
+    return '$time eşzamanlandı';
+  }
+
+  @override
+  String syncedAgo(String time) {
+    return '$time eşzamanlandı';
+  }
+
+  @override
+  String get syncScanTitle => 'Eşlemek için tara';
+
+  @override
+  String get syncScanHint =>
+      'Diğer aygıtta Keystow\'da gösterilen QR koduna doğrultun';
+
+  @override
+  String get syncScanCameraDenied =>
+      'Tarama için kamera gerekiyor. Sistem ayarlarından Keystow\'un kamerayı kullanmasına izin verin.';
+
+  @override
+  String get syncScanCameraError =>
+      'Kamera başlatılamadı. Bunun yerine bu telefonda bir QR kodu gösterip diğer telefonla tarayabilirsiniz.';
+
+  @override
+  String get syncTorch => 'El feneri';
+
+  @override
+  String get syncPairTitle => 'Eşle';
+
+  @override
+  String get syncPairConnecting => 'Bağlanıyor';
+
+  @override
+  String syncPairConnectingTo(String name) {
+    return '$name aygıtına bağlanılıyor';
+  }
+
+  @override
+  String get syncPairKeepOpen => 'Keystow\'u iki aygıtta da açık tutun.';
+
+  @override
+  String get syncPairTargetComputer => 'Eşlenecek bilgisayar';
+
+  @override
+  String get syncPairTargetPhone => 'Eşlenecek telefon';
+
+  @override
+  String get syncPairAfter => 'Eşledikten sonra';
+
+  @override
+  String get syncPairMergeTitle => 'İki aygıtın kasası birleştirilir';
+
+  @override
+  String get syncPairMergeBody =>
+      'Sonrasında hangi tarafta değişiklik yapılırsa diğerine eşzamanlanır';
+
+  @override
+  String get syncPairMasterTitle => 'Her aygıt kendi ana parolasını kullanır';
+
+  @override
+  String get syncPairMasterBody =>
+      'Birinde ana parolayı değiştirmek diğerini etkilemez';
+
+  @override
+  String get syncPairSecureTitleComputer => 'Şifreli, yalnızca bu bilgisayarla';
+
+  @override
+  String get syncPairSecureTitlePhone => 'Şifreli, yalnızca bu telefonla';
+
+  @override
+  String get syncPairSecureBody =>
+      'Aynı Wi-Fi ağındaki diğer kişiler hiçbir şey göremez';
+
+  @override
+  String get syncPairConfirmFace => 'Face ID ile onayla';
+
+  @override
+  String get syncPairConfirmTouch => 'Touch ID ile onayla';
+
+  @override
+  String get syncPairConfirmBiometric => 'Kimliği doğrula ve eşle';
+
+  @override
+  String get syncPairConfirmPassword => 'Ana parolayla onayla';
+
+  @override
+  String syncPairReason(String name) {
+    return 'Kasanızı $name ile eşzamanlamak için kimliğinizi doğrulayın';
+  }
+
+  @override
+  String get syncPairNotVerified =>
+      'Kimlik doğrulanamadı, bu yüzden eşleme yapılmadı';
+
+  @override
+  String get syncPairCodeTitle => 'Sayılar eşleşiyor mu?';
+
+  @override
+  String syncPairCodeBody(String name) {
+    return '$name aygıtında da 6 rakam gösteriliyor. Yalnızca aynıysa devam edin.';
+  }
+
+  @override
+  String get syncPairCodeSame => 'Eşleşiyor, eşlemeyi onayla';
+
+  @override
+  String get syncPairCodeDifferent => 'Eşleşmiyor';
+
+  @override
+  String syncPairWaiting(String name) {
+    return '$name bekleniyor';
+  }
+
+  @override
+  String get syncPairWaitingBody => 'O aygıtta onaylayın.';
+
+  @override
+  String get syncMerging => 'Birleştiriliyor';
+
+  @override
+  String syncMergingBody(String name) {
+    return 'Kasanız $name ile birleştiriliyor. Uzun sürmez. Keystow\'u kapatmayın.';
+  }
+
+  @override
+  String syncDoneTitle(String name) {
+    return '$name ile eşlendi';
+  }
+
+  @override
+  String get syncDoneBody =>
+      'Bundan sonra ikisinde de aynı Wi-Fi ağında Keystow açıkken otomatik olarak eşzamanlanır. Bu birleştirmeyi 7 gün içinde “Aygıtlar ve eşzamanlama” bölümünden geri alabilirsiniz.';
+
+  @override
+  String get syncPairRescan => 'Yeniden tara';
+
+  @override
+  String get syncPairNewCode => 'Yeni kod al';
+
+  @override
+  String get syncShowCodeTitle => 'Diğer telefonunuzla tarayın';
+
+  @override
+  String get syncShowCodeBody =>
+      'Diğer telefonda Keystow\'u açın, “Aygıtlar ve eşzamanlama”ya gidin ve “Aygıt eşlemek için tara”ya dokunun.';
+
+  @override
+  String syncShowCodeLeft(String time) {
+    return 'Kalan süre: $time. Yalnızca bir kez kullanılabilir';
+  }
+
+  @override
+  String get syncShowCodeA11y => 'Eşleme QR kodu';
+
+  @override
+  String get syncMergeTitle => 'Kasaları birleştir';
+
+  @override
+  String syncMergeSummary(int local, String name, int remote, int total) {
+    return 'Bu telefonda $local öğe, $name aygıtında $remote öğe var. Birleştirdikten sonra ikisinde de $total öğe olur.';
+  }
+
+  @override
+  String get syncMergeGainPhone => 'Telefonda yeni';
+
+  @override
+  String get syncMergeGainComputer => 'Bilgisayarda yeni';
+
+  @override
+  String get syncMergeGainPeer => 'Diğer aygıtta yeni';
+
+  @override
+  String get syncMergeSame => 'Aynı, birleştirilir';
+
+  @override
+  String get syncMergeSimilar => 'Olası yinelenenler';
+
+  @override
+  String syncMergeSimilarCount(int n) {
+    return '$n öğe, hepsi tutulur';
+  }
+
+  @override
+  String get syncMergeDiffPassword => 'parola farklı';
+
+  @override
+  String get syncMergeDiffWebsite => 'web sitesi farklı';
+
+  @override
+  String get syncMergeDiffUsername => 'kullanıcı adı farklı';
+
+  @override
+  String get syncMergeSnapshot =>
+      'Birleştirmeden önce iki aygıt da birer anlık görüntü kaydeder. 7 gün içinde geri alabilirsiniz.';
+
+  @override
+  String get syncMergeStart => 'Birleştirmeyi başlat';
+
+  @override
+  String get syncMergeLater => 'Şimdi değil';
+
+  @override
+  String get syncClipToComputer => 'Bilgisayara gönder';
+
+  @override
+  String get syncClipToPhone => 'Telefona gönder';
+
+  @override
+  String get syncClipToDevices => 'Diğer aygıtlara gönder';
+
+  @override
+  String get syncClipToHint => 'Ardından o aygıtta yapıştırmanız yeterli';
+
+  @override
+  String get syncClipToComputerHint =>
+      'Ardından bilgisayarda yapıştırmanız yeterli';
+
+  @override
+  String get syncClipAllDevices => 'Tüm çevrimiçi aygıtlar';
+
+  @override
+  String get syncClipPick => 'Alıcı aygıt';
+
+  @override
+  String get syncClipPasteSend => 'Yapıştır ve gönder';
+
+  @override
+  String syncClipSent(String name) {
+    return 'Gönderildi: $name';
+  }
+
+  @override
+  String get syncClipRecent => 'Son metinler';
+
+  @override
+  String get syncClipRecentNote => 'Kilitlenince temizlenir';
+
+  @override
+  String get syncClipRecentEmpty => 'Henüz gönderilen veya alınan metin yok';
+
+  @override
+  String get syncClipClear => 'Geçmişi temizle';
+
+  @override
+  String get syncClipThisPhone => 'Bu telefon';
+
+  @override
+  String get syncClipCopied => 'Kopyalandı';
+
+  @override
+  String get syncClipLimit =>
+      'Yalnızca Keystow açıkken çalışır. Bu, telefon sistemlerinin bir sınırlamasıdır.';
+
+  @override
+  String get syncClipSwitch => 'Pano eşzamanlama';
+
+  @override
+  String get syncClipOffTitle => 'Bilgisayar ve telefon arasında metin aktarın';
+
+  @override
+  String get syncClipOffBody =>
+      'Bilgisayarda kopyaladığınız metin, telefonda Keystow açıkken gelir. Kopyalamak için dokunun. Telefonda “Yapıştır ve gönder”e dokunun, ardından bilgisayarda yapıştırın.';
+
+  @override
+  String get syncClipOffPrivacy =>
+      'Yalnızca eşlenmiş aygıtlar arasında şifreli olarak aktarılır, hiçbir zaman bir sunucudan geçmez. Diğer parola yöneticilerinin gizli olarak işaretlediği içerik otomatik olarak gönderilmez.';
+
+  @override
+  String get syncClipChoose => 'Eşzamanlanacak aygıtlar';
+
+  @override
+  String get syncClipNoPeer =>
+      'Metin gönderip almak için önce bir aygıt eşleyin.';
+
+  @override
+  String get syncSendTitle => 'Başka bir aygıta gönder';
+
+  @override
+  String get syncSendBody =>
+      'Diğer aygıtta hemen yapıştırılabilir. 30 saniye sonra otomatik olarak silinir.';
+
+  @override
+  String get syncSendPassword => 'Parola';
+
+  @override
+  String get syncSendCode => 'Doğrulama kodu';
+
+  @override
+  String get syncSendUsername => 'Kullanıcı adı';
+
+  @override
+  String get syncSend => 'Gönder';
+
+  @override
+  String syncSendTo(String name) {
+    return 'Gönder: $name';
+  }
+
+  @override
+  String syncSendDone(String name) {
+    return 'Gönderildi: $name. 30 saniye sonra silinir';
+  }
+
+  @override
+  String get syncSendNothing =>
+      'Bu öğede gönderilecek parola, doğrulama kodu veya kullanıcı adı yok.';
+
+  @override
+  String get syncSendNoPeer => 'Henüz eşlenmiş aygıt yok.';
+
+  @override
+  String get syncClose => 'Kapat';
+
+  @override
+  String get syncTroubleComputer => 'Bilgisayara ulaşılamıyor';
+
+  @override
+  String get syncTroublePhone => 'Telefona ulaşılamıyor';
+
+  @override
+  String syncTroubleNotFound(String name) {
+    return '$name bulunamıyor';
+  }
+
+  @override
+  String get syncTroubleSteps => 'Şunları sırayla kontrol edin:';
+
+  @override
+  String get syncTroubleWifi => 'Aynı Wi-Fi ağını kullanın';
+
+  @override
+  String get syncTroubleWifiBody =>
+      'Konuk ağları genellikle aygıtların birbirine bağlanmasını engeller';
+
+  @override
+  String get syncTroubleOpenComputer =>
+      'Bilgisayarda Keystow\'u açın ve kilidini açın';
+
+  @override
+  String get syncTroubleOpenComputerBody =>
+      'Bilgisayar uykudayken bağlanılamaz';
+
+  @override
+  String get syncTroubleOpenPhone =>
+      'Diğer telefonda Keystow\'u açın ve kilidini açın';
+
+  @override
+  String get syncTroubleOpenPhoneBody =>
+      'Başka bir uygulamaya geçince bağlantı kesilir';
+
+  @override
+  String get syncTroublePermission => 'Yerel ağ erişimine izin verin';
+
+  @override
+  String get syncTroublePermissionBody =>
+      'Sistem ayarlarında Keystow\'u bulup açın';
+
+  @override
+  String get syncTroubleRetry => 'Yeniden ara';
+
+  @override
+  String get syncTroubleManualComputer => 'Bilgisayarın adresini girin';
+
+  @override
+  String get syncTroubleManualPhone => 'Telefonun adresini girin';
+
+  @override
+  String syncTroubleStillNot(String name) {
+    return '$name hâlâ bulunamıyor';
+  }
+
+  @override
+  String syncTroubleFound(String name) {
+    return '$name aygıtına bağlanıldı';
+  }
+
+  @override
+  String get syncAddressLabel => 'Adres';
+
+  @override
+  String get syncAddressHint => 'Örneğin 192.168.1.8';
+
+  @override
+  String get syncAddressBody =>
+      'Adresi o aygıtın ağ ayarlarında bulabilirsiniz.';
+
+  @override
+  String get syncAddressInvalid =>
+      'Geçerli bir adres değil. 192.168.1.8 veya 192.168.1.8:51234 biçimini kullanın';
+
+  @override
+  String get syncAddressFailed =>
+      'Bu adrese bağlanılamadı. Adresi kontrol edip tekrar deneyin';
+
+  @override
+  String get syncDesktopAdd => 'Ekle';
+
+  @override
+  String get syncDesktopIntro =>
+      'Yerel ağınız üzerinden doğrudan eşzamanlanır, arada sunucu yoktur.';
+
+  @override
+  String get syncDesktopThisComputer => 'Bu bilgisayar';
+
+  @override
+  String get syncDesktopPaired => 'Eşlenmiş';
+
+  @override
+  String get syncDesktopNearby => 'Yakındaki bilgisayarlar';
+
+  @override
+  String get syncDesktopNotPaired => 'Henüz eşlenmedi';
+
+  @override
+  String syncDesktopItems(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n öğe',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String syncDesktopClipOn(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Açık, $n aygıtla',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncDesktopClipHintPhone =>
+      'Burada kopyalanan metin, telefonda Keystow açıkken telefona ulaşır';
+
+  @override
+  String get syncDesktopClipHintComputer =>
+      'Bir bilgisayarda kopyalayın, diğerinde yapıştırın';
+
+  @override
+  String get syncDesktopClipNeedsMain =>
+      'Soldaki “Pano eşzamanlama” açıldıktan sonra geçerli olur';
+
+  @override
+  String get syncDesktopSelfNameNote => 'Diğer aygıtlarınız bu adı görür.';
+
+  @override
+  String get syncDesktopTroubleComputer =>
+      'Diğer bilgisayarda Keystow\'u açın ve kilidini açın';
+
+  @override
+  String get syncDesktopTroublePhone =>
+      'Telefonda Keystow\'u açın ve kilidini açın';
+
+  @override
+  String get syncDesktopAddPhone => 'Telefon ekle';
+
+  @override
+  String get syncDesktopAddPhoneSub => 'Telefonunuzdaki Keystow ile tarayın';
+
+  @override
+  String get syncDesktopStep1 => 'Telefonunuzda Keystow\'u açın';
+
+  @override
+  String get syncDesktopStep2 =>
+      '“Ayarlar”a gidip “Aygıtlar ve eşzamanlama”yı seçin';
+
+  @override
+  String get syncDesktopStep3 =>
+      '“Aygıt eşlemek için tara”ya dokunun, ardından QR koduna doğrultun';
+
+  @override
+  String syncDesktopCodeLeft(String time) {
+    return 'QR kodunun kalan süresi: $time. Yalnızca bir kez kullanılabilir.';
+  }
+
+  @override
+  String get syncDesktopCodeExpired => 'QR kodunun süresi doldu';
+
+  @override
+  String get syncDesktopNewCode => 'Yeni kod';
+
+  @override
+  String syncDesktopPairWith(String name) {
+    return '$name ile eşle';
+  }
+
+  @override
+  String get syncDesktopPairWithSub =>
+      'Yalnızca iki bilgisayarda da aynı sayı görünüyorsa devam edin';
+
+  @override
+  String syncDesktopPairCheck(String name, String different) {
+    return '$name aygıtının ekranına bakın. Sayılar farklıysa başka bir aygıt onun yerine geçmeye çalışıyordur. “$different” seçeneğine tıklayın.';
+  }
+
+  @override
+  String get syncDesktopSameTouch => 'Eşleşiyor, Touch ID ile onayla';
+
+  @override
+  String get syncDesktopSamePassword => 'Eşleşiyor, ana parolayla onayla';
+
+  @override
+  String syncDesktopMergeSummary(
+      int local, String name, int remote, int total) {
+    return 'Bu bilgisayarda $local öğe, $name aygıtında $remote öğe var. Birleştirdikten sonra ikisinde de $total öğe olur.';
+  }
+
+  @override
+  String get syncDesktopMergeGainSelf => 'Bu bilgisayarda yeni';
+
+  @override
+  String get syncDesktopDoneBody =>
+      'Bundan sonra ikisi de aynı Wi-Fi ağındayken, Keystow açık ve kilidi açılmış durumdaysa otomatik olarak eşzamanlanır. Bu birleştirmeyi 7 gün içinde “Aygıtlar” bölümünden geri alabilirsiniz.';
+
+  @override
+  String get syncDesktopRetry => 'Yeniden dene';
+
+  @override
+  String get syncDesktopClipSub =>
+      'Bir aygıtta kopyalayın, diğerinde yapıştırın';
+
+  @override
+  String get syncDesktopClipMainHint =>
+      'Bilgisayarlar arasında otomatik; telefonlarda Keystow açıkken';
+
+  @override
+  String get syncDesktopClipSkip => 'Gizli içeriği atla';
+
+  @override
+  String get syncDesktopClipSkipHint =>
+      'Diğer parola yöneticilerinden kopyalanan parolalar gönderilmez';
+
+  @override
+  String get syncDesktopClipFooter =>
+      'Yalnızca metin eşzamanlanır. Geçmiş yalnızca bellekte tutulur, en fazla 20 kayıt.';
+
+  @override
+  String get syncDesktopClipBlocked =>
+      'Sistem, Keystow\'un panoyu okumasını engelliyor';
+
+  @override
+  String get syncDesktopClipBlockedBody =>
+      'Sistem Ayarları › Gizlilik ve Güvenlik › Diğer Uygulamalardan Yapıştır bölümünde Keystow\'u “İzin Ver” olarak ayarlayın.';
+
+  @override
+  String syncDesktopClipNoDevice(String toggle) {
+    return 'Henüz kullanan aygıt yok. Eşlenmiş bir aygıt seçip “$toggle” seçeneğini açın.';
+  }
+
+  @override
+  String get syncDesktopOpenSettings => 'Sistem Ayarları\'nı aç';
+
+  @override
+  String get syncDesktopConflictTitle => 'İkisinde de değişti';
+
+  @override
+  String get syncDesktopConflictSub => 'İki aygıtta da değiştirildi';
+
+  @override
+  String get syncDesktopConflictSubLong =>
+      'Bağlantı kesikken bu öğe iki aygıtta da değiştirildi';
+
+  @override
+  String get syncDesktopConflictIntro =>
+      'Şimdilik daha sonraki sürüm kullanılıyor. Yalnızca farklar gösterilir:';
+
+  @override
+  String syncDesktopConflictCurrent(String time) {
+    return '$time, kullanımda';
+  }
+
+  @override
+  String get syncDesktopConflictKeep => 'Bunu kullanmaya devam et';
+
+  @override
+  String get syncDesktopConflictUse => 'Bunu kullan';
+
+  @override
+  String get syncDesktopConflictBoth => 'Her ikisini de tut';
+
+  @override
+  String get syncDesktopConflictNotePassword =>
+      'Seçmediğiniz parola, parola geçmişinde saklanır.';
+
+  @override
+  String syncDesktopConflictNoteOther(String both) {
+    return 'Seçmediğiniz sürüm silinir. İkisini de istiyorsanız “$both” seçeneğini kullanın.';
+  }
+
+  @override
+  String get syncDesktopConflictEmpty => 'Boş';
+
+  @override
+  String get syncDesktopConflictDone => 'Hepsi tamamlandı';
+
+  @override
+  String get syncDesktopConflictDoneBody =>
+      'İki aygıtta da değiştirilmiş öğe yok.';
+
+  @override
+  String get syncDesktopConflictOtherField => 'Diğer içerik';
+
+  @override
+  String get shellMenuAbout => 'Keystow Hakkında';
+
+  @override
+  String get shellMenuSettings => 'Ayarlar…';
+
+  @override
+  String get shellMenuServices => 'Servisler';
+
+  @override
+  String get shellMenuHide => 'Keystow\'u Gizle';
+
+  @override
+  String get shellMenuHideOthers => 'Diğerlerini Gizle';
+
+  @override
+  String get shellMenuShowAll => 'Tümünü Göster';
+
+  @override
+  String get shellMenuQuit => 'Keystow\'dan Çık';
+
+  @override
+  String get shellMenuFile => 'Dosya';
+
+  @override
+  String get shellMenuLock => 'Kasayı Kilitle';
+
+  @override
+  String get shellMenuCloseWindow => 'Pencereyi Kapat';
+
+  @override
+  String get shellMenuEdit => 'Düzen';
+
+  @override
+  String get shellMenuUndo => 'Geri Al';
+
+  @override
+  String get shellMenuRedo => 'Yinele';
+
+  @override
+  String get shellMenuCut => 'Kes';
+
+  @override
+  String get shellMenuCopy => 'Kopyala';
+
+  @override
+  String get shellMenuPaste => 'Yapıştır';
+
+  @override
+  String get shellMenuSelectAll => 'Tümünü Seç';
+
+  @override
+  String get shellMenuFind => 'Bul';
+
+  @override
+  String get shellMenuView => 'Görüntü';
+
+  @override
+  String get shellMenuFullScreen => 'Tam Ekrana Geç/Çık';
+
+  @override
+  String get shellMenuWindow => 'Pencere';
+
+  @override
+  String get shellMenuMinimize => 'Simge Durumuna Küçült';
+
+  @override
+  String get shellMenuZoom => 'Büyüt/Küçült';
+
+  @override
+  String get shellMenuBringAllToFront => 'Tümünü Öne Getir';
+
+  @override
+  String get shellOpenMain => 'Ana pencereyi aç';
+
+  @override
+  String shellHotkeyHint(String keys) {
+    return 'Açmak için $keys';
+  }
+
+  @override
+  String get shellOpenItem => 'Aç';
+
+  @override
+  String get shellLocked => 'Kasa kilitli';
+
+  @override
+  String get shellUnlockTouchId => 'Touch ID ile kilidi aç';
+
+  @override
+  String get shellPasswordOr => 'Veya ana parolayı girin';
+
+  @override
+  String get shellSetup => 'Henüz kasa yok. Ana pencerede bir tane oluşturun.';
+
+  @override
+  String get shellEmpty => 'Henüz öğe yok';
+
+  @override
+  String shellCopied(String label) {
+    return '$label kopyalandı. 30 saniye sonra silinir.';
+  }
+
+  @override
+  String shellMissing(String label) {
+    return 'Bu öğede yok: $label';
+  }
+
+  @override
+  String shellSynced(String name) {
+    return '$name eşzamanlandı';
+  }
+
+  @override
+  String get desktopSyncOk => 'Eşzamanlandı';
+
+  @override
+  String get desktopSyncBusy => 'Eşzamanlanıyor';
+
+  @override
+  String get desktopSyncAttention => 'İşlem gerekli';
+
+  @override
+  String get desktopSyncOffline => 'Bağlı değil';
+
+  @override
+  String get desktopSendButton => 'Aygıta gönder';
+
+  @override
+  String get desktopTotpFromImage => 'Resimden oku';
+
+  @override
+  String get desktopTotpNoCode =>
+      'Bu resimde doğrulama kodu için QR kodu bulunamadı';
+
+  @override
+  String get desktopClipboardA11y => 'Pano';
+
+  @override
+  String desktopClipboardOnlineA11y(String name) {
+    return 'Pano, $name aygıtına bağlı';
+  }
+
+  @override
+  String get syncDesktopConflictKeepShort => 'Bunu tut';
+
+  @override
+  String get syncDesktopConflictIconDiff => 'Diğerinden farklı';
+
+  @override
+  String syncUndoUntil(String date) {
+    return '$date tarihine kadar geri alınabilir';
+  }
+
+  @override
+  String get desktopEntryHint =>
+      'Telefonunuzda zaten kullanıyor musunuz? Doğrudan oradan eşzamanlayın.';
+
+  @override
+  String get desktopEntryFromDevice => 'Başka bir aygıttan eşzamanla';
+
+  @override
+  String get desktopEntryNew => 'Yeni kasa oluştur';
+
+  @override
+  String get desktopSetupForSync =>
+      'Önce bu bilgisayar için bir ana parola belirleyin. Telefonunuzdakinden farklı olabilir.';
+
+  @override
+  String get desktopUnlockTouchId => 'Touch ID ile kilidi aç';
+
+  @override
+  String get desktopOrMasterPassword => 'Veya ana parolayı girin';
+
+  @override
+  String get desktopLockSyncNote =>
+      'Kilitliyken kasa eşzamanlaması duraklar, kilidi açtığınızda otomatik olarak tamamlanır.';
+
+  @override
+  String get desktopGenNewItem => 'Bununla yeni öğe oluştur';
+
+  @override
+  String desktopGenAnother(String key) {
+    return 'Başka oluştur ($key)';
+  }
+
+  @override
+  String get desktopSectionBackup => 'Yedekleme';
+
+  @override
+  String get desktopOnlyHere =>
+      'Yalnızca bu bilgisayarı etkiler. Eşzamanlanmaz.';
+
+  @override
+  String get desktopWindow => 'Pencere';
+
+  @override
+  String get desktopOpenAtLogin => 'Oturum açıldığında aç';
+
+  @override
+  String get desktopOpenAtLoginDetail =>
+      'Pencere açmadan menü çubuğunda çalışır';
+
+  @override
+  String get desktopMenuBar => 'Menü çubuğunda göster';
+
+  @override
+  String get desktopMenuBarDetail =>
+      'Kapalıyken pencereyi kapatmak uygulamadan çıkar; pano ve kasa eşzamanlaması da durur';
+
+  @override
+  String get desktopHotkey => 'Hızlı panel kestirmesi';
+
+  @override
+  String get desktopHotkeyDetail => 'Her uygulamada çalışır';
+
+  @override
+  String get desktopHotkeyTaken =>
+      'Bu kestirmeyi başka bir uygulama kullanıyor. Farklı bir kestirme seçin.';
+
+  @override
+  String get desktopHotkeyNone => 'Ayarlanmamış';
+
+  @override
+  String get desktopHotkeyPress =>
+      'Yeni kestirmeye basın. ⌘, ⌥ veya ⌃ içermelidir.';
+
+  @override
+  String get desktopHotkeyClear => 'Kestirme yok';
+
+  @override
+  String get desktopCloseAfterCopy => 'Kopyaladıktan sonra hızlı paneli kapat';
+
+  @override
+  String get desktopAutoLockDetail =>
+      'Bu süre boyunca işlem yapılmazsa kilitlenir';
+
+  @override
+  String get desktopSleepLock =>
+      'Bilgisayar uyuduğunda veya kilitlendiğinde kilitle';
+
+  @override
+  String get desktopSleepLockDetail => 'Her zaman açık, kapatılamaz';
+
+  @override
+  String get desktopTouchIdUnlock => 'Touch ID ile kilit açma';
+
+  @override
+  String get desktopChangePwdDetail =>
+      'Diğer aygıtlar kendi ana parolasını korur';
+
+  @override
+  String get desktopScreenCaptureDetail =>
+      'Kapalıyken Keystow pencereleri ekran görüntülerinde veya ekran kayıtlarında görünmez';
+
+  @override
+  String get desktopClipClear => 'Panoyu otomatik temizle';
+
+  @override
+  String get desktopClipClearDetail =>
+      'Parola veya doğrulama kodu kopyalandıktan sonra';
+
+  @override
+  String get desktopBackupNote =>
+      'Eşzamanlama yedeklemenin yerini tutmaz. Silinen öğeler diğer aygıtlarınızdan da kaybolur; yedek onları geri getirebilir.';
+
+  @override
+  String get desktopBackupChange => 'Değiştir';
+
+  @override
+  String desktopBackedUpAt(String time) {
+    return '$time yedeklendi';
+  }
+
+  @override
+  String get desktopCropHint =>
+      'Taşımak için sürükleyin. Büyütüp küçültmek için kaydırın veya iki parmağınızı kullanın.';
+
+  @override
+  String desktopBackedUpAgo(String time) {
+    return '$time yedeklendi';
+  }
+
+  @override
+  String get syncDesktopScannedSub => 'QR kodunu az önce taradı';
+
+  @override
+  String syncDesktopScannedBody(String name) {
+    return 'Yalnızca “$name” sizin aygıtınızsa devam edin. Kodu siz taramadıysanız “Vazgeç”e tıklayın.';
+  }
+
+  @override
+  String get syncDesktopPairAfter =>
+      'Onayladıktan sonra iki aygıtın kasası birleştirilir. Her aygıt kendi ana parolasını korur.';
+
+  @override
+  String get syncEmptyStep2 => '“Aygıtlar”ı açıp “Ekle”ye tıklayın';
+
+  @override
+  String get syncUndoConfirmBody =>
+      'Bu aygıttaki kasa birleştirmeden önceki hâline döner ve diğer aygıttan gelen öğeler kaldırılır. Birleştirmeden sonra burada eklediğiniz veya değiştirdiğiniz öğeler korunur.\n\nBu aygıtın tüm eşlemeleri kaldırılır. Diğer aygıt etkilenmez; orada ayrıca geri almanız gerekir.';
+
+  @override
+  String get syncPausedPushBody =>
+      'Diğer aygıtlarınızdaki içerik, geri yüklediğiniz içerikle değiştirilir. Orada henüz eşzamanlanmamış değişiklikler varsa seçim yapabilmeniz için iki sürüm de tutulur.';
+
+  @override
+  String get navDevices => 'Aygıtlar';
+
+  @override
+  String get shellTotpFromClipboard => 'Panodaki resmi oku';
+
+  @override
+  String get shellClipboardNoImage => 'Panoda resim yok';
+
+  @override
+  String get desktopTotpHint => 'Tarayın veya girin';
 }

@@ -3634,11 +3634,2087 @@ abstract class AppLocalizations {
   /// **'Dark'**
   String get themeModeDark;
 
+  /// No description provided for @syncJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'{a}, {b}'**
+  String syncJoin(String a, String b);
+
+  /// No description provided for @syncNameSeparator.
+  ///
+  /// In en, this message translates to:
+  /// **', '**
+  String get syncNameSeparator;
+
+  /// No description provided for @syncTimeToday.
+  ///
+  /// In en, this message translates to:
+  /// **'today {time}'**
+  String syncTimeToday(String time);
+
+  /// No description provided for @syncTimeYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'yesterday {time}'**
+  String syncTimeYesterday(String time);
+
+  /// No description provided for @syncedJustNow.
+  ///
+  /// In en, this message translates to:
+  /// **'synced just now'**
+  String get syncedJustNow;
+
+  /// No description provided for @syncLinkOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Not on this network'**
+  String get syncLinkOffline;
+
+  /// No description provided for @syncLinkConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting'**
+  String get syncLinkConnecting;
+
+  /// No description provided for @syncLinkConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get syncLinkConnected;
+
+  /// No description provided for @syncLinkPeerLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked'**
+  String get syncLinkPeerLocked;
+
+  /// No description provided for @syncLinkPeerTooOld.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs a Keystow update'**
+  String get syncLinkPeerTooOld;
+
+  /// No description provided for @syncLinkSelfTooOld.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Keystow on this device'**
+  String get syncLinkSelfTooOld;
+
+  /// No description provided for @syncLinkSyncing.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing'**
+  String get syncLinkSyncing;
+
+  /// No description provided for @syncHintPeerLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is locked. Sync resumes once it’s unlocked.'**
+  String syncHintPeerLocked(String name);
+
+  /// No description provided for @syncHintPeerTooOld.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Keystow on {name} to the latest version.'**
+  String syncHintPeerTooOld(String name);
+
+  /// No description provided for @syncHintSelfTooOld.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Keystow on this device to the latest version.'**
+  String get syncHintSelfTooOld;
+
+  /// No description provided for @syncHintOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t find {name}. Both devices must be on the same Wi-Fi.'**
+  String syncHintOffline(String name);
+
+  /// No description provided for @syncUnnamedDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'the other device'**
+  String get syncUnnamedDevice;
+
+  /// No description provided for @syncErrBadCodeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Not a pairing code'**
+  String get syncErrBadCodeTitle;
+
+  /// No description provided for @syncErrBadCodeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan the QR code shown in Keystow on the other device.'**
+  String get syncErrBadCodeBody;
+
+  /// No description provided for @syncErrExpiredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This code has expired'**
+  String get syncErrExpiredTitle;
+
+  /// No description provided for @syncErrExpiredBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Codes last 2 minutes and work once. Get a new one on the other device, then scan again.'**
+  String get syncErrExpiredBody;
+
+  /// No description provided for @syncErrUnreachableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t reach {name}'**
+  String syncErrUnreachableTitle(String name);
+
+  /// No description provided for @syncErrUnreachableBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Both devices must be on the same Wi-Fi. Guest networks often keep devices apart, so try another network.'**
+  String get syncErrUnreachableBody;
+
+  /// No description provided for @syncErrRejectedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing was cancelled'**
+  String get syncErrRejectedTitle;
+
+  /// No description provided for @syncErrRejectedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} didn’t confirm, or the identity check failed. No data was sent.'**
+  String syncErrRejectedBody(String name);
+
+  /// No description provided for @syncErrPeerTooOldTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The other device is out of date'**
+  String get syncErrPeerTooOldTitle;
+
+  /// No description provided for @syncErrSelfTooOldTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This device is out of date'**
+  String get syncErrSelfTooOldTitle;
+
+  /// No description provided for @syncErrNoPermissionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No local network access'**
+  String get syncErrNoPermissionTitle;
+
+  /// No description provided for @syncErrNoPermissionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Keystow uses it to find your other devices on the same Wi-Fi. Turn it on in system settings.'**
+  String get syncErrNoPermissionBody;
+
+  /// No description provided for @syncErrFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing didn’t finish'**
+  String get syncErrFailedTitle;
+
+  /// No description provided for @syncErrFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Your vault wasn’t changed. Please try again.'**
+  String get syncErrFailedBody;
+
+  /// No description provided for @syncSendTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Too long. The limit is 100 KB'**
+  String get syncSendTooLong;
+
+  /// No description provided for @syncSendEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No text on the clipboard'**
+  String get syncSendEmpty;
+
+  /// No description provided for @syncSendOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent. The device is offline'**
+  String get syncSendOffline;
+
+  /// No description provided for @syncTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices & sync'**
+  String get syncTitle;
+
+  /// No description provided for @syncNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get syncNow;
+
+  /// No description provided for @syncNowFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync didn’t finish. Try again'**
+  String get syncNowFailed;
+
+  /// No description provided for @syncNowDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced'**
+  String get syncNowDone;
+
+  /// No description provided for @syncOtherDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Other devices'**
+  String get syncOtherDevices;
+
+  /// No description provided for @syncPairedDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired devices'**
+  String get syncPairedDevices;
+
+  /// No description provided for @syncClipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Clipboard'**
+  String get syncClipboard;
+
+  /// No description provided for @syncClipboardOnWith.
+  ///
+  /// In en, this message translates to:
+  /// **'On, with {names}'**
+  String syncClipboardOnWith(String names);
+
+  /// No description provided for @syncClipboardOnNone.
+  ///
+  /// In en, this message translates to:
+  /// **'On, no device selected'**
+  String get syncClipboardOnNone;
+
+  /// No description provided for @syncClipboardOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get syncClipboardOff;
+
+  /// No description provided for @syncHowTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How it works'**
+  String get syncHowTitle;
+
+  /// No description provided for @syncHowBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Put both devices on the same Wi-Fi and unlock Keystow on each. They sync on their own. Data is encrypted and sent directly, never through a server.'**
+  String get syncHowBody;
+
+  /// No description provided for @syncScanToPair.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan to pair a device'**
+  String get syncScanToPair;
+
+  /// No description provided for @syncShowMyCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Show this phone’s code'**
+  String get syncShowMyCode;
+
+  /// No description provided for @syncConflictsBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 item was changed on both devices} other{{n} items were changed on both devices}}'**
+  String syncConflictsBanner(int n);
+
+  /// No description provided for @syncEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync with your computer'**
+  String get syncEmptyTitle;
+
+  /// No description provided for @syncEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vault and clipboard sync directly over the same Wi-Fi. Data is encrypted and never goes through a server.'**
+  String get syncEmptyBody;
+
+  /// No description provided for @syncEmptyStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Install Keystow on your computer'**
+  String get syncEmptyStep1;
+
+  /// No description provided for @syncEmptyStep1Body.
+  ///
+  /// In en, this message translates to:
+  /// **'Search for Keystow in the Mac App Store'**
+  String get syncEmptyStep1Body;
+
+  /// No description provided for @syncEmptyStep2Body.
+  ///
+  /// In en, this message translates to:
+  /// **'A QR code appears on the computer'**
+  String get syncEmptyStep2Body;
+
+  /// No description provided for @syncEmptyStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan it with this phone'**
+  String get syncEmptyStep3;
+
+  /// No description provided for @syncEmptyStep3Body.
+  ///
+  /// In en, this message translates to:
+  /// **'This also works with another phone'**
+  String get syncEmptyStep3Body;
+
+  /// No description provided for @syncUndoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo the first merge'**
+  String get syncUndoTitle;
+
+  /// No description provided for @syncUndoConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo merge'**
+  String get syncUndoConfirm;
+
+  /// No description provided for @syncUndoDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone. Your vault is back to before the merge'**
+  String get syncUndoDone;
+
+  /// No description provided for @syncPausedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync is paused'**
+  String get syncPausedTitle;
+
+  /// No description provided for @syncPausedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You just restored your vault from a backup. Choose whether your other devices should follow.'**
+  String get syncPausedBody;
+
+  /// No description provided for @syncPausedPush.
+  ///
+  /// In en, this message translates to:
+  /// **'Update other devices too'**
+  String get syncPausedPush;
+
+  /// No description provided for @syncPausedPushConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get syncPausedPushConfirm;
+
+  /// No description provided for @syncPausedOnlyHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore this device only'**
+  String get syncPausedOnlyHere;
+
+  /// No description provided for @syncPausedOnlyHereBody.
+  ///
+  /// In en, this message translates to:
+  /// **'All devices will be unpaired and stay as they are. To sync again, pair them again.'**
+  String get syncPausedOnlyHereBody;
+
+  /// No description provided for @syncPausedOnlyHereConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpair'**
+  String get syncPausedOnlyHereConfirm;
+
+  /// No description provided for @syncProblemUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync isn’t available right now. Quit and reopen Keystow. If that doesn’t help, restart the device.'**
+  String get syncProblemUnavailable;
+
+  /// No description provided for @syncOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get syncOpenSettings;
+
+  /// No description provided for @syncOpenSettingsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t open system settings. Open them yourself and find Keystow'**
+  String get syncOpenSettingsFailed;
+
+  /// No description provided for @syncDeviceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Device'**
+  String get syncDeviceTitle;
+
+  /// No description provided for @syncConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get syncConnect;
+
+  /// No description provided for @syncRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get syncRename;
+
+  /// No description provided for @syncRenameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get syncRenameTitle;
+
+  /// No description provided for @syncRenameNote.
+  ///
+  /// In en, this message translates to:
+  /// **'This only changes the name you see on this device.'**
+  String get syncRenameNote;
+
+  /// No description provided for @syncVaultSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync vault'**
+  String get syncVaultSwitch;
+
+  /// No description provided for @syncVaultSwitchBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Items, categories, icons and trash'**
+  String get syncVaultSwitchBody;
+
+  /// No description provided for @syncClipboardSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync clipboard'**
+  String get syncClipboardSwitch;
+
+  /// No description provided for @syncClipboardSwitchBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Send and receive text while Keystow is open'**
+  String get syncClipboardSwitchBody;
+
+  /// No description provided for @syncLastSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Last sync'**
+  String get syncLastSync;
+
+  /// No description provided for @syncLastSyncNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Not synced yet'**
+  String get syncLastSyncNever;
+
+  /// No description provided for @syncLastSyncCounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Received {received}, sent {sent}'**
+  String syncLastSyncCounts(int received, int sent);
+
+  /// No description provided for @syncPairedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired on'**
+  String get syncPairedAt;
+
+  /// No description provided for @syncPairedAtBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted. The device’s identity is checked every time'**
+  String get syncPairedAtBody;
+
+  /// No description provided for @syncRemoveNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing stops syncing. Data already on that device is not deleted.'**
+  String get syncRemoveNote;
+
+  /// No description provided for @syncRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove device'**
+  String get syncRemove;
+
+  /// No description provided for @syncRemoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}?'**
+  String syncRemoveTitle(String name);
+
+  /// No description provided for @syncRemoveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get syncRemoveConfirm;
+
+  /// No description provided for @syncTroubleLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t connect?'**
+  String get syncTroubleLink;
+
+  /// No description provided for @syncedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'synced {time}'**
+  String syncedAt(String time);
+
+  /// No description provided for @syncedAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'synced {time}'**
+  String syncedAgo(String time);
+
+  /// No description provided for @syncScanTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan to pair'**
+  String get syncScanTitle;
+
+  /// No description provided for @syncScanHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Point at the code shown in Keystow on the other device'**
+  String get syncScanHint;
+
+  /// No description provided for @syncScanCameraDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanning needs the camera. Allow Keystow to use it in system settings.'**
+  String get syncScanCameraDenied;
+
+  /// No description provided for @syncScanCameraError.
+  ///
+  /// In en, this message translates to:
+  /// **'The camera didn’t start. You can show a code on this phone and scan it with another phone instead.'**
+  String get syncScanCameraError;
+
+  /// No description provided for @syncTorch.
+  ///
+  /// In en, this message translates to:
+  /// **'Flashlight'**
+  String get syncTorch;
+
+  /// No description provided for @syncPairTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair'**
+  String get syncPairTitle;
+
+  /// No description provided for @syncPairConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting'**
+  String get syncPairConnecting;
+
+  /// No description provided for @syncPairConnectingTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting to {name}'**
+  String syncPairConnectingTo(String name);
+
+  /// No description provided for @syncPairKeepOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep Keystow open on both devices.'**
+  String get syncPairKeepOpen;
+
+  /// No description provided for @syncPairTargetComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer to pair'**
+  String get syncPairTargetComputer;
+
+  /// No description provided for @syncPairTargetPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone to pair'**
+  String get syncPairTargetPhone;
+
+  /// No description provided for @syncPairAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'After pairing'**
+  String get syncPairAfter;
+
+  /// No description provided for @syncPairMergeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Both vaults are merged'**
+  String get syncPairMergeTitle;
+
+  /// No description provided for @syncPairMergeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes on either side then sync to the other'**
+  String get syncPairMergeBody;
+
+  /// No description provided for @syncPairMasterTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Each keeps its own master password'**
+  String get syncPairMasterTitle;
+
+  /// No description provided for @syncPairMasterBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Changing it on one device doesn’t affect the other'**
+  String get syncPairMasterBody;
+
+  /// No description provided for @syncPairSecureTitleComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted, only with this computer'**
+  String get syncPairSecureTitleComputer;
+
+  /// No description provided for @syncPairSecureTitlePhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted, only with this phone'**
+  String get syncPairSecureTitlePhone;
+
+  /// No description provided for @syncPairSecureBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Others on the same Wi-Fi can’t see anything'**
+  String get syncPairSecureBody;
+
+  /// No description provided for @syncPairConfirmFace.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm with Face ID'**
+  String get syncPairConfirmFace;
+
+  /// No description provided for @syncPairConfirmTouch.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm with Touch ID'**
+  String get syncPairConfirmTouch;
+
+  /// No description provided for @syncPairConfirmBiometric.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify and confirm'**
+  String get syncPairConfirmBiometric;
+
+  /// No description provided for @syncPairConfirmPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm with master password'**
+  String get syncPairConfirmPassword;
+
+  /// No description provided for @syncPairReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify it’s you to sync your vault with {name}'**
+  String syncPairReason(String name);
+
+  /// No description provided for @syncPairNotVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Not verified, so nothing was paired'**
+  String get syncPairNotVerified;
+
+  /// No description provided for @syncPairCodeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Do the numbers match?'**
+  String get syncPairCodeTitle;
+
+  /// No description provided for @syncPairCodeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} shows 6 digits too. Continue only if they match.'**
+  String syncPairCodeBody(String name);
+
+  /// No description provided for @syncPairCodeSame.
+  ///
+  /// In en, this message translates to:
+  /// **'They match'**
+  String get syncPairCodeSame;
+
+  /// No description provided for @syncPairCodeDifferent.
+  ///
+  /// In en, this message translates to:
+  /// **'They don’t match'**
+  String get syncPairCodeDifferent;
+
+  /// No description provided for @syncPairWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for {name}'**
+  String syncPairWaiting(String name);
+
+  /// No description provided for @syncPairWaitingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm on that device.'**
+  String get syncPairWaitingBody;
+
+  /// No description provided for @syncMerging.
+  ///
+  /// In en, this message translates to:
+  /// **'Merging'**
+  String get syncMerging;
+
+  /// No description provided for @syncMergingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Merging your vault with {name}. This won’t take long. Keep Keystow open.'**
+  String syncMergingBody(String name);
+
+  /// No description provided for @syncDoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired with {name}'**
+  String syncDoneTitle(String name);
+
+  /// No description provided for @syncDoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'From now on they sync whenever both have Keystow open on the same Wi-Fi. You can undo this merge in Devices & sync for 7 days.'**
+  String get syncDoneBody;
+
+  /// No description provided for @syncPairRescan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan again'**
+  String get syncPairRescan;
+
+  /// No description provided for @syncPairNewCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Get a new code'**
+  String get syncPairNewCode;
+
+  /// No description provided for @syncShowCodeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan with your other phone'**
+  String get syncShowCodeTitle;
+
+  /// No description provided for @syncShowCodeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'On the other phone, open Keystow, go to Devices & sync and tap Scan to pair a device.'**
+  String get syncShowCodeBody;
+
+  /// No description provided for @syncShowCodeLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires in {time}. Works once'**
+  String syncShowCodeLeft(String time);
+
+  /// No description provided for @syncShowCodeA11y.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing QR code'**
+  String get syncShowCodeA11y;
+
+  /// No description provided for @syncMergeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge vaults'**
+  String get syncMergeTitle;
+
+  /// No description provided for @syncMergeSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone has {local} items and {name} has {remote}. After merging, both have {total}.'**
+  String syncMergeSummary(int local, String name, int remote, int total);
+
+  /// No description provided for @syncMergeGainPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'New on phone'**
+  String get syncMergeGainPhone;
+
+  /// No description provided for @syncMergeGainComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'New on computer'**
+  String get syncMergeGainComputer;
+
+  /// No description provided for @syncMergeGainPeer.
+  ///
+  /// In en, this message translates to:
+  /// **'New on the other'**
+  String get syncMergeGainPeer;
+
+  /// No description provided for @syncMergeSame.
+  ///
+  /// In en, this message translates to:
+  /// **'Same, merged'**
+  String get syncMergeSame;
+
+  /// No description provided for @syncMergeSimilar.
+  ///
+  /// In en, this message translates to:
+  /// **'Possible duplicates'**
+  String get syncMergeSimilar;
+
+  /// No description provided for @syncMergeSimilarCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{n}, all kept'**
+  String syncMergeSimilarCount(int n);
+
+  /// No description provided for @syncMergeDiffPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'different password'**
+  String get syncMergeDiffPassword;
+
+  /// No description provided for @syncMergeDiffWebsite.
+  ///
+  /// In en, this message translates to:
+  /// **'different website'**
+  String get syncMergeDiffWebsite;
+
+  /// No description provided for @syncMergeDiffUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'different username'**
+  String get syncMergeDiffUsername;
+
+  /// No description provided for @syncMergeSnapshot.
+  ///
+  /// In en, this message translates to:
+  /// **'Both devices save a snapshot before merging. You can undo for 7 days.'**
+  String get syncMergeSnapshot;
+
+  /// No description provided for @syncMergeStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start merging'**
+  String get syncMergeStart;
+
+  /// No description provided for @syncMergeLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get syncMergeLater;
+
+  /// No description provided for @syncClipToComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to computer'**
+  String get syncClipToComputer;
+
+  /// No description provided for @syncClipToPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to phone'**
+  String get syncClipToPhone;
+
+  /// No description provided for @syncClipToDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to other devices'**
+  String get syncClipToDevices;
+
+  /// No description provided for @syncClipToHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Then just paste on that device'**
+  String get syncClipToHint;
+
+  /// No description provided for @syncClipToComputerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Then just paste on the computer'**
+  String get syncClipToComputerHint;
+
+  /// No description provided for @syncClipAllDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'All online devices'**
+  String get syncClipAllDevices;
+
+  /// No description provided for @syncClipPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to'**
+  String get syncClipPick;
+
+  /// No description provided for @syncClipPasteSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste and send'**
+  String get syncClipPasteSend;
+
+  /// No description provided for @syncClipSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent to {name}'**
+  String syncClipSent(String name);
+
+  /// No description provided for @syncClipRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get syncClipRecent;
+
+  /// No description provided for @syncClipRecentNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Cleared when locked'**
+  String get syncClipRecentNote;
+
+  /// No description provided for @syncClipRecentEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing sent or received yet'**
+  String get syncClipRecentEmpty;
+
+  /// No description provided for @syncClipClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear history'**
+  String get syncClipClear;
+
+  /// No description provided for @syncClipThisPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone'**
+  String get syncClipThisPhone;
+
+  /// No description provided for @syncClipCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get syncClipCopied;
+
+  /// No description provided for @syncClipLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Works only while Keystow is open. This is a limit of phone systems.'**
+  String get syncClipLimit;
+
+  /// No description provided for @syncClipSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Clipboard sync'**
+  String get syncClipSwitch;
+
+  /// No description provided for @syncClipOffTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move text between computer and phone'**
+  String get syncClipOffTitle;
+
+  /// No description provided for @syncClipOffBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Text you copy on the computer arrives when Keystow is open on the phone. Tap to copy it. On the phone, tap Paste and send, then paste on the computer.'**
+  String get syncClipOffBody;
+
+  /// No description provided for @syncClipOffPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted between paired devices only, never through a server. Text that other password managers mark as hidden isn’t sent automatically.'**
+  String get syncClipOffPrivacy;
+
+  /// No description provided for @syncClipChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync with'**
+  String get syncClipChoose;
+
+  /// No description provided for @syncClipNoPeer.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair a device first.'**
+  String get syncClipNoPeer;
+
+  /// No description provided for @syncSendTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to another device'**
+  String get syncSendTitle;
+
+  /// No description provided for @syncSendBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste it there right away. It clears after 30 seconds.'**
+  String get syncSendBody;
+
+  /// No description provided for @syncSendPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get syncSendPassword;
+
+  /// No description provided for @syncSendCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get syncSendCode;
+
+  /// No description provided for @syncSendUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get syncSendUsername;
+
+  /// No description provided for @syncSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get syncSend;
+
+  /// No description provided for @syncSendTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to {name}'**
+  String syncSendTo(String name);
+
+  /// No description provided for @syncSendDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent to {name}. Clears in 30 seconds'**
+  String syncSendDone(String name);
+
+  /// No description provided for @syncSendNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'This item has no password, code or username to send.'**
+  String get syncSendNothing;
+
+  /// No description provided for @syncSendNoPeer.
+  ///
+  /// In en, this message translates to:
+  /// **'No paired devices yet.'**
+  String get syncSendNoPeer;
+
+  /// No description provided for @syncClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get syncClose;
+
+  /// No description provided for @syncTroubleComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t reach the computer'**
+  String get syncTroubleComputer;
+
+  /// No description provided for @syncTroublePhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t reach the phone'**
+  String get syncTroublePhone;
+
+  /// No description provided for @syncTroubleNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t find {name}'**
+  String syncTroubleNotFound(String name);
+
+  /// No description provided for @syncTroubleSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Check these in order:'**
+  String get syncTroubleSteps;
+
+  /// No description provided for @syncTroubleWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the same Wi-Fi'**
+  String get syncTroubleWifi;
+
+  /// No description provided for @syncTroubleWifiBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Guest networks often keep devices apart'**
+  String get syncTroubleWifiBody;
+
+  /// No description provided for @syncTroubleOpenComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'Open and unlock Keystow on the computer'**
+  String get syncTroubleOpenComputer;
+
+  /// No description provided for @syncTroubleOpenComputerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It can’t connect while asleep'**
+  String get syncTroubleOpenComputerBody;
+
+  /// No description provided for @syncTroubleOpenPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Open and unlock Keystow on the other phone'**
+  String get syncTroubleOpenPhone;
+
+  /// No description provided for @syncTroubleOpenPhoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Switching apps disconnects it'**
+  String get syncTroubleOpenPhoneBody;
+
+  /// No description provided for @syncTroublePermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow local network access'**
+  String get syncTroublePermission;
+
+  /// No description provided for @syncTroublePermissionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'In system settings, find Keystow and turn it on'**
+  String get syncTroublePermissionBody;
+
+  /// No description provided for @syncTroubleRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Search again'**
+  String get syncTroubleRetry;
+
+  /// No description provided for @syncTroubleManualComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the computer’s address'**
+  String get syncTroubleManualComputer;
+
+  /// No description provided for @syncTroubleManualPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the phone’s address'**
+  String get syncTroubleManualPhone;
+
+  /// No description provided for @syncTroubleStillNot.
+  ///
+  /// In en, this message translates to:
+  /// **'Still can’t find {name}'**
+  String syncTroubleStillNot(String name);
+
+  /// No description provided for @syncTroubleFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected to {name}'**
+  String syncTroubleFound(String name);
+
+  /// No description provided for @syncAddressLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get syncAddressLabel;
+
+  /// No description provided for @syncAddressHint.
+  ///
+  /// In en, this message translates to:
+  /// **'For example 192.168.1.8'**
+  String get syncAddressHint;
+
+  /// No description provided for @syncAddressBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Find it in that device’s network settings.'**
+  String get syncAddressBody;
+
+  /// No description provided for @syncAddressInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'That’s not a valid address. Use 192.168.1.8 or 192.168.1.8:51234'**
+  String get syncAddressInvalid;
+
+  /// No description provided for @syncAddressFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t connect to this address. Check it and try again'**
+  String get syncAddressFailed;
+
+  /// No description provided for @syncDesktopAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get syncDesktopAdd;
+
+  /// No description provided for @syncDesktopIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncs directly over your local network, with no server in between.'**
+  String get syncDesktopIntro;
+
+  /// No description provided for @syncDesktopThisComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer'**
+  String get syncDesktopThisComputer;
+
+  /// No description provided for @syncDesktopPaired.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired'**
+  String get syncDesktopPaired;
+
+  /// No description provided for @syncDesktopNearby.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearby computers'**
+  String get syncDesktopNearby;
+
+  /// No description provided for @syncDesktopNotPaired.
+  ///
+  /// In en, this message translates to:
+  /// **'Not paired yet'**
+  String get syncDesktopNotPaired;
+
+  /// No description provided for @syncDesktopItems.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 item} other{{n} items}}'**
+  String syncDesktopItems(int n);
+
+  /// No description provided for @syncDesktopClipOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{On, with 1 device} other{On, with {n} devices}}'**
+  String syncDesktopClipOn(int n);
+
+  /// No description provided for @syncDesktopClipHintPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Text copied here reaches the phone while Keystow is open on it'**
+  String get syncDesktopClipHintPhone;
+
+  /// No description provided for @syncDesktopClipHintComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy on one computer, paste on the other'**
+  String get syncDesktopClipHintComputer;
+
+  /// No description provided for @syncDesktopClipNeedsMain.
+  ///
+  /// In en, this message translates to:
+  /// **'Takes effect after you turn on Clipboard sync on the left'**
+  String get syncDesktopClipNeedsMain;
+
+  /// No description provided for @syncDesktopSelfNameNote.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the name your other devices see.'**
+  String get syncDesktopSelfNameNote;
+
+  /// No description provided for @syncDesktopTroubleComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'Open and unlock Keystow on the other computer'**
+  String get syncDesktopTroubleComputer;
+
+  /// No description provided for @syncDesktopTroublePhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Open and unlock Keystow on the phone'**
+  String get syncDesktopTroublePhone;
+
+  /// No description provided for @syncDesktopAddPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a phone'**
+  String get syncDesktopAddPhone;
+
+  /// No description provided for @syncDesktopAddPhoneSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan with Keystow on your phone'**
+  String get syncDesktopAddPhoneSub;
+
+  /// No description provided for @syncDesktopStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Keystow on your phone'**
+  String get syncDesktopStep1;
+
+  /// No description provided for @syncDesktopStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Settings, then Devices & sync'**
+  String get syncDesktopStep2;
+
+  /// No description provided for @syncDesktopStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap Scan to pair a device, then point at the code'**
+  String get syncDesktopStep3;
+
+  /// No description provided for @syncDesktopCodeLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires in {time}. Works only once.'**
+  String syncDesktopCodeLeft(String time);
+
+  /// No description provided for @syncDesktopCodeExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This code has expired'**
+  String get syncDesktopCodeExpired;
+
+  /// No description provided for @syncDesktopNewCode.
+  ///
+  /// In en, this message translates to:
+  /// **'New code'**
+  String get syncDesktopNewCode;
+
+  /// No description provided for @syncDesktopPairWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair with {name}'**
+  String syncDesktopPairWith(String name);
+
+  /// No description provided for @syncDesktopPairWithSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue only if both computers show the same number'**
+  String get syncDesktopPairWithSub;
+
+  /// No description provided for @syncDesktopPairCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Look at the screen of {name}. If the numbers differ, another device is posing as it. Click “{different}”.'**
+  String syncDesktopPairCheck(String name, String different);
+
+  /// No description provided for @syncDesktopSameTouch.
+  ///
+  /// In en, this message translates to:
+  /// **'They match, confirm with Touch ID'**
+  String get syncDesktopSameTouch;
+
+  /// No description provided for @syncDesktopSamePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'They match, enter master password'**
+  String get syncDesktopSamePassword;
+
+  /// No description provided for @syncDesktopMergeSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer has {local} items and {name} has {remote}. After merging, both have {total}.'**
+  String syncDesktopMergeSummary(int local, String name, int remote, int total);
+
+  /// No description provided for @syncDesktopMergeGainSelf.
+  ///
+  /// In en, this message translates to:
+  /// **'New on this computer'**
+  String get syncDesktopMergeGainSelf;
+
+  /// No description provided for @syncDesktopDoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'From now on they sync whenever both are on the same Wi-Fi with Keystow open and unlocked. You can undo this merge in Devices within 7 days.'**
+  String get syncDesktopDoneBody;
+
+  /// No description provided for @syncDesktopRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get syncDesktopRetry;
+
+  /// No description provided for @syncDesktopClipSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy on one device, paste on another'**
+  String get syncDesktopClipSub;
+
+  /// No description provided for @syncDesktopClipMainHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic between computers; on phones while Keystow is open'**
+  String get syncDesktopClipMainHint;
+
+  /// No description provided for @syncDesktopClipSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip hidden content'**
+  String get syncDesktopClipSkip;
+
+  /// No description provided for @syncDesktopClipSkipHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords copied by other password managers are never sent'**
+  String get syncDesktopClipSkipHint;
+
+  /// No description provided for @syncDesktopClipFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Text only. Up to 20 entries, kept in memory.'**
+  String get syncDesktopClipFooter;
+
+  /// No description provided for @syncDesktopClipBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'The system is blocking clipboard access'**
+  String get syncDesktopClipBlocked;
+
+  /// No description provided for @syncDesktopClipBlockedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'In System Settings → Privacy & Security → Paste from Other Apps, set Keystow to Allow.'**
+  String get syncDesktopClipBlockedBody;
+
+  /// No description provided for @syncDesktopClipNoDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'No device is using it yet. Pick a paired device and turn on “{toggle}”.'**
+  String syncDesktopClipNoDevice(String toggle);
+
+  /// No description provided for @syncDesktopOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open System Settings'**
+  String get syncDesktopOpenSettings;
+
+  /// No description provided for @syncDesktopConflictTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed on both'**
+  String get syncDesktopConflictTitle;
+
+  /// No description provided for @syncDesktopConflictSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed on both devices'**
+  String get syncDesktopConflictSub;
+
+  /// No description provided for @syncDesktopConflictSubLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Both devices changed this item while disconnected'**
+  String get syncDesktopConflictSubLong;
+
+  /// No description provided for @syncDesktopConflictIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'The later version is in use for now. Only the differences are shown:'**
+  String get syncDesktopConflictIntro;
+
+  /// No description provided for @syncDesktopConflictCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'{time}, in use'**
+  String syncDesktopConflictCurrent(String time);
+
+  /// No description provided for @syncDesktopConflictKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this one'**
+  String get syncDesktopConflictKeep;
+
+  /// No description provided for @syncDesktopConflictUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this one'**
+  String get syncDesktopConflictUse;
+
+  /// No description provided for @syncDesktopConflictBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep both'**
+  String get syncDesktopConflictBoth;
+
+  /// No description provided for @syncDesktopConflictNotePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'The password you don’t pick is kept in password history.'**
+  String get syncDesktopConflictNotePassword;
+
+  /// No description provided for @syncDesktopConflictNoteOther.
+  ///
+  /// In en, this message translates to:
+  /// **'The version you don’t pick is discarded. To have both, choose “{both}”.'**
+  String syncDesktopConflictNoteOther(String both);
+
+  /// No description provided for @syncDesktopConflictEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty'**
+  String get syncDesktopConflictEmpty;
+
+  /// No description provided for @syncDesktopConflictDone.
+  ///
+  /// In en, this message translates to:
+  /// **'All done'**
+  String get syncDesktopConflictDone;
+
+  /// No description provided for @syncDesktopConflictDoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No items were changed on both devices.'**
+  String get syncDesktopConflictDoneBody;
+
+  /// No description provided for @syncDesktopConflictOtherField.
+  ///
+  /// In en, this message translates to:
+  /// **'Other content'**
+  String get syncDesktopConflictOtherField;
+
+  /// No description provided for @shellMenuAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'About Keystow'**
+  String get shellMenuAbout;
+
+  /// No description provided for @shellMenuSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings…'**
+  String get shellMenuSettings;
+
+  /// No description provided for @shellMenuServices.
+  ///
+  /// In en, this message translates to:
+  /// **'Services'**
+  String get shellMenuServices;
+
+  /// No description provided for @shellMenuHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Keystow'**
+  String get shellMenuHide;
+
+  /// No description provided for @shellMenuHideOthers.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Others'**
+  String get shellMenuHideOthers;
+
+  /// No description provided for @shellMenuShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show All'**
+  String get shellMenuShowAll;
+
+  /// No description provided for @shellMenuQuit.
+  ///
+  /// In en, this message translates to:
+  /// **'Quit Keystow'**
+  String get shellMenuQuit;
+
+  /// No description provided for @shellMenuFile.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get shellMenuFile;
+
+  /// No description provided for @shellMenuLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock Vault'**
+  String get shellMenuLock;
+
+  /// No description provided for @shellMenuCloseWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Close Window'**
+  String get shellMenuCloseWindow;
+
+  /// No description provided for @shellMenuEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get shellMenuEdit;
+
+  /// No description provided for @shellMenuUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get shellMenuUndo;
+
+  /// No description provided for @shellMenuRedo.
+  ///
+  /// In en, this message translates to:
+  /// **'Redo'**
+  String get shellMenuRedo;
+
+  /// No description provided for @shellMenuCut.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut'**
+  String get shellMenuCut;
+
+  /// No description provided for @shellMenuCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get shellMenuCopy;
+
+  /// No description provided for @shellMenuPaste.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste'**
+  String get shellMenuPaste;
+
+  /// No description provided for @shellMenuSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select All'**
+  String get shellMenuSelectAll;
+
+  /// No description provided for @shellMenuFind.
+  ///
+  /// In en, this message translates to:
+  /// **'Find'**
+  String get shellMenuFind;
+
+  /// No description provided for @shellMenuView.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get shellMenuView;
+
+  /// No description provided for @shellMenuFullScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle Full Screen'**
+  String get shellMenuFullScreen;
+
+  /// No description provided for @shellMenuWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Window'**
+  String get shellMenuWindow;
+
+  /// No description provided for @shellMenuMinimize.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimize'**
+  String get shellMenuMinimize;
+
+  /// No description provided for @shellMenuZoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom'**
+  String get shellMenuZoom;
+
+  /// No description provided for @shellMenuBringAllToFront.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring All to Front'**
+  String get shellMenuBringAllToFront;
+
+  /// No description provided for @shellOpenMain.
+  ///
+  /// In en, this message translates to:
+  /// **'Open main window'**
+  String get shellOpenMain;
+
+  /// No description provided for @shellHotkeyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{keys} to open'**
+  String shellHotkeyHint(String keys);
+
+  /// No description provided for @shellOpenItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get shellOpenItem;
+
+  /// No description provided for @shellLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault is locked'**
+  String get shellLocked;
+
+  /// No description provided for @shellUnlockTouchId.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock with Touch ID'**
+  String get shellUnlockTouchId;
+
+  /// No description provided for @shellPasswordOr.
+  ///
+  /// In en, this message translates to:
+  /// **'Or enter master password'**
+  String get shellPasswordOr;
+
+  /// No description provided for @shellSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'No vault yet. Create one in the main window.'**
+  String get shellSetup;
+
+  /// No description provided for @shellEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No items yet'**
+  String get shellEmpty;
+
+  /// No description provided for @shellCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} copied. Clears in 30 seconds.'**
+  String shellCopied(String label);
+
+  /// No description provided for @shellMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'This item has no {label}'**
+  String shellMissing(String label);
+
+  /// No description provided for @shellSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} synced'**
+  String shellSynced(String name);
+
+  /// No description provided for @desktopSyncOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced'**
+  String get desktopSyncOk;
+
+  /// No description provided for @desktopSyncBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing'**
+  String get desktopSyncBusy;
+
+  /// No description provided for @desktopSyncAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs you'**
+  String get desktopSyncAttention;
+
+  /// No description provided for @desktopSyncOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get desktopSyncOffline;
+
+  /// No description provided for @desktopSendButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to device'**
+  String get desktopSendButton;
+
+  /// No description provided for @desktopTotpFromImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Read from image'**
+  String get desktopTotpFromImage;
+
+  /// No description provided for @desktopTotpNoCode.
+  ///
+  /// In en, this message translates to:
+  /// **'No verification code QR found in this image'**
+  String get desktopTotpNoCode;
+
+  /// No description provided for @desktopClipboardA11y.
+  ///
+  /// In en, this message translates to:
+  /// **'Clipboard'**
+  String get desktopClipboardA11y;
+
+  /// No description provided for @desktopClipboardOnlineA11y.
+  ///
+  /// In en, this message translates to:
+  /// **'Clipboard, connected to {name}'**
+  String desktopClipboardOnlineA11y(String name);
+
+  /// No description provided for @syncDesktopConflictKeepShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep'**
+  String get syncDesktopConflictKeepShort;
+
+  /// No description provided for @syncDesktopConflictIconDiff.
+  ///
+  /// In en, this message translates to:
+  /// **'Different from the other one'**
+  String get syncDesktopConflictIconDiff;
+
+  /// No description provided for @syncUndoUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Available until {date}'**
+  String syncUndoUntil(String date);
+
+  /// No description provided for @desktopEntryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Already using it on your phone? Sync straight from there.'**
+  String get desktopEntryHint;
+
+  /// No description provided for @desktopEntryFromDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync from another device'**
+  String get desktopEntryFromDevice;
+
+  /// No description provided for @desktopEntryNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a new vault'**
+  String get desktopEntryNew;
+
+  /// No description provided for @desktopSetupForSync.
+  ///
+  /// In en, this message translates to:
+  /// **'First set a master password for this computer. It can differ from the one on your phone.'**
+  String get desktopSetupForSync;
+
+  /// No description provided for @desktopUnlockTouchId.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock with Touch ID'**
+  String get desktopUnlockTouchId;
+
+  /// No description provided for @desktopOrMasterPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Or enter master password'**
+  String get desktopOrMasterPassword;
+
+  /// No description provided for @desktopLockSyncNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault sync pauses while locked and catches up after you unlock.'**
+  String get desktopLockSyncNote;
+
+  /// No description provided for @desktopGenNewItem.
+  ///
+  /// In en, this message translates to:
+  /// **'New item with it'**
+  String get desktopGenNewItem;
+
+  /// No description provided for @desktopGenAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate another ({key})'**
+  String desktopGenAnother(String key);
+
+  /// No description provided for @desktopSectionBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup'**
+  String get desktopSectionBackup;
+
+  /// No description provided for @desktopOnlyHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Only affects this computer. Not synced.'**
+  String get desktopOnlyHere;
+
+  /// No description provided for @desktopWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Window'**
+  String get desktopWindow;
+
+  /// No description provided for @desktopOpenAtLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Open at login'**
+  String get desktopOpenAtLogin;
+
+  /// No description provided for @desktopOpenAtLoginDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs in the menu bar without opening a window'**
+  String get desktopOpenAtLoginDetail;
+
+  /// No description provided for @desktopMenuBar.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in menu bar'**
+  String get desktopMenuBar;
+
+  /// No description provided for @desktopMenuBarDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'When off, closing the window quits the app and stops clipboard and vault sync'**
+  String get desktopMenuBarDetail;
+
+  /// No description provided for @desktopHotkey.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick panel shortcut'**
+  String get desktopHotkey;
+
+  /// No description provided for @desktopHotkeyDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Works in any app'**
+  String get desktopHotkeyDetail;
+
+  /// No description provided for @desktopHotkeyTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'Another app is using this shortcut. Choose a different one.'**
+  String get desktopHotkeyTaken;
+
+  /// No description provided for @desktopHotkeyNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get desktopHotkeyNone;
+
+  /// No description provided for @desktopHotkeyPress.
+  ///
+  /// In en, this message translates to:
+  /// **'Press the new shortcut. Include ⌘, ⌥ or ⌃.'**
+  String get desktopHotkeyPress;
+
+  /// No description provided for @desktopHotkeyClear.
+  ///
+  /// In en, this message translates to:
+  /// **'No shortcut'**
+  String get desktopHotkeyClear;
+
+  /// No description provided for @desktopCloseAfterCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Close quick panel after copying'**
+  String get desktopCloseAfterCopy;
+
+  /// No description provided for @desktopAutoLockDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Locks after this long without activity'**
+  String get desktopAutoLockDetail;
+
+  /// No description provided for @desktopSleepLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock when the computer sleeps or locks'**
+  String get desktopSleepLock;
+
+  /// No description provided for @desktopSleepLockDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Always on'**
+  String get desktopSleepLockDetail;
+
+  /// No description provided for @desktopTouchIdUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch ID unlock'**
+  String get desktopTouchIdUnlock;
+
+  /// No description provided for @desktopChangePwdDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Other devices keep their own master password'**
+  String get desktopChangePwdDetail;
+
+  /// No description provided for @desktopScreenCaptureDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'When off, Keystow windows don\'t appear in screenshots or recordings'**
+  String get desktopScreenCaptureDetail;
+
+  /// No description provided for @desktopClipClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear clipboard automatically'**
+  String get desktopClipClear;
+
+  /// No description provided for @desktopClipClearDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'After copying a password or code'**
+  String get desktopClipClearDetail;
+
+  /// No description provided for @desktopBackupNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync is not a backup. Deleted items disappear from your other devices too; a backup can bring them back.'**
+  String get desktopBackupNote;
+
+  /// No description provided for @desktopBackupChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get desktopBackupChange;
+
+  /// No description provided for @desktopBackedUpAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Backed up {time}'**
+  String desktopBackedUpAt(String time);
+
+  /// No description provided for @desktopCropHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to move. Scroll or pinch to zoom.'**
+  String get desktopCropHint;
+
+  /// No description provided for @desktopBackedUpAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'Backed up {time}'**
+  String desktopBackedUpAgo(String time);
+
+  /// No description provided for @syncDesktopScannedSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Just scanned the code'**
+  String get syncDesktopScannedSub;
+
+  /// No description provided for @syncDesktopScannedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue only if “{name}” is your device. If you didn’t scan the code, click Cancel.'**
+  String syncDesktopScannedBody(String name);
+
+  /// No description provided for @syncDesktopPairAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'After you confirm, both vaults are merged. Each device keeps its own master password.'**
+  String get syncDesktopPairAfter;
+
+  /// No description provided for @syncEmptyStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Devices and choose Add'**
+  String get syncEmptyStep2;
+
+  /// No description provided for @syncUndoConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault on this device goes back to how it was before the merge, and items from the other device are removed. Items you added or changed here since then are kept.\n\nAll devices are unpaired from this one. The other device isn’t affected. Undo it there separately.'**
+  String get syncUndoConfirmBody;
+
+  /// No description provided for @syncPausedPushBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your other devices get what you restored. If they have changes that weren’t synced yet, both versions are kept for you to choose from.'**
+  String get syncPausedPushBody;
+
   /// No description provided for @navDevices.
   ///
   /// In en, this message translates to:
   /// **'Devices'**
   String get navDevices;
+
+  /// No description provided for @shellTotpFromClipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Read image from clipboard'**
+  String get shellTotpFromClipboard;
+
+  /// No description provided for @shellClipboardNoImage.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no image on the clipboard'**
+  String get shellClipboardNoImage;
+
+  /// No description provided for @desktopTotpHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan or enter key'**
+  String get desktopTotpHint;
 }
 
 class _AppLocalizationsDelegate

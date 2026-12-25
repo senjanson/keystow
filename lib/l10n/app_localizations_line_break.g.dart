@@ -1712,7 +1712,909 @@ class LineBreakAppLocalizations extends AppLocalizations {
   String get themeModeDark => _f(base.themeModeDark);
 
   @override
+  String get syncNameSeparator => _f(base.syncNameSeparator);
+
+  @override
+  String get syncedJustNow => _f(base.syncedJustNow);
+
+  @override
+  String get syncLinkOffline => _f(base.syncLinkOffline);
+
+  @override
+  String get syncLinkConnecting => _f(base.syncLinkConnecting);
+
+  @override
+  String get syncLinkConnected => _f(base.syncLinkConnected);
+
+  @override
+  String get syncLinkPeerLocked => _f(base.syncLinkPeerLocked);
+
+  @override
+  String get syncLinkPeerTooOld => _f(base.syncLinkPeerTooOld);
+
+  @override
+  String get syncLinkSelfTooOld => _f(base.syncLinkSelfTooOld);
+
+  @override
+  String get syncLinkSyncing => _f(base.syncLinkSyncing);
+
+  @override
+  String get syncHintSelfTooOld => _f(base.syncHintSelfTooOld);
+
+  @override
+  String get syncUnnamedDevice => _f(base.syncUnnamedDevice);
+
+  @override
+  String get syncErrBadCodeTitle => _f(base.syncErrBadCodeTitle);
+
+  @override
+  String get syncErrBadCodeBody => _f(base.syncErrBadCodeBody);
+
+  @override
+  String get syncErrExpiredTitle => _f(base.syncErrExpiredTitle);
+
+  @override
+  String get syncErrExpiredBody => _f(base.syncErrExpiredBody);
+
+  @override
+  String get syncErrUnreachableBody => _f(base.syncErrUnreachableBody);
+
+  @override
+  String get syncErrRejectedTitle => _f(base.syncErrRejectedTitle);
+
+  @override
+  String get syncErrPeerTooOldTitle => _f(base.syncErrPeerTooOldTitle);
+
+  @override
+  String get syncErrSelfTooOldTitle => _f(base.syncErrSelfTooOldTitle);
+
+  @override
+  String get syncErrNoPermissionTitle => _f(base.syncErrNoPermissionTitle);
+
+  @override
+  String get syncErrNoPermissionBody => _f(base.syncErrNoPermissionBody);
+
+  @override
+  String get syncErrFailedTitle => _f(base.syncErrFailedTitle);
+
+  @override
+  String get syncErrFailedBody => _f(base.syncErrFailedBody);
+
+  @override
+  String get syncSendTooLong => _f(base.syncSendTooLong);
+
+  @override
+  String get syncSendEmpty => _f(base.syncSendEmpty);
+
+  @override
+  String get syncSendOffline => _f(base.syncSendOffline);
+
+  @override
+  String get syncTitle => _f(base.syncTitle);
+
+  @override
+  String get syncNow => _f(base.syncNow);
+
+  @override
+  String get syncNowFailed => _f(base.syncNowFailed);
+
+  @override
+  String get syncNowDone => _f(base.syncNowDone);
+
+  @override
+  String get syncOtherDevices => _f(base.syncOtherDevices);
+
+  @override
+  String get syncPairedDevices => _f(base.syncPairedDevices);
+
+  @override
+  String get syncClipboard => _f(base.syncClipboard);
+
+  @override
+  String get syncClipboardOnNone => _f(base.syncClipboardOnNone);
+
+  @override
+  String get syncClipboardOff => _f(base.syncClipboardOff);
+
+  @override
+  String get syncHowTitle => _f(base.syncHowTitle);
+
+  @override
+  String get syncHowBody => _f(base.syncHowBody);
+
+  @override
+  String get syncScanToPair => _f(base.syncScanToPair);
+
+  @override
+  String get syncShowMyCode => _f(base.syncShowMyCode);
+
+  @override
+  String get syncEmptyTitle => _f(base.syncEmptyTitle);
+
+  @override
+  String get syncEmptyBody => _f(base.syncEmptyBody);
+
+  @override
+  String get syncEmptyStep1 => _f(base.syncEmptyStep1);
+
+  @override
+  String get syncEmptyStep1Body => _f(base.syncEmptyStep1Body);
+
+  @override
+  String get syncEmptyStep2Body => _f(base.syncEmptyStep2Body);
+
+  @override
+  String get syncEmptyStep3 => _f(base.syncEmptyStep3);
+
+  @override
+  String get syncEmptyStep3Body => _f(base.syncEmptyStep3Body);
+
+  @override
+  String get syncUndoTitle => _f(base.syncUndoTitle);
+
+  @override
+  String get syncUndoConfirm => _f(base.syncUndoConfirm);
+
+  @override
+  String get syncUndoDone => _f(base.syncUndoDone);
+
+  @override
+  String get syncPausedTitle => _f(base.syncPausedTitle);
+
+  @override
+  String get syncPausedBody => _f(base.syncPausedBody);
+
+  @override
+  String get syncPausedPush => _f(base.syncPausedPush);
+
+  @override
+  String get syncPausedPushConfirm => _f(base.syncPausedPushConfirm);
+
+  @override
+  String get syncPausedOnlyHere => _f(base.syncPausedOnlyHere);
+
+  @override
+  String get syncPausedOnlyHereBody => _f(base.syncPausedOnlyHereBody);
+
+  @override
+  String get syncPausedOnlyHereConfirm => _f(base.syncPausedOnlyHereConfirm);
+
+  @override
+  String get syncProblemUnavailable => _f(base.syncProblemUnavailable);
+
+  @override
+  String get syncOpenSettings => _f(base.syncOpenSettings);
+
+  @override
+  String get syncOpenSettingsFailed => _f(base.syncOpenSettingsFailed);
+
+  @override
+  String get syncDeviceTitle => _f(base.syncDeviceTitle);
+
+  @override
+  String get syncConnect => _f(base.syncConnect);
+
+  @override
+  String get syncRename => _f(base.syncRename);
+
+  @override
+  String get syncRenameTitle => _f(base.syncRenameTitle);
+
+  @override
+  String get syncRenameNote => _f(base.syncRenameNote);
+
+  @override
+  String get syncVaultSwitch => _f(base.syncVaultSwitch);
+
+  @override
+  String get syncVaultSwitchBody => _f(base.syncVaultSwitchBody);
+
+  @override
+  String get syncClipboardSwitch => _f(base.syncClipboardSwitch);
+
+  @override
+  String get syncClipboardSwitchBody => _f(base.syncClipboardSwitchBody);
+
+  @override
+  String get syncLastSync => _f(base.syncLastSync);
+
+  @override
+  String get syncLastSyncNever => _f(base.syncLastSyncNever);
+
+  @override
+  String get syncPairedAt => _f(base.syncPairedAt);
+
+  @override
+  String get syncPairedAtBody => _f(base.syncPairedAtBody);
+
+  @override
+  String get syncRemoveNote => _f(base.syncRemoveNote);
+
+  @override
+  String get syncRemove => _f(base.syncRemove);
+
+  @override
+  String get syncRemoveConfirm => _f(base.syncRemoveConfirm);
+
+  @override
+  String get syncTroubleLink => _f(base.syncTroubleLink);
+
+  @override
+  String get syncScanTitle => _f(base.syncScanTitle);
+
+  @override
+  String get syncScanHint => _f(base.syncScanHint);
+
+  @override
+  String get syncScanCameraDenied => _f(base.syncScanCameraDenied);
+
+  @override
+  String get syncScanCameraError => _f(base.syncScanCameraError);
+
+  @override
+  String get syncTorch => _f(base.syncTorch);
+
+  @override
+  String get syncPairTitle => _f(base.syncPairTitle);
+
+  @override
+  String get syncPairConnecting => _f(base.syncPairConnecting);
+
+  @override
+  String get syncPairKeepOpen => _f(base.syncPairKeepOpen);
+
+  @override
+  String get syncPairTargetComputer => _f(base.syncPairTargetComputer);
+
+  @override
+  String get syncPairTargetPhone => _f(base.syncPairTargetPhone);
+
+  @override
+  String get syncPairAfter => _f(base.syncPairAfter);
+
+  @override
+  String get syncPairMergeTitle => _f(base.syncPairMergeTitle);
+
+  @override
+  String get syncPairMergeBody => _f(base.syncPairMergeBody);
+
+  @override
+  String get syncPairMasterTitle => _f(base.syncPairMasterTitle);
+
+  @override
+  String get syncPairMasterBody => _f(base.syncPairMasterBody);
+
+  @override
+  String get syncPairSecureTitleComputer =>
+      _f(base.syncPairSecureTitleComputer);
+
+  @override
+  String get syncPairSecureTitlePhone => _f(base.syncPairSecureTitlePhone);
+
+  @override
+  String get syncPairSecureBody => _f(base.syncPairSecureBody);
+
+  @override
+  String get syncPairConfirmFace => _f(base.syncPairConfirmFace);
+
+  @override
+  String get syncPairConfirmTouch => _f(base.syncPairConfirmTouch);
+
+  @override
+  String get syncPairConfirmBiometric => _f(base.syncPairConfirmBiometric);
+
+  @override
+  String get syncPairConfirmPassword => _f(base.syncPairConfirmPassword);
+
+  @override
+  String get syncPairNotVerified => _f(base.syncPairNotVerified);
+
+  @override
+  String get syncPairCodeTitle => _f(base.syncPairCodeTitle);
+
+  @override
+  String get syncPairCodeSame => _f(base.syncPairCodeSame);
+
+  @override
+  String get syncPairCodeDifferent => _f(base.syncPairCodeDifferent);
+
+  @override
+  String get syncPairWaitingBody => _f(base.syncPairWaitingBody);
+
+  @override
+  String get syncMerging => _f(base.syncMerging);
+
+  @override
+  String get syncDoneBody => _f(base.syncDoneBody);
+
+  @override
+  String get syncPairRescan => _f(base.syncPairRescan);
+
+  @override
+  String get syncPairNewCode => _f(base.syncPairNewCode);
+
+  @override
+  String get syncShowCodeTitle => _f(base.syncShowCodeTitle);
+
+  @override
+  String get syncShowCodeBody => _f(base.syncShowCodeBody);
+
+  @override
+  String get syncShowCodeA11y => _f(base.syncShowCodeA11y);
+
+  @override
+  String get syncMergeTitle => _f(base.syncMergeTitle);
+
+  @override
+  String get syncMergeGainPhone => _f(base.syncMergeGainPhone);
+
+  @override
+  String get syncMergeGainComputer => _f(base.syncMergeGainComputer);
+
+  @override
+  String get syncMergeGainPeer => _f(base.syncMergeGainPeer);
+
+  @override
+  String get syncMergeSame => _f(base.syncMergeSame);
+
+  @override
+  String get syncMergeSimilar => _f(base.syncMergeSimilar);
+
+  @override
+  String get syncMergeDiffPassword => _f(base.syncMergeDiffPassword);
+
+  @override
+  String get syncMergeDiffWebsite => _f(base.syncMergeDiffWebsite);
+
+  @override
+  String get syncMergeDiffUsername => _f(base.syncMergeDiffUsername);
+
+  @override
+  String get syncMergeSnapshot => _f(base.syncMergeSnapshot);
+
+  @override
+  String get syncMergeStart => _f(base.syncMergeStart);
+
+  @override
+  String get syncMergeLater => _f(base.syncMergeLater);
+
+  @override
+  String get syncClipToComputer => _f(base.syncClipToComputer);
+
+  @override
+  String get syncClipToPhone => _f(base.syncClipToPhone);
+
+  @override
+  String get syncClipToDevices => _f(base.syncClipToDevices);
+
+  @override
+  String get syncClipToHint => _f(base.syncClipToHint);
+
+  @override
+  String get syncClipToComputerHint => _f(base.syncClipToComputerHint);
+
+  @override
+  String get syncClipAllDevices => _f(base.syncClipAllDevices);
+
+  @override
+  String get syncClipPick => _f(base.syncClipPick);
+
+  @override
+  String get syncClipPasteSend => _f(base.syncClipPasteSend);
+
+  @override
+  String get syncClipRecent => _f(base.syncClipRecent);
+
+  @override
+  String get syncClipRecentNote => _f(base.syncClipRecentNote);
+
+  @override
+  String get syncClipRecentEmpty => _f(base.syncClipRecentEmpty);
+
+  @override
+  String get syncClipClear => _f(base.syncClipClear);
+
+  @override
+  String get syncClipThisPhone => _f(base.syncClipThisPhone);
+
+  @override
+  String get syncClipCopied => _f(base.syncClipCopied);
+
+  @override
+  String get syncClipLimit => _f(base.syncClipLimit);
+
+  @override
+  String get syncClipSwitch => _f(base.syncClipSwitch);
+
+  @override
+  String get syncClipOffTitle => _f(base.syncClipOffTitle);
+
+  @override
+  String get syncClipOffBody => _f(base.syncClipOffBody);
+
+  @override
+  String get syncClipOffPrivacy => _f(base.syncClipOffPrivacy);
+
+  @override
+  String get syncClipChoose => _f(base.syncClipChoose);
+
+  @override
+  String get syncClipNoPeer => _f(base.syncClipNoPeer);
+
+  @override
+  String get syncSendTitle => _f(base.syncSendTitle);
+
+  @override
+  String get syncSendBody => _f(base.syncSendBody);
+
+  @override
+  String get syncSendPassword => _f(base.syncSendPassword);
+
+  @override
+  String get syncSendCode => _f(base.syncSendCode);
+
+  @override
+  String get syncSendUsername => _f(base.syncSendUsername);
+
+  @override
+  String get syncSend => _f(base.syncSend);
+
+  @override
+  String get syncSendNothing => _f(base.syncSendNothing);
+
+  @override
+  String get syncSendNoPeer => _f(base.syncSendNoPeer);
+
+  @override
+  String get syncClose => _f(base.syncClose);
+
+  @override
+  String get syncTroubleComputer => _f(base.syncTroubleComputer);
+
+  @override
+  String get syncTroublePhone => _f(base.syncTroublePhone);
+
+  @override
+  String get syncTroubleSteps => _f(base.syncTroubleSteps);
+
+  @override
+  String get syncTroubleWifi => _f(base.syncTroubleWifi);
+
+  @override
+  String get syncTroubleWifiBody => _f(base.syncTroubleWifiBody);
+
+  @override
+  String get syncTroubleOpenComputer => _f(base.syncTroubleOpenComputer);
+
+  @override
+  String get syncTroubleOpenComputerBody =>
+      _f(base.syncTroubleOpenComputerBody);
+
+  @override
+  String get syncTroubleOpenPhone => _f(base.syncTroubleOpenPhone);
+
+  @override
+  String get syncTroubleOpenPhoneBody => _f(base.syncTroubleOpenPhoneBody);
+
+  @override
+  String get syncTroublePermission => _f(base.syncTroublePermission);
+
+  @override
+  String get syncTroublePermissionBody => _f(base.syncTroublePermissionBody);
+
+  @override
+  String get syncTroubleRetry => _f(base.syncTroubleRetry);
+
+  @override
+  String get syncTroubleManualComputer => _f(base.syncTroubleManualComputer);
+
+  @override
+  String get syncTroubleManualPhone => _f(base.syncTroubleManualPhone);
+
+  @override
+  String get syncAddressLabel => _f(base.syncAddressLabel);
+
+  @override
+  String get syncAddressHint => _f(base.syncAddressHint);
+
+  @override
+  String get syncAddressBody => _f(base.syncAddressBody);
+
+  @override
+  String get syncAddressInvalid => _f(base.syncAddressInvalid);
+
+  @override
+  String get syncAddressFailed => _f(base.syncAddressFailed);
+
+  @override
+  String get syncDesktopAdd => _f(base.syncDesktopAdd);
+
+  @override
+  String get syncDesktopIntro => _f(base.syncDesktopIntro);
+
+  @override
+  String get syncDesktopThisComputer => _f(base.syncDesktopThisComputer);
+
+  @override
+  String get syncDesktopPaired => _f(base.syncDesktopPaired);
+
+  @override
+  String get syncDesktopNearby => _f(base.syncDesktopNearby);
+
+  @override
+  String get syncDesktopNotPaired => _f(base.syncDesktopNotPaired);
+
+  @override
+  String get syncDesktopClipHintPhone => _f(base.syncDesktopClipHintPhone);
+
+  @override
+  String get syncDesktopClipHintComputer =>
+      _f(base.syncDesktopClipHintComputer);
+
+  @override
+  String get syncDesktopClipNeedsMain => _f(base.syncDesktopClipNeedsMain);
+
+  @override
+  String get syncDesktopSelfNameNote => _f(base.syncDesktopSelfNameNote);
+
+  @override
+  String get syncDesktopTroubleComputer => _f(base.syncDesktopTroubleComputer);
+
+  @override
+  String get syncDesktopTroublePhone => _f(base.syncDesktopTroublePhone);
+
+  @override
+  String get syncDesktopAddPhone => _f(base.syncDesktopAddPhone);
+
+  @override
+  String get syncDesktopAddPhoneSub => _f(base.syncDesktopAddPhoneSub);
+
+  @override
+  String get syncDesktopStep1 => _f(base.syncDesktopStep1);
+
+  @override
+  String get syncDesktopStep2 => _f(base.syncDesktopStep2);
+
+  @override
+  String get syncDesktopStep3 => _f(base.syncDesktopStep3);
+
+  @override
+  String get syncDesktopCodeExpired => _f(base.syncDesktopCodeExpired);
+
+  @override
+  String get syncDesktopNewCode => _f(base.syncDesktopNewCode);
+
+  @override
+  String get syncDesktopPairWithSub => _f(base.syncDesktopPairWithSub);
+
+  @override
+  String get syncDesktopSameTouch => _f(base.syncDesktopSameTouch);
+
+  @override
+  String get syncDesktopSamePassword => _f(base.syncDesktopSamePassword);
+
+  @override
+  String get syncDesktopMergeGainSelf => _f(base.syncDesktopMergeGainSelf);
+
+  @override
+  String get syncDesktopDoneBody => _f(base.syncDesktopDoneBody);
+
+  @override
+  String get syncDesktopRetry => _f(base.syncDesktopRetry);
+
+  @override
+  String get syncDesktopClipSub => _f(base.syncDesktopClipSub);
+
+  @override
+  String get syncDesktopClipMainHint => _f(base.syncDesktopClipMainHint);
+
+  @override
+  String get syncDesktopClipSkip => _f(base.syncDesktopClipSkip);
+
+  @override
+  String get syncDesktopClipSkipHint => _f(base.syncDesktopClipSkipHint);
+
+  @override
+  String get syncDesktopClipFooter => _f(base.syncDesktopClipFooter);
+
+  @override
+  String get syncDesktopClipBlocked => _f(base.syncDesktopClipBlocked);
+
+  @override
+  String get syncDesktopClipBlockedBody => _f(base.syncDesktopClipBlockedBody);
+
+  @override
+  String get syncDesktopOpenSettings => _f(base.syncDesktopOpenSettings);
+
+  @override
+  String get syncDesktopConflictTitle => _f(base.syncDesktopConflictTitle);
+
+  @override
+  String get syncDesktopConflictSub => _f(base.syncDesktopConflictSub);
+
+  @override
+  String get syncDesktopConflictSubLong => _f(base.syncDesktopConflictSubLong);
+
+  @override
+  String get syncDesktopConflictIntro => _f(base.syncDesktopConflictIntro);
+
+  @override
+  String get syncDesktopConflictKeep => _f(base.syncDesktopConflictKeep);
+
+  @override
+  String get syncDesktopConflictUse => _f(base.syncDesktopConflictUse);
+
+  @override
+  String get syncDesktopConflictBoth => _f(base.syncDesktopConflictBoth);
+
+  @override
+  String get syncDesktopConflictNotePassword =>
+      _f(base.syncDesktopConflictNotePassword);
+
+  @override
+  String get syncDesktopConflictEmpty => _f(base.syncDesktopConflictEmpty);
+
+  @override
+  String get syncDesktopConflictDone => _f(base.syncDesktopConflictDone);
+
+  @override
+  String get syncDesktopConflictDoneBody =>
+      _f(base.syncDesktopConflictDoneBody);
+
+  @override
+  String get syncDesktopConflictOtherField =>
+      _f(base.syncDesktopConflictOtherField);
+
+  @override
+  String get shellMenuAbout => _f(base.shellMenuAbout);
+
+  @override
+  String get shellMenuSettings => _f(base.shellMenuSettings);
+
+  @override
+  String get shellMenuServices => _f(base.shellMenuServices);
+
+  @override
+  String get shellMenuHide => _f(base.shellMenuHide);
+
+  @override
+  String get shellMenuHideOthers => _f(base.shellMenuHideOthers);
+
+  @override
+  String get shellMenuShowAll => _f(base.shellMenuShowAll);
+
+  @override
+  String get shellMenuQuit => _f(base.shellMenuQuit);
+
+  @override
+  String get shellMenuFile => _f(base.shellMenuFile);
+
+  @override
+  String get shellMenuLock => _f(base.shellMenuLock);
+
+  @override
+  String get shellMenuCloseWindow => _f(base.shellMenuCloseWindow);
+
+  @override
+  String get shellMenuEdit => _f(base.shellMenuEdit);
+
+  @override
+  String get shellMenuUndo => _f(base.shellMenuUndo);
+
+  @override
+  String get shellMenuRedo => _f(base.shellMenuRedo);
+
+  @override
+  String get shellMenuCut => _f(base.shellMenuCut);
+
+  @override
+  String get shellMenuCopy => _f(base.shellMenuCopy);
+
+  @override
+  String get shellMenuPaste => _f(base.shellMenuPaste);
+
+  @override
+  String get shellMenuSelectAll => _f(base.shellMenuSelectAll);
+
+  @override
+  String get shellMenuFind => _f(base.shellMenuFind);
+
+  @override
+  String get shellMenuView => _f(base.shellMenuView);
+
+  @override
+  String get shellMenuFullScreen => _f(base.shellMenuFullScreen);
+
+  @override
+  String get shellMenuWindow => _f(base.shellMenuWindow);
+
+  @override
+  String get shellMenuMinimize => _f(base.shellMenuMinimize);
+
+  @override
+  String get shellMenuZoom => _f(base.shellMenuZoom);
+
+  @override
+  String get shellMenuBringAllToFront => _f(base.shellMenuBringAllToFront);
+
+  @override
+  String get shellOpenMain => _f(base.shellOpenMain);
+
+  @override
+  String get shellOpenItem => _f(base.shellOpenItem);
+
+  @override
+  String get shellLocked => _f(base.shellLocked);
+
+  @override
+  String get shellUnlockTouchId => _f(base.shellUnlockTouchId);
+
+  @override
+  String get shellPasswordOr => _f(base.shellPasswordOr);
+
+  @override
+  String get shellSetup => _f(base.shellSetup);
+
+  @override
+  String get shellEmpty => _f(base.shellEmpty);
+
+  @override
+  String get desktopSyncOk => _f(base.desktopSyncOk);
+
+  @override
+  String get desktopSyncBusy => _f(base.desktopSyncBusy);
+
+  @override
+  String get desktopSyncAttention => _f(base.desktopSyncAttention);
+
+  @override
+  String get desktopSyncOffline => _f(base.desktopSyncOffline);
+
+  @override
+  String get desktopSendButton => _f(base.desktopSendButton);
+
+  @override
+  String get desktopTotpFromImage => _f(base.desktopTotpFromImage);
+
+  @override
+  String get desktopTotpNoCode => _f(base.desktopTotpNoCode);
+
+  @override
+  String get desktopClipboardA11y => _f(base.desktopClipboardA11y);
+
+  @override
+  String get syncDesktopConflictKeepShort =>
+      _f(base.syncDesktopConflictKeepShort);
+
+  @override
+  String get syncDesktopConflictIconDiff =>
+      _f(base.syncDesktopConflictIconDiff);
+
+  @override
+  String get desktopEntryHint => _f(base.desktopEntryHint);
+
+  @override
+  String get desktopEntryFromDevice => _f(base.desktopEntryFromDevice);
+
+  @override
+  String get desktopEntryNew => _f(base.desktopEntryNew);
+
+  @override
+  String get desktopSetupForSync => _f(base.desktopSetupForSync);
+
+  @override
+  String get desktopUnlockTouchId => _f(base.desktopUnlockTouchId);
+
+  @override
+  String get desktopOrMasterPassword => _f(base.desktopOrMasterPassword);
+
+  @override
+  String get desktopLockSyncNote => _f(base.desktopLockSyncNote);
+
+  @override
+  String get desktopGenNewItem => _f(base.desktopGenNewItem);
+
+  @override
+  String get desktopSectionBackup => _f(base.desktopSectionBackup);
+
+  @override
+  String get desktopOnlyHere => _f(base.desktopOnlyHere);
+
+  @override
+  String get desktopWindow => _f(base.desktopWindow);
+
+  @override
+  String get desktopOpenAtLogin => _f(base.desktopOpenAtLogin);
+
+  @override
+  String get desktopOpenAtLoginDetail => _f(base.desktopOpenAtLoginDetail);
+
+  @override
+  String get desktopMenuBar => _f(base.desktopMenuBar);
+
+  @override
+  String get desktopMenuBarDetail => _f(base.desktopMenuBarDetail);
+
+  @override
+  String get desktopHotkey => _f(base.desktopHotkey);
+
+  @override
+  String get desktopHotkeyDetail => _f(base.desktopHotkeyDetail);
+
+  @override
+  String get desktopHotkeyTaken => _f(base.desktopHotkeyTaken);
+
+  @override
+  String get desktopHotkeyNone => _f(base.desktopHotkeyNone);
+
+  @override
+  String get desktopHotkeyPress => _f(base.desktopHotkeyPress);
+
+  @override
+  String get desktopHotkeyClear => _f(base.desktopHotkeyClear);
+
+  @override
+  String get desktopCloseAfterCopy => _f(base.desktopCloseAfterCopy);
+
+  @override
+  String get desktopAutoLockDetail => _f(base.desktopAutoLockDetail);
+
+  @override
+  String get desktopSleepLock => _f(base.desktopSleepLock);
+
+  @override
+  String get desktopSleepLockDetail => _f(base.desktopSleepLockDetail);
+
+  @override
+  String get desktopTouchIdUnlock => _f(base.desktopTouchIdUnlock);
+
+  @override
+  String get desktopChangePwdDetail => _f(base.desktopChangePwdDetail);
+
+  @override
+  String get desktopScreenCaptureDetail => _f(base.desktopScreenCaptureDetail);
+
+  @override
+  String get desktopClipClear => _f(base.desktopClipClear);
+
+  @override
+  String get desktopClipClearDetail => _f(base.desktopClipClearDetail);
+
+  @override
+  String get desktopBackupNote => _f(base.desktopBackupNote);
+
+  @override
+  String get desktopBackupChange => _f(base.desktopBackupChange);
+
+  @override
+  String get desktopCropHint => _f(base.desktopCropHint);
+
+  @override
+  String get syncDesktopScannedSub => _f(base.syncDesktopScannedSub);
+
+  @override
+  String get syncDesktopPairAfter => _f(base.syncDesktopPairAfter);
+
+  @override
+  String get syncEmptyStep2 => _f(base.syncEmptyStep2);
+
+  @override
+  String get syncUndoConfirmBody => _f(base.syncUndoConfirmBody);
+
+  @override
+  String get syncPausedPushBody => _f(base.syncPausedPushBody);
+
+  @override
   String get navDevices => _f(base.navDevices);
+
+  @override
+  String get shellTotpFromClipboard => _f(base.shellTotpFromClipboard);
+
+  @override
+  String get shellClipboardNoImage => _f(base.shellClipboardNoImage);
+
+  @override
+  String get desktopTotpHint => _f(base.desktopTotpHint);
 
   @override
   String snackCopyFailed(String error) =>
@@ -1942,4 +2844,191 @@ class LineBreakAppLocalizations extends AppLocalizations {
   @override
   String vaultA11yCopyPasswordOf(String title) =>
       _f.withArgs(base.vaultA11yCopyPasswordOf(_a(0)), [title]);
+
+  @override
+  String syncJoin(String a, String b) =>
+      _f.withArgs(base.syncJoin(_a(0), _a(1)), [a, b]);
+
+  @override
+  String syncTimeToday(String time) =>
+      _f.withArgs(base.syncTimeToday(_a(0)), [time]);
+
+  @override
+  String syncTimeYesterday(String time) =>
+      _f.withArgs(base.syncTimeYesterday(_a(0)), [time]);
+
+  @override
+  String syncHintPeerLocked(String name) =>
+      _f.withArgs(base.syncHintPeerLocked(_a(0)), [name]);
+
+  @override
+  String syncHintPeerTooOld(String name) =>
+      _f.withArgs(base.syncHintPeerTooOld(_a(0)), [name]);
+
+  @override
+  String syncHintOffline(String name) =>
+      _f.withArgs(base.syncHintOffline(_a(0)), [name]);
+
+  @override
+  String syncErrUnreachableTitle(String name) =>
+      _f.withArgs(base.syncErrUnreachableTitle(_a(0)), [name]);
+
+  @override
+  String syncErrRejectedBody(String name) =>
+      _f.withArgs(base.syncErrRejectedBody(_a(0)), [name]);
+
+  @override
+  String syncClipboardOnWith(String names) =>
+      _f.withArgs(base.syncClipboardOnWith(_a(0)), [names]);
+
+  @override
+  String syncConflictsBanner(int n) => _f(base.syncConflictsBanner(n));
+
+  @override
+  String syncLastSyncCounts(int received, int sent) =>
+      _f(base.syncLastSyncCounts(received, sent));
+
+  @override
+  String syncRemoveTitle(String name) =>
+      _f.withArgs(base.syncRemoveTitle(_a(0)), [name]);
+
+  @override
+  String syncedAt(String time) => _f.withArgs(base.syncedAt(_a(0)), [time]);
+
+  @override
+  String syncedAgo(String time) => _f.withArgs(base.syncedAgo(_a(0)), [time]);
+
+  @override
+  String syncPairConnectingTo(String name) =>
+      _f.withArgs(base.syncPairConnectingTo(_a(0)), [name]);
+
+  @override
+  String syncPairReason(String name) =>
+      _f.withArgs(base.syncPairReason(_a(0)), [name]);
+
+  @override
+  String syncPairCodeBody(String name) =>
+      _f.withArgs(base.syncPairCodeBody(_a(0)), [name]);
+
+  @override
+  String syncPairWaiting(String name) =>
+      _f.withArgs(base.syncPairWaiting(_a(0)), [name]);
+
+  @override
+  String syncMergingBody(String name) =>
+      _f.withArgs(base.syncMergingBody(_a(0)), [name]);
+
+  @override
+  String syncDoneTitle(String name) =>
+      _f.withArgs(base.syncDoneTitle(_a(0)), [name]);
+
+  @override
+  String syncShowCodeLeft(String time) =>
+      _f.withArgs(base.syncShowCodeLeft(_a(0)), [time]);
+
+  @override
+  String syncMergeSummary(int local, String name, int remote, int total) =>
+      _f.withArgs(base.syncMergeSummary(local, _a(0), remote, total), [name]);
+
+  @override
+  String syncMergeSimilarCount(int n) => _f(base.syncMergeSimilarCount(n));
+
+  @override
+  String syncClipSent(String name) =>
+      _f.withArgs(base.syncClipSent(_a(0)), [name]);
+
+  @override
+  String syncSendTo(String name) => _f.withArgs(base.syncSendTo(_a(0)), [name]);
+
+  @override
+  String syncSendDone(String name) =>
+      _f.withArgs(base.syncSendDone(_a(0)), [name]);
+
+  @override
+  String syncTroubleNotFound(String name) =>
+      _f.withArgs(base.syncTroubleNotFound(_a(0)), [name]);
+
+  @override
+  String syncTroubleStillNot(String name) =>
+      _f.withArgs(base.syncTroubleStillNot(_a(0)), [name]);
+
+  @override
+  String syncTroubleFound(String name) =>
+      _f.withArgs(base.syncTroubleFound(_a(0)), [name]);
+
+  @override
+  String syncDesktopItems(int n) => _f(base.syncDesktopItems(n));
+
+  @override
+  String syncDesktopClipOn(int n) => _f(base.syncDesktopClipOn(n));
+
+  @override
+  String syncDesktopCodeLeft(String time) =>
+      _f.withArgs(base.syncDesktopCodeLeft(_a(0)), [time]);
+
+  @override
+  String syncDesktopPairWith(String name) =>
+      _f.withArgs(base.syncDesktopPairWith(_a(0)), [name]);
+
+  @override
+  String syncDesktopPairCheck(String name, String different) =>
+      _f.withArgs(base.syncDesktopPairCheck(_a(0), _a(1)), [name, different]);
+
+  @override
+  String syncDesktopMergeSummary(
+          int local, String name, int remote, int total) =>
+      _f.withArgs(
+          base.syncDesktopMergeSummary(local, _a(0), remote, total), [name]);
+
+  @override
+  String syncDesktopClipNoDevice(String toggle) =>
+      _f.withArgs(base.syncDesktopClipNoDevice(_a(0)), [toggle]);
+
+  @override
+  String syncDesktopConflictCurrent(String time) =>
+      _f.withArgs(base.syncDesktopConflictCurrent(_a(0)), [time]);
+
+  @override
+  String syncDesktopConflictNoteOther(String both) =>
+      _f.withArgs(base.syncDesktopConflictNoteOther(_a(0)), [both]);
+
+  @override
+  String shellHotkeyHint(String keys) =>
+      _f.withArgs(base.shellHotkeyHint(_a(0)), [keys]);
+
+  @override
+  String shellCopied(String label) =>
+      _f.withArgs(base.shellCopied(_a(0)), [label]);
+
+  @override
+  String shellMissing(String label) =>
+      _f.withArgs(base.shellMissing(_a(0)), [label]);
+
+  @override
+  String shellSynced(String name) =>
+      _f.withArgs(base.shellSynced(_a(0)), [name]);
+
+  @override
+  String desktopClipboardOnlineA11y(String name) =>
+      _f.withArgs(base.desktopClipboardOnlineA11y(_a(0)), [name]);
+
+  @override
+  String syncUndoUntil(String date) =>
+      _f.withArgs(base.syncUndoUntil(_a(0)), [date]);
+
+  @override
+  String desktopGenAnother(String key) =>
+      _f.withArgs(base.desktopGenAnother(_a(0)), [key]);
+
+  @override
+  String desktopBackedUpAt(String time) =>
+      _f.withArgs(base.desktopBackedUpAt(_a(0)), [time]);
+
+  @override
+  String desktopBackedUpAgo(String time) =>
+      _f.withArgs(base.desktopBackedUpAgo(_a(0)), [time]);
+
+  @override
+  String syncDesktopScannedBody(String name) =>
+      _f.withArgs(base.syncDesktopScannedBody(_a(0)), [name]);
 }

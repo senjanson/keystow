@@ -10,7 +10,9 @@
     }
 
 其他语言先填英文，键名记进 dev/active/desktop-lan-sync/l10n_pending.txt，上线前统一翻译。
-已有的键会更新中文和英文。值为 null 表示删掉这个键。
+已有的键会更新中文和英文；英文没变时保留已有译文。值为 null 表示删掉这个键。
+
+写译文：python3 tool/add_l10n.py --lang de 译文.json，内容是 {"键": "译文"}。
 """
 import fcntl, json, os, re, subprocess, sys
 from pathlib import Path
@@ -38,19 +40,51 @@ def drop(text, key):
     return text
 
 
+def translate(lang, items):
+    arb = ARB / f"app_{lang}.arb"
+    text = arb.read_text()
+    have = json.loads(text)
+    for key, value in items.items():
+        if key not in have:
+            sys.exit(f"没有这个键：{key}")
+        k = re.escape(json.dumps(key))
+        line = entry(key, value)
+        text, n = re.subn(rf"^  {k}: \"(?:[^\"\\]|\\.)*\"", lambda _: line, text, flags=re.M)
+        assert n == 1, key
+    json.loads(text)
+    tmp = arb.with_suffix(".tmp")
+    tmp.write_text(text)
+    os.replace(tmp, arb)
+
+
+def generate():
+    subprocess.run(["fvm", "flutter", "gen-l10n"], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+    subprocess.run([sys.executable, "tool/gen_line_break_l10n.py"], cwd=ROOT, check=True)
+
+
 def main():
+    if sys.argv[1] == "--lang":
+        with open(ROOT / ".dart_tool/add_l10n.lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            translate(sys.argv[2], json.loads(Path(sys.argv[3]).read_text()))
+            generate()
+        return
     items = json.loads(Path(sys.argv[1]).read_text())
     with open(ROOT / ".dart_tool/add_l10n.lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        en = json.loads((ARB / "app_en.arb").read_text())
+        same = {k for k, v in items.items() if v and en.get(k) == v["en"]}
         for arb in sorted(ARB.glob("app_*.arb")):
             lang = arb.stem[4:]
             text = arb.read_text()
+            before = json.loads(text)
             lines = []
             for key, v in items.items():
                 text = drop(text, key)
                 if v is None:
                     continue
-                lines.append(entry(key, v.get(lang) or v["en"]))
+                kept = before.get(key) if key in same else None
+                lines.append(entry(key, v.get(lang) or kept or v["en"]))
                 if lang == "en" and "placeholders" in v:
                     lines.append(entry("@" + key, {"placeholders": v["placeholders"]}))
             body = text.rstrip()
@@ -64,10 +98,9 @@ def main():
             tmp.write_text(text)
             os.replace(tmp, arb)
         old = set(PENDING.read_text().split()) if PENDING.exists() else set()
-        old = (old | {k for k, v in items.items() if v}) - {k for k, v in items.items() if not v}
+        old = (old | {k for k, v in items.items() if v and k not in same}) - {k for k, v in items.items() if not v}
         PENDING.write_text("\n".join(sorted(old)) + "\n")
-        subprocess.run(["fvm", "flutter", "gen-l10n"], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
-        subprocess.run([sys.executable, "tool/gen_line_break_l10n.py"], cwd=ROOT, check=True)
+        generate()
 
 
 main()
