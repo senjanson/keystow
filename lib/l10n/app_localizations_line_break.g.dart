@@ -1712,6 +1712,9 @@ class LineBreakAppLocalizations extends AppLocalizations {
   String get themeModeDark => _f(base.themeModeDark);
 
   @override
+  String get navDevices => _f(base.navDevices);
+
+  @override
   String snackCopyFailed(String error) =>
       _f.withArgs(base.snackCopyFailed(_a(0)), [error]);
 

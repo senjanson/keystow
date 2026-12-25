@@ -2013,4 +2013,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get themeModeDark => '다크';
+
+  @override
+  String get navDevices => 'Devices';
 }

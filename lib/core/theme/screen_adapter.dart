@@ -60,6 +60,13 @@ class ScreenAdapter extends WidgetsFlutterBinding {
       size.shortestSide >= 440 &&
       size.longestSide < size.shortestSide * 1.6;
 
+  /// 电脑：窗口可以任意拉大，界面不跟着放大
+  static bool get isDesktop =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.macOS ||
+          defaultTargetPlatform == TargetPlatform.windows ||
+          defaultTargetPlatform == TargetPlatform.linux);
+
   /// 启动时定方向：普通手机锁竖屏，Duo 跟着手机转。
   ///
   /// 整个手机界面按 375 宽的竖屏设计稿写死尺寸，横屏时高度只剩不到 300，锁屏和
@@ -78,9 +85,9 @@ class ScreenAdapter extends WidgetsFlutterBinding {
   static Future<void> unlockOrientation() =>
       SystemChrome.setPreferredOrientations(const []);
 
-  /// Duo 的屏幕宽是为了多放内容，不跟着放大；其余设备按宽度缩放。
+  /// Duo 的屏幕、电脑的窗口宽是为了多放内容，不跟着放大；其余设备按宽度缩放。
   static double scaleForSize(Size size) =>
-      isFoldable(size) ? 1.0 : scaleFor(size.width);
+      isDesktop || isFoldable(size) ? 1.0 : scaleFor(size.width);
 
   /// 渲染和 pointer 事件共用的 dpr，两边必须一致。
   static double _scaledDevicePixelRatio(FlutterView view) {

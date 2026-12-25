@@ -838,5 +838,7 @@
   "appearanceTitle": "Appearance",
   "themeModeSystem": "System",
   "themeModeLight": "Light",
-  "themeModeDark": "Dark"
+  "themeModeDark": "Dark",
+
+  "navDevices": "Devices"
 }

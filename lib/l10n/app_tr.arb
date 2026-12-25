@@ -584,5 +584,7 @@
   "appearanceTitle": "Görünüm",
   "themeModeSystem": "Sistemle aynı",
   "themeModeLight": "Açık",
-  "themeModeDark": "Koyu"
+  "themeModeDark": "Koyu",
+
+  "navDevices": "Devices"
 }

@@ -31,7 +31,7 @@ class VaultHomeMetrics {
       DuoForm.closed ||
       DuoForm.closedWide =>
         const VaultHomeMetrics._(rowHeight: 62, titleExtent: 64),
-      DuoForm.open => VaultHomeMetrics._(
+      DuoForm.open || DuoForm.desktop => VaultHomeMetrics._(
           start: 28,
           // 半开时让开折痕，选中行的底色仍然连到分界线
           end: 28 + duo.foldInset,

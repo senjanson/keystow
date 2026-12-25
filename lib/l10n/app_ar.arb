@@ -584,5 +584,7 @@
   "appearanceTitle": "المظهر",
   "themeModeSystem": "حسب النظام",
   "themeModeLight": "فاتح",
-  "themeModeDark": "داكن"
+  "themeModeDark": "داكن",
+
+  "navDevices": "Devices"
 }

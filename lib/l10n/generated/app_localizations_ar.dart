@@ -2132,4 +2132,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get themeModeDark => 'داكن';
+
+  @override
+  String get navDevices => 'Devices';
 }

@@ -2089,4 +2089,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get themeModeDark => 'Scuro';
+
+  @override
+  String get navDevices => 'Devices';
 }

@@ -2118,4 +2118,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get themeModeDark => 'Тёмное';
+
+  @override
+  String get navDevices => 'Devices';
 }

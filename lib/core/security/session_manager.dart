@@ -554,6 +554,8 @@ class SessionManager {
 
     // 这一段只读数据库，失败时什么都还没改
     final reEncryptedData = <String, String>{};
+    final reEncryptedConflicts = <String, String>{};
+    final reEncryptedSnapshots = <int, String>{};
     String? reEncryptedHistory;
     final String encryptedVerify;
     try {
@@ -565,6 +567,19 @@ class SessionManager {
         );
         reEncryptedData[item.id] = await FieldEncryptor.encrypt(
           plainText,
+          newKeys.fieldKey,
+        );
+      }
+      // 冲突副本里有用户还没选的密码，和条目一样，换不了就不改
+      for (final c in await currentDb.select(currentDb.syncConflicts).get()) {
+        reEncryptedConflicts[c.id] = await FieldEncryptor.encrypt(
+          await FieldEncryptor.decrypt(c.encryptedData, oldKeys.fieldKey),
+          newKeys.fieldKey,
+        );
+      }
+      for (final s in await currentDb.select(currentDb.syncSnapshots).get()) {
+        reEncryptedSnapshots[s.id] = await FieldEncryptor.encrypt(
+          await FieldEncryptor.decrypt(s.encryptedData, oldKeys.fieldKey),
           newKeys.fieldKey,
         );
       }
@@ -625,6 +640,10 @@ class SessionManager {
           for (final entry in reEncryptedData.entries) {
             await currentDb.reEncryptVaultItem(entry.key, entry.value);
           }
+          await currentDb.reEncryptSyncData(
+            conflicts: reEncryptedConflicts,
+            snapshots: reEncryptedSnapshots,
+          );
           final history = reEncryptedHistory;
           if (history != null) {
             await currentDb.setSetting(generatorHistorySettingKey, history);

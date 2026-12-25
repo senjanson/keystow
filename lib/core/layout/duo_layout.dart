@@ -97,8 +97,11 @@ class DuoPostureNotifier extends Notifier<DuoPosture>
 }
 
 enum DuoForm {
-  /// 普通手机、平板、电脑：界面和以前完全一样
+  /// 普通手机、平板：界面和以前完全一样
   phone,
+
+  /// 电脑窗口（最小 800×600）：左边竖排导航，右边左右两页，和 [open] 共用一套写法
+  desktop,
 
   /// 合上，外屏竖放（466×678）
   closed,
@@ -143,8 +146,22 @@ class DuoLayout {
       context.dependOnInheritedWidgetOfExactType<_DuoInherited>()?.layout ??
       const DuoLayout();
 
+  /// 电脑上左侧导航占的宽度
+  static const double desktopRail = 92;
+
+  /// Mac 的红黄绿按钮，窗口内容铺到标题栏下面，导航要让开
+  static const Rect _trafficLights = Rect.fromLTWH(0, 0, desktopRail, 44);
+
   factory DuoLayout.resolve(MediaQueryData mq, DuoPosture posture) {
     final size = mq.size;
+    if (ScreenAdapter.isDesktop) {
+      return DuoLayout(
+        form: DuoForm.desktop,
+        size: size,
+        safe: mq.viewPadding.copyWith(left: desktopRail),
+        covered: const [_trafficLights],
+      );
+    }
     if (!ScreenAdapter.isFoldable(size)) {
       return DuoLayout(size: size, safe: mq.viewPadding);
     }
@@ -163,8 +180,10 @@ class DuoLayout {
 
   bool get isDuo => form != DuoForm.phone;
 
+  bool get isDesktop => form == DuoForm.desktop;
+
   /// 左右两页
-  bool get isBook => form == DuoForm.open;
+  bool get isBook => form == DuoForm.open || isDesktop;
 
   /// 展开竖放
   bool get isTall => form == DuoForm.tall;
@@ -184,7 +203,12 @@ class DuoLayout {
   bool get stripOnRight => safe.right >= safe.left;
 
   /// 左右两页的分界线
-  double get spine => isBook ? (fold?.center.dx ?? size.width / 2) : 0;
+  double get spine {
+    if (!isBook) return 0;
+    // 电脑上列表页够用就行，多出来的宽度给详情
+    if (isDesktop) return (size.width * .44).clamp(400.0, 480.0);
+    return fold?.center.dx ?? size.width / 2;
+  }
 
   /// 半开时，折痕两侧各要让开多少
   double get foldInset => switch (form) {
@@ -299,8 +323,8 @@ class _DuoScopeState extends ConsumerState<DuoScope> {
       child: MediaQuery(
         data: layout.isDuo
             ? mq.copyWith(
-                padding: _withTop(mq.padding),
-                viewPadding: _withTop(mq.viewPadding),
+                padding: _withTop(mq.padding, layout),
+                viewPadding: _withTop(mq.viewPadding, layout),
               )
             : mq,
         child: Theme(
@@ -311,13 +335,15 @@ class _DuoScopeState extends ConsumerState<DuoScope> {
     );
   }
 
-  static EdgeInsets _withTop(EdgeInsets e) =>
-      e.copyWith(top: math.max(e.top, DuoScope.topGap));
+  static EdgeInsets _withTop(EdgeInsets e, DuoLayout layout) => e.copyWith(
+        top: math.max(e.top, DuoScope.topGap),
+        left: layout.isDesktop ? DuoLayout.desktopRail : null,
+      );
 
   static ThemeData _theme(ThemeData theme, DuoLayout layout) {
     if (!layout.isDuo) return theme;
     // 展开后提示只占右边那一页，底部弹层的宽度交给 KeySheet
-    final onRight = layout.isBook && layout.stripOnRight;
+    final onRight = layout.isBook && (layout.stripOnRight || layout.isDesktop);
     return theme.copyWith(
       snackBarTheme: theme.snackBarTheme.copyWith(
         insetPadding: EdgeInsets.fromLTRB(
@@ -458,6 +484,8 @@ class LaptopPages extends StatelessWidget {
 ///
 /// 半开立着又弹出键盘（高度 [keyboard]）时，下半屏剩不下多少，改放上半屏。
 EdgeInsets duoOverlayInsets(DuoLayout duo, {double keyboard = 0}) {
+  // 电脑上导航在左边，弹层还是放右边那一页，挨着正在操作的内容
+  if (duo.isDesktop) return EdgeInsets.only(left: duo.spine);
   if (duo.isBook) {
     // 状态条在哪边，弹层就在哪一页，正好在拇指够得到的导航旁边
     return duo.stripOnRight

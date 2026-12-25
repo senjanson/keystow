@@ -584,5 +584,7 @@
   "appearanceTitle": "화면 모드",
   "themeModeSystem": "시스템 설정 따르기",
   "themeModeLight": "라이트",
-  "themeModeDark": "다크"
+  "themeModeDark": "다크",
+
+  "navDevices": "Devices"
 }

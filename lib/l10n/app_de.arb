@@ -584,5 +584,7 @@
   "appearanceTitle": "Erscheinungsbild",
   "themeModeSystem": "Wie System",
   "themeModeLight": "Hell",
-  "themeModeDark": "Dunkel"
+  "themeModeDark": "Dunkel",
+
+  "navDevices": "Devices"
 }

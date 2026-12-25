@@ -1965,6 +1965,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get themeModeDark => '深色';
+
+  @override
+  String get navDevices => '设备';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -3959,4 +3962,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get themeModeDark => '深色';
+
+  @override
+  String get navDevices => 'Devices';
 }

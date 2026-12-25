@@ -2105,4 +2105,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get themeModeDark => 'Sombre';
+
+  @override
+  String get navDevices => 'Devices';
 }

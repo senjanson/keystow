@@ -1105,7 +1105,10 @@ class _SecretBlockState extends State<_SecretBlock> {
       DuoForm.closed || DuoForm.closedWide => _phoneStyle.copyWith(
           fontSize: 26,
         ),
-      DuoForm.open || DuoForm.tall => _phoneStyle.copyWith(fontSize: 29),
+      DuoForm.open ||
+      DuoForm.tall ||
+      DuoForm.desktop =>
+        _phoneStyle.copyWith(fontSize: 29),
     };
     final grouped = widget.shownText != null;
     final text = _show

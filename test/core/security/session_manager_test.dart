@@ -331,6 +331,40 @@ void main() {
       await manager.lock();
     }, timeout: _slow);
 
+    test('冲突副本和合并前的快照改完还能读，而且不算同步改动', () async {
+      final manager = await newVaultWithItem();
+      final db = manager.database!;
+      final key = manager.fieldKey!;
+      await db.into(db.syncConflicts).insert(SyncConflictsCompanion.insert(
+            id: 'c1',
+            itemId: _itemId,
+            encryptedData: await FieldEncryptor.encrypt('conflict', key),
+            updatedAt: 1,
+          ));
+      await db.into(db.syncSnapshots).insert(SyncSnapshotsCompanion.insert(
+            createdAt: 1,
+            peerId: 'p1',
+            encryptedData: await FieldEncryptor.encrypt('snapshot', key),
+          ));
+      await db.customStatement('UPDATE sync_records SET dirty = 0');
+
+      await manager.changeMasterPassword(_oldPassword, _newPassword);
+      await manager.lock();
+      expect(await manager.unlockWithPassword(_newPassword), isTrue);
+
+      final after = manager.database!;
+      final conflict = await after.select(after.syncConflicts).getSingle();
+      final snapshot = await after.select(after.syncSnapshots).getSingle();
+      Future<String> read(String data) =>
+          FieldEncryptor.decrypt(data, manager.fieldKey!);
+      expect(await read(conflict.encryptedData), 'conflict');
+      expect(await read(snapshot.encryptedData), 'snapshot');
+      final records = await after.select(after.syncRecords).get();
+      expect(records.map((r) => r.dirty), everyElement(0));
+
+      await manager.lock();
+    }, timeout: _slow);
+
     test('生成器历史跟着换成新 key 加密，改完还能读', () async {
       final manager = await newVaultWithItem();
       await manager.database!.setSetting(

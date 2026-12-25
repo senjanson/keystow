@@ -197,6 +197,20 @@ class AppDatabase extends _$AppDatabase {
       (update(vaultItems)..where((t) => t.id.equals(id)))
           .write(VaultItemsCompanion(encryptedData: Value(newEncryptedData)));
 
+  Future<void> reEncryptSyncData({
+    required Map<String, String> conflicts,
+    required Map<int, String> snapshots,
+  }) async {
+    for (final e in conflicts.entries) {
+      await (update(syncConflicts)..where((t) => t.id.equals(e.key)))
+          .write(SyncConflictsCompanion(encryptedData: Value(e.value)));
+    }
+    for (final e in snapshots.entries) {
+      await (update(syncSnapshots)..where((t) => t.id.equals(e.key)))
+          .write(SyncSnapshotsCompanion(encryptedData: Value(e.value)));
+    }
+  }
+
   /// 更换数据库密钥。
   ///
   /// SQLite 的异常文本带完整语句，也就是新密钥，而调用方会把异常写进日志

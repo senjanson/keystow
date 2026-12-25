@@ -584,5 +584,7 @@
   "appearanceTitle": "Оформление",
   "themeModeSystem": "Как в системе",
   "themeModeLight": "Светлое",
-  "themeModeDark": "Тёмное"
+  "themeModeDark": "Тёмное",
+
+  "navDevices": "Devices"
 }

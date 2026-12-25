@@ -2062,4 +2062,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get themeModeDark => 'Tối';
+
+  @override
+  String get navDevices => 'Devices';
 }

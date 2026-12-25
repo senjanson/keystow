@@ -584,5 +584,7 @@
   "appearanceTitle": "Aspecto",
   "themeModeSystem": "Según el sistema",
   "themeModeLight": "Claro",
-  "themeModeDark": "Oscuro"
+  "themeModeDark": "Oscuro",
+
+  "navDevices": "Devices"
 }

@@ -109,7 +109,7 @@ class _HeroSpec {
         DuoForm.closed => closed,
         DuoForm.closedWide => closedWide,
         DuoForm.tall => tall,
-        DuoForm.open || DuoForm.phone => open,
+        DuoForm.open || DuoForm.desktop || DuoForm.phone => open,
       };
 }
 

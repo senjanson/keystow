@@ -584,5 +584,7 @@
   "appearanceTitle": "外観モード",
   "themeModeSystem": "システムに合わせる",
   "themeModeLight": "ライト",
-  "themeModeDark": "ダーク"
+  "themeModeDark": "ダーク",
+
+  "navDevices": "Devices"
 }

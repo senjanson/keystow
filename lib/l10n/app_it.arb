@@ -584,5 +584,7 @@
   "appearanceTitle": "Aspetto",
   "themeModeSystem": "Come il sistema",
   "themeModeLight": "Chiaro",
-  "themeModeDark": "Scuro"
+  "themeModeDark": "Scuro",
+
+  "navDevices": "Devices"
 }

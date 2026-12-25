@@ -584,5 +584,7 @@
   "appearanceTitle": "Giao diện",
   "themeModeSystem": "Theo hệ thống",
   "themeModeLight": "Sáng",
-  "themeModeDark": "Tối"
+  "themeModeDark": "Tối",
+
+  "navDevices": "Devices"
 }

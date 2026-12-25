@@ -1478,7 +1478,9 @@ class _HeroLook {
         DuoForm.closed => const _HeroLook(iconSize: 58, top: 4, bottom: 16),
         DuoForm.closedWide =>
           const _HeroLook(iconSize: 50, titleSize: 28, top: 0, bottom: 12),
-        DuoForm.open => const _HeroLook(iconSize: 72, titleSize: 46),
+        DuoForm.open ||
+        DuoForm.desktop =>
+          const _HeroLook(iconSize: 72, titleSize: 46),
         DuoForm.tall => const _HeroLook(
             iconSize: 84,
             titleSize: 44,

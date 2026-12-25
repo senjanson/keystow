@@ -2064,4 +2064,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get themeModeDark => 'Koyu';
+
+  @override
+  String get navDevices => 'Devices';
 }

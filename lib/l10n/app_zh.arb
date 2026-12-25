@@ -674,5 +674,7 @@
   "appearanceTitle": "外观",
   "themeModeSystem": "跟随系统",
   "themeModeLight": "浅色",
-  "themeModeDark": "深色"
+  "themeModeDark": "深色",
+
+  "navDevices": "设备"
 }
