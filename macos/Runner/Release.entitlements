@@ -10,9 +10,11 @@
 	<true/>
 	<key>com.apple.security.network.client</key>
 	<true/>
+	<key>com.apple.security.network.server</key>
+	<true/>
 	<key>keychain-access-groups</key>
 	<array>
-		<string>$(AppIdentifierPrefix)com.sen.passwordVault</string>
+		<string>$(AppIdentifierPrefix)com.asen.password</string>
 	</array>
 </dict>
 </plist>

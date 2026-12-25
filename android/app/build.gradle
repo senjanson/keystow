@@ -44,6 +44,12 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["appLabel"] = "@string/app_name"
+        // 测试版：标识和名字都不同，能和正式版同时装着，数据完全分开
+        if (System.getenv("KEYSTOW_DEV") != null) {
+            applicationIdSuffix = ".dev"
+            manifestPlaceholders["appLabel"] = "Keystow Dev"
+        }
     }
 
     signingConfigs {

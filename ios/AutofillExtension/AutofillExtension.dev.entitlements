@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- 测试版（KEYSTOW_DEV_SUFFIX=.dev）用：不带 App Group、iCloud 和自动填充，和正式版的数据完全分开 -->
+<plist version="1.0">
+<dict/>
+</plist>

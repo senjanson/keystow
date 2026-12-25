@@ -1,0 +1,16 @@
+group = "com.asen.lan_discovery"
+version = "1.0"
+
+apply plugin: "com.android.library"
+apply plugin: "kotlin-android"
+
+android {
+    namespace = "com.asen.lan_discovery"
+    compileSdk = 36
+    defaultConfig { minSdk = 29 }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_1_8
+        targetCompatibility = JavaVersion.VERSION_1_8
+    }
+    kotlinOptions { jvmTarget = JavaVersion.VERSION_1_8 }
+}

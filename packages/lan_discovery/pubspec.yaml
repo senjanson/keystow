@@ -1,0 +1,25 @@
+name: lan_discovery
+description: "局域网设备发现（Bonjour / NSD），只负责广播和查找，不传数据"
+publish_to: 'none'
+version: 0.0.1
+
+environment:
+  sdk: ^3.6.2
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.asen.lan_discovery
+        pluginClass: LanDiscoveryPlugin
+      ios:
+        pluginClass: LanDiscoveryPlugin
+        sharedDarwinSource: true
+      macos:
+        pluginClass: LanDiscoveryPlugin
+        sharedDarwinSource: true

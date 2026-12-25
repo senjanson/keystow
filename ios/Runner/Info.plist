@@ -22,7 +22,7 @@
 		<string>ar</string>
 	</array>
 	<key>CFBundleDisplayName</key>
-	<string>Keystow</string>
+	<string>Keystow$(KEYSTOW_DEV_NAME)</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -30,7 +30,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Keystow</string>
+	<string>Keystow$(KEYSTOW_DEV_NAME)</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -89,6 +89,12 @@
 	<string>Use Face ID to unlock your vault</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose a picture as the icon of a vault item</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Find your other devices on the same network and sync your vault with them directly</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_keystow._tcp</string>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Scan a QR code to import a two-step verification (TOTP) key</string>
 	<key>NSUbiquitousContainers</key>

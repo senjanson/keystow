@@ -6,7 +6,7 @@
          Android 12 起换机迁移不看 allowBackup，要靠 dataExtractionRules 排除。
          localeConfig：安卓 13 起系统设置里能单独选 App 语言；supportsRtl：阿拉伯语从右往左 -->
     <application
-        android:label="@string/app_name"
+        android:label="${appLabel}"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon"
         android:allowBackup="false"

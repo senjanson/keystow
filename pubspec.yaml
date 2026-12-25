@@ -72,6 +72,10 @@ dependencies:
   googleapis_auth: ^2.0.0
   lpinyin: ^2.0.3
 
+  # 局域网同步的设备发现（Bonjour / NSD）
+  lan_discovery:
+    path: packages/lan_discovery
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

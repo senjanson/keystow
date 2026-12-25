@@ -5,10 +5,10 @@
 // 'flutter create' template.
 
 // The application's name. By default this is also the title of the Flutter window.
-PRODUCT_NAME = password_vault
+PRODUCT_NAME = Keystow
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.sen.passwordVault
+PRODUCT_BUNDLE_IDENTIFIER = com.asen.password
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 com.sen. All rights reserved.

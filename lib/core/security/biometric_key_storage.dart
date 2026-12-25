@@ -6,6 +6,13 @@ import '../storage/vault_data_directory.dart';
 const _accessibility = KeychainAccessibility.first_unlock_this_device;
 const _androidOptions = AndroidOptions(encryptedSharedPreferences: true);
 
+/// 数据保护钥匙串要有描述文件才能用。Mac 的开发包没有描述文件，改用登录钥匙串，
+/// 否则读写都报 -34018。
+const _macOptions = MacOsOptions(
+  accessibility: _accessibility,
+  useDataProtectionKeyChain: kReleaseMode,
+);
+
 /// 生物识别解锁用的密钥存储（iOS Keychain / Android Keystore）。
 ///
 /// iOS 上数据在 App Group 里时（见 [vaultDataLocation]），密钥写进以 App Group ID
@@ -24,6 +31,7 @@ class BiometricKeyStorage {
             const FlutterSecureStorage(
               aOptions: _androidOptions,
               iOptions: IOSOptions(accessibility: _accessibility),
+              mOptions: _macOptions,
             ),
         _grouped = grouped ??
             const FlutterSecureStorage(
