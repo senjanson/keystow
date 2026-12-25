@@ -331,6 +331,9 @@ class Machine {
   late LanSyncService service;
   int vaultChanges = 0;
 
+  /// 0 是随便挑一个空的
+  int port = 0;
+
   /// 只加不减，测试里用来模拟时间过去
   Duration skew = Duration.zero;
   DateTime now() => DateTime.now().add(skew);
@@ -347,7 +350,7 @@ class Machine {
       defaultName: name,
       now: now,
       timing: timing ?? world.timing,
-      port: 0,
+      port: port,
       bindAddress: InternetAddress.loopbackIPv4,
       localAddresses: () async => [InternetAddress.loopbackIPv4],
       onVaultChanged: () => vaultChanges++,

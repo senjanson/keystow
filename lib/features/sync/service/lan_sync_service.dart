@@ -765,7 +765,7 @@ class LanSyncService implements SyncService {
     _dialLater(p, p.versionProblem != null ? steps.last : wait);
   }
 
-  /// 依次试发现到的地址和上次的地址
+  /// 依次试发现到的地址、上次的地址、上次地址的默认端口
   Future<bool> _dial(_Peer p, {bool visible = false}) {
     if (p.session != null) return Future.value(true);
     if (visible) p.showConnecting = true;
@@ -781,7 +781,11 @@ class LanSyncService implements SyncService {
     final last = parseHostPort(p.record.address ?? '');
     final targets = {
       ...found,
-      if (last != null) (last.$1, last.$2 ?? defaultSyncPort),
+      if (last != null) ...{
+        (last.$1, last.$2 ?? _port),
+        // 对方上次可能是默认端口被占才换的，重启后又换回来了
+        (last.$1, _port),
+      },
     };
     final result = () async {
       for (final (host, port) in targets) {

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Value;
@@ -124,6 +125,21 @@ void main() {
       isTrue,
     );
     await w.settled(mac, ios);
+  });
+
+  lanTest('对方换过端口又回到默认端口，发现不了时也能连上', (w) async {
+    await paired(w);
+    w.lan.working = false;
+    // 两边记着的都是对方以前的端口
+    await mac.shutDown();
+    await ios.shutDown();
+    final free = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    mac.port = ios.port = free.port;
+    await free.close();
+    await mac.boot();
+    await until(() => mac.discovery.advertised != null, '电脑在默认端口监听');
+    await ios.boot();
+    await until(() => ios.sees(mac) && mac.sees(ios), '试默认端口连上');
   });
 
   lanTest('手机进后台断开，回前台重连', (w) async {
