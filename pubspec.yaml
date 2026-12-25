@@ -75,6 +75,7 @@ dependencies:
   # 局域网同步的设备发现（Bonjour / NSD）
   lan_discovery:
     path: packages/lan_discovery
+  qr: ^4.0.0
 
 dev_dependencies:
   flutter_test:
