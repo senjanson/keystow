@@ -98,6 +98,8 @@ Future<void> startVaultEdit(
   }
   if (!await ref.read(unsavedEditsProvider).confirmLeave()) return;
   if (!context.mounted) return;
+  // 光标还在搜索框里时，新建页的标题拿不到光标
+  FocusManager.instance.primaryFocus?.unfocus();
   ref
       .read(vaultEditingProvider.notifier)
       .open(VaultEditing(existing: existing, password: password));

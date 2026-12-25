@@ -27,7 +27,9 @@ final class QuickPanel: NSPanel {
     hidesOnDeactivate = false
     isReleasedWhenClosed = false
     animationBehavior = .none
-    collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .transient, .ignoresCycle]
+    acceptsMouseMovedEvents = true
+    // 只跟着当前空间的话，切换空间的动画没放完时打开，小窗会留在旧空间：看不见却占着键盘
+    collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
     PanelFonts.register()
     model.onHeight = { [weak self] in self?.setHeight($0) }
     contentView = NSHostingView(rootView: QuickPanelView(model: model))
@@ -107,6 +109,8 @@ final class QuickPanel: NSPanel {
       model.commandDown = event.modifierFlags.contains(.command)
     case .leftMouseDown:
       send?("activity", nil)
+    case .mouseMoved:
+      model.selectHovered()
     default: break
     }
     super.sendEvent(event)
@@ -194,6 +198,8 @@ final class QuickPanelModel: ObservableObject {
     query = ""
     password = ""
     selected = 0
+    hovered = nil
+    resting = NSEvent.mouseLocation
     commandDown = false
     message = ""
     openCount += 1
@@ -213,6 +219,7 @@ final class QuickPanelModel: ObservableObject {
     if let v = args["items"] as? [[String: Any]] {
       let old = items.indices.contains(selected) ? items[selected].id : nil
       items = v.compactMap(Self.item)
+      resting = NSEvent.mouseLocation
       // 列表自己变了（比如同步来新条目）保持选中的那一条，换了搜索词从头选
       let keep = args["resetSelection"] as? Bool != true
       selected = keep ? items.firstIndex { $0.id == old } ?? 0 : 0
@@ -248,8 +255,27 @@ final class QuickPanelModel: ObservableObject {
 
   // MARK: 操作
 
+  /// 鼠标停在哪一条上，和它上次停住的位置
+  private var hovered: String?
+  private var resting = NSPoint.zero
+
+  func hover(_ id: String, _ inside: Bool) {
+    if inside { hovered = id } else if hovered == id { hovered = nil }
+    selectHovered()
+  }
+
+  /// 鼠标真的动了才选中它下面那条。小窗刚好在鼠标下面打开、打字后列表换了行，都不算，
+  /// 不然回车会复制到别的条目
+  func selectHovered() {
+    guard NSEvent.mouseLocation != resting,
+      let index = items.firstIndex(where: { $0.id == hovered }), index != selected
+    else { return }
+    selected = index
+  }
+
   func move(_ step: Int) {
     guard !items.isEmpty else { return }
+    resting = NSEvent.mouseLocation
     selected = min(max(selected + step, 0), items.count - 1)
   }
 
@@ -359,9 +385,7 @@ private struct ResultList: View {
           && model.items[model.selected].id == item.id
         Button { model.activate(item) } label: { ItemRow(model: model, item: item, selected: selected) }
           .buttonStyle(.plain)
-          .onHover { inside in
-            if inside, let index = model.items.firstIndex(of: item) { model.selected = index }
-          }
+          .onHover { model.hover(item.id, $0) }
       }
       if model.items.isEmpty && !model.text("empty").isEmpty {
         Text(model.text("empty"))

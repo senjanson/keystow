@@ -304,7 +304,11 @@ final class DesktopShell: NSObject, NSWindowDelegate, NSMenuItemValidation {
     let event = NSApp.currentEvent
     let secondary =
       event?.type == .rightMouseDown || event?.modifierFlags.contains(.control) == true
-    guard secondary, let button = statusItem?.button else { return togglePanel() }
+    guard secondary, let button = statusItem?.button else {
+      // 刚因为点到图标外面而关掉：这一下就是点图标，不要又打开
+      if Date().timeIntervalSince(panel.closedAt) < 0.2 { return }
+      return togglePanel()
+    }
     panel.close()
     let menu = NSMenu()
     menu.addItem(item("openWindow", #selector(openWindow)))
@@ -317,8 +321,6 @@ final class DesktopShell: NSObject, NSWindowDelegate, NSMenuItemValidation {
   private func togglePanel() {
     guard ready else { return }
     if panel.isVisible { return panel.close() }
-    // 刚因为点到图标外面而关掉：这一下就是点图标，不要又打开
-    if Date().timeIntervalSince(panel.closedAt) < 0.2 { return }
     panel.open(under: statusItem?.button)
   }
 
@@ -352,6 +354,8 @@ final class DesktopShell: NSObject, NSWindowDelegate, NSMenuItemValidation {
   }
 
   private func buildMenu() {
+    // 不让系统自己再加一条系统语言的全屏菜单
+    UserDefaults.standard.register(defaults: ["NSFullScreenMenuItemEverywhere": false])
     let main = NSMenu()
     func add(_ key: String, _ items: [NSMenuItem]) -> NSMenu {
       let menu = NSMenu(title: title(key))
@@ -396,8 +400,8 @@ final class DesktopShell: NSObject, NSWindowDelegate, NSMenuItemValidation {
       item("find", #selector(menuAction), "f", id: "find"),
     ])
     _ = add("view", [
-      item("fullScreen", #selector(NSWindow.toggleFullScreen), "f", [.command, .control],
-        target: window)
+      // 直接用 toggleFullScreen: 的话，系统会把标题换成系统语言
+      item("fullScreen", #selector(toggleFullScreen), "f", [.command, .control])
     ])
     NSApp.windowsMenu = add("window", [
       item("minimize", #selector(NSWindow.performMiniaturize), "m", target: window),
@@ -418,6 +422,7 @@ final class DesktopShell: NSObject, NSWindowDelegate, NSMenuItemValidation {
   }
 
   @objc private func openWindow() { showMainWindow() }
+  @objc private func toggleFullScreen() { window.toggleFullScreen(nil) }
 
   @objc private func menuAction(_ sender: NSMenuItem) {
     guard let id = sender.representedObject as? String else { return }

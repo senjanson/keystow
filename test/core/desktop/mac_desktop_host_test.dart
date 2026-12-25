@@ -274,4 +274,11 @@ void main() {
     expect(await native('confirmLeave'), isFalse);
     expect(asked, ['showMainWindow']);
   });
+
+  test('关窗口时选了放弃，编辑页跟着关掉', () async {
+    container.read(vaultEditingProvider.notifier).open(const VaultEditing());
+    container.read(unsavedEditsProvider).mark(Object(), () async => true);
+    expect(await native('confirmLeave'), isTrue);
+    expect(container.read(vaultEditingProvider), isNull);
+  });
 }

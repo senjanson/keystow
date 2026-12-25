@@ -275,6 +275,19 @@ void main() {
       await app.close();
     });
 
+    testDesktop('光标在搜索框里时按 ⌘N，光标移到标题', (tester) async {
+      final app = await pumpDesktopApp(tester);
+      await app.press(LogicalKeyboardKey.keyF, meta: true);
+      await app.press(LogicalKeyboardKey.keyN, meta: true);
+      tester.testTextInput.enterText('Linear');
+      await app.settle();
+      expect(
+        find.descendant(of: editor, matching: find.text('Linear')),
+        findsOneWidget,
+      );
+      await app.close();
+    });
+
     testDesktop('锁定后不再算有未保存的内容', (tester) async {
       final app = await pumpDesktopApp(tester);
       await edit(app);

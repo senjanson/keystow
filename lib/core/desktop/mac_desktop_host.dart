@@ -174,7 +174,10 @@ class MacDesktopHost with WidgetsBindingObserver {
     if (!_unlocked || !edits.hasUnsaved) return true;
     // 窗口藏着时看不到弹窗
     await _shell.showMainWindow();
-    return edits.confirmLeave();
+    if (!await edits.confirmLeave()) return false;
+    // 选了放弃：窗口只是藏起来，不关掉编辑页的话重开还在
+    _container.read(vaultEditingProvider.notifier).close();
+    return true;
   }
 
   /// 窗口藏着时锁定的，露面时盖着一层底色，等锁屏画出来再撤掉
