@@ -455,8 +455,15 @@ class _PasswordText extends StatelessWidget {
   static const _digit = Color(0xFF0B4FC4);
   static const _symbol = Color(0xFFA81A24);
 
-  /// 字号和行高：28 号两行、22 号三行、18 号四行，高度都是 76 左右
-  static const _sizes = [(28.0, 38.0), (22.0, 25.4), (18.0, 19.0)];
+  /// 字号和行高：28 号两行、22 号三行、18 和 16 号四行、14 号五行，高度都是 76 左右。
+  /// 系统会在标点后面换行，符号多的长密码行数比按字数算的多
+  static const _sizes = [
+    (28.0, 38.0),
+    (22.0, 25.4),
+    (18.0, 19.0),
+    (16.0, 19.0),
+    (14.0, 15.2),
+  ];
   static const _boxHeight = 77.0;
 
   /// 整页展示时用的几档，高度不超过 97

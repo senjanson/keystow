@@ -13,6 +13,8 @@ import 'package:password_vault/features/generator/presentation/widgets/generator
 import 'package:password_vault/features/generator/providers/generator_providers.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
 
+import '../../support/shot.dart';
+
 void main() {
   /// 页签上显示的密码（按字符上色，拼回整串）
   String shownPassword(WidgetTester tester) {
@@ -149,6 +151,41 @@ void main() {
     expect(shownPassword(tester), hasLength(64));
     expect(tester.getSize(find.byType(GeneratorCard)).height, height);
     expect(tester.getTopLeft(slider), before);
+  });
+
+  testWidgets('符号多的长密码会在标点后多折几行，卡片也不变高', (tester) async {
+    await tester.runAsync(loadAppFonts);
+    tester.view.physicalSize = const Size(320, 874);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final heights = <double>{};
+    for (final password in [
+      'abcdefgh12345678',
+      r'0)[EceRI:;D]]pi(6+dj,_}D,WS$RHSLkN<@F)k]xL14J_@|fGy{o(r5p^*fL6D4',
+      'ITSL-z|wdZ*Ie8G;wV+s.Ac[fa}s.LCL=7-Y1PW8qMVKkooIsA8eDFXs?C90WAW4',
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: GeneratorCard(
+                password: password,
+                look: GeneratorCardLook.random(64),
+                onCopy: () {},
+                onRefresh: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      heights.add(tester.getSize(find.byType(GeneratorCard)).height);
+    }
+    expect(heights, hasLength(1));
   });
 
   testWidgets('卡片上的钥匙只跟模式和长度有关，换密码不变', (tester) async {
