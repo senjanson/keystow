@@ -81,7 +81,6 @@ void _dropSyncSchema(Database raw) {
   }
   for (final table in [
     'sync_records',
-    'sync_peers',
     'sync_conflicts',
     'sync_snapshots',
   ]) {

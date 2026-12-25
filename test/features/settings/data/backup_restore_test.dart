@@ -15,6 +15,7 @@ import 'package:password_vault/features/categories/domain/category_model.dart';
 import 'package:password_vault/features/settings/data/backup_service.dart';
 import 'package:password_vault/features/settings/data/bitwarden_importer.dart';
 import 'package:password_vault/features/settings/data/vault_id.dart';
+import 'package:password_vault/features/sync/data/sync_pause.dart';
 import 'package:password_vault/features/vault/data/vault_repository.dart';
 import 'package:password_vault/features/vault/domain/vault_item_model.dart';
 
@@ -291,6 +292,9 @@ void main() {
         mode: BackupImportMode.overwrite,
       );
 
+      // 旧内容先不推给其他设备，等用户选
+      expect(await isSyncPaused(db), isTrue);
+
       expect(result.replaced, 2);
       expect(result.imported, 0);
       expect(result.skipped, 0);
@@ -327,6 +331,7 @@ void main() {
         mode: BackupImportMode.merge,
       );
 
+      expect(await isSyncPaused(db), isFalse);
       expect(result.skipped, 1);
       expect(result.replaced, 0);
       expect(

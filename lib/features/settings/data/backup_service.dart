@@ -16,6 +16,7 @@ import '../../../core/crypto/key_derivation.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/security/session_manager.dart';
 import '../../categories/data/category_repository.dart';
+import '../../sync/data/sync_pause.dart';
 import '../../vault/data/icon_storage.dart';
 import '../../vault/data/vault_repository.dart';
 import '../../vault/domain/vault_item_model.dart';
@@ -527,6 +528,9 @@ class BackupService {
 
     try {
       await db.transaction(() async {
+        // 恢复出来的旧内容不能直接推给其他设备，先停下来问用户
+        if (mode == BackupImportMode.overwrite) await pauseSyncAfterRestore(db);
+
         // 预加载现有条目（含图标信息），用于覆盖判断与旧图标清理
         final existingItems = await db.select(db.vaultItems).get();
         final existingItemMap = {for (final r in existingItems) r.id: r};

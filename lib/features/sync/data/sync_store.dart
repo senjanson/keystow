@@ -1,7 +1,9 @@
 import 'dart:convert';
 
-import 'package:cryptography/cryptography.dart' show Sha256;
+import 'package:cryptography/cryptography.dart'
+    show SecretBoxAuthenticationError, Sha256;
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../../../core/crypto/field_encryptor.dart';
 import '../../../core/database/app_database.dart';
@@ -84,14 +86,46 @@ class SyncStore {
   }
 
   /// 按 [keys] 导出完整内容。条目用本机的字段密钥解开，只能经加密连接发送。
+  ///
+  /// 引用到的分类一起导出：对方要数据时，条目可能刚被放进一个对方还不知道的分类，
+  /// 不带上的话，对方会当成分类已删、把条目改成无分类，再传回来。
+  ///
+  /// 解不开的条目跳过，一条坏数据不能让其他的都同步不了。
   Future<List<SyncRecordState>> export(Iterable<SyncKey> keys) =>
       _db.transaction(() async {
         await stamp();
-        return [
-          for (final (kind, id) in keys)
-            if (await _load(kind, id) case final state?) state,
-        ];
+        final seen = {...keys};
+        final queue = [...seen];
+        final rows = queue.length > 20 ? await _Rows.read(_db) : null;
+        final out = <SyncRecordState>[];
+        for (var i = 0; i < queue.length; i++) {
+          final (kind, id) = queue[i];
+          final SyncRecordState? state;
+          try {
+            state = await _load(kind, id, rows);
+          } on SecretBoxAuthenticationError {
+            // 锁定时密钥会被清零，这时全都解不开，不能当成坏数据跳过
+            if (_fieldKey.every((b) => b == 0)) throw FieldKeyWipedError();
+            debugPrint('Sync export skipped an unreadable record');
+            continue;
+          }
+          if (state == null) continue;
+          out.add(state);
+          final category = switch (kind) {
+            SyncKinds.item => state.meta?['categoryId'],
+            SyncKinds.category => state.meta?['parentId'],
+            _ => null,
+          };
+          if (category is String && seen.add((SyncKinds.category, category))) {
+            queue.add((SyncKinds.category, category));
+          }
+        }
+        return out;
       });
+
+  Future<List<SyncRecordState>> exportAll() => _db.transaction(
+        () async => export([for (final r in await summary()) (r.kind, r.id)]),
+      );
 
   /// 把对方的数据合并进来，全部成功或全部不变。
   Future<ApplyResult> apply(List<SyncRecordState> incoming) =>
@@ -117,34 +151,97 @@ class SyncStore {
               remote.kind == SyncKinds.category) {
             removed.add(remote.id);
           }
-          await _save(merged.state, local, result, metaDirty: merged.metaChanged);
+          await _save(merged.state, local, result,
+              dirty: merged.metaChanged ? 2 : 0);
           if (merged.loser != null) {
             await _saveConflict(merged.loser!);
             result.conflicts++;
           }
         }
-        await _repairReferences();
+        await repairReferences();
         return result;
       });
+
+  /// 第一次合并用：一边还在、另一边以前彻底删过，保留在的那份。版本包含两边的，
+  /// 再算作本机的新改动，对方的“已删”就不会把它带走。
+  Future<void> revive(
+    SyncRecordState live,
+    SyncRecordState deleted,
+    ApplyResult result,
+  ) async {
+    await _save(
+      SyncRecordState(
+        kind: live.kind,
+        id: live.id,
+        contentVersion: live.contentVersion.merge(deleted.contentVersion),
+        metaVersion: live.metaVersion.merge(deleted.metaVersion),
+        content: live.content,
+        meta: live.meta,
+        editor: live.editor,
+      ),
+      await _load(live.kind, live.id),
+      result,
+      dirty: 3,
+    );
+  }
+
+  /// 忘掉全部版本，把现有数据都当成这台设备刚写的，“已删”的记录也不留。
+  ///
+  /// 恢复了旧内容又解除全部配对之后用：留着版本的话，旧内容会显得比其他设备上的新
+  /// 内容还新，以后再配对就把新的盖掉了。[deviceId] 之后必须换一个没用过的。
+  Future<void> resetHistory() => _db.transaction(() async {
+        await (_db.delete(_db.syncRecords)..where((t) => t.deleted.equals(1)))
+            .go();
+        await _db.update(_db.syncRecords).write(
+              const SyncRecordsCompanion(
+                contentVersion: Value('{}'),
+                metaVersion: Value('{}'),
+                dirty: Value(3),
+              ),
+            );
+      });
+
+  /// [remote] 里有没有比本机记录的还大的“本机计数”。有的话说明本机的库被换成了
+  /// 旧的，接着用这个标识会让两份不同的内容用上同一个版本号。
+  Future<bool> behindOwnHistory(Iterable<SyncRecordState> remote) async {
+    final suspects = [
+      for (final r in remote)
+        if (r.contentVersion[deviceId] > 0 || r.metaVersion[deviceId] > 0) r,
+    ];
+    if (suspects.isEmpty) return false;
+    final own = {
+      for (final r in await _db.select(_db.syncRecords).get())
+        (r.kind, r.id): r,
+    };
+    int count(String? version) =>
+        version == null ? 0 : VersionVector.parse(version)[deviceId];
+    return suspects.any((r) {
+      final mine = own[(r.kind, r.id)];
+      return r.contentVersion[deviceId] > count(mine?.contentVersion) ||
+          r.metaVersion[deviceId] > count(mine?.metaVersion);
+    });
+  }
 
   static int _applyOrder(int kind) =>
       kind == SyncKinds.category ? 0 : (kind == SyncKinds.item ? 1 : 2);
 
   // ── 读 ────────────────────────────────────────────────────────
 
-  Future<SyncRecordState?> _load(int kind, String id) async {
-    final r = await (_db.select(_db.syncRecords)
-          ..where((t) => t.kind.equals(kind) & t.id.equals(id)))
-        .getSingleOrNull();
+  Future<SyncRecordState?> _load(int kind, String id, [_Rows? rows]) async {
+    final r = rows != null
+        ? rows.records[(kind, id)]
+        : await (_db.select(_db.syncRecords)
+              ..where((t) => t.kind.equals(kind) & t.id.equals(id)))
+            .getSingleOrNull();
     if (r == null) return null;
     Fields? content;
     Fields? meta;
     if (r.deleted == 0) {
       switch (kind) {
         case SyncKinds.item:
-          final row = await (_db.select(_db.vaultItems)
-                ..where((t) => t.id.equals(id)))
-              .getSingle();
+          final row = rows?.items[id] ??
+              await (_db.select(_db.vaultItems)..where((t) => t.id.equals(id)))
+                  .getSingle();
           content = {
             'type': row.type,
             'title': row.title,
@@ -162,9 +259,9 @@ class SyncStore {
             'deletedAt': row.deletedAt,
           };
         case SyncKinds.category:
-          final row = await (_db.select(_db.categories)
-                ..where((t) => t.id.equals(id)))
-              .getSingle();
+          final row = rows?.categories[id] ??
+              await (_db.select(_db.categories)..where((t) => t.id.equals(id)))
+                  .getSingle();
           content = {
             'name': row.name,
             'icon': row.icon,
@@ -174,9 +271,9 @@ class SyncStore {
           };
           meta = {'parentId': row.parentId, 'sortOrder': row.sortOrder};
         case SyncKinds.conflict:
-          final row = await (_db.select(_db.syncConflicts)
-                ..where((t) => t.id.equals(id)))
-              .getSingle();
+          final row = rows?.conflicts[id] ??
+              await (_db.select(_db.syncConflicts)..where((t) => t.id.equals(id)))
+                  .getSingle();
           content = {
             'itemId': row.itemId,
             'updatedAt': row.updatedAt,
@@ -202,7 +299,7 @@ class SyncStore {
     SyncRecordState state,
     SyncRecordState? local,
     ApplyResult result, {
-    bool metaDirty = false,
+    int dirty = 0,
   }) async {
     final exists = local != null && !local.deleted;
     if (state.deleted) {
@@ -231,7 +328,7 @@ class SyncStore {
       metaVersion: state.metaVersion.encode(),
       deleted: state.deleted,
       editor: state.editor,
-      dirty: metaDirty ? 2 : 0,
+      dirty: dirty,
     );
   }
 
@@ -247,7 +344,7 @@ class SyncStore {
         await _db.deleteVaultItem(id);
         result.changed++;
       case SyncKinds.category:
-        // 引用它的条目和子分类由 _repairReferences 处理
+        // 引用它的条目和子分类由 repairReferences 处理
         await _db.deleteCategory(id);
         result.changed++;
       case SyncKinds.conflict:
@@ -368,7 +465,7 @@ class SyncStore {
   }
 
   /// 引用的分类不在了就改成无分类；分类互相成了对方的上级就断开。都算本机的改动。
-  Future<void> _repairReferences() async {
+  Future<void> repairReferences() async {
     final categories = await _db.getAllCategories();
     final parents = {for (final c in categories) c.id: c.parentId};
     final items = await _db.getAllVaultItemsIncludingTrash();
@@ -414,4 +511,24 @@ class SyncStore {
               editor: Value(editor),
             ),
           );
+}
+
+/// 一次读出全部，导出很多条时不用一条条查
+class _Rows {
+  _Rows(this.records, this.items, this.categories, this.conflicts);
+
+  static Future<_Rows> read(AppDatabase db) async => _Rows(
+        {
+          for (final r in await db.select(db.syncRecords).get())
+            (r.kind, r.id): r,
+        },
+        {for (final r in await db.select(db.vaultItems).get()) r.id: r},
+        {for (final r in await db.select(db.categories).get()) r.id: r},
+        {for (final r in await db.select(db.syncConflicts).get()) r.id: r},
+      );
+
+  final Map<SyncKey, SyncRecord> records;
+  final Map<String, VaultItem> items;
+  final Map<String, Category> categories;
+  final Map<String, SyncConflict> conflicts;
 }

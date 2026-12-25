@@ -96,10 +96,31 @@ enum VaultStatus {
   unlocked,
 }
 
+/// 局域网同步要用的那部分会话。
+abstract interface class VaultSession {
+  VaultStatus get status;
+  AppDatabase? get database;
+  Uint8List? get fieldKey;
+
+  /// 正在修改主密码：[fieldKey] 马上要换，这时写进去的数据会解不开
+  bool get changingKey;
+
+  /// 解锁、锁定、开始和结束修改主密码时通知。通知是同步发出的，监听的一方不能在
+  /// 里面做耗时的事
+  Listenable get changes;
+
+  /// 修改主密码前调用，返回后才开始改。用来等还在用旧密钥读写的操作结束
+  set beforeKeyChange(Future<void> Function()? callback);
+}
+
+class _SessionChanges extends ChangeNotifier {
+  void fire() => notifyListeners();
+}
+
 /// 会话管理器
 ///
 /// 负责：主密码设置/验证、会话 key 生命周期、锁定策略
-class SessionManager {
+class SessionManager implements VaultSession {
   static final _storage = BiometricKeyStorage(
     keys: ['$_bioKeyAlias.field', '$_bioKeyAlias.db'],
   );
@@ -121,13 +142,30 @@ class SessionManager {
   /// 解锁后又锁定（A-B-A）会被当成没变，误清新会话排队的备份。
   int _sessionEpoch = 0;
 
+  final _changes = _SessionChanges();
+  Future<void> Function()? _beforeKeyChange;
+  int _keyChanges = 0;
+
+  @override
+  Listenable get changes => _changes;
+
+  @override
+  bool get changingKey => _keyChanges > 0;
+
+  @override
+  set beforeKeyChange(Future<void> Function()? callback) =>
+      _beforeKeyChange = callback;
+
   /// 当前会话状态
+  @override
   VaultStatus get status => _status;
 
   /// 已解锁状态下可访问的数据库
+  @override
   AppDatabase? get database => _status == VaultStatus.unlocked ? _database : null;
 
   /// 已解锁状态下可访问的字段加密 key
+  @override
   Uint8List? get fieldKey => _status == VaultStatus.unlocked ? _fieldKey : null;
 
   /// 检查是否已初始化（是否已设置主密码）
@@ -166,6 +204,7 @@ class SessionManager {
       }
     }
     _status = initialized ? VaultStatus.locked : VaultStatus.uninitialized;
+    _changes.fire();
   }
 
   // ── 主密码设置 ─────────────────────────────────────────────────
@@ -224,6 +263,7 @@ class SessionManager {
       throw const VaultOperationException(VaultErrorKind.setupFailed);
     }
     await _ensureVaultIdQuietly();
+    _changes.fire();
   }
 
   /// 建库和每次解锁成功后确保这个库有 ID（A3：备份轮转只删同一个库的文件）。
@@ -264,8 +304,41 @@ class SessionManager {
 
         final ok = await _unlockWithPassword(password);
         await _recordUnlockAttempt(ok);
-        if (ok) await _ensureVaultIdQuietly();
+        if (ok) {
+          await _ensureVaultIdQuietly();
+          _changes.fire();
+        }
         return ok;
+      });
+
+  /// 已解锁时重新确认身份：只校验主密码，不改会话、不开数据库连接。
+  ///
+  /// 输错次数和解锁共用，太多次同样抛 [UnlockThrottledException]。锁定时、验证块没
+  /// 落盘时返回 false。
+  Future<bool> verifyMasterPassword(String password) => _serialUnlock(() async {
+        if (_status != VaultStatus.unlocked) return false;
+        final wait = await unlockWaitRemaining();
+        if (wait != null) throw UnlockThrottledException(wait);
+        // 修改主密码写到一半时 salt 和验证块可能不配套
+        await _passwordChangeWrite?.future;
+
+        final prefs = await SharedPreferences.getInstance();
+        final salt = prefs.getString(_saltKey);
+        final encryptedVerify = prefs.getString(_verifyKey);
+        if (salt == null || encryptedVerify == null) return false;
+        final keys = await KeyDerivationService.deriveKeysInBackground(
+          password: password,
+          saltBase64: salt,
+        );
+        final bool ok;
+        try {
+          ok = await _fieldKeyMatches(encryptedVerify, keys.fieldKey);
+        } finally {
+          keys.fieldKey.fillRange(0, keys.fieldKey.length, 0);
+        }
+        await _recordUnlockAttempt(ok);
+        // 派生密钥要一会儿，这期间可能已经自动锁定
+        return ok && _status == VaultStatus.unlocked;
       });
 
   /// 锁屏用：现在还要等多久才能再试，不用等时返回 null。
@@ -360,6 +433,7 @@ class SessionManager {
         if (ok) {
           await _recordUnlockAttempt(true);
           await _ensureVaultIdQuietly();
+          _changes.fire();
         }
         return ok;
       });
@@ -481,6 +555,7 @@ class SessionManager {
     _dbKeyHex = null;
     _database = null;
     _status = VaultStatus.locked;
+    _changes.fire();
 
     try {
       await AutoBackupService.waitForIdle().timeout(_lockBackupGrace);
@@ -515,6 +590,21 @@ class SessionManager {
   /// 都以恢复记录为准（见 [_recoverInterruptedPasswordChange]）。SharedPreferences
   /// 只是缓存：它不保证及时落盘，系统崩溃后可能停在任何一次写入之前。
   Future<void> changeMasterPassword(
+    String oldPassword,
+    String newPassword,
+  ) async {
+    _keyChanges++;
+    _changes.fire();
+    try {
+      await _beforeKeyChange?.call();
+      await _changeMasterPassword(oldPassword, newPassword);
+    } finally {
+      _keyChanges--;
+      _changes.fire();
+    }
+  }
+
+  Future<void> _changeMasterPassword(
     String oldPassword,
     String newPassword,
   ) async {

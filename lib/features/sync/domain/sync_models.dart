@@ -145,7 +145,7 @@ class PairingConnecting extends PairingState {
   final String? peerName;
 }
 
-/// 手机：扫码后确认。确认前要重新验证身份
+/// 扫码后确认，扫的一方和显示二维码的一方都要。确认前要重新验证身份
 class PairingConfirmScan extends PairingState {
   const PairingConfirmScan({required this.peerName, required this.platform});
   final String peerName;
@@ -170,7 +170,7 @@ class PairingConfirmCode extends PairingState {
   final bool waitingForPeer;
 }
 
-/// 对方在选要不要合并
+/// 自己确认过了，等对方确认，或者等对方选要不要合并
 class PairingWaiting extends PairingState {
   const PairingWaiting({required this.peerName});
   final String peerName;

@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 /// 系统剪贴板。同步服务只用这个接口，各平台自己实现。
 abstract interface class ClipboardBridge {
   /// 电脑上别的 App 复制了文字（已按 [CopiedText.concealed] 标好，不含自己写进去的）。
@@ -18,8 +20,8 @@ abstract interface class ClipboardBridge {
     Duration clearAfter = const Duration(seconds: 30),
   });
 
-  /// 系统不让后台读
-  bool get blockedBySystem;
+  /// 系统不让后台读。用户随时可能在系统设置里改，要能通知出来
+  ValueListenable<bool> get blockedBySystem;
 }
 
 class CopiedText {

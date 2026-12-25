@@ -137,4 +137,26 @@ void main() {
     await ClipboardService.clear();
     debugDefaultTargetPlatformOverride = null;
   });
+
+  testWidgets('macOS 清除时让原生端比较变化计数，不读剪贴板', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    ClipboardService.debugUseNativeOverride = true;
+    final native = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      native.add(call.method);
+      return true;
+    });
+    final reads = <String>[];
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      reads.add(call.method);
+      return null;
+    });
+
+    await ClipboardService.copyWithAutoClear('secret');
+    await ClipboardService.clear();
+
+    expect(native, ['setSensitiveText', 'clearOwned']);
+    expect(reads, isEmpty);
+    debugDefaultTargetPlatformOverride = null;
+  });
 }

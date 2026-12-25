@@ -103,6 +103,9 @@ class SecureChannel {
   final NoiseSession _session;
   final NoisePattern pattern;
 
+  /// 收到的一条消息最长多少。还没确认对方身份时要调小
+  int receiveLimit = maxMessageLength;
+
   Future<void> _sending = Future.value();
   bool _closed = false;
 
@@ -298,7 +301,7 @@ class SecureChannel {
       }
       if (plain.isEmpty) throw const ChannelException('empty frame');
       out.add(Uint8List.sublistView(plain, 1));
-      if (out.length > maxMessageLength) {
+      if (out.length > receiveLimit) {
         await close();
         throw const ChannelException('message too long');
       }

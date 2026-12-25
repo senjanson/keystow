@@ -23,7 +23,6 @@ part 'app_database.g.dart';
     VaultItems,
     AppSettings,
     SyncRecords,
-    SyncPeers,
     SyncConflicts,
     SyncSnapshots,
   ],
@@ -64,7 +63,6 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         if (from >= 1) {
           await m.createTable(syncRecords);
-          await m.createTable(syncPeers);
           await m.createTable(syncConflicts);
           await m.createTable(syncSnapshots);
         }

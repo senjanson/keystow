@@ -170,6 +170,70 @@ void main() {
     }, timeout: _slow);
   });
 
+  group('给同步用的接口', () {
+    test('只核对主密码，不改变会话；和解锁共用次数限制', () async {
+      final manager = await newVaultWithItem();
+      expect(await manager.verifyMasterPassword(_oldPassword), isTrue);
+      expect(await manager.verifyMasterPassword('wrong'), isFalse);
+      expect(manager.status, VaultStatus.unlocked);
+      expect(await readItem(manager), _plainJson);
+      for (var i = 0; i < 4; i++) {
+        await manager.verifyMasterPassword('wrong');
+      }
+      await expectLater(
+        manager.verifyMasterPassword(_oldPassword),
+        throwsA(isA<UnlockThrottledException>()),
+      );
+      await manager.lock();
+      await expectLater(
+        manager.unlockWithPassword(_oldPassword),
+        throwsA(isA<UnlockThrottledException>()),
+      );
+    }, timeout: _slow);
+
+    test('锁着时核对一律不过', () async {
+      final manager = await newVaultWithItem();
+      await manager.lock();
+      expect(await manager.verifyMasterPassword(_oldPassword), isFalse);
+    }, timeout: _slow);
+
+    test('锁定、解锁时通知；改主密码先通知停下，等停好了才开始', () async {
+      final manager = await newVaultWithItem();
+      final seen = <(VaultStatus, bool)>[];
+      void listen() => seen.add((manager.status, manager.changingKey));
+      manager.changes.addListener(listen);
+      await manager.lock();
+      expect(seen, [(VaultStatus.locked, false)]);
+      seen.clear();
+      await manager.unlockWithPassword(_oldPassword);
+      expect(seen, [(VaultStatus.unlocked, false)]);
+      seen.clear();
+
+      final oldKey = Uint8List.fromList(manager.fieldKey!);
+      Uint8List? keyWhenAsked;
+      manager.beforeKeyChange = () async {
+        expect(manager.changingKey, isTrue);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        keyWhenAsked = Uint8List.fromList(manager.fieldKey!);
+      };
+      await manager.changeMasterPassword(_oldPassword, _newPassword);
+      expect(keyWhenAsked, oldKey);
+      expect(manager.fieldKey, isNot(oldKey));
+      expect(seen.first, (VaultStatus.unlocked, true));
+      expect(seen.last, (VaultStatus.unlocked, false));
+
+      // 改失败也要通知可以继续了
+      seen.clear();
+      await expectLater(
+        manager.changeMasterPassword('wrong', 'x-password'),
+        throwsA(anything),
+      );
+      expect(manager.changingKey, isFalse);
+      expect(seen.last, (VaultStatus.unlocked, false));
+      manager.changes.removeListener(listen);
+    }, timeout: _slow);
+  });
+
   group('锁定', () {
     test('同步置为已锁定，且不影响等待期间重新解锁的会话', () async {
       final manager = await newVaultWithItem();

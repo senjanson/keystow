@@ -20,18 +20,23 @@ import 'package:flutter/services.dart';
 /// 留着，下次回到前台或锁定时再试。
 class ClipboardService {
   /// 原生写入敏感内容（A2）：Android 标记 EXTRA_IS_SENSITIVE，系统的剪贴板预览不显示明文；
-  /// iOS 只留在本机（不经通用剪贴板同步）并设到期时间。
-  @visibleForTesting
+  /// iOS 只留在本机（不经通用剪贴板同步）并设到期时间；macOS 标记为隐藏内容，同样只留在
+  /// 本机，到期由原生端清空。
   static const sensitiveChannel = MethodChannel('com.sen.password_vault/clipboard');
 
   /// 测试用：覆盖“是否走原生通道”的判断。按真实运行的平台判断，不看
-  /// [defaultTargetPlatform]：测试里模拟成 Android 时并没有原生侧。
+  /// [defaultTargetPlatform]：测试里模拟成 Android 时并没有原生侧。测试本身跑在 Mac 上，
+  /// 所以 macOS 还要排除测试环境。
   @visibleForTesting
   static bool? debugUseNativeOverride;
 
   static bool get _useNative =>
       debugUseNativeOverride ??
-      (!kIsWeb && (Platform.isAndroid || Platform.isIOS));
+      (!kIsWeb &&
+          (Platform.isAndroid ||
+              Platform.isIOS ||
+              (Platform.isMacOS &&
+                  !Platform.environment.containsKey('FLUTTER_TEST'))));
 
   static Timer? _clearTimer;
   static DateTime? _clearAt;
@@ -43,6 +48,10 @@ class ClipboardService {
   /// 最近一次复制成功的内容，确认已不在剪贴板里或已清除后置空
   static String? _owned;
   static int _ownedGeneration = 0;
+
+  /// 最近一次是 macOS 原生端写的：清除时由它比较变化计数，不用读剪贴板
+  /// （读到别的 App 的内容，系统会弹窗问用户）
+  static bool _ownedByMac = false;
 
   /// 每次发起复制加一。读剪贴板是异步的，期间发起过复制的话，读到的结果和要写的
   /// 清除都可能跟新复制交错，这次检查作废。
@@ -67,8 +76,9 @@ class ClipboardService {
   }) async {
     final generation = ++_generation;
     _copiesInFlight++;
+    final bool native;
     try {
-      await _writeSensitive(text, clearAfterSeconds);
+      native = await _writeSensitive(text, clearAfterSeconds);
     } catch (e, st) {
       debugPrint('Clipboard copy failed: $e\n$st');
       _copiesInFlight--;
@@ -82,6 +92,7 @@ class ClipboardService {
     _cancelTimer();
     _owned = text;
     _ownedGeneration = generation;
+    _ownedByMac = native && defaultTargetPlatform == TargetPlatform.macOS;
     if (clearAfterSeconds > 0) {
       final delay = Duration(seconds: clearAfterSeconds);
       _clearAt = DateTime.now().add(delay);
@@ -91,16 +102,16 @@ class ClipboardService {
     return true;
   }
 
-  /// 只换写入这一步：Android、iOS 走原生通道标记为敏感内容，其他平台或原生调用失败时
-  /// 退回 Flutter 的 [Clipboard.setData]。归属判断和计时清除不受影响。
-  static Future<void> _writeSensitive(String text, int clearAfterSeconds) async {
+  /// 只换写入这一步：Android、iOS、macOS 走原生通道标记为敏感内容，其他平台或原生调用
+  /// 失败时退回 Flutter 的 [Clipboard.setData]，返回 false。归属判断和计时清除不受影响。
+  static Future<bool> _writeSensitive(String text, int clearAfterSeconds) async {
     if (_useNative) {
       try {
         final ok = await sensitiveChannel.invokeMethod<bool>(
           'setSensitiveText',
           {'text': text, 'expireSeconds': clearAfterSeconds},
         );
-        if (ok == true) return;
+        if (ok == true) return true;
       } on MissingPluginException {
         // 原生侧没注册（比如旧的宿主或测试环境），退回普通写入
       } catch (e) {
@@ -109,6 +120,7 @@ class ClipboardService {
       }
     }
     await Clipboard.setData(ClipboardData(text: text));
+    return false;
   }
 
   /// 清除自己复制的内容（锁定时调用）
@@ -210,6 +222,11 @@ class ClipboardService {
     if (owned == null) return;
     final ownedGeneration = _ownedGeneration;
     try {
+      if (_ownedByMac) {
+        await sensitiveChannel.invokeMethod<void>('clearOwned');
+        _release(ownedGeneration);
+        return;
+      }
       final current = await Clipboard.getData(Clipboard.kTextPlain);
       if (generation != _generation) return;
       final text = current?.text;

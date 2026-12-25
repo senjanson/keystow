@@ -102,25 +102,6 @@ class SyncRecords extends Table {
   Set<Column> get primaryKey => {kind, id};
 }
 
-/// 已配对的设备
-class SyncPeers extends Table {
-  /// 由公钥算出，见 DeviceIdentity
-  TextColumn get deviceId => text()();
-  TextColumn get name => text()();
-
-  /// macos / ios / android / windows / linux
-  TextColumn get platform => text()();
-  BlobColumn get publicKey => blob()();
-  IntColumn get pairedAt => integer()();
-  IntColumn get lastSyncAt => integer().nullable()();
-
-  /// 上次连上时的地址，系统找不到设备时直接试
-  TextColumn get lastAddress => text().nullable()();
-
-  @override
-  Set<Column> get primaryKey => {deviceId};
-}
-
 /// 两边都改过时没被采用的那一份。它自己也会同步：在一台上选完，其他设备也跟着消失。
 class SyncConflicts extends Table {
   /// 由条目 ID 和内容算出，两台设备各自合并也得到同一个

@@ -1,0 +1,150 @@
+part of 'lan_sync_service.dart';
+
+const _maxRecent = 20;
+
+extension _ClipboardSync on LanSyncService {
+  /// 本机愿不愿意和 [p] 互传。电脑锁着密码库时照样传；手机锁着时收到的没有地方放
+  /// （只进最近记录，而锁定时最近记录是清空的），所以不收
+  bool _clipReady(_Peer p) =>
+      (_profile?.clipboard ?? false) &&
+      p.record.syncClipboard &&
+      !_screenLocked &&
+      (_isDesktop || _unlocked);
+
+  /// 两边都打开了、现在连着的
+  List<_PeerSession> get _clipTargets => [
+        for (final p in _peers.values)
+          if (p.session case final s? when s.remoteClip && _clipReady(p)) s,
+      ];
+
+  /// 状态变了以后：需要时才盯着系统剪贴板
+  void _updateClipboard() {
+    final watch = _isDesktop && _clipTargets.isNotEmpty;
+    if (watch != _watching) {
+      _watching = watch;
+      _run(
+        'watch clipboard',
+        watch ? _bridge.startWatching : _bridge.stopWatching,
+      );
+    }
+    final p = _profile;
+    final old = _clipboard.value;
+    final enabled = p?.clipboard ?? false;
+    final skip = p?.skipConcealed ?? true;
+    final blocked = _bridge.blockedBySystem.value;
+    if (old.enabled == enabled &&
+        old.skipConcealed == skip &&
+        old.blockedBySystem == blocked &&
+        listEquals(old.recent, _recent)) {
+      return;
+    }
+    _clipboard.value = ClipboardSyncState(
+      enabled: enabled,
+      skipConcealed: skip,
+      blockedBySystem: blocked,
+      recent: List.unmodifiable(_recent),
+    );
+  }
+
+  Future<void> _setClipboardEnabled(bool value) async {
+    final p = _profile;
+    if (p == null) return;
+    p.clipboard = value;
+    if (!value) _clearRecent();
+    await _saveProfile();
+    _broadcast();
+    _emit();
+  }
+
+  Future<void> _setSkipConcealed(bool value) async {
+    final p = _profile;
+    if (p == null) return;
+    p.skipConcealed = value;
+    await _saveProfile();
+    _emit();
+  }
+
+  void _clearRecent() {
+    _recent.clear();
+    _updateClipboard();
+  }
+
+  void _remember(String text, {required PeerRecord? from}) {
+    if (!_unlocked) return;
+    _recent
+      ..removeWhere((e) => e.text == text)
+      ..insert(
+        0,
+        ClipEntry(
+          text: text,
+          deviceName: from?.displayName ?? _selfName,
+          isSelf: from == null,
+          platform: from?.platform ?? _platform,
+          at: _now(),
+        ),
+      );
+    if (_recent.length > _maxRecent) _recent.removeLast();
+    _updateClipboard();
+  }
+
+  /// 电脑上别的 App 复制了文字
+  void _onCopied(CopiedText copied) {
+    final text = copied.text;
+    if (copied.concealed && (_profile?.skipConcealed ?? true)) return;
+    if (text.isEmpty || _tooLong(text)) return;
+    // 刚收到或刚发过的又被剪贴板工具写了一遍，再发就会在两台电脑之间来回传
+    if (text == _lastShared) return;
+    final targets = _clipTargets;
+    if (targets.isEmpty) return;
+    // 隐藏内容不能一直留在内存里
+    if (!copied.concealed) _lastShared = text;
+    for (final s in targets) {
+      // 隐藏内容用户允许发时，对方也按敏感内容处理：不进记录，30 秒后清掉
+      s.sendClip(text, sensitive: copied.concealed).ignore();
+    }
+    if (!copied.concealed) _remember(text, from: null);
+  }
+
+  bool _tooLong(String text) =>
+      text.length > maxClipBytes || utf8.encode(text).length > maxClipBytes;
+
+  Future<SendResult> _sendText(
+    String text, {
+    required String? peerId,
+    required bool sensitive,
+  }) async {
+    if (text.isEmpty) return SendResult.empty;
+    if (_tooLong(text)) return SendResult.tooLong;
+    final targets = [
+      for (final s in _clipTargets)
+        if (peerId == null || s.peer.record.id == peerId) s,
+    ];
+    if (targets.isEmpty) return SendResult.offline;
+    if (!sensitive) _lastShared = text;
+    final results = await Future.wait([
+      for (final s in targets) s.sendClip(text, sensitive: sensitive),
+    ]);
+    if (!results.contains(true)) return SendResult.offline;
+    if (!sensitive) _remember(text, from: null);
+    return SendResult.sent;
+  }
+
+  void _onRemoteClip(_PeerSession s, Message m) {
+    final id = m['id'];
+    final text = m['text'];
+    if (id is! int || text is! String || text.isEmpty || _tooLong(text)) {
+      throw const WireException('bad clip');
+    }
+    // 对方还不知道这边刚关掉：不收，也不回应
+    if (!_clipReady(s.peer) || !s.admitClip()) return;
+    final sensitive = m['secret'] == true;
+    _run('receive clip', () async {
+      if (_isDesktop || sensitive) {
+        if (!sensitive) _lastShared = text;
+        await _bridge.write(text, sensitive: sensitive);
+      }
+      if (!sensitive) _remember(text, from: s.peer.record);
+      await s.link.send({'t': 'clipAck', 'id': id});
+    });
+  }
+}

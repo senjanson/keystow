@@ -194,6 +194,56 @@ void main() {
     expect(await mac.conflicts(), isEmpty);
   });
 
+  test('刚选完，对方自己也生成的那份才到：不再冒出来', () async {
+    final id = await mac.add('A', password: 'old');
+    await sync(mac, phone);
+    await mac.edit(id, 'from-mac', at: 2000);
+    await phone.edit(id, 'from-phone', at: 1000);
+    // 两边互不知道对方也生成了冲突副本
+    final fromMac = await mac.store.export([(SyncKinds.item, id)]);
+    await pull(mac, phone);
+    await phone.store.apply(fromMac);
+    expect(await mac.conflicts(), hasLength(1));
+    expect(await phone.conflicts(), hasLength(1));
+
+    await phone.db.delete(phone.db.syncConflicts).go();
+    await pull(phone, mac);
+    expect(await phone.conflicts(), isEmpty);
+    await sync(mac, phone);
+    expect(await mac.conflicts(), isEmpty);
+  });
+
+  test('忘掉版本后再合并：两边不一样的都留下，删过的不会带走对方的', () async {
+    final a = await mac.add('A', password: 'old');
+    final b = await mac.add('B');
+    await sync(mac, phone);
+    await phone.edit(a, 'newer', at: 9000000000000);
+    await phone.items.deletePermanently(b);
+    await phone.store.resetHistory();
+    final fresh = SyncStore(
+      db: phone.db,
+      fieldKey: phone.key,
+      deviceId: 'phone-2',
+    );
+    await fresh.stamp();
+    await sync(mac, phone);
+    expect(await phone.row(b), isNotNull);
+    expect(await mac.password(a), 'newer');
+    expect(await mac.conflictPassword((await mac.conflicts()).single), 'old');
+  });
+
+  test('对方见过更大的“本机计数”：认得出本机的库是旧的', () async {
+    final id = await mac.add('A');
+    await sync(mac, phone);
+    expect(await mac.store.behindOwnHistory(await phone.store.summary()), isFalse);
+    await mac.edit(id, 'x');
+    await sync(mac, phone);
+    await mac.db.update(mac.db.syncRecords).write(
+          const SyncRecordsCompanion(contentVersion: Value('{"mac":1}')),
+        );
+    expect(await mac.store.behindOwnHistory(await phone.store.summary()), isTrue);
+  });
+
   test('时间不准也不误判：在对方基础上改的，时间更早照样采用', () async {
     final id = await mac.add('A', password: 'old');
     await mac.edit(id, 'v1', at: 9000);

@@ -111,7 +111,10 @@ MergeResult mergeRecord(SyncRecordState local, SyncRecordState remote) {
 
   // 一边彻底删除，另一边有它没见过的改动：保留改过的
   if (local.deleted || remote.deleted) {
-    final kept = local.deleted ? remote : local;
+    final deleted = local.deleted ? local : remote;
+    final alive = local.deleted ? remote : local;
+    // 冲突副本的内容不会变，没见过的版本只是对方自己也生成了一份。选过了就是选过了
+    final kept = local.kind == SyncKinds.conflict ? deleted : alive;
     return MergeResult(build(kept, kept.meta));
   }
 
