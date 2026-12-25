@@ -1351,18 +1351,1396 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
   }
 }
 
+class $SyncRecordsTable extends SyncRecords
+    with TableInfo<$SyncRecordsTable, SyncRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SyncRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<int> kind = GeneratedColumn<int>(
+      'kind', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _contentVersionMeta =
+      const VerificationMeta('contentVersion');
+  @override
+  late final GeneratedColumn<String> contentVersion = GeneratedColumn<String>(
+      'content_version', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('{}'));
+  static const VerificationMeta _metaVersionMeta =
+      const VerificationMeta('metaVersion');
+  @override
+  late final GeneratedColumn<String> metaVersion = GeneratedColumn<String>(
+      'meta_version', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('{}'));
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  @override
+  late final GeneratedColumn<int> dirty = GeneratedColumn<int>(
+      'dirty', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _deletedMeta =
+      const VerificationMeta('deleted');
+  @override
+  late final GeneratedColumn<int> deleted = GeneratedColumn<int>(
+      'deleted', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _editorMeta = const VerificationMeta('editor');
+  @override
+  late final GeneratedColumn<String> editor = GeneratedColumn<String>(
+      'editor', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [kind, id, contentVersion, metaVersion, dirty, deleted, editor];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_records';
+  @override
+  VerificationContext validateIntegrity(Insertable<SyncRecord> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('kind')) {
+      context.handle(
+          _kindMeta, kind.isAcceptableOrUnknown(data['kind']!, _kindMeta));
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('content_version')) {
+      context.handle(
+          _contentVersionMeta,
+          contentVersion.isAcceptableOrUnknown(
+              data['content_version']!, _contentVersionMeta));
+    }
+    if (data.containsKey('meta_version')) {
+      context.handle(
+          _metaVersionMeta,
+          metaVersion.isAcceptableOrUnknown(
+              data['meta_version']!, _metaVersionMeta));
+    }
+    if (data.containsKey('dirty')) {
+      context.handle(
+          _dirtyMeta, dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta));
+    }
+    if (data.containsKey('deleted')) {
+      context.handle(_deletedMeta,
+          deleted.isAcceptableOrUnknown(data['deleted']!, _deletedMeta));
+    }
+    if (data.containsKey('editor')) {
+      context.handle(_editorMeta,
+          editor.isAcceptableOrUnknown(data['editor']!, _editorMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {kind, id};
+  @override
+  SyncRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncRecord(
+      kind: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}kind'])!,
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      contentVersion: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}content_version'])!,
+      metaVersion: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}meta_version'])!,
+      dirty: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}dirty'])!,
+      deleted: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}deleted'])!,
+      editor: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}editor']),
+    );
+  }
+
+  @override
+  $SyncRecordsTable createAlias(String alias) {
+    return $SyncRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class SyncRecord extends DataClass implements Insertable<SyncRecord> {
+  final int kind;
+  final String id;
+
+  /// 内容的版本向量，JSON：{设备标识: 次数}
+  final String contentVersion;
+
+  /// 状态的版本向量
+  final String metaVersion;
+
+  /// 上次盖版本号之后本机又改过：1 内容，2 状态，3 都改过
+  final int dirty;
+  final int deleted;
+
+  /// 最后修改内容的设备，冲突页用来写“在 MacBook 上修改”
+  final String? editor;
+  const SyncRecord(
+      {required this.kind,
+      required this.id,
+      required this.contentVersion,
+      required this.metaVersion,
+      required this.dirty,
+      required this.deleted,
+      this.editor});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['kind'] = Variable<int>(kind);
+    map['id'] = Variable<String>(id);
+    map['content_version'] = Variable<String>(contentVersion);
+    map['meta_version'] = Variable<String>(metaVersion);
+    map['dirty'] = Variable<int>(dirty);
+    map['deleted'] = Variable<int>(deleted);
+    if (!nullToAbsent || editor != null) {
+      map['editor'] = Variable<String>(editor);
+    }
+    return map;
+  }
+
+  SyncRecordsCompanion toCompanion(bool nullToAbsent) {
+    return SyncRecordsCompanion(
+      kind: Value(kind),
+      id: Value(id),
+      contentVersion: Value(contentVersion),
+      metaVersion: Value(metaVersion),
+      dirty: Value(dirty),
+      deleted: Value(deleted),
+      editor:
+          editor == null && nullToAbsent ? const Value.absent() : Value(editor),
+    );
+  }
+
+  factory SyncRecord.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncRecord(
+      kind: serializer.fromJson<int>(json['kind']),
+      id: serializer.fromJson<String>(json['id']),
+      contentVersion: serializer.fromJson<String>(json['contentVersion']),
+      metaVersion: serializer.fromJson<String>(json['metaVersion']),
+      dirty: serializer.fromJson<int>(json['dirty']),
+      deleted: serializer.fromJson<int>(json['deleted']),
+      editor: serializer.fromJson<String?>(json['editor']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'kind': serializer.toJson<int>(kind),
+      'id': serializer.toJson<String>(id),
+      'contentVersion': serializer.toJson<String>(contentVersion),
+      'metaVersion': serializer.toJson<String>(metaVersion),
+      'dirty': serializer.toJson<int>(dirty),
+      'deleted': serializer.toJson<int>(deleted),
+      'editor': serializer.toJson<String?>(editor),
+    };
+  }
+
+  SyncRecord copyWith(
+          {int? kind,
+          String? id,
+          String? contentVersion,
+          String? metaVersion,
+          int? dirty,
+          int? deleted,
+          Value<String?> editor = const Value.absent()}) =>
+      SyncRecord(
+        kind: kind ?? this.kind,
+        id: id ?? this.id,
+        contentVersion: contentVersion ?? this.contentVersion,
+        metaVersion: metaVersion ?? this.metaVersion,
+        dirty: dirty ?? this.dirty,
+        deleted: deleted ?? this.deleted,
+        editor: editor.present ? editor.value : this.editor,
+      );
+  SyncRecord copyWithCompanion(SyncRecordsCompanion data) {
+    return SyncRecord(
+      kind: data.kind.present ? data.kind.value : this.kind,
+      id: data.id.present ? data.id.value : this.id,
+      contentVersion: data.contentVersion.present
+          ? data.contentVersion.value
+          : this.contentVersion,
+      metaVersion:
+          data.metaVersion.present ? data.metaVersion.value : this.metaVersion,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
+      deleted: data.deleted.present ? data.deleted.value : this.deleted,
+      editor: data.editor.present ? data.editor.value : this.editor,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncRecord(')
+          ..write('kind: $kind, ')
+          ..write('id: $id, ')
+          ..write('contentVersion: $contentVersion, ')
+          ..write('metaVersion: $metaVersion, ')
+          ..write('dirty: $dirty, ')
+          ..write('deleted: $deleted, ')
+          ..write('editor: $editor')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      kind, id, contentVersion, metaVersion, dirty, deleted, editor);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncRecord &&
+          other.kind == this.kind &&
+          other.id == this.id &&
+          other.contentVersion == this.contentVersion &&
+          other.metaVersion == this.metaVersion &&
+          other.dirty == this.dirty &&
+          other.deleted == this.deleted &&
+          other.editor == this.editor);
+}
+
+class SyncRecordsCompanion extends UpdateCompanion<SyncRecord> {
+  final Value<int> kind;
+  final Value<String> id;
+  final Value<String> contentVersion;
+  final Value<String> metaVersion;
+  final Value<int> dirty;
+  final Value<int> deleted;
+  final Value<String?> editor;
+  final Value<int> rowid;
+  const SyncRecordsCompanion({
+    this.kind = const Value.absent(),
+    this.id = const Value.absent(),
+    this.contentVersion = const Value.absent(),
+    this.metaVersion = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.deleted = const Value.absent(),
+    this.editor = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SyncRecordsCompanion.insert({
+    required int kind,
+    required String id,
+    this.contentVersion = const Value.absent(),
+    this.metaVersion = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.deleted = const Value.absent(),
+    this.editor = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : kind = Value(kind),
+        id = Value(id);
+  static Insertable<SyncRecord> custom({
+    Expression<int>? kind,
+    Expression<String>? id,
+    Expression<String>? contentVersion,
+    Expression<String>? metaVersion,
+    Expression<int>? dirty,
+    Expression<int>? deleted,
+    Expression<String>? editor,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (kind != null) 'kind': kind,
+      if (id != null) 'id': id,
+      if (contentVersion != null) 'content_version': contentVersion,
+      if (metaVersion != null) 'meta_version': metaVersion,
+      if (dirty != null) 'dirty': dirty,
+      if (deleted != null) 'deleted': deleted,
+      if (editor != null) 'editor': editor,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SyncRecordsCompanion copyWith(
+      {Value<int>? kind,
+      Value<String>? id,
+      Value<String>? contentVersion,
+      Value<String>? metaVersion,
+      Value<int>? dirty,
+      Value<int>? deleted,
+      Value<String?>? editor,
+      Value<int>? rowid}) {
+    return SyncRecordsCompanion(
+      kind: kind ?? this.kind,
+      id: id ?? this.id,
+      contentVersion: contentVersion ?? this.contentVersion,
+      metaVersion: metaVersion ?? this.metaVersion,
+      dirty: dirty ?? this.dirty,
+      deleted: deleted ?? this.deleted,
+      editor: editor ?? this.editor,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (kind.present) {
+      map['kind'] = Variable<int>(kind.value);
+    }
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (contentVersion.present) {
+      map['content_version'] = Variable<String>(contentVersion.value);
+    }
+    if (metaVersion.present) {
+      map['meta_version'] = Variable<String>(metaVersion.value);
+    }
+    if (dirty.present) {
+      map['dirty'] = Variable<int>(dirty.value);
+    }
+    if (deleted.present) {
+      map['deleted'] = Variable<int>(deleted.value);
+    }
+    if (editor.present) {
+      map['editor'] = Variable<String>(editor.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncRecordsCompanion(')
+          ..write('kind: $kind, ')
+          ..write('id: $id, ')
+          ..write('contentVersion: $contentVersion, ')
+          ..write('metaVersion: $metaVersion, ')
+          ..write('dirty: $dirty, ')
+          ..write('deleted: $deleted, ')
+          ..write('editor: $editor, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SyncPeersTable extends SyncPeers
+    with TableInfo<$SyncPeersTable, SyncPeer> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SyncPeersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _deviceIdMeta =
+      const VerificationMeta('deviceId');
+  @override
+  late final GeneratedColumn<String> deviceId = GeneratedColumn<String>(
+      'device_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+      'name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _platformMeta =
+      const VerificationMeta('platform');
+  @override
+  late final GeneratedColumn<String> platform = GeneratedColumn<String>(
+      'platform', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _publicKeyMeta =
+      const VerificationMeta('publicKey');
+  @override
+  late final GeneratedColumn<Uint8List> publicKey = GeneratedColumn<Uint8List>(
+      'public_key', aliasedName, false,
+      type: DriftSqlType.blob, requiredDuringInsert: true);
+  static const VerificationMeta _pairedAtMeta =
+      const VerificationMeta('pairedAt');
+  @override
+  late final GeneratedColumn<int> pairedAt = GeneratedColumn<int>(
+      'paired_at', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _lastSyncAtMeta =
+      const VerificationMeta('lastSyncAt');
+  @override
+  late final GeneratedColumn<int> lastSyncAt = GeneratedColumn<int>(
+      'last_sync_at', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _lastAddressMeta =
+      const VerificationMeta('lastAddress');
+  @override
+  late final GeneratedColumn<String> lastAddress = GeneratedColumn<String>(
+      'last_address', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [deviceId, name, platform, publicKey, pairedAt, lastSyncAt, lastAddress];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_peers';
+  @override
+  VerificationContext validateIntegrity(Insertable<SyncPeer> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('device_id')) {
+      context.handle(_deviceIdMeta,
+          deviceId.isAcceptableOrUnknown(data['device_id']!, _deviceIdMeta));
+    } else if (isInserting) {
+      context.missing(_deviceIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+          _nameMeta, name.isAcceptableOrUnknown(data['name']!, _nameMeta));
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('platform')) {
+      context.handle(_platformMeta,
+          platform.isAcceptableOrUnknown(data['platform']!, _platformMeta));
+    } else if (isInserting) {
+      context.missing(_platformMeta);
+    }
+    if (data.containsKey('public_key')) {
+      context.handle(_publicKeyMeta,
+          publicKey.isAcceptableOrUnknown(data['public_key']!, _publicKeyMeta));
+    } else if (isInserting) {
+      context.missing(_publicKeyMeta);
+    }
+    if (data.containsKey('paired_at')) {
+      context.handle(_pairedAtMeta,
+          pairedAt.isAcceptableOrUnknown(data['paired_at']!, _pairedAtMeta));
+    } else if (isInserting) {
+      context.missing(_pairedAtMeta);
+    }
+    if (data.containsKey('last_sync_at')) {
+      context.handle(
+          _lastSyncAtMeta,
+          lastSyncAt.isAcceptableOrUnknown(
+              data['last_sync_at']!, _lastSyncAtMeta));
+    }
+    if (data.containsKey('last_address')) {
+      context.handle(
+          _lastAddressMeta,
+          lastAddress.isAcceptableOrUnknown(
+              data['last_address']!, _lastAddressMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {deviceId};
+  @override
+  SyncPeer map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncPeer(
+      deviceId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}device_id'])!,
+      name: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
+      platform: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}platform'])!,
+      publicKey: attachedDatabase.typeMapping
+          .read(DriftSqlType.blob, data['${effectivePrefix}public_key'])!,
+      pairedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}paired_at'])!,
+      lastSyncAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}last_sync_at']),
+      lastAddress: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}last_address']),
+    );
+  }
+
+  @override
+  $SyncPeersTable createAlias(String alias) {
+    return $SyncPeersTable(attachedDatabase, alias);
+  }
+}
+
+class SyncPeer extends DataClass implements Insertable<SyncPeer> {
+  /// 由公钥算出，见 DeviceIdentity
+  final String deviceId;
+  final String name;
+
+  /// macos / ios / android / windows / linux
+  final String platform;
+  final Uint8List publicKey;
+  final int pairedAt;
+  final int? lastSyncAt;
+
+  /// 上次连上时的地址，系统找不到设备时直接试
+  final String? lastAddress;
+  const SyncPeer(
+      {required this.deviceId,
+      required this.name,
+      required this.platform,
+      required this.publicKey,
+      required this.pairedAt,
+      this.lastSyncAt,
+      this.lastAddress});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['device_id'] = Variable<String>(deviceId);
+    map['name'] = Variable<String>(name);
+    map['platform'] = Variable<String>(platform);
+    map['public_key'] = Variable<Uint8List>(publicKey);
+    map['paired_at'] = Variable<int>(pairedAt);
+    if (!nullToAbsent || lastSyncAt != null) {
+      map['last_sync_at'] = Variable<int>(lastSyncAt);
+    }
+    if (!nullToAbsent || lastAddress != null) {
+      map['last_address'] = Variable<String>(lastAddress);
+    }
+    return map;
+  }
+
+  SyncPeersCompanion toCompanion(bool nullToAbsent) {
+    return SyncPeersCompanion(
+      deviceId: Value(deviceId),
+      name: Value(name),
+      platform: Value(platform),
+      publicKey: Value(publicKey),
+      pairedAt: Value(pairedAt),
+      lastSyncAt: lastSyncAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastSyncAt),
+      lastAddress: lastAddress == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastAddress),
+    );
+  }
+
+  factory SyncPeer.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncPeer(
+      deviceId: serializer.fromJson<String>(json['deviceId']),
+      name: serializer.fromJson<String>(json['name']),
+      platform: serializer.fromJson<String>(json['platform']),
+      publicKey: serializer.fromJson<Uint8List>(json['publicKey']),
+      pairedAt: serializer.fromJson<int>(json['pairedAt']),
+      lastSyncAt: serializer.fromJson<int?>(json['lastSyncAt']),
+      lastAddress: serializer.fromJson<String?>(json['lastAddress']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'deviceId': serializer.toJson<String>(deviceId),
+      'name': serializer.toJson<String>(name),
+      'platform': serializer.toJson<String>(platform),
+      'publicKey': serializer.toJson<Uint8List>(publicKey),
+      'pairedAt': serializer.toJson<int>(pairedAt),
+      'lastSyncAt': serializer.toJson<int?>(lastSyncAt),
+      'lastAddress': serializer.toJson<String?>(lastAddress),
+    };
+  }
+
+  SyncPeer copyWith(
+          {String? deviceId,
+          String? name,
+          String? platform,
+          Uint8List? publicKey,
+          int? pairedAt,
+          Value<int?> lastSyncAt = const Value.absent(),
+          Value<String?> lastAddress = const Value.absent()}) =>
+      SyncPeer(
+        deviceId: deviceId ?? this.deviceId,
+        name: name ?? this.name,
+        platform: platform ?? this.platform,
+        publicKey: publicKey ?? this.publicKey,
+        pairedAt: pairedAt ?? this.pairedAt,
+        lastSyncAt: lastSyncAt.present ? lastSyncAt.value : this.lastSyncAt,
+        lastAddress: lastAddress.present ? lastAddress.value : this.lastAddress,
+      );
+  SyncPeer copyWithCompanion(SyncPeersCompanion data) {
+    return SyncPeer(
+      deviceId: data.deviceId.present ? data.deviceId.value : this.deviceId,
+      name: data.name.present ? data.name.value : this.name,
+      platform: data.platform.present ? data.platform.value : this.platform,
+      publicKey: data.publicKey.present ? data.publicKey.value : this.publicKey,
+      pairedAt: data.pairedAt.present ? data.pairedAt.value : this.pairedAt,
+      lastSyncAt:
+          data.lastSyncAt.present ? data.lastSyncAt.value : this.lastSyncAt,
+      lastAddress:
+          data.lastAddress.present ? data.lastAddress.value : this.lastAddress,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncPeer(')
+          ..write('deviceId: $deviceId, ')
+          ..write('name: $name, ')
+          ..write('platform: $platform, ')
+          ..write('publicKey: $publicKey, ')
+          ..write('pairedAt: $pairedAt, ')
+          ..write('lastSyncAt: $lastSyncAt, ')
+          ..write('lastAddress: $lastAddress')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(deviceId, name, platform,
+      $driftBlobEquality.hash(publicKey), pairedAt, lastSyncAt, lastAddress);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncPeer &&
+          other.deviceId == this.deviceId &&
+          other.name == this.name &&
+          other.platform == this.platform &&
+          $driftBlobEquality.equals(other.publicKey, this.publicKey) &&
+          other.pairedAt == this.pairedAt &&
+          other.lastSyncAt == this.lastSyncAt &&
+          other.lastAddress == this.lastAddress);
+}
+
+class SyncPeersCompanion extends UpdateCompanion<SyncPeer> {
+  final Value<String> deviceId;
+  final Value<String> name;
+  final Value<String> platform;
+  final Value<Uint8List> publicKey;
+  final Value<int> pairedAt;
+  final Value<int?> lastSyncAt;
+  final Value<String?> lastAddress;
+  final Value<int> rowid;
+  const SyncPeersCompanion({
+    this.deviceId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.platform = const Value.absent(),
+    this.publicKey = const Value.absent(),
+    this.pairedAt = const Value.absent(),
+    this.lastSyncAt = const Value.absent(),
+    this.lastAddress = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SyncPeersCompanion.insert({
+    required String deviceId,
+    required String name,
+    required String platform,
+    required Uint8List publicKey,
+    required int pairedAt,
+    this.lastSyncAt = const Value.absent(),
+    this.lastAddress = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : deviceId = Value(deviceId),
+        name = Value(name),
+        platform = Value(platform),
+        publicKey = Value(publicKey),
+        pairedAt = Value(pairedAt);
+  static Insertable<SyncPeer> custom({
+    Expression<String>? deviceId,
+    Expression<String>? name,
+    Expression<String>? platform,
+    Expression<Uint8List>? publicKey,
+    Expression<int>? pairedAt,
+    Expression<int>? lastSyncAt,
+    Expression<String>? lastAddress,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (deviceId != null) 'device_id': deviceId,
+      if (name != null) 'name': name,
+      if (platform != null) 'platform': platform,
+      if (publicKey != null) 'public_key': publicKey,
+      if (pairedAt != null) 'paired_at': pairedAt,
+      if (lastSyncAt != null) 'last_sync_at': lastSyncAt,
+      if (lastAddress != null) 'last_address': lastAddress,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SyncPeersCompanion copyWith(
+      {Value<String>? deviceId,
+      Value<String>? name,
+      Value<String>? platform,
+      Value<Uint8List>? publicKey,
+      Value<int>? pairedAt,
+      Value<int?>? lastSyncAt,
+      Value<String?>? lastAddress,
+      Value<int>? rowid}) {
+    return SyncPeersCompanion(
+      deviceId: deviceId ?? this.deviceId,
+      name: name ?? this.name,
+      platform: platform ?? this.platform,
+      publicKey: publicKey ?? this.publicKey,
+      pairedAt: pairedAt ?? this.pairedAt,
+      lastSyncAt: lastSyncAt ?? this.lastSyncAt,
+      lastAddress: lastAddress ?? this.lastAddress,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (deviceId.present) {
+      map['device_id'] = Variable<String>(deviceId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (platform.present) {
+      map['platform'] = Variable<String>(platform.value);
+    }
+    if (publicKey.present) {
+      map['public_key'] = Variable<Uint8List>(publicKey.value);
+    }
+    if (pairedAt.present) {
+      map['paired_at'] = Variable<int>(pairedAt.value);
+    }
+    if (lastSyncAt.present) {
+      map['last_sync_at'] = Variable<int>(lastSyncAt.value);
+    }
+    if (lastAddress.present) {
+      map['last_address'] = Variable<String>(lastAddress.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncPeersCompanion(')
+          ..write('deviceId: $deviceId, ')
+          ..write('name: $name, ')
+          ..write('platform: $platform, ')
+          ..write('publicKey: $publicKey, ')
+          ..write('pairedAt: $pairedAt, ')
+          ..write('lastSyncAt: $lastSyncAt, ')
+          ..write('lastAddress: $lastAddress, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SyncConflictsTable extends SyncConflicts
+    with TableInfo<$SyncConflictsTable, SyncConflict> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SyncConflictsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _itemIdMeta = const VerificationMeta('itemId');
+  @override
+  late final GeneratedColumn<String> itemId = GeneratedColumn<String>(
+      'item_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _encryptedDataMeta =
+      const VerificationMeta('encryptedData');
+  @override
+  late final GeneratedColumn<String> encryptedData = GeneratedColumn<String>(
+      'encrypted_data', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _editorMeta = const VerificationMeta('editor');
+  @override
+  late final GeneratedColumn<String> editor = GeneratedColumn<String>(
+      'editor', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, itemId, encryptedData, updatedAt, editor];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_conflicts';
+  @override
+  VerificationContext validateIntegrity(Insertable<SyncConflict> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('item_id')) {
+      context.handle(_itemIdMeta,
+          itemId.isAcceptableOrUnknown(data['item_id']!, _itemIdMeta));
+    } else if (isInserting) {
+      context.missing(_itemIdMeta);
+    }
+    if (data.containsKey('encrypted_data')) {
+      context.handle(
+          _encryptedDataMeta,
+          encryptedData.isAcceptableOrUnknown(
+              data['encrypted_data']!, _encryptedDataMeta));
+    } else if (isInserting) {
+      context.missing(_encryptedDataMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('editor')) {
+      context.handle(_editorMeta,
+          editor.isAcceptableOrUnknown(data['editor']!, _editorMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SyncConflict map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncConflict(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      itemId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}item_id'])!,
+      encryptedData: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}encrypted_data'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}updated_at'])!,
+      editor: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}editor']),
+    );
+  }
+
+  @override
+  $SyncConflictsTable createAlias(String alias) {
+    return $SyncConflictsTable(attachedDatabase, alias);
+  }
+}
+
+class SyncConflict extends DataClass implements Insertable<SyncConflict> {
+  /// 由条目 ID 和内容算出，两台设备各自合并也得到同一个
+  final String id;
+  final String itemId;
+
+  /// 用 fieldKey 加密的整条内容
+  final String encryptedData;
+  final int updatedAt;
+  final String? editor;
+  const SyncConflict(
+      {required this.id,
+      required this.itemId,
+      required this.encryptedData,
+      required this.updatedAt,
+      this.editor});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['item_id'] = Variable<String>(itemId);
+    map['encrypted_data'] = Variable<String>(encryptedData);
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || editor != null) {
+      map['editor'] = Variable<String>(editor);
+    }
+    return map;
+  }
+
+  SyncConflictsCompanion toCompanion(bool nullToAbsent) {
+    return SyncConflictsCompanion(
+      id: Value(id),
+      itemId: Value(itemId),
+      encryptedData: Value(encryptedData),
+      updatedAt: Value(updatedAt),
+      editor:
+          editor == null && nullToAbsent ? const Value.absent() : Value(editor),
+    );
+  }
+
+  factory SyncConflict.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncConflict(
+      id: serializer.fromJson<String>(json['id']),
+      itemId: serializer.fromJson<String>(json['itemId']),
+      encryptedData: serializer.fromJson<String>(json['encryptedData']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      editor: serializer.fromJson<String?>(json['editor']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'itemId': serializer.toJson<String>(itemId),
+      'encryptedData': serializer.toJson<String>(encryptedData),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'editor': serializer.toJson<String?>(editor),
+    };
+  }
+
+  SyncConflict copyWith(
+          {String? id,
+          String? itemId,
+          String? encryptedData,
+          int? updatedAt,
+          Value<String?> editor = const Value.absent()}) =>
+      SyncConflict(
+        id: id ?? this.id,
+        itemId: itemId ?? this.itemId,
+        encryptedData: encryptedData ?? this.encryptedData,
+        updatedAt: updatedAt ?? this.updatedAt,
+        editor: editor.present ? editor.value : this.editor,
+      );
+  SyncConflict copyWithCompanion(SyncConflictsCompanion data) {
+    return SyncConflict(
+      id: data.id.present ? data.id.value : this.id,
+      itemId: data.itemId.present ? data.itemId.value : this.itemId,
+      encryptedData: data.encryptedData.present
+          ? data.encryptedData.value
+          : this.encryptedData,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      editor: data.editor.present ? data.editor.value : this.editor,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncConflict(')
+          ..write('id: $id, ')
+          ..write('itemId: $itemId, ')
+          ..write('encryptedData: $encryptedData, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('editor: $editor')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, itemId, encryptedData, updatedAt, editor);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncConflict &&
+          other.id == this.id &&
+          other.itemId == this.itemId &&
+          other.encryptedData == this.encryptedData &&
+          other.updatedAt == this.updatedAt &&
+          other.editor == this.editor);
+}
+
+class SyncConflictsCompanion extends UpdateCompanion<SyncConflict> {
+  final Value<String> id;
+  final Value<String> itemId;
+  final Value<String> encryptedData;
+  final Value<int> updatedAt;
+  final Value<String?> editor;
+  final Value<int> rowid;
+  const SyncConflictsCompanion({
+    this.id = const Value.absent(),
+    this.itemId = const Value.absent(),
+    this.encryptedData = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.editor = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SyncConflictsCompanion.insert({
+    required String id,
+    required String itemId,
+    required String encryptedData,
+    required int updatedAt,
+    this.editor = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        itemId = Value(itemId),
+        encryptedData = Value(encryptedData),
+        updatedAt = Value(updatedAt);
+  static Insertable<SyncConflict> custom({
+    Expression<String>? id,
+    Expression<String>? itemId,
+    Expression<String>? encryptedData,
+    Expression<int>? updatedAt,
+    Expression<String>? editor,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (itemId != null) 'item_id': itemId,
+      if (encryptedData != null) 'encrypted_data': encryptedData,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (editor != null) 'editor': editor,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SyncConflictsCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? itemId,
+      Value<String>? encryptedData,
+      Value<int>? updatedAt,
+      Value<String?>? editor,
+      Value<int>? rowid}) {
+    return SyncConflictsCompanion(
+      id: id ?? this.id,
+      itemId: itemId ?? this.itemId,
+      encryptedData: encryptedData ?? this.encryptedData,
+      updatedAt: updatedAt ?? this.updatedAt,
+      editor: editor ?? this.editor,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (itemId.present) {
+      map['item_id'] = Variable<String>(itemId.value);
+    }
+    if (encryptedData.present) {
+      map['encrypted_data'] = Variable<String>(encryptedData.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (editor.present) {
+      map['editor'] = Variable<String>(editor.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncConflictsCompanion(')
+          ..write('id: $id, ')
+          ..write('itemId: $itemId, ')
+          ..write('encryptedData: $encryptedData, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('editor: $editor, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SyncSnapshotsTable extends SyncSnapshots
+    with TableInfo<$SyncSnapshotsTable, SyncSnapshot> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SyncSnapshotsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _peerIdMeta = const VerificationMeta('peerId');
+  @override
+  late final GeneratedColumn<String> peerId = GeneratedColumn<String>(
+      'peer_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _encryptedDataMeta =
+      const VerificationMeta('encryptedData');
+  @override
+  late final GeneratedColumn<String> encryptedData = GeneratedColumn<String>(
+      'encrypted_data', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [id, createdAt, peerId, encryptedData];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_snapshots';
+  @override
+  VerificationContext validateIntegrity(Insertable<SyncSnapshot> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('peer_id')) {
+      context.handle(_peerIdMeta,
+          peerId.isAcceptableOrUnknown(data['peer_id']!, _peerIdMeta));
+    } else if (isInserting) {
+      context.missing(_peerIdMeta);
+    }
+    if (data.containsKey('encrypted_data')) {
+      context.handle(
+          _encryptedDataMeta,
+          encryptedData.isAcceptableOrUnknown(
+              data['encrypted_data']!, _encryptedDataMeta));
+    } else if (isInserting) {
+      context.missing(_encryptedDataMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SyncSnapshot map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncSnapshot(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}created_at'])!,
+      peerId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}peer_id'])!,
+      encryptedData: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}encrypted_data'])!,
+    );
+  }
+
+  @override
+  $SyncSnapshotsTable createAlias(String alias) {
+    return $SyncSnapshotsTable(attachedDatabase, alias);
+  }
+}
+
+class SyncSnapshot extends DataClass implements Insertable<SyncSnapshot> {
+  final int id;
+  final int createdAt;
+  final String peerId;
+
+  /// 用 fieldKey 加密的全部条目和分类
+  final String encryptedData;
+  const SyncSnapshot(
+      {required this.id,
+      required this.createdAt,
+      required this.peerId,
+      required this.encryptedData});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['created_at'] = Variable<int>(createdAt);
+    map['peer_id'] = Variable<String>(peerId);
+    map['encrypted_data'] = Variable<String>(encryptedData);
+    return map;
+  }
+
+  SyncSnapshotsCompanion toCompanion(bool nullToAbsent) {
+    return SyncSnapshotsCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      peerId: Value(peerId),
+      encryptedData: Value(encryptedData),
+    );
+  }
+
+  factory SyncSnapshot.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncSnapshot(
+      id: serializer.fromJson<int>(json['id']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      peerId: serializer.fromJson<String>(json['peerId']),
+      encryptedData: serializer.fromJson<String>(json['encryptedData']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'peerId': serializer.toJson<String>(peerId),
+      'encryptedData': serializer.toJson<String>(encryptedData),
+    };
+  }
+
+  SyncSnapshot copyWith(
+          {int? id, int? createdAt, String? peerId, String? encryptedData}) =>
+      SyncSnapshot(
+        id: id ?? this.id,
+        createdAt: createdAt ?? this.createdAt,
+        peerId: peerId ?? this.peerId,
+        encryptedData: encryptedData ?? this.encryptedData,
+      );
+  SyncSnapshot copyWithCompanion(SyncSnapshotsCompanion data) {
+    return SyncSnapshot(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      peerId: data.peerId.present ? data.peerId.value : this.peerId,
+      encryptedData: data.encryptedData.present
+          ? data.encryptedData.value
+          : this.encryptedData,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncSnapshot(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('peerId: $peerId, ')
+          ..write('encryptedData: $encryptedData')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, createdAt, peerId, encryptedData);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncSnapshot &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.peerId == this.peerId &&
+          other.encryptedData == this.encryptedData);
+}
+
+class SyncSnapshotsCompanion extends UpdateCompanion<SyncSnapshot> {
+  final Value<int> id;
+  final Value<int> createdAt;
+  final Value<String> peerId;
+  final Value<String> encryptedData;
+  const SyncSnapshotsCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.peerId = const Value.absent(),
+    this.encryptedData = const Value.absent(),
+  });
+  SyncSnapshotsCompanion.insert({
+    this.id = const Value.absent(),
+    required int createdAt,
+    required String peerId,
+    required String encryptedData,
+  })  : createdAt = Value(createdAt),
+        peerId = Value(peerId),
+        encryptedData = Value(encryptedData);
+  static Insertable<SyncSnapshot> custom({
+    Expression<int>? id,
+    Expression<int>? createdAt,
+    Expression<String>? peerId,
+    Expression<String>? encryptedData,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (peerId != null) 'peer_id': peerId,
+      if (encryptedData != null) 'encrypted_data': encryptedData,
+    });
+  }
+
+  SyncSnapshotsCompanion copyWith(
+      {Value<int>? id,
+      Value<int>? createdAt,
+      Value<String>? peerId,
+      Value<String>? encryptedData}) {
+    return SyncSnapshotsCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      peerId: peerId ?? this.peerId,
+      encryptedData: encryptedData ?? this.encryptedData,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (peerId.present) {
+      map['peer_id'] = Variable<String>(peerId.value);
+    }
+    if (encryptedData.present) {
+      map['encrypted_data'] = Variable<String>(encryptedData.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncSnapshotsCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('peerId: $peerId, ')
+          ..write('encryptedData: $encryptedData')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $CategoriesTable categories = $CategoriesTable(this);
   late final $VaultItemsTable vaultItems = $VaultItemsTable(this);
   late final $AppSettingsTable appSettings = $AppSettingsTable(this);
+  late final $SyncRecordsTable syncRecords = $SyncRecordsTable(this);
+  late final $SyncPeersTable syncPeers = $SyncPeersTable(this);
+  late final $SyncConflictsTable syncConflicts = $SyncConflictsTable(this);
+  late final $SyncSnapshotsTable syncSnapshots = $SyncSnapshotsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities =>
-      [categories, vaultItems, appSettings];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+        categories,
+        vaultItems,
+        appSettings,
+        syncRecords,
+        syncPeers,
+        syncConflicts,
+        syncSnapshots
+      ];
 }
 
 typedef $$CategoriesTableCreateCompanionBuilder = CategoriesCompanion Function({
@@ -2300,6 +3678,727 @@ typedef $$AppSettingsTableProcessedTableManager = ProcessedTableManager<
     (AppSetting, BaseReferences<_$AppDatabase, $AppSettingsTable, AppSetting>),
     AppSetting,
     PrefetchHooks Function()>;
+typedef $$SyncRecordsTableCreateCompanionBuilder = SyncRecordsCompanion
+    Function({
+  required int kind,
+  required String id,
+  Value<String> contentVersion,
+  Value<String> metaVersion,
+  Value<int> dirty,
+  Value<int> deleted,
+  Value<String?> editor,
+  Value<int> rowid,
+});
+typedef $$SyncRecordsTableUpdateCompanionBuilder = SyncRecordsCompanion
+    Function({
+  Value<int> kind,
+  Value<String> id,
+  Value<String> contentVersion,
+  Value<String> metaVersion,
+  Value<int> dirty,
+  Value<int> deleted,
+  Value<String?> editor,
+  Value<int> rowid,
+});
+
+class $$SyncRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $SyncRecordsTable> {
+  $$SyncRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get contentVersion => $composableBuilder(
+      column: $table.contentVersion,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get metaVersion => $composableBuilder(
+      column: $table.metaVersion, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get deleted => $composableBuilder(
+      column: $table.deleted, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get editor => $composableBuilder(
+      column: $table.editor, builder: (column) => ColumnFilters(column));
+}
+
+class $$SyncRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SyncRecordsTable> {
+  $$SyncRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get contentVersion => $composableBuilder(
+      column: $table.contentVersion,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get metaVersion => $composableBuilder(
+      column: $table.metaVersion, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get deleted => $composableBuilder(
+      column: $table.deleted, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get editor => $composableBuilder(
+      column: $table.editor, builder: (column) => ColumnOrderings(column));
+}
+
+class $$SyncRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SyncRecordsTable> {
+  $$SyncRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get contentVersion => $composableBuilder(
+      column: $table.contentVersion, builder: (column) => column);
+
+  GeneratedColumn<String> get metaVersion => $composableBuilder(
+      column: $table.metaVersion, builder: (column) => column);
+
+  GeneratedColumn<int> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
+
+  GeneratedColumn<int> get deleted =>
+      $composableBuilder(column: $table.deleted, builder: (column) => column);
+
+  GeneratedColumn<String> get editor =>
+      $composableBuilder(column: $table.editor, builder: (column) => column);
+}
+
+class $$SyncRecordsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $SyncRecordsTable,
+    SyncRecord,
+    $$SyncRecordsTableFilterComposer,
+    $$SyncRecordsTableOrderingComposer,
+    $$SyncRecordsTableAnnotationComposer,
+    $$SyncRecordsTableCreateCompanionBuilder,
+    $$SyncRecordsTableUpdateCompanionBuilder,
+    (SyncRecord, BaseReferences<_$AppDatabase, $SyncRecordsTable, SyncRecord>),
+    SyncRecord,
+    PrefetchHooks Function()> {
+  $$SyncRecordsTableTableManager(_$AppDatabase db, $SyncRecordsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SyncRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SyncRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SyncRecordsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> kind = const Value.absent(),
+            Value<String> id = const Value.absent(),
+            Value<String> contentVersion = const Value.absent(),
+            Value<String> metaVersion = const Value.absent(),
+            Value<int> dirty = const Value.absent(),
+            Value<int> deleted = const Value.absent(),
+            Value<String?> editor = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SyncRecordsCompanion(
+            kind: kind,
+            id: id,
+            contentVersion: contentVersion,
+            metaVersion: metaVersion,
+            dirty: dirty,
+            deleted: deleted,
+            editor: editor,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required int kind,
+            required String id,
+            Value<String> contentVersion = const Value.absent(),
+            Value<String> metaVersion = const Value.absent(),
+            Value<int> dirty = const Value.absent(),
+            Value<int> deleted = const Value.absent(),
+            Value<String?> editor = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SyncRecordsCompanion.insert(
+            kind: kind,
+            id: id,
+            contentVersion: contentVersion,
+            metaVersion: metaVersion,
+            dirty: dirty,
+            deleted: deleted,
+            editor: editor,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$SyncRecordsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $SyncRecordsTable,
+    SyncRecord,
+    $$SyncRecordsTableFilterComposer,
+    $$SyncRecordsTableOrderingComposer,
+    $$SyncRecordsTableAnnotationComposer,
+    $$SyncRecordsTableCreateCompanionBuilder,
+    $$SyncRecordsTableUpdateCompanionBuilder,
+    (SyncRecord, BaseReferences<_$AppDatabase, $SyncRecordsTable, SyncRecord>),
+    SyncRecord,
+    PrefetchHooks Function()>;
+typedef $$SyncPeersTableCreateCompanionBuilder = SyncPeersCompanion Function({
+  required String deviceId,
+  required String name,
+  required String platform,
+  required Uint8List publicKey,
+  required int pairedAt,
+  Value<int?> lastSyncAt,
+  Value<String?> lastAddress,
+  Value<int> rowid,
+});
+typedef $$SyncPeersTableUpdateCompanionBuilder = SyncPeersCompanion Function({
+  Value<String> deviceId,
+  Value<String> name,
+  Value<String> platform,
+  Value<Uint8List> publicKey,
+  Value<int> pairedAt,
+  Value<int?> lastSyncAt,
+  Value<String?> lastAddress,
+  Value<int> rowid,
+});
+
+class $$SyncPeersTableFilterComposer
+    extends Composer<_$AppDatabase, $SyncPeersTable> {
+  $$SyncPeersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get deviceId => $composableBuilder(
+      column: $table.deviceId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get platform => $composableBuilder(
+      column: $table.platform, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<Uint8List> get publicKey => $composableBuilder(
+      column: $table.publicKey, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get pairedAt => $composableBuilder(
+      column: $table.pairedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get lastSyncAt => $composableBuilder(
+      column: $table.lastSyncAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get lastAddress => $composableBuilder(
+      column: $table.lastAddress, builder: (column) => ColumnFilters(column));
+}
+
+class $$SyncPeersTableOrderingComposer
+    extends Composer<_$AppDatabase, $SyncPeersTable> {
+  $$SyncPeersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get deviceId => $composableBuilder(
+      column: $table.deviceId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get platform => $composableBuilder(
+      column: $table.platform, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<Uint8List> get publicKey => $composableBuilder(
+      column: $table.publicKey, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get pairedAt => $composableBuilder(
+      column: $table.pairedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get lastSyncAt => $composableBuilder(
+      column: $table.lastSyncAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get lastAddress => $composableBuilder(
+      column: $table.lastAddress, builder: (column) => ColumnOrderings(column));
+}
+
+class $$SyncPeersTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SyncPeersTable> {
+  $$SyncPeersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get deviceId =>
+      $composableBuilder(column: $table.deviceId, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get platform =>
+      $composableBuilder(column: $table.platform, builder: (column) => column);
+
+  GeneratedColumn<Uint8List> get publicKey =>
+      $composableBuilder(column: $table.publicKey, builder: (column) => column);
+
+  GeneratedColumn<int> get pairedAt =>
+      $composableBuilder(column: $table.pairedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get lastSyncAt => $composableBuilder(
+      column: $table.lastSyncAt, builder: (column) => column);
+
+  GeneratedColumn<String> get lastAddress => $composableBuilder(
+      column: $table.lastAddress, builder: (column) => column);
+}
+
+class $$SyncPeersTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $SyncPeersTable,
+    SyncPeer,
+    $$SyncPeersTableFilterComposer,
+    $$SyncPeersTableOrderingComposer,
+    $$SyncPeersTableAnnotationComposer,
+    $$SyncPeersTableCreateCompanionBuilder,
+    $$SyncPeersTableUpdateCompanionBuilder,
+    (SyncPeer, BaseReferences<_$AppDatabase, $SyncPeersTable, SyncPeer>),
+    SyncPeer,
+    PrefetchHooks Function()> {
+  $$SyncPeersTableTableManager(_$AppDatabase db, $SyncPeersTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SyncPeersTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SyncPeersTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SyncPeersTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> deviceId = const Value.absent(),
+            Value<String> name = const Value.absent(),
+            Value<String> platform = const Value.absent(),
+            Value<Uint8List> publicKey = const Value.absent(),
+            Value<int> pairedAt = const Value.absent(),
+            Value<int?> lastSyncAt = const Value.absent(),
+            Value<String?> lastAddress = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SyncPeersCompanion(
+            deviceId: deviceId,
+            name: name,
+            platform: platform,
+            publicKey: publicKey,
+            pairedAt: pairedAt,
+            lastSyncAt: lastSyncAt,
+            lastAddress: lastAddress,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String deviceId,
+            required String name,
+            required String platform,
+            required Uint8List publicKey,
+            required int pairedAt,
+            Value<int?> lastSyncAt = const Value.absent(),
+            Value<String?> lastAddress = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SyncPeersCompanion.insert(
+            deviceId: deviceId,
+            name: name,
+            platform: platform,
+            publicKey: publicKey,
+            pairedAt: pairedAt,
+            lastSyncAt: lastSyncAt,
+            lastAddress: lastAddress,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$SyncPeersTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $SyncPeersTable,
+    SyncPeer,
+    $$SyncPeersTableFilterComposer,
+    $$SyncPeersTableOrderingComposer,
+    $$SyncPeersTableAnnotationComposer,
+    $$SyncPeersTableCreateCompanionBuilder,
+    $$SyncPeersTableUpdateCompanionBuilder,
+    (SyncPeer, BaseReferences<_$AppDatabase, $SyncPeersTable, SyncPeer>),
+    SyncPeer,
+    PrefetchHooks Function()>;
+typedef $$SyncConflictsTableCreateCompanionBuilder = SyncConflictsCompanion
+    Function({
+  required String id,
+  required String itemId,
+  required String encryptedData,
+  required int updatedAt,
+  Value<String?> editor,
+  Value<int> rowid,
+});
+typedef $$SyncConflictsTableUpdateCompanionBuilder = SyncConflictsCompanion
+    Function({
+  Value<String> id,
+  Value<String> itemId,
+  Value<String> encryptedData,
+  Value<int> updatedAt,
+  Value<String?> editor,
+  Value<int> rowid,
+});
+
+class $$SyncConflictsTableFilterComposer
+    extends Composer<_$AppDatabase, $SyncConflictsTable> {
+  $$SyncConflictsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get itemId => $composableBuilder(
+      column: $table.itemId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get encryptedData => $composableBuilder(
+      column: $table.encryptedData, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get editor => $composableBuilder(
+      column: $table.editor, builder: (column) => ColumnFilters(column));
+}
+
+class $$SyncConflictsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SyncConflictsTable> {
+  $$SyncConflictsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get itemId => $composableBuilder(
+      column: $table.itemId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get encryptedData => $composableBuilder(
+      column: $table.encryptedData,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get editor => $composableBuilder(
+      column: $table.editor, builder: (column) => ColumnOrderings(column));
+}
+
+class $$SyncConflictsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SyncConflictsTable> {
+  $$SyncConflictsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get itemId =>
+      $composableBuilder(column: $table.itemId, builder: (column) => column);
+
+  GeneratedColumn<String> get encryptedData => $composableBuilder(
+      column: $table.encryptedData, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get editor =>
+      $composableBuilder(column: $table.editor, builder: (column) => column);
+}
+
+class $$SyncConflictsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $SyncConflictsTable,
+    SyncConflict,
+    $$SyncConflictsTableFilterComposer,
+    $$SyncConflictsTableOrderingComposer,
+    $$SyncConflictsTableAnnotationComposer,
+    $$SyncConflictsTableCreateCompanionBuilder,
+    $$SyncConflictsTableUpdateCompanionBuilder,
+    (
+      SyncConflict,
+      BaseReferences<_$AppDatabase, $SyncConflictsTable, SyncConflict>
+    ),
+    SyncConflict,
+    PrefetchHooks Function()> {
+  $$SyncConflictsTableTableManager(_$AppDatabase db, $SyncConflictsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SyncConflictsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SyncConflictsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SyncConflictsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> itemId = const Value.absent(),
+            Value<String> encryptedData = const Value.absent(),
+            Value<int> updatedAt = const Value.absent(),
+            Value<String?> editor = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SyncConflictsCompanion(
+            id: id,
+            itemId: itemId,
+            encryptedData: encryptedData,
+            updatedAt: updatedAt,
+            editor: editor,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String itemId,
+            required String encryptedData,
+            required int updatedAt,
+            Value<String?> editor = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SyncConflictsCompanion.insert(
+            id: id,
+            itemId: itemId,
+            encryptedData: encryptedData,
+            updatedAt: updatedAt,
+            editor: editor,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$SyncConflictsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $SyncConflictsTable,
+    SyncConflict,
+    $$SyncConflictsTableFilterComposer,
+    $$SyncConflictsTableOrderingComposer,
+    $$SyncConflictsTableAnnotationComposer,
+    $$SyncConflictsTableCreateCompanionBuilder,
+    $$SyncConflictsTableUpdateCompanionBuilder,
+    (
+      SyncConflict,
+      BaseReferences<_$AppDatabase, $SyncConflictsTable, SyncConflict>
+    ),
+    SyncConflict,
+    PrefetchHooks Function()>;
+typedef $$SyncSnapshotsTableCreateCompanionBuilder = SyncSnapshotsCompanion
+    Function({
+  Value<int> id,
+  required int createdAt,
+  required String peerId,
+  required String encryptedData,
+});
+typedef $$SyncSnapshotsTableUpdateCompanionBuilder = SyncSnapshotsCompanion
+    Function({
+  Value<int> id,
+  Value<int> createdAt,
+  Value<String> peerId,
+  Value<String> encryptedData,
+});
+
+class $$SyncSnapshotsTableFilterComposer
+    extends Composer<_$AppDatabase, $SyncSnapshotsTable> {
+  $$SyncSnapshotsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get peerId => $composableBuilder(
+      column: $table.peerId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get encryptedData => $composableBuilder(
+      column: $table.encryptedData, builder: (column) => ColumnFilters(column));
+}
+
+class $$SyncSnapshotsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SyncSnapshotsTable> {
+  $$SyncSnapshotsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get peerId => $composableBuilder(
+      column: $table.peerId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get encryptedData => $composableBuilder(
+      column: $table.encryptedData,
+      builder: (column) => ColumnOrderings(column));
+}
+
+class $$SyncSnapshotsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SyncSnapshotsTable> {
+  $$SyncSnapshotsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get peerId =>
+      $composableBuilder(column: $table.peerId, builder: (column) => column);
+
+  GeneratedColumn<String> get encryptedData => $composableBuilder(
+      column: $table.encryptedData, builder: (column) => column);
+}
+
+class $$SyncSnapshotsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $SyncSnapshotsTable,
+    SyncSnapshot,
+    $$SyncSnapshotsTableFilterComposer,
+    $$SyncSnapshotsTableOrderingComposer,
+    $$SyncSnapshotsTableAnnotationComposer,
+    $$SyncSnapshotsTableCreateCompanionBuilder,
+    $$SyncSnapshotsTableUpdateCompanionBuilder,
+    (
+      SyncSnapshot,
+      BaseReferences<_$AppDatabase, $SyncSnapshotsTable, SyncSnapshot>
+    ),
+    SyncSnapshot,
+    PrefetchHooks Function()> {
+  $$SyncSnapshotsTableTableManager(_$AppDatabase db, $SyncSnapshotsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SyncSnapshotsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SyncSnapshotsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SyncSnapshotsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<int> createdAt = const Value.absent(),
+            Value<String> peerId = const Value.absent(),
+            Value<String> encryptedData = const Value.absent(),
+          }) =>
+              SyncSnapshotsCompanion(
+            id: id,
+            createdAt: createdAt,
+            peerId: peerId,
+            encryptedData: encryptedData,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required int createdAt,
+            required String peerId,
+            required String encryptedData,
+          }) =>
+              SyncSnapshotsCompanion.insert(
+            id: id,
+            createdAt: createdAt,
+            peerId: peerId,
+            encryptedData: encryptedData,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$SyncSnapshotsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $SyncSnapshotsTable,
+    SyncSnapshot,
+    $$SyncSnapshotsTableFilterComposer,
+    $$SyncSnapshotsTableOrderingComposer,
+    $$SyncSnapshotsTableAnnotationComposer,
+    $$SyncSnapshotsTableCreateCompanionBuilder,
+    $$SyncSnapshotsTableUpdateCompanionBuilder,
+    (
+      SyncSnapshot,
+      BaseReferences<_$AppDatabase, $SyncSnapshotsTable, SyncSnapshot>
+    ),
+    SyncSnapshot,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -2310,4 +4409,12 @@ class $AppDatabaseManager {
       $$VaultItemsTableTableManager(_db, _db.vaultItems);
   $$AppSettingsTableTableManager get appSettings =>
       $$AppSettingsTableTableManager(_db, _db.appSettings);
+  $$SyncRecordsTableTableManager get syncRecords =>
+      $$SyncRecordsTableTableManager(_db, _db.syncRecords);
+  $$SyncPeersTableTableManager get syncPeers =>
+      $$SyncPeersTableTableManager(_db, _db.syncPeers);
+  $$SyncConflictsTableTableManager get syncConflicts =>
+      $$SyncConflictsTableTableManager(_db, _db.syncConflicts);
+  $$SyncSnapshotsTableTableManager get syncSnapshots =>
+      $$SyncSnapshotsTableTableManager(_db, _db.syncSnapshots);
 }

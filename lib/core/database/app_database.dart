@@ -12,21 +12,33 @@ import 'package:sqlite3/open.dart';
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 import '../storage/vault_data_directory.dart';
+import 'sync_triggers.dart';
 import 'tables.dart';
 
 part 'app_database.g.dart';
 
-@DriftDatabase(tables: [Categories, VaultItems, AppSettings])
+@DriftDatabase(
+  tables: [
+    Categories,
+    VaultItems,
+    AppSettings,
+    SyncRecords,
+    SyncPeers,
+    SyncConflicts,
+    SyncSnapshots,
+  ],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
       await m.createAll();
+      await _createSyncTriggers();
       // 写入验证块：用来验证主密码是否正确
       // 实际验证值由 SessionManager 在首次设置主密码时写入
     },
@@ -48,11 +60,30 @@ class AppDatabase extends _$AppDatabase {
           'ALTER TABLE vault_items ADD COLUMN icon_value TEXT',
         );
       }
+      // from < 1 时上面的 createAll 已经建了全部表
+      if (from < 4) {
+        if (from >= 1) {
+          await m.createTable(syncRecords);
+          await m.createTable(syncPeers);
+          await m.createTable(syncConflicts);
+          await m.createTable(syncSnapshots);
+        }
+        await _createSyncTriggers();
+        for (final sql in syncBackfillStatements) {
+          await customStatement(sql);
+        }
+      }
     }),
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON;');
     },
   );
+
+  Future<void> _createSyncTriggers() async {
+    for (final sql in syncTriggerStatements) {
+      await customStatement(sql);
+    }
+  }
 
   // ── Categories ──────────────────────────────────────────────────
 
