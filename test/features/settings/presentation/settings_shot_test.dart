@@ -138,6 +138,7 @@ void main() {
     SettingsScreen.screenSecuritySupported = () => true;
     SettingsScreen.autofillSupported = () => true;
     CloudBackupService.debugGDriveAvailableOverride = true;
+    CloudBackupService.debugICloudAvailableOverride = true;
     CloudBackupService.debugICloudUsableOverride = () async => false;
     db = AppDatabase(NativeDatabase.memory());
     await db.setSetting(vaultIdSettingKey, '0123456789ab');
@@ -151,6 +152,7 @@ void main() {
         () => ScreenSecurityService.isSupported;
     SettingsScreen.autofillSupported = () => AutofillStatusService.isSupported;
     CloudBackupService.debugGDriveAvailableOverride = null;
+    CloudBackupService.debugICloudAvailableOverride = null;
     CloudBackupService.debugICloudUsableOverride = null;
     await db.close();
     tmp.deleteSync(recursive: true);

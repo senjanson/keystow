@@ -92,10 +92,12 @@ void main() {
     });
     messenger.setMockMethodCallHandler(_pathProvider, (_) async => tmp.path);
     db = AppDatabase(NativeDatabase.memory());
+    CloudBackupService.debugICloudAvailableOverride = true;
   });
 
   tearDown(() async {
     messenger.setMockMethodCallHandler(_pathProvider, null);
+    CloudBackupService.debugICloudAvailableOverride = null;
     await db.close();
     tmp.deleteSync(recursive: true);
   });

@@ -133,6 +133,7 @@ void main() {
     SharedPreferences.setMockInitialValues({'cloud_gdrive_enabled': true});
     CloudBackupService.uploadTimeout = const Duration(milliseconds: 50);
     CloudBackupService.debugGDriveAvailableOverride = true;
+    CloudBackupService.debugICloudAvailableOverride = true;
 
     messenger.setMockMethodCallHandler(_pathProvider, (_) async => tmp.path);
     messenger.setMockMethodCallHandler(_googleSignIn, (call) {
@@ -147,6 +148,7 @@ void main() {
     messenger.setMockMethodCallHandler(_pathProvider, null);
     messenger.setMockMethodCallHandler(_googleSignIn, null);
     CloudBackupService.debugGDriveAvailableOverride = null;
+    CloudBackupService.debugICloudAvailableOverride = null;
     await tmp.delete(recursive: true);
   });
 

@@ -28,12 +28,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-flutter
+      # 单元测试直接读系统的 sqlite3
+      - run: sudo apt-get update -q && sudo apt-get install -yq libsqlite3-dev
       - name: 静态检查
         if: matrix.shard == 1
         run: flutter analyze lib test integration_test
-      # 单元测试直接读系统的 sqlite3
-      - run: sudo apt-get update -q && sudo apt-get install -yq libsqlite3-dev
       - name: 单元测试
+        if: ${{ !cancelled() }}
         run: >-
           flutter test --total-shards 2
           --shard-index ${{ strategy.job-index }}

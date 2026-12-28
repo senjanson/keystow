@@ -145,7 +145,12 @@ class CloudBackupService {
   // ── 平台检测 ────────────────────────────────────────────────────────
 
   /// iCloud 仅在 iOS / macOS 上可用
-  static bool get isICloudAvailable => Platform.isIOS || Platform.isMacOS;
+  static bool get isICloudAvailable =>
+      debugICloudAvailableOverride ?? (Platform.isIOS || Platform.isMacOS);
+
+  /// 测试用：覆盖 [isICloudAvailable] 的平台判断。测试也会在 Linux 上跑。
+  @visibleForTesting
+  static bool? debugICloudAvailableOverride;
 
   /// 只有 iOS 和 Android 在 Google Cloud 后台登记了 OAuth 客户端。
   ///

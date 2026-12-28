@@ -136,6 +136,7 @@ void main() {
     });
     db = AppDatabase(NativeDatabase.memory());
     manager = _UnlockedManager(db);
+    CloudBackupService.debugICloudAvailableOverride = true;
   });
 
   tearDown(() async {
@@ -143,6 +144,7 @@ void main() {
     messenger.setMockMethodCallHandler(_packageInfo, null);
     messenger.setMockMethodCallHandler(_googleSignIn, null);
     CloudBackupService.debugGDriveAvailableOverride = null;
+    CloudBackupService.debugICloudAvailableOverride = null;
     CloudBackupService.debugResetGoogleSignIn();
     await db.close();
     tmp.deleteSync(recursive: true);
