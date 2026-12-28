@@ -5,6 +5,7 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   file_selector_windows
   flutter_secure_storage_windows
+  lan_discovery
   local_auth_windows
   share_plus
   sqlcipher_flutter_libs

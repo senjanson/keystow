@@ -1,59 +1,29 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// 局域网里找到的一台设备。广播内容谁都能伪造，只能用来找地址，身份靠握手确认。
-@immutable
-class LanService {
-  const LanService({
-    required this.name,
-    required this.addresses,
-    required this.port,
-    required this.txt,
-  });
+import 'src/avahi.dart';
+import 'src/lan_event.dart';
 
-  final String name;
+export 'src/lan_event.dart';
 
-  /// IPv4 在前。IPv6 的本地链路地址带 `%网卡`
-  final List<String> addresses;
-  final int port;
-  final Map<String, String> txt;
-}
-
-sealed class LanEvent {
-  const LanEvent();
-}
-
-class LanFound extends LanEvent {
-  const LanFound(this.service);
-  final LanService service;
-}
-
-class LanLost extends LanEvent {
-  const LanLost(this.name);
-  final String name;
-}
-
-/// 系统不让查找或广播。iOS、macOS 上多半是没给“本地网络”权限。
-class LanFailed extends LanEvent {
-  const LanFailed(this.code, {required this.browsing});
-  final int code;
-  final bool browsing;
-
-  /// kDNSServiceErr_PolicyDenied
-  bool get noPermission => code == -65570;
-}
-
+/// Linux 用 Dart 直接调 Avahi，其他系统走原生插件。
 class LanDiscovery {
   LanDiscovery({this.type = '_keystow._tcp'}) {
-    channel.setMethodCallHandler(_onCall);
+    if (_avahi == null) channel.setMethodCallHandler(_onCall);
   }
 
   @visibleForTesting
   static const channel = MethodChannel('com.asen.password/lan_discovery');
 
   final String type;
+  late final _avahi = Platform.isLinux
+      ? AvahiDiscovery(type, (e) {
+          if (!_events.isClosed) _events.add(e);
+        })
+      : null;
   final _events = StreamController<LanEvent>.broadcast();
 
   Stream<LanEvent> get events => _events.stream;
@@ -63,6 +33,7 @@ class LanDiscovery {
     required int port,
     Map<String, String> txt = const {},
   }) =>
+      _avahi?.advertise(name: name, port: port, txt: txt) ??
       channel.invokeMethod('advertise', {
         'type': type,
         'name': name,
@@ -70,16 +41,20 @@ class LanDiscovery {
         'txt': txt,
       });
 
-  Future<void> stopAdvertising() => channel.invokeMethod('stopAdvertising');
+  Future<void> stopAdvertising() =>
+      _avahi?.stopAdvertising() ?? channel.invokeMethod('stopAdvertising');
 
-  Future<void> browse() => channel.invokeMethod('browse', {'type': type});
+  Future<void> browse() =>
+      _avahi?.browse() ?? channel.invokeMethod('browse', {'type': type});
 
-  Future<void> stopBrowsing() => channel.invokeMethod('stopBrowsing');
+  Future<void> stopBrowsing() =>
+      _avahi?.stopBrowsing() ?? channel.invokeMethod('stopBrowsing');
 
   Future<void> dispose() async {
     await stopAdvertising();
     await stopBrowsing();
-    channel.setMethodCallHandler(null);
+    await _avahi?.dispose();
+    if (_avahi == null) channel.setMethodCallHandler(null);
     await _events.close();
   }
 

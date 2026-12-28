@@ -8,6 +8,8 @@ environment:
   flutter: ">=3.24.0"
 
 dependencies:
+  # Linux 上和系统的 Avahi 说话
+  dbus: ^0.7.12
   flutter:
     sdk: flutter
 
@@ -23,3 +25,5 @@ flutter:
       macos:
         pluginClass: LanDiscoveryPlugin
         sharedDarwinSource: true
+      windows:
+        pluginClass: LanDiscoveryPluginCApi
