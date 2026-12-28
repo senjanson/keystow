@@ -16,6 +16,7 @@ public static class Ui {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   delegate bool EnumProc(IntPtr h, IntPtr p);
   [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
   [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] static extern void mouse_event(uint f, int x, int y, int data, UIntPtr e);
   [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint f, UIntPtr e);
@@ -34,7 +35,8 @@ public static class Ui {
   [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref POINT p);
   [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hgt, uint f);
 
-  public static void Init() { SetProcessDPIAware(); }
+  // -4 是跟着每块屏幕走：开着时换缩放比例，坐标也一直是真实像素
+  public static void Init() { SetProcessDPIAware(); SetThreadDpiAwarenessContext(new IntPtr(-4)); }
 
   // pid 是 0 时不管是哪个进程的
   static IntPtr Find(int pid, string cls) {
