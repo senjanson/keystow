@@ -83,6 +83,7 @@ final _steps = <(String, Future<void> Function())>[
   ('滚轮', _wheel),
   ('深色', _dark),
   ('14种语言', _languages),
+  ('发现、配对、同步另一台电脑', _pairComputer),
   ('没操作自动锁定', _autoLock),
 ];
 
@@ -533,6 +534,7 @@ Future<void> _devices() async {
   await ui.see({'type': 'DevicesScreen'});
   // 有这个按钮说明同步服务起来了，配对二维码已经显示
   await ui.see(text(t('syncDesktopNewCode')));
+  check(!await _shows(t('syncProblemUnavailable')), '局域网发现用不了');
   await ui.pause(1000);
   await ui.shot('设备');
 }
@@ -905,6 +907,74 @@ Future<void> _languages() async {
     }
   }
   await ui.input.resize(1080, 740);
+}
+
+/// 同一台机器上再开一份，经过系统的局域网发现找到对方，两边都操作一遍
+Future<void> _pairComputer() async {
+  const peer = 'Study PC';
+  await ui.launchPeer(peer);
+  await ui.askPeer('add', 'From peer');
+  await _go(3);
+  await ui.askPeer('show');
+  await ui.see(text(peer), seconds: 40);
+  final seen = await ui.peerIs('看到这台', (s) => (s['nearby'] as List).isNotEmpty);
+  check(seen['problem'] == null, '另一台不能同步：${seen['problem']}');
+  await _checkBroadcast();
+  await ui.shot('附近的电脑');
+
+  // 对方离开配对页就不再显示，回来又出现
+  await ui.askPeer('hide');
+  await ui.gone(text(peer), seconds: 30);
+  await ui.askPeer('show');
+  await ui.tap(text(peer), seconds: 40);
+
+  final code = (await ui.peerIs('显示数字', (s) => s['code'] != null))['code'];
+  await ui.see(text(t('syncDesktopSamePassword')));
+  final digits = (await ui.texts()).join().replaceAll(RegExp(r'\s'), '');
+  check(digits.contains('$code'), '两边的数字不一样，另一台是 $code');
+  await ui.shot('核对数字');
+  await ui.tap(text(t('syncDesktopSamePassword')));
+  await _enterPassword(_master);
+  await ui.askPeer('confirm');
+  await ui.see(text(t('syncMergeStart')), seconds: 60);
+  await ui.shot('合并预览');
+  await ui.tap(text(t('syncMergeStart')));
+  await ui.peerIs('配对完成', (s) => s['pairing'] == 'PairingDone', seconds: 60);
+  await ui.see(text(t('syncDoneTitle', {'name': peer})), seconds: 60);
+  await ui.shot('配对完成');
+  final merged = await ui.peerIs(
+      '有这台的条目',
+      (s) =>
+          (s['titles'] as List).toSet().containsAll({'GitHub', 'From peer'}));
+  stdout.writeln('  合并后另一台：$merged');
+  await _open('From peer');
+
+  // 配对以后，一边改了另一边马上有
+  await ui.askPeer('add', 'Added later on peer');
+  await ui.see(text('Added later on peer'), seconds: 30);
+  await _newItem(null, 'Added here');
+  await _save('Added here');
+  await ui.peerIs('收到新条目', (s) => (s['titles'] as List).contains('Added here'));
+
+  await _go(3);
+  await ui.tap(text(peer));
+  await ui.shot('已配对');
+  await ui.tap(text(t('syncRemove')));
+  await ui.tap(text(t('syncRemoveConfirm')));
+  await ui.gone(text(peer));
+  ui.killPeer();
+}
+
+/// Linux 上用 Avahi 自带的工具再看一遍，确认不是只有自己认得出
+Future<void> _checkBroadcast() async {
+  if (!Platform.isLinux) return;
+  final result = await Process.run('avahi-browse', ['-rpt', '_keystow._tcp']);
+  final lines = (result.stdout as String)
+      .split('\n')
+      .where((l) => l.startsWith('=') && l.contains('nonce='));
+  stdout.writeln('  avahi-browse 看到：\n${lines.join('\n')}');
+  final names = {for (final l in lines) l.split(';')[3]};
+  check(names.length == 2, 'avahi-browse 看到 ${names.length} 台，应该是 2 台');
 }
 
 Future<void> _autoLock() async {

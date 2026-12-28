@@ -12,6 +12,8 @@ import 'package:flutter/rendering.dart';
 import 'package:password_vault/core/theme/glass.dart';
 import 'package:password_vault/main.dart' as app;
 
+import 'peer.dart';
+
 final _errors = <String>[];
 
 const _icons = {
@@ -21,6 +23,10 @@ const _icons = {
 };
 
 Future<void> main() async {
+  final port = int.parse(Platform.environment['KEYSTOW_UI_PORT'] ?? '47611');
+  final peer = Platform.environment['KEYSTOW_UI_PEER'];
+  if (peer != null) return runPeer(peer, port);
+
   final present = FlutterError.onError;
   FlutterError.onError = (details) {
     _errors.add('${details.exceptionAsString()} '
@@ -34,7 +40,6 @@ Future<void> main() async {
     return uncaught?.call(error, stack) ?? true;
   };
 
-  final port = int.parse(Platform.environment['KEYSTOW_UI_PORT'] ?? '47611');
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
   await for (final request in server) {
     Object? out;

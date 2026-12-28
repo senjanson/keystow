@@ -66,9 +66,63 @@ class Ui {
 
   Future<void> kill() async {
     if (running) _app!.kill(ProcessSignal.sigkill);
+    killPeer();
     await _log?.close();
     await input.close();
     _http.close(force: true);
+  }
+
+  // ── 另一台电脑（peer.dart） ──
+
+  static const _peerPort = _port + 1;
+  Process? _peer;
+
+  Future<void> launchPeer(String name) async {
+    final log = File('${out.path}/peer.log').openWrite(mode: FileMode.append);
+    final peer = _peer = await Process.start(
+      exe,
+      [],
+      environment: {'KEYSTOW_UI_PORT': '$_peerPort', 'KEYSTOW_UI_PEER': name},
+    );
+    peer.stdout.listen(log.add);
+    peer.stderr.listen(log.add);
+    peer.exitCode.then((_) => log.close()).ignore();
+    await until('另一台启动', () async {
+      try {
+        await askPeer('state');
+        return true;
+      } on IOException {
+        return false;
+      }
+    }, seconds: 60);
+  }
+
+  void killPeer() => _peer?.kill(ProcessSignal.sigkill);
+
+  Future<Map<String, dynamic>> askPeer(String path, [String arg = '']) async {
+    final request = await _http.post('127.0.0.1', _peerPort, '/$path');
+    request.add(utf8.encode(arg));
+    final response = await request.close();
+    final out = jsonDecode(await utf8.decodeStream(response)) as Map;
+    if (out case {'error': final Object error}) throw Failure('另一台：$error');
+    return out.cast();
+  }
+
+  /// 等另一台的状态变成 [test] 要的样子
+  Future<Map<String, dynamic>> peerIs(
+    String what,
+    bool Function(Map<String, dynamic> state) test, {
+    int seconds = 30,
+  }) async {
+    var now = <String, dynamic>{};
+    try {
+      await until('另一台$what', () async {
+        return test(now = await askPeer('state'));
+      }, seconds: seconds);
+    } on Failure catch (e) {
+      throw Failure('$e，现在是 $now');
+    }
+    return now;
   }
 
   // ── 问应用 ──
