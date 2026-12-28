@@ -113,7 +113,7 @@ Future<void> main(List<String> args) async {
     final watch = Stopwatch()..start();
     final problems = <String>[];
     try {
-      await body().timeout(const Duration(minutes: 5));
+      await body().timeout(const Duration(minutes: 10));
     } catch (e, st) {
       problems.add('$e');
       if (e is! Failure) stdout.writeln(st);

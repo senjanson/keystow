@@ -52,8 +52,11 @@ class Ui {
     input.target = app.pid;
     input.viewSize = _viewSize;
     await until('应用启动', () async {
+      if (!running) throw Failure('应用启动后就退出了，代码 $_exitCode');
       try {
-        return (await ask('info'))['width'] != 0;
+        // 不用 ask：端口还没开时，它会当成应用崩了，白等 10 秒
+        final info = await _post('info', const {});
+        return ((info as Map)['width'] ?? 0) != 0;
       } on IOException {
         return false;
       }

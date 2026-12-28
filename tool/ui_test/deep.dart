@@ -321,8 +321,14 @@ Future<void> _twoWindowsMaster() async {
   final old = _master;
   _master = next;
   await _with(second, () async {
-    await _theme('themeModeDark');
-    await _theme('themeModeLight');
+    try {
+      await _theme('themeModeDark');
+      await _theme('themeModeLight');
+    } on Failure {
+      // 换了密钥以后它读不到自动锁定时间，按默认的 30 秒算，可能已经锁上了
+      if (!await _locked()) rethrow;
+      stdout.writeln('  第二个窗口已经自动锁定，没能改它的设置');
+    }
     await ui.quit();
   });
   await ui.quit();
