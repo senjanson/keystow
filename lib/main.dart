@@ -10,6 +10,7 @@ import 'core/desktop/mac_desktop_host.dart';
 import 'core/desktop/mac_desktop_shell.dart';
 import 'core/platform/app_error_handling.dart';
 import 'core/security/session_manager.dart';
+import 'core/storage/settings_file.dart';
 import 'core/theme/screen_adapter.dart';
 import 'core/theme/skin_provider.dart';
 import 'features/auth/providers/auth_provider.dart';
@@ -32,6 +33,8 @@ Future<void> main() async {
 
   // 打开数据库前把 sqlite3 的加载方式指到 SQLCipher
   await useSqlCipher();
+
+  await setAsideBrokenSettings();
 
   // 首帧前确定会话状态。失败也不拦启动，VaultStatusNotifier 还会再初始化一次。
   final sessionManager = SessionManager();
