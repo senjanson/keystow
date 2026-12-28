@@ -4,7 +4,8 @@ on:
   push:
     # ci/ 开头的分支用来在合并前试跑
     branches: [main, 'ci/**']
-    paths-ignore: ['**.md', 'docs/**']
+    paths-ignore:
+      ['**.md', 'docs/**', 'tool/ui_test/**', .github/workflows/desktop-ui.yml]
   pull_request:
     paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
@@ -32,7 +33,7 @@ jobs:
       - run: sudo apt-get update -q && sudo apt-get install -yq libsqlite3-dev
       - name: 静态检查
         if: matrix.shard == 1
-        run: flutter analyze lib test integration_test
+        run: flutter analyze lib test integration_test tool/ui_test
       - name: 单元测试
         if: ${{ !cancelled() }}
         run: >-

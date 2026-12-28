@@ -1,0 +1,220 @@
+// 应用的启动、查找、点击、输入和等待。
+import 'dart:convert';
+import 'dart:io';
+
+import 'input.dart';
+
+typedef Query = Map<String, Object>;
+
+Query text(String s) => {'text': s};
+Query label(String s) => {'label': s};
+Query field(String title) => {'field': title};
+
+class Ui {
+  Ui(this.exe, this.out, this.input);
+
+  final String exe;
+  final Directory out;
+  final Input input;
+
+  static const _port = 47611;
+  final _http = HttpClient();
+  Process? _app;
+  int? _exitCode;
+  IOSink? _log;
+  var _shots = 0;
+
+  bool get running => _app != null && _exitCode == null;
+
+  // ── 启动、退出 ──
+
+  Future<void> launch() async {
+    final log = _log ??= File('${out.path}/app.log').openWrite();
+    _exitCode = null;
+    final app = _app = await Process.start(
+      exe,
+      [],
+      environment: {'KEYSTOW_UI_PORT': '$_port'},
+    );
+    app.stdout.listen(log.add);
+    app.stderr.listen(log.add);
+    app.exitCode.then((code) => _exitCode = code).ignore();
+    input.pid = app.pid;
+    await until('应用启动', () async {
+      try {
+        return (await ask('info'))['width'] != 0;
+      } on IOException {
+        return false;
+      }
+    }, seconds: 60);
+    await pause(1500);
+    await input.focus();
+  }
+
+  /// 按 Alt+F4 关窗口，应用要自己退出
+  Future<void> quit() async {
+    await input.key('alt+F4');
+    await until('关窗口后退出', () async => !running, seconds: 15);
+    if (_exitCode != 0) throw Failure('退出代码是 $_exitCode');
+  }
+
+  Future<void> kill() async {
+    if (running) _app!.kill(ProcessSignal.sigkill);
+    await _log?.close();
+    await input.close();
+    _http.close(force: true);
+  }
+
+  // ── 问应用 ──
+
+  Future<dynamic> ask(String path, [Query query = const {}]) async {
+    if (!running) throw Failure('应用退出了，代码 $_exitCode');
+    final request = await _http.post('127.0.0.1', _port, '/$path');
+    request.write(jsonEncode(query));
+    final response = await request.close();
+    final body = jsonDecode(await utf8.decodeStream(response));
+    if (body case {'error': final Object error}) throw Failure('$error');
+    return body;
+  }
+
+  Future<List<Map<String, dynamic>>> find(Query query) async =>
+      ((await ask('find', query)) as List).cast();
+
+  Future<List<Map<String, dynamic>>> visible(Query query) async =>
+      (await find(query)).where((e) => e['visible'] == true).toList();
+
+  Future<List<String>> texts() async =>
+      ((await ask('texts'))['all'] as List).cast();
+
+  Future<List<String>> cutTexts() async =>
+      ((await ask('texts'))['cut'] as List).cast();
+
+  Future<List<String>> drainErrors() async =>
+      ((await ask('errors')) as List).cast();
+
+  // ── 等待 ──
+
+  Future<void> pause(int ms) => Future.delayed(Duration(milliseconds: ms));
+
+  Future<void> until(
+    String what,
+    Future<bool> Function() test, {
+    int seconds = 20,
+  }) async {
+    final deadline = DateTime.now().add(Duration(seconds: seconds));
+    while (!await test()) {
+      if (DateTime.now().isAfter(deadline)) {
+        throw Failure('等了 $seconds 秒还没有：$what');
+      }
+      await pause(120);
+    }
+  }
+
+  /// 等它出现并停稳（没有动画在推它走）
+  Future<Map<String, dynamic>> see(Query query, {int seconds = 20}) async {
+    Map<String, dynamic>? last;
+    Map<String, dynamic>? stable;
+    await until('$query', () async {
+      final now = (await visible(query)).firstOrNull;
+      if (now != null && last != null) {
+        final same = (now['x'] - last!['x'] as num).abs() < 1 &&
+            (now['y'] - last!['y'] as num).abs() < 1;
+        if (same) stable = now;
+      }
+      last = now;
+      return stable != null;
+    }, seconds: seconds);
+    return stable!;
+  }
+
+  Future<void> gone(Query query, {int seconds = 20}) => until(
+        '$query 消失',
+        () async => (await visible(query)).isEmpty,
+        seconds: seconds,
+      );
+
+  // ── 操作 ──
+
+  Future<void> tap(Query query, {bool right = false, int seconds = 20}) async {
+    // 滚出屏幕的先滚进来
+    await until('$query', () async {
+      if ((await visible(query)).isNotEmpty) return true;
+      if ((await find(query)).isNotEmpty) await ask('reveal', query);
+      return (await visible(query)).isNotEmpty;
+    }, seconds: seconds);
+    final at = await see(query, seconds: seconds);
+    await input.click(
+      (at['x'] as num).round(),
+      (at['y'] as num).round(),
+      right: right,
+    );
+    await pause(350);
+  }
+
+  /// 点进输入框，换成 [value]，再确认真的填进去了
+  Future<void> fill(Query query, String value) async {
+    await tap(query);
+    await input.key('ctrl+a');
+    await input.type(value);
+    await typed(value);
+  }
+
+  /// 光标所在的输入框里正好是 [value]
+  Future<void> typed(String value) async {
+    String? now;
+    try {
+      await until('输入', () async {
+        now = (await ask('info'))['typing'] as String?;
+        // 卡号会自动加空格
+        return now == value ||
+            now?.replaceAll(' ', '') == value.replaceAll(' ', '');
+      }, seconds: 5);
+    } on Failure {
+      throw Failure(
+        now == null ? '光标不在输入框里' : '输入框里的内容和键盘打的不一样（长度 ${now!.length}）',
+      );
+    }
+  }
+
+  Future<void> key(String combo) async {
+    await input.key(combo);
+    await pause(350);
+  }
+
+  Future<void> clipboardIs(String what, bool Function(String) test,
+      {int seconds = 5}) async {
+    await until(
+      '剪贴板里是$what',
+      () async => test(await input.clipboard()),
+      seconds: seconds,
+    );
+  }
+
+  /// 等系统的打开、保存窗口出来，填 [path] 并确定
+  Future<void> choose(String path, {required bool save}) async {
+    await until('系统的文件窗口', input.dialogOpen, seconds: 20);
+    await pause(900);
+    await shot('文件窗口');
+    await input.answerDialog(path, save: save);
+    await until(
+      '文件窗口关闭',
+      () async => !await input.dialogOpen(),
+      seconds: 10,
+    );
+    await input.focus();
+  }
+
+  String step = '';
+
+  Future<void> shot(String name) async {
+    final number = '${++_shots}'.padLeft(3, '0');
+    await input.screenshot('${out.path}/${number}_${step}_$name.png');
+  }
+}
+
+class Failure implements Exception {
+  Failure(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}

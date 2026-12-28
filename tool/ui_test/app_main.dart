@@ -1,0 +1,230 @@
+// 界面自动测试的入口：照常启动应用，另开一个只有本机能连的端口，告诉 run.dart
+// 控件在窗口的什么位置、出过什么错。点击和按键不经过这里，都由系统发。
+//
+// 正式版从 lib/main.dart 编译，不含这个文件。用法见 run.dart。
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+
+import 'package:password_vault/core/theme/glass.dart';
+import 'package:password_vault/main.dart' as app;
+
+final _errors = <String>[];
+
+const _icons = {
+  'back': Icons.arrow_back_rounded,
+  'close': Icons.close_rounded,
+  'more': Icons.more_horiz_rounded,
+};
+
+Future<void> main() async {
+  final present = FlutterError.onError;
+  FlutterError.onError = (details) {
+    _errors.add('${details.exceptionAsString()} '
+        '(${details.context?.toDescription() ?? ''})');
+    present?.call(details);
+  };
+  await app.main();
+  final uncaught = WidgetsBinding.instance.platformDispatcher.onError;
+  WidgetsBinding.instance.platformDispatcher.onError = (error, stack) {
+    _errors.add('未捕获：$error');
+    return uncaught?.call(error, stack) ?? true;
+  };
+
+  final port = int.parse(Platform.environment['KEYSTOW_UI_PORT'] ?? '47611');
+  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
+  await for (final request in server) {
+    Object? out;
+    try {
+      final body = await utf8.decodeStream(request);
+      final query =
+          body.isEmpty ? <String, dynamic>{} : jsonDecode(body) as Map;
+      out = switch (request.uri.path) {
+        '/find' => _find(query).map(_describe).toList(),
+        '/reveal' => await _reveal(query),
+        '/texts' => _texts(),
+        '/errors' => _drainErrors(),
+        '/info' => _info(),
+        _ => {'error': 'unknown path'},
+      };
+    } catch (e, st) {
+      out = {'error': '$e\n$st'};
+    }
+    request.response.headers.contentType = ContentType.json;
+    request.response.write(jsonEncode(out));
+    await request.response.close();
+  }
+}
+
+RenderView get _view => WidgetsBinding.instance.renderViews.first;
+
+List<String> _drainErrors() {
+  final out = List.of(_errors);
+  _errors.clear();
+  return out;
+}
+
+Map<String, Object?> _info() {
+  final size = ui.PlatformDispatcher.instance.implicitView!.physicalSize;
+  return {
+    'width': size.width,
+    'height': size.height,
+    'lifecycle': WidgetsBinding.instance.lifecycleState?.name,
+    'typing': _typing?.controller.text,
+  };
+}
+
+EditableText? get _typing {
+  final context = FocusManager.instance.primaryFocus?.context;
+  if (context == null) return null;
+  final widget = context.widget;
+  return widget is EditableText
+      ? widget
+      : context.findAncestorWidgetOfExactType<EditableText>();
+}
+
+/// 换行提示用的看不见的字符，比对时去掉
+String _plain(String s) =>
+    s.replaceAll(RegExp('[\u200b-\u200f\u2060\u00ad\ufeff]'), '');
+
+String? _textOf(Widget widget) => widget is RichText
+    ? _plain(widget.text.toPlainText(includeSemanticsLabels: false))
+    : null;
+
+void _walk(Element root, void Function(Element) visit) {
+  void go(Element e) {
+    visit(e);
+    e.debugVisitOnstageChildren(go);
+  }
+
+  go(root);
+}
+
+/// 查找条件，写了几个就要同时满足几个：
+///   text 文字完全一样；contains 文字包含；value 输入框里的内容；label 读屏标签或悬停提示；
+///   icon 图标名；type 控件类名；field 标题是它的输入框；toggle 标题是它的开关；
+///   within 在这个类名的控件里面。
+List<Element> _find(Map query) {
+  final found = <Element>[];
+  _walk(WidgetsBinding.instance.rootElement!, (e) {
+    if (_matches(e, query)) found.add(e);
+  });
+  return found;
+}
+
+bool _matches(Element e, Map query) {
+  final widget = e.widget;
+  for (final MapEntry(:key, :value) in query.entries) {
+    final ok = switch (key) {
+      'text' => _textOf(widget) == value,
+      'contains' => _textOf(widget)?.contains(value as String) ?? false,
+      'value' => widget is EditableText && widget.controller.text == value,
+      'label' => (widget is Semantics &&
+              _plain(widget.properties.label ?? '') == value) ||
+          (widget is Tooltip && _plain(widget.message ?? '') == value),
+      'icon' => widget is Icon && widget.icon == _icons[value],
+      'type' => '${widget.runtimeType}'.split('<').first == value,
+      'field' => widget is EditableText && _titled(e, value as String),
+      'toggle' => widget is GlassSwitch && _titled(e, value as String),
+      'within' => _inside(e, value as String),
+      _ => throw ArgumentError('unknown query: $key'),
+    };
+    if (!ok) return false;
+  }
+  return true;
+}
+
+bool _inside(Element e, String type) {
+  var found = false;
+  e.visitAncestorElements((a) {
+    found = '${a.widget.runtimeType}'.split('<').first == type;
+    return !found;
+  });
+  return found;
+}
+
+/// 往外找，直到圈进了第二个同类控件；这之前遇到的文字就是它的标题
+bool _titled(Element control, String title) {
+  final type = control.widget.runtimeType;
+  var found = false;
+  control.visitAncestorElements((a) {
+    var same = 0;
+    _walk(a, (e) {
+      if (e.widget.runtimeType == type) same++;
+      if (_textOf(e.widget) == title) found = true;
+    });
+    if (same > 1) found = false;
+    return !found && same <= 1;
+  });
+  return found;
+}
+
+/// 位置按窗口的物理像素给，左上角是 (0, 0)
+Map<String, Object?> _describe(Element e) {
+  final box = e.renderObject;
+  if (box is! RenderBox || !box.attached || !box.hasSize) {
+    return {'visible': false};
+  }
+  final rect = MatrixUtils.transformRect(
+    box.getTransformTo(null),
+    Offset.zero & box.size,
+  );
+  final ratio = _view.configuration.devicePixelRatio;
+  final center = rect.center;
+  return {
+    'visible': _hits(box, center),
+    'x': center.dx * ratio,
+    'y': center.dy * ratio,
+    'w': rect.width * ratio,
+    'h': rect.height * ratio,
+    'text': _textOf(e.widget),
+    if (e.widget case final EditableText field) 'value': field.controller.text,
+    if (e.widget case final GlassSwitch toggle) 'on': toggle.value,
+  };
+}
+
+/// 点在 [at] 时最先碰到的是不是 [box]：滚出屏幕、被弹窗盖住都算点不到
+bool _hits(RenderBox box, Offset at) {
+  final bounds = Offset.zero & _view.size;
+  if (!bounds.contains(at)) return false;
+  final result = HitTestResult();
+  WidgetsBinding.instance.hitTestInView(result, at, _view.flutterView.viewId);
+  final first = result.path.first.target;
+  return first is RenderObject && (_under(first, box) || _under(box, first));
+}
+
+bool _under(RenderObject child, RenderObject parent) {
+  RenderObject? at = child;
+  while (at != null) {
+    if (identical(at, parent)) return true;
+    at = at.parent;
+  }
+  return false;
+}
+
+Future<bool> _reveal(Map query) async {
+  final found = _find(query);
+  if (found.isEmpty) return false;
+  await Scrollable.ensureVisible(found.last, alignment: .5);
+  return true;
+}
+
+/// 屏幕上看得到的文字；[cut] 是放不下、末尾变成省略号的
+Map<String, List<String>> _texts() {
+  final all = <String>[];
+  final cut = <String>[];
+  _walk(WidgetsBinding.instance.rootElement!, (e) {
+    final text = _textOf(e.widget);
+    final box = e.renderObject;
+    if (text == null || text.trim().isEmpty) return;
+    // 图标也是用文字画的
+    if (text.runes.length == 1 && text.runes.first >= 0xe000) return;
+    if (_describe(e)['visible'] != true) return;
+    all.add(text);
+    if (box is RenderParagraph && box.didExceedMaxLines) cut.add(text);
+  });
+  return {'all': all, 'cut': cut};
+}

@@ -1,0 +1,172 @@
+﻿# Windows 上的鼠标、键盘、截图、剪贴板、窗口操作。run.dart 启动它，一行一条命令，
+# 参数用制表符隔开，文字和路径是 base64；每条命令回一行“OK 结果”或“ERR 原因”，结果也是
+# base64。这个文件要带 BOM，不然 Windows 自带的 PowerShell 会读错中文。
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+
+public static class Ui {
+  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+  delegate bool EnumProc(IntPtr h, IntPtr p);
+  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] static extern void mouse_event(uint f, int x, int y, int data, UIntPtr e);
+  [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint f, UIntPtr e);
+  [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint type);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern short VkKeyScan(char c);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr p);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref POINT p);
+  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hgt, uint f);
+
+  public static void Init() { SetProcessDPIAware(); }
+
+  static IntPtr Find(int pid, string cls) {
+    IntPtr found = IntPtr.Zero;
+    EnumWindows((h, p) => {
+      int owner; GetWindowThreadProcessId(h, out owner);
+      var name = new StringBuilder(200); GetClassName(h, name, 200);
+      if (owner == pid && IsWindowVisible(h) && name.ToString() == cls) { found = h; return false; }
+      return true;
+    }, IntPtr.Zero);
+    return found;
+  }
+
+  public static IntPtr Window(int pid) { return Find(pid, "FLUTTER_RUNNER_WIN32_WINDOW"); }
+
+  // 系统的打开、保存窗口
+  public static string Dialog(int pid) {
+    IntPtr h = Find(pid, "#32770");
+    if (h == IntPtr.Zero) return "";
+    SetForegroundWindow(h);
+    var s = new StringBuilder(300); GetWindowText(h, s, 300);
+    return s.Length == 0 ? "?" : s.ToString();
+  }
+
+  public static string Origin(int pid) {
+    var p = new POINT(); ClientToScreen(Window(pid), ref p);
+    return p.X + "," + p.Y;
+  }
+
+  public static void Front(int pid) {
+    IntPtr h = Window(pid);
+    if (GetForegroundWindow() == h) return;
+    // 后台程序不能随便抢前台，按一下 Alt 系统就放行
+    keybd_event(0x12, 0x38, 0, UIntPtr.Zero); keybd_event(0x12, 0x38, 2, UIntPtr.Zero);
+    SetForegroundWindow(h);
+  }
+
+  public static string Resize(int pid, int w, int hgt) {
+    IntPtr h = Window(pid);
+    ShowWindow(h, 9);
+    SetWindowPos(h, IntPtr.Zero, 40, 20, w, hgt, 0x4);
+    Thread.Sleep(400);
+    RECT r; GetWindowRect(h, out r);
+    return (r.R - r.L) + "," + (r.B - r.T);
+  }
+
+  public static void Maximize(int pid) { ShowWindow(Window(pid), 3); }
+
+  public static void Move(int x, int y) { SetCursorPos(x, y); }
+
+  public static void Click(int x, int y, bool right) {
+    SetCursorPos(x, y); Thread.Sleep(60);
+    mouse_event(right ? 0x8u : 0x2u, 0, 0, 0, UIntPtr.Zero); Thread.Sleep(50);
+    mouse_event(right ? 0x10u : 0x4u, 0, 0, 0, UIntPtr.Zero);
+  }
+
+  public static void Drag(int x, int y, int x2, int y2) {
+    SetCursorPos(x, y); Thread.Sleep(60);
+    mouse_event(0x2, 0, 0, 0, UIntPtr.Zero);
+    for (int i = 1; i <= 12; i++) { Thread.Sleep(20); SetCursorPos(x + (x2 - x) * i / 12, y + (y2 - y) * i / 12); }
+    Thread.Sleep(60); mouse_event(0x4, 0, 0, 0, UIntPtr.Zero);
+  }
+
+  public static void Wheel(int notches) { mouse_event(0x800, 0, 0, -120 * notches, UIntPtr.Zero); }
+
+  static readonly Dictionary<string, byte> Named = new Dictionary<string, byte> {
+    {"ctrl", 0x11}, {"shift", 0x10}, {"alt", 0x12}, {"Return", 0x0D}, {"Escape", 0x1B}, {"Tab", 0x09},
+    {"Delete", 0x2E}, {"BackSpace", 0x08}, {"Up", 0x26}, {"Down", 0x28}, {"F4", 0x73} };
+
+  static void Send(byte vk, bool up) {
+    uint f = up ? 2u : 0u;
+    if (vk == 0x2E || vk == 0x26 || vk == 0x28) f |= 1;
+    keybd_event(vk, (byte)MapVirtualKey(vk, 0), f, UIntPtr.Zero);
+  }
+
+  public static void Key(string combo) {
+    var keys = new List<byte>();
+    foreach (string k in combo.Split('+')) {
+      byte vk;
+      keys.Add(Named.TryGetValue(k, out vk) ? vk : (byte)char.ToUpperInvariant(k[0]));
+    }
+    foreach (byte k in keys) { Send(k, false); Thread.Sleep(15); }
+    keys.Reverse();
+    foreach (byte k in keys) { Send(k, true); Thread.Sleep(15); }
+  }
+
+  public static void Type(string text) {
+    foreach (char c in text) {
+      short code = VkKeyScan(c);
+      if (code == -1) throw new Exception("no key for " + c);
+      bool shift = (code & 0x100) != 0;
+      if (shift) Send(0x10, false);
+      Send((byte)(code & 0xff), false); Thread.Sleep(6); Send((byte)(code & 0xff), true);
+      if (shift) Send(0x10, true);
+      Thread.Sleep(10);
+    }
+  }
+}
+'@
+[Ui]::Init()
+
+function Decode($text) { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($text)) }
+
+function Save-Screen($path) {
+  $area = [System.Windows.Forms.SystemInformation]::VirtualScreen
+  $shot = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+  $canvas = [System.Drawing.Graphics]::FromImage($shot)
+  $canvas.CopyFromScreen(0, 0, 0, 0, $shot.Size)
+  $shot.Save($path)
+  $canvas.Dispose(); $shot.Dispose()
+}
+
+[Console]::Out.WriteLine('READY')
+while ($null -ne ($line = [Console]::In.ReadLine())) {
+  $a = $line.Split("`t")
+  try {
+    $out = switch ($a[0]) {
+      'click' { [Ui]::Click($a[1], $a[2], $false) }
+      'rightclick' { [Ui]::Click($a[1], $a[2], $true) }
+      'move' { [Ui]::Move($a[1], $a[2]) }
+      'drag' { [Ui]::Drag($a[1], $a[2], $a[3], $a[4]) }
+      'wheel' { [Ui]::Wheel($a[1]) }
+      'key' { [Ui]::Key($a[1]) }
+      'type' { [Ui]::Type((Decode $a[1])) }
+      'shot' { Save-Screen (Decode $a[1]) }
+      'front' { [Ui]::Front($a[1]) }
+      'origin' { [Ui]::Origin($a[1]) }
+      'dialog' { [Ui]::Dialog($a[1]) }
+      'resize' { [Ui]::Resize($a[1], $a[2], $a[3]) }
+      'maximize' { [Ui]::Maximize($a[1]) }
+      'clip' { [System.Windows.Forms.Clipboard]::GetText() }
+      default { throw "unknown command $($a[0])" }
+    }
+    [Console]::Out.WriteLine('OK ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("$out")))
+  } catch {
+    [Console]::Out.WriteLine('ERR ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("$_")))
+  }
+}
