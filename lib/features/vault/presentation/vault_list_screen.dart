@@ -282,8 +282,10 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
 
   // ── 数据库完整性校验 ─────────────────────────────────────────────────
   Future<bool> _checkIntegrity() async {
-    final db = ref.read(sessionManagerProvider).database;
+    final session = ref.read(sessionManagerProvider);
+    final db = session.database;
     if (db == null) return true;
+    if (session.takeDatabaseLost()) return false;
     try {
       return await db.integrityCheck();
     } catch (e) {

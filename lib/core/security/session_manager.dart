@@ -138,6 +138,16 @@ class SessionManager implements VaultSession {
   /// 表示修改正在进行，不是上次被中断，解锁和恢复逻辑都要等它结束。
   Completer<void>? _passwordChangeWrite;
 
+  bool _databaseLost = false;
+
+  /// 这次解锁时数据库文件已经不见或是空的，打开的是一个新的空库。只报一次，
+  /// 列表页据此提示用户从备份恢复。
+  bool takeDatabaseLost() {
+    final lost = _databaseLost;
+    _databaseLost = false;
+    return lost;
+  }
+
   /// 每次解锁加一。锁定时等备份超时后据此判断期间有没有解锁过：只看当前状态的话，
   /// 解锁后又锁定（A-B-A）会被当成没变，误清新会话排队的备份。
   int _sessionEpoch = 0;
@@ -1011,6 +1021,8 @@ class SessionManager implements VaultSession {
     bool requireCipher = false,
     bool migratePlain = true,
   }) async {
+    // 新建密码库时本来就没有文件
+    final lost = !requireCipher && await encryptedDatabaseLost();
     final database = await openEncryptedDatabase(
       dbKeyHex,
       requireCipher: requireCipher,
@@ -1018,6 +1030,7 @@ class SessionManager implements VaultSession {
     );
     try {
       await database.customSelect('SELECT count(*) FROM sqlite_master').get();
+      _databaseLost = lost;
       return database;
     } catch (_) {
       try {

@@ -155,6 +155,31 @@ void main() {
       await manager.lock();
     }, timeout: _slow);
 
+    test('数据库文件没了或变成空的：能解锁，但要报一次丢失', () async {
+      final manager = await newVaultWithItem();
+      expect(manager.takeDatabaseLost(), isFalse);
+      await manager.lock();
+      final file = File(p.join(dir.path, 'vault.db'));
+      final good = await file.readAsBytes();
+
+      await file.writeAsBytes(const []);
+      expect(await manager.unlockWithPassword(_oldPassword), isTrue);
+      expect(manager.takeDatabaseLost(), isTrue);
+      expect(manager.takeDatabaseLost(), isFalse);
+      await manager.lock();
+
+      await file.delete();
+      expect(await manager.unlockWithPassword(_oldPassword), isTrue);
+      expect(manager.takeDatabaseLost(), isTrue);
+      await manager.lock();
+
+      await file.writeAsBytes(good);
+      expect(await manager.unlockWithPassword(_oldPassword), isTrue);
+      expect(manager.takeDatabaseLost(), isFalse);
+      expect(await readItem(manager), _plainJson);
+      await manager.lock();
+    }, timeout: _slow);
+
     test('已有密码库时拒绝重新设置，不删数据库', () async {
       final manager = await newVaultWithItem();
 

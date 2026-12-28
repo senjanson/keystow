@@ -281,6 +281,14 @@ Future<bool> plainDatabaseNeedsMigration() async =>
 Future<bool> encryptedDatabaseExists() async =>
     File(await _encryptedDatabasePath()).exists();
 
+/// 数据库文件不见了，或者变成了空文件（断电、磁盘出错、被别的程序清掉）。
+///
+/// SQLCipher 会把它当成新库打开，什么错都不报，用户只看到密码库空了。
+Future<bool> encryptedDatabaseLost() async {
+  final file = File(await _encryptedDatabasePath());
+  return !await file.exists() || await file.length() == 0;
+}
+
 /// 删除加密数据库文件及相关 WAL/SHM/journal 附属文件和修改主密码的恢复记录
 ///
 /// 供 [SessionManager.setupMasterPassword] 在初始化失败时调用，
