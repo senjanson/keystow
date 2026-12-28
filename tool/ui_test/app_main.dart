@@ -197,13 +197,28 @@ Map<String, Object?> _describe(Element e) {
 /// 点在 [at] 时最先碰到的是不是 [box]：滚出屏幕、被弹窗盖住都算点不到
 bool _hits(RenderBox box, Offset at) {
   final bounds = Offset.zero & _view.size;
-  if (!bounds.contains(at)) return false;
+  if (!bounds.contains(at) || _clipped(box, at)) return false;
   final result = HitTestResult();
   WidgetsBinding.instance.hitTestInView(result, at, _view.flutterView.viewId);
   // 正好点在字上时，最先碰到的是 TextSpan，它外面才是画文字的控件
   final first =
       result.path.map((e) => e.target).whereType<RenderObject>().first;
   return _under(first, box) || _under(box, first);
+}
+
+/// [at] 这一点被外面的控件裁掉了，例如列表里还没滚出来的
+bool _clipped(RenderObject box, Offset at) {
+  var child = box;
+  for (var parent = box.parent; parent != null; parent = parent.parent) {
+    final clip = parent.describeApproximatePaintClip(child);
+    if (clip != null &&
+        !MatrixUtils.transformRect(parent.getTransformTo(null), clip)
+            .contains(at)) {
+      return true;
+    }
+    child = parent;
+  }
+  return false;
 }
 
 bool _under(RenderObject child, RenderObject parent) {

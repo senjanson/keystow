@@ -670,7 +670,7 @@ String _defaultCsv() => Platform.isWindows
     ? _path('keystow_export.csv')
     : '${_files.parent.path}/Downloads/keystow_export.csv';
 
-/// 存到同名文件时系统要先问，按 Esc 不能覆盖
+/// 存到同名文件时系统要先问，取消后不能覆盖
 Future<void> _overwrite() async {
   final file = File(_path('export.json'));
   file.writeAsStringSync('keep me');
@@ -685,6 +685,8 @@ Future<void> _overwrite() async {
   await ui.input.answerDialog(file.path, save: true, confirmAgain: false);
   await ui.pause(1200);
   await ui.shot('同名文件');
+  // Windows 的询问不认 Esc，默认按钮是“否”
+  if (Platform.isWindows) await ui.key('Return');
   for (var i = 0; i < 4 && await ui.input.dialogOpen(); i++) {
     await ui.key('Escape');
   }
@@ -816,8 +818,7 @@ Future<void> _windowSizes() async {
   final info = await ui.ask('info');
   final (w, h) = (info['width'] as num, info['height'] as num);
   stdout.writeln('  缩到最小后内容区 $w×$h');
-  // Windows 的 800×600 算上了边框和标题栏
-  check(w >= 780 && h >= 550, '窗口能缩得比 800×600 还小：$w×$h');
+  check(w >= 799 && h >= 599, '窗口能缩得比 800×600 还小：$w×$h');
   check(w <= 820 && h <= 620, '窗口缩不到最小：$w×$h');
   await _pages('最小');
   await ui.input.maximize();
