@@ -551,6 +551,23 @@ Future<void> _lockUnlock() async {
 }
 
 Future<void> _restart() async {
+  // 有没保存的内容时，关窗口先问
+  await _open('Test Visa');
+  await ui.tap(text(t('commonEdit')));
+  await ui.fill(field(t('vaultEditFieldCardholder')), 'SOMEONE ELSE');
+  await ui.key('alt+F4');
+  await ui.see(text(t('vaultEditDiscardTitle')));
+  await ui.shot('关窗口时询问');
+  await ui.tap(text(t('vaultEditDiscardKeepEditing')));
+  await ui.see(field(t('vaultEditFieldCardholder')));
+  await ui.key('alt+F4');
+  await ui.tap(text(t('vaultEditDiscardConfirm')));
+  await ui.exited();
+
+  await ui.launch();
+  await _unlock();
+  await _open('Test Visa');
+  await ui.see(text('TEST USER'));
   await ui.quit();
   await ui.launch();
   await ui.see({'type': 'LockScreen'});
@@ -635,12 +652,7 @@ Future<void> _exportPlain() async {
     // CSV 不改位置和名字，直接按回车，看默认的对不对
     final byDefault = name.endsWith('csv');
     await ui.choose(byDefault ? null : _path(name), save: true);
-    final file = await _exported(
-      byDefault
-          ? '${_files.parent.path}${Platform.pathSeparator}Downloads'
-              '${Platform.pathSeparator}keystow_export.csv'
-          : _path(name),
-    );
+    final file = await _exported(byDefault ? _defaultCsv() : _path(name));
     final content = file.readAsStringSync();
     check(
       content.contains('GitHub') && content.contains(_onlyInFile),
@@ -650,6 +662,35 @@ Future<void> _exportPlain() async {
       check(content.contains('Test Visa'), 'JSON 里没有银行卡');
     }
   }
+  await _overwrite();
+}
+
+/// 默认存进“下载”；Windows 会记住上次用的文件夹，就是刚才存备份的那个
+String _defaultCsv() => Platform.isWindows
+    ? _path('keystow_export.csv')
+    : '${_files.parent.path}/Downloads/keystow_export.csv';
+
+/// 存到同名文件时系统要先问，按 Esc 不能覆盖
+Future<void> _overwrite() async {
+  final file = File(_path('export.json'));
+  file.writeAsStringSync('keep me');
+  await _transfer();
+  await ui.tap(text(t('settingsExportJson')));
+  await ui.tap({
+    'text': t('settingsExportCsvConfirm'),
+    'within': 'GlassDialogAction',
+  });
+  await ui.until('系统的文件窗口', ui.input.dialogOpen);
+  await ui.pause(900);
+  await ui.input.answerDialog(file.path, save: true, confirmAgain: false);
+  await ui.pause(1200);
+  await ui.shot('同名文件');
+  for (var i = 0; i < 4 && await ui.input.dialogOpen(); i++) {
+    await ui.key('Escape');
+  }
+  check(!await ui.input.dialogOpen(), '按 Esc 关不掉保存窗口');
+  await ui.input.focus();
+  check(file.readAsStringSync() == 'keep me', '没问就覆盖了同名文件');
 }
 
 Future<void> _importCsv() async {

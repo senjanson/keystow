@@ -30,7 +30,8 @@ abstract class Input {
   Future<bool> dialogOpen();
 
   /// 在打开、保存窗口里填路径并确定；null 是不改，直接确定
-  Future<void> answerDialog(String? path, {required bool save});
+  Future<void> answerDialog(String? path,
+      {required bool save, bool confirmAgain = true});
   Future<void> close();
 }
 
@@ -60,11 +61,14 @@ class _Linux extends Input {
           line.split(RegExp(r'\s+')),
       ];
 
+  static bool _isApp(List<String> w) =>
+      w.length > 3 && w[3].startsWith('com.asen.password');
+
   Future<String> _find() async {
     final all = await _windows();
     return all
         .firstWhere(
-          (w) => w.length > 3 && w[3].startsWith('com.asen.password'),
+          (w) => _isApp(w) && w.skip(5).join(' ') == 'Keystow',
           orElse: () => throw StateError('找不到 Keystow 窗口，现有：$all'),
         )
         .first;
@@ -148,12 +152,14 @@ class _Linux extends Input {
   @override
   Future<void> minimize() => _x(['windowminimize', _window!]);
 
-  /// 打开、保存窗口是 zenity 开的，不属于应用的进程
+  /// 打开窗口是 zenity 开的，保存窗口是应用自己开的。同时有几个时取最后开的
   Future<String> _dialog() async {
-    for (final w in await _windows()) {
-      if (w.length > 3 && w[3].toLowerCase().contains('zenity')) return w.first;
-    }
-    return '';
+    final open = (await _windows()).where(
+      (w) => _isApp(w)
+          ? w.skip(5).join(' ') != 'Keystow'
+          : w.length > 3 && w[3].toLowerCase().contains('zenity'),
+    );
+    return open.lastOrNull?.first ?? '';
   }
 
   @override
@@ -165,7 +171,8 @@ class _Linux extends Input {
   }
 
   @override
-  Future<void> answerDialog(String? path, {required bool save}) async {
+  Future<void> answerDialog(String? path,
+      {required bool save, bool confirmAgain = true}) async {
     if (path == null) return key('Return');
     // 保存窗口的文件名框本来就有焦点；打开窗口按 Ctrl+L 出现路径框
     if (!save) {
@@ -183,7 +190,7 @@ class _Linux extends Input {
     await key('Return');
     await _pause(700);
     // 路径自动补全会吃掉第一次回车
-    if (await dialogOpen()) await key('Return');
+    if (confirmAgain && await dialogOpen()) await key('Return');
   }
 
   @override
@@ -304,7 +311,8 @@ class _Windows extends Input {
   Future<bool> dialogOpen() async => (await _send(['dialog'])).isNotEmpty;
 
   @override
-  Future<void> answerDialog(String? path, {required bool save}) async {
+  Future<void> answerDialog(String? path,
+      {required bool save, bool confirmAgain = true}) async {
     if (path == null) return key('Return');
     // 文件名框本来就有焦点
     await key('ctrl+a');
@@ -313,7 +321,7 @@ class _Windows extends Input {
     await key('Return');
     await _pause(700);
     // 选文件夹时第一次回车只是进到那个文件夹
-    if (await dialogOpen()) await key('Return');
+    if (confirmAgain && await dialogOpen()) await key('Return');
   }
 
   @override

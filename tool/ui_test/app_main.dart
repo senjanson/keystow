@@ -182,6 +182,8 @@ Map<String, Object?> _describe(Element e) {
   final center = rect.center;
   return {
     'visible': _hits(box, center),
+    'whole': _hits(box, rect.topCenter + const Offset(0, 1)) &&
+        _hits(box, rect.bottomCenter - const Offset(0, 1)),
     'x': center.dx * ratio,
     'y': center.dy * ratio,
     'w': rect.width * ratio,
@@ -216,7 +218,11 @@ bool _under(RenderObject child, RenderObject parent) {
 Future<bool> _reveal(Map query) async {
   final found = _find(query);
   if (found.isEmpty) return false;
-  await Scrollable.ensureVisible(found.last, alignment: .5);
+  final at = found.firstWhere(
+    (e) => _describe(e)['visible'] == true,
+    orElse: () => found.last,
+  );
+  await Scrollable.ensureVisible(at, alignment: .5);
   return true;
 }
 

@@ -56,6 +56,10 @@ class Ui {
   /// 按 Alt+F4 关窗口，应用要自己退出
   Future<void> quit() async {
     await input.key('alt+F4');
+    await exited();
+  }
+
+  Future<void> exited() async {
     await until('关窗口后退出', () async => !running, seconds: 15);
     if (_exitCode != 0) throw Failure('退出代码是 $_exitCode');
   }
@@ -88,6 +92,12 @@ class Ui {
 
   Future<List<Map<String, dynamic>>> find(Query query) async =>
       ((await ask('find', query)) as List).cast();
+
+  /// 只露出一部分的先滚到中间，不然点在边上可能不算
+  Future<void> _reveal(Query query) async {
+    final at = (await visible(query)).firstOrNull;
+    if (at == null || at['whole'] != true) await ask('reveal', query);
+  }
 
   Future<List<Map<String, dynamic>>> visible(Query query) async =>
       (await find(query)).where((e) => e['visible'] == true).toList();
@@ -147,8 +157,7 @@ class Ui {
   Future<void> tap(Query query, {bool right = false, int seconds = 20}) async {
     // 滚出屏幕的先滚进来
     await until('$query', () async {
-      if ((await visible(query)).isNotEmpty) return true;
-      if ((await find(query)).isNotEmpty) await ask('reveal', query);
+      if ((await find(query)).isNotEmpty) await _reveal(query);
       return (await visible(query)).isNotEmpty;
     }, seconds: seconds);
     final at = await see(query, seconds: seconds);
