@@ -24,6 +24,9 @@ class Ui {
   IOSink? _log;
   var _shots = 0;
 
+  /// 不算失败、但要写进报告的
+  final notes = <String>[];
+
   bool get running => _app != null && _exitCode == null;
 
   // ── 启动、退出 ──
@@ -79,7 +82,7 @@ class Ui {
 
   Future<dynamic> _post(String path, Query query) async {
     final request = await _http.post('127.0.0.1', _port, '/$path');
-    request.write(jsonEncode(query));
+    request.add(utf8.encode(jsonEncode(query)));
     final response = await request.close();
     return jsonDecode(await utf8.decodeStream(response));
   }
@@ -159,12 +162,22 @@ class Ui {
   }
 
   /// 点进输入框，换成 [value]，再确认真的填进去了
-  Future<void> fill(Query query, String value) async {
+  Future<void> fill(Query query, String value, {int delay = 12}) async {
     await tap(query);
+    for (var i = 0; i < 12 && !await _inField(); i++) {
+      await pause(120);
+    }
+    if (!await _inField()) {
+      notes.add('$step：点了 $query 光标没进去，又点了一次；'
+          '${await ask('info')}；${await input.state()}');
+      await tap(query);
+    }
     await input.key('ctrl+a');
-    await input.type(value);
+    await input.type(value, delay: delay);
     await typed(value);
   }
+
+  Future<bool> _inField() async => (await ask('info'))['typing'] != null;
 
   /// 光标所在的输入框里正好是 [value]
   Future<void> typed(String value) async {

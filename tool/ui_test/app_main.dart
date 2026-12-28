@@ -42,6 +42,11 @@ Future<void> main() async {
       final body = await utf8.decodeStream(request);
       final query =
           body.isEmpty ? <String, dynamic>{} : jsonDecode(body) as Map;
+      // 画完一帧再量位置，机器慢时不会把动画中间的位置当成停稳了
+      await WidgetsBinding.instance.endOfFrame.timeout(
+        const Duration(seconds: 1),
+        onTimeout: () {},
+      );
       out = switch (request.uri.path) {
         '/find' => _find(query).map(_describe).toList(),
         '/reveal' => await _reveal(query),
@@ -74,6 +79,7 @@ Map<String, Object?> _info() {
     'height': size.height,
     'lifecycle': WidgetsBinding.instance.lifecycleState?.name,
     'typing': _typing?.controller.text,
+    'focus': '${FocusManager.instance.primaryFocus}',
   };
 }
 

@@ -19,7 +19,10 @@ abstract class Input {
 
   /// 例如 `ctrl+f`、`Return`、`Escape`
   Future<void> key(String combo);
-  Future<void> type(String text);
+  Future<void> type(String text, {int delay = 12});
+
+  /// 现在的前台窗口和鼠标位置，出错时查原因用
+  Future<String> state();
   Future<String> clipboard();
   Future<void> screenshot(String path);
   Future<void> resize(int width, int height);
@@ -112,7 +115,15 @@ class _Linux extends Input {
   Future<void> key(String combo) => _x(['key', '--clearmodifiers', combo]);
 
   @override
-  Future<void> type(String text) => _x(['type', '--delay', 12, '--', text]);
+  Future<void> type(String text, {int delay = 12}) =>
+      _x(['type', '--delay', delay, '--', text]);
+
+  @override
+  Future<String> state() async => '${await _run('xdotool', [
+            'getactivewindow',
+            'getwindowname'
+          ], check: false)} '
+      '${await _run('xdotool', ['getmouselocation'], check: false)}';
 
   @override
   Future<String> clipboard() =>
@@ -160,7 +171,12 @@ class _Linux extends Input {
       await _pause(300);
     }
     await key('ctrl+a');
-    await type(path);
+    // 一个字一个字打时，自动补全会改掉路径，所以粘贴
+    await _run('sh', [
+      '-c', r'printf %s "$1" | xclip -selection clipboard >/dev/null 2>&1', //
+      'sh', path,
+    ]);
+    await key('ctrl+v');
     await _pause(500);
     await key('Return');
     await _pause(700);
@@ -259,8 +275,11 @@ class _Windows extends Input {
   Future<void> key(String combo) => _send(['key', combo]);
 
   @override
-  Future<void> type(String text) =>
-      _send(['type', base64Encode(utf8.encode(text))]);
+  Future<void> type(String text, {int delay = 12}) =>
+      _send(['type', base64Encode(utf8.encode(text)), delay]);
+
+  @override
+  Future<String> state() => _send(['state']);
 
   @override
   Future<String> clipboard() => _send(['clip']);

@@ -134,6 +134,10 @@ Future<void> main(List<String> args) async {
     report.writeln('\n放不下、末尾变成省略号的文字（800×600 窗口）：\n');
     _cut.map((e) => '- $e').forEach(report.writeln);
   }
+  if (ui.notes.isNotEmpty) {
+    report.writeln('\n注意：\n');
+    ui.notes.map((e) => '- $e').forEach(report.writeln);
+  }
   report.writeln('\n共 ${_steps.length} 步，不通过 $failed 步。');
   File('${out.path}/report.md').writeAsStringSync('$report');
   await ui.kill();
@@ -343,7 +347,8 @@ Future<void> _addCard() async {
   await _newItem('vaultEditTypeCard', 'Test Visa');
   await ui.fill(field(t('vaultEditFieldCardholder')), 'TEST USER');
   await ui.fill(field(t('vaultEditFieldCardBrand')), 'Visa');
-  await ui.fill(field(t('vaultEditFieldCardNumber')), _card);
+  // 卡号边打边加空格，每键 12 毫秒会丢字；按打字很快的人算
+  await ui.fill(field(t('vaultEditFieldCardNumber')), _card, delay: 50);
   await ui.fill(field(t('vaultEditFieldExpMonth')), '08');
   await ui.fill(field(t('vaultEditFieldExpYear')), '2031');
   await ui.fill(field(t('vaultEditLabelCvv')), '123');
@@ -581,7 +586,11 @@ Future<void> _encrypted() async {
 
 Future<void> _transfer() async {
   await _settings('settingsSectionData');
-  await ui.tap(text(t('settingsDataTransfer')));
+  // 左栏的说明文字也叫这个名字
+  await ui.tap({
+    'text': t('settingsDataTransfer'),
+    'within': 'SettingsRow',
+  });
   await ui.see(text(t('settingsExportEncryptedBackup')));
 }
 
@@ -851,5 +860,7 @@ Future<void> _autoLock() async {
   }
   check(!await _locked(), '一直在操作也被锁了');
   await ui.until('自动锁定', _locked, seconds: 75);
+  await ui.see({'type': 'EditableText'});
+  await ui.pause(1000);
   await ui.shot('锁定后');
 }

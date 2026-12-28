@@ -4,7 +4,7 @@
 param([Parameter(Mandatory)][int]$Port)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-Add-Type -TypeDefinition @'
+Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition @'
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
@@ -55,6 +55,15 @@ public static class Ui {
     SetForegroundWindow(h);
     var s = new StringBuilder(300); GetWindowText(h, s, 300);
     return s.Length == 0 ? "?" : s.ToString();
+  }
+
+  public static string State() {
+    IntPtr h = GetForegroundWindow();
+    int owner; GetWindowThreadProcessId(h, out owner);
+    var name = new StringBuilder(200); GetClassName(h, name, 200);
+    var title = new StringBuilder(200); GetWindowText(h, title, 200);
+    var p = System.Windows.Forms.Cursor.Position;
+    return title + " [" + name + "] pid " + owner + " mouse " + p.X + "," + p.Y;
   }
 
   public static string Origin(int pid) {
@@ -119,7 +128,7 @@ public static class Ui {
     foreach (byte k in keys) { Send(k, true); Thread.Sleep(15); }
   }
 
-  public static void Type(string text) {
+  public static void Type(string text, int delay) {
     foreach (char c in text) {
       short code = VkKeyScan(c);
       if (code == -1) throw new Exception("no key for " + c);
@@ -127,7 +136,7 @@ public static class Ui {
       if (shift) Send(0x10, false);
       Send((byte)(code & 0xff), false); Thread.Sleep(6); Send((byte)(code & 0xff), true);
       if (shift) Send(0x10, true);
-      Thread.Sleep(10);
+      Thread.Sleep(delay);
     }
   }
 }
@@ -160,12 +169,13 @@ while ($null -ne ($line = $reader.ReadLine())) {
       'drag' { [Ui]::Drag($a[1], $a[2], $a[3], $a[4]) }
       'wheel' { [Ui]::Wheel($a[1]) }
       'key' { [Ui]::Key($a[1]) }
-      'type' { [Ui]::Type((Decode $a[1])) }
+      'type' { [Ui]::Type((Decode $a[1]), $a[2]) }
       'shot' { Save-Screen (Decode $a[1]) }
       'front' { [Ui]::Front($a[1]) }
       'origin' { [Ui]::Origin($a[1]) }
       'dialog' { [Ui]::Dialog($a[1]) }
       'resize' { [Ui]::Resize($a[1], $a[2], $a[3]) }
+      'state' { [Ui]::State() }
       'maximize' { [Ui]::Maximize($a[1]) }
       'clip' { [System.Windows.Forms.Clipboard]::GetText() }
       default { throw "unknown command $($a[0])" }
