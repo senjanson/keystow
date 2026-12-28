@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -27,6 +28,7 @@ import 'core/theme/skin_provider.dart';
 import 'core/theme/screen_adapter.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/settings/data/auto_backup_service.dart';
+import 'features/vault/providers/vault_editor_provider.dart';
 import 'features/vault/providers/vault_providers.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'l10n/line_break.dart';
@@ -255,6 +257,22 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
       return;
     }
     _scheduleIdleTick();
+  }
+
+  /// Windows、Linux 关窗口时系统来问（Mac 由 DesktopShell.swift 问）。没保存的先问
+  /// 用户，再锁定、关好数据库：留到进程收尾时才关，Windows 上会崩溃。
+  @override
+  Future<AppExitResponse> didRequestAppExit() async {
+    if (ref.read(vaultStatusProvider) != VaultStatus.unlocked) {
+      return AppExitResponse.exit;
+    }
+    final edits = ref.read(unsavedEditsProvider);
+    if (edits.hasUnsaved) {
+      if (!await edits.confirmLeave()) return AppExitResponse.cancel;
+      ref.read(vaultEditingProvider.notifier).close();
+    }
+    await ref.read(vaultStatusProvider.notifier).lock();
+    return AppExitResponse.exit;
   }
 
   @override

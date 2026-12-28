@@ -1,3 +1,5 @@
+import 'dart:ui' show AppExitResponse;
+
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +14,7 @@ import 'package:password_vault/core/router/app_router.dart';
 import 'package:password_vault/core/security/auto_lock_hold.dart';
 import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
+import 'package:password_vault/features/vault/providers/vault_editor_provider.dart';
 
 import 'support/desktop.dart';
 
@@ -143,6 +146,22 @@ void main() {
     });
     await cleanUp(tester);
   });
+
+  testDesktop('关窗口：先问没保存的，放弃后锁定再退出', (tester) async {
+    await pumpApp(tester, '0');
+    var discard = false;
+    container.read(unsavedEditsProvider).mark('page', () async => discard);
+    expect(
+      await tester.binding.handleRequestAppExit(),
+      AppExitResponse.cancel,
+    );
+    expect(status(), VaultStatus.unlocked);
+
+    discard = true;
+    expect(await tester.binding.handleRequestAppExit(), AppExitResponse.exit);
+    expect(status(), VaultStatus.locked);
+    await cleanUp(tester);
+  }, platform: TargetPlatform.windows);
 
   group('「立即」', () {
     testDesktop('切到别的 App 就锁', (tester) async {
