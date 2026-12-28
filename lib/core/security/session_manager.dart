@@ -520,6 +520,7 @@ class SessionManager implements VaultSession {
 
   /// 检查是否已有生物识别密钥（即用户在设置里启用过生物识别）
   Future<bool> hasBiometricKey() async {
+    if (!BiometricService.isSupported) return false;
     final savedFieldKey = await _storage.read('$_bioKeyAlias.field');
     return savedFieldKey != null;
   }
@@ -959,6 +960,8 @@ class SessionManager implements VaultSession {
   }
 
   Future<void> _deleteBiometricKeys() async {
+    // 没存过。钥匙环锁着时一访问，系统就会弹窗要密码
+    if (!BiometricService.isSupported) return;
     await _storage.delete('$_bioKeyAlias.field');
     await _storage.delete('$_bioKeyAlias.db');
   }

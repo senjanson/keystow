@@ -42,8 +42,12 @@ class BiometricService {
     );
   }
 
+  /// 插件不支持 Linux，那里只能用主密码
+  static bool get isSupported => defaultTargetPlatform != TargetPlatform.linux;
+
   /// 检查设备是否支持生物识别
   static Future<bool> isAvailable() async {
+    if (!isSupported) return false;
     try {
       final canCheck = await _auth.canCheckBiometrics;
       final isDeviceSupported = await _auth.isDeviceSupported();

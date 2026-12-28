@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -902,6 +903,21 @@ void main() {
 
       expect(manager.status, VaultStatus.uninitialized);
       expect(await manager.hasBiometricKey(), isFalse);
+    });
+
+    test('Linux 上不碰钥匙环，否则锁着时系统会弹窗要密码', () async {
+      FlutterSecureStorage.setMockInitialValues(staleKeys());
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final manager = SessionManager();
+
+      await manager.initialize();
+
+      expect(await manager.hasBiometricKey(), isFalse);
+      expect(
+        await const FlutterSecureStorage().readAll(),
+        staleKeys(),
+      );
     });
 
     test('启动时的恢复没成功：生物识别解锁前也要恢复，不能打开半写状态的数据库', () async {

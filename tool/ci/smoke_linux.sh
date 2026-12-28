@@ -16,8 +16,9 @@ if ! kill -0 "$pid" 2>/dev/null; then
   exit 1
 fi
 kill "$pid"
-if grep -qE 'Unhandled Exception|MissingPluginException' smoke/log.txt; then
-  echo '::error::启动时有没处理的异常'
+# libsecret：启动时不该碰钥匙环，锁着的话会弹窗要密码
+if grep -qE 'Unhandled Exception|MissingPluginException|libsecret' smoke/log.txt; then
+  echo '::error::启动时有异常，或者访问了钥匙环'
   exit 1
 fi
 if [ "$(identify -format '%k' smoke/window.png)" -lt 20 ]; then
