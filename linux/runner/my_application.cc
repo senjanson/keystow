@@ -10,6 +10,7 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  FlMethodChannel* files_channel;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -30,6 +31,49 @@ static void set_window_icon(GtkWindow* window) {
   g_autoptr(GdkPixbuf) icon =
       gdk_pixbuf_new_from_file_at_size(path, 256, 256, nullptr);
   if (icon != nullptr) gtk_window_set_icon(window, icon);
+}
+
+static void save_response_cb(GtkNativeDialog* dialog, gint response,
+                             gpointer user_data) {
+  g_autoptr(FlMethodCall) call = FL_METHOD_CALL(user_data);
+  g_autofree gchar* path =
+      response == GTK_RESPONSE_ACCEPT
+          ? gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog))
+          : nullptr;
+  g_autoptr(FlValue) result =
+      path != nullptr ? fl_value_new_string(path) : fl_value_new_null();
+  fl_method_call_respond_success(call, result, nullptr);
+  g_object_unref(dialog);
+}
+
+static const gchar* string_argument(FlMethodCall* call, const gchar* name) {
+  FlValue* value = fl_value_lookup_string(fl_method_call_get_args(call), name);
+  return value != nullptr && fl_value_get_type(value) == FL_VALUE_TYPE_STRING
+             ? fl_value_get_string(value)
+             : nullptr;
+}
+
+// 系统的保存窗口。file_picker 用的 zenity 4 打开时不填文件名
+static void files_method_cb(FlMethodChannel* channel, FlMethodCall* call,
+                            gpointer user_data) {
+  if (g_strcmp0(fl_method_call_get_name(call), "save") != 0) {
+    fl_method_call_respond_not_implemented(call, nullptr);
+    return;
+  }
+  GtkFileChooserNative* dialog = gtk_file_chooser_native_new(
+      string_argument(call, "title"), GTK_WINDOW(user_data),
+      GTK_FILE_CHOOSER_ACTION_SAVE, nullptr, nullptr);
+  GtkFileChooser* chooser = GTK_FILE_CHOOSER(dialog);
+  gtk_file_chooser_set_do_overwrite_confirmation(chooser, TRUE);
+  const gchar* directory = string_argument(call, "directory");
+  if (directory != nullptr) {
+    gtk_file_chooser_set_current_folder(chooser, directory);
+  }
+  gtk_file_chooser_set_current_name(chooser, string_argument(call, "name"));
+  gtk_native_dialog_set_modal(GTK_NATIVE_DIALOG(dialog), TRUE);
+  g_signal_connect(dialog, "response", G_CALLBACK(save_response_cb),
+                   g_object_ref(call));
+  gtk_native_dialog_show(GTK_NATIVE_DIALOG(dialog));
 }
 
 // Implements GApplication::activate.
@@ -91,6 +135,13 @@ static void my_application_activate(GApplication* application) {
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
 
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  self->files_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "com.sen.password_vault/files", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      self->files_channel, files_method_cb, window, nullptr);
+
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
@@ -137,6 +188,7 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+  g_clear_object(&self->files_channel);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 

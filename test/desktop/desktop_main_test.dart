@@ -12,6 +12,7 @@ import 'package:password_vault/core/desktop/desktop_shell.dart';
 import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/core/theme/glass.dart';
 import 'package:password_vault/core/theme/glass_dialog.dart';
+import 'package:password_vault/features/settings/data/export_file.dart';
 import 'package:password_vault/features/settings/presentation/hotkey_dialog.dart';
 import 'package:password_vault/features/sync/domain/sync_models.dart';
 import 'package:password_vault/features/sync/presentation/conflict/conflicts_screen.dart';
@@ -439,6 +440,12 @@ void main() {
           Future<_SavePicker> export(String? path) async {
             final picker = _SavePicker(path);
             FilePicker.platform = picker;
+            tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+              exportFilesChannel,
+              (call) => picker.saveFile(
+                fileName: (call.arguments as Map)['name'] as String,
+              ),
+            );
             await tester.tap(find.text(item));
             await app.settle();
             await tester.tap(find.descendant(
