@@ -795,11 +795,15 @@ Future<void> _backupFolder() async {
   await ui.tap({'icon': 'back'});
   await ui.see(text(t('desktopBackupChange')));
   // 选文件夹用的系统对象释放错了会崩溃，但要过一阵才崩，多选几次更容易碰到
-  for (var i = 0; Platform.isWindows && i < 5; i++) {
+  if (!Platform.isWindows) return;
+  // 来回换两个：窗口已经在这个文件夹里时，再输入它的路径按回车不会关
+  final other = Directory(_path('backups 2'))..createSync();
+  for (var i = 0; i < 6; i++) {
     await ui.tap(text(t('desktopBackupChange')));
-    await ui.choose(folder.path, save: false);
+    await ui.choose((i.isEven ? other : folder).path, save: false);
     await ui.pause(2000);
   }
+  check(other.listSync().isNotEmpty, '换到第二个文件夹后没有备份');
 }
 
 Future<void> _changeMaster() async {
