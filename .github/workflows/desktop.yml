@@ -1,0 +1,110 @@
+name: 桌面端
+
+on:
+  push:
+    # ci/ 开头的分支用来在合并前试跑
+    branches: [main, 'ci/**']
+    paths-ignore: ['**.md', 'docs/**']
+  pull_request:
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: 测试 ${{ matrix.shard }}/2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-flutter
+      - name: 静态检查
+        if: matrix.shard == 1
+        run: flutter analyze lib test integration_test
+      # 单元测试直接读系统的 sqlite3
+      - run: sudo apt-get update -q && sudo apt-get install -yq libsqlite3-dev
+      - name: 单元测试
+        run: >-
+          flutter test --total-shards 2
+          --shard-index ${{ strategy.job-index }}
+
+  linux:
+    name: Linux ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+      - name: 安装编译和运行用的系统组件
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq clang cmake ninja-build pkg-config \
+            libgtk-3-dev liblzma-dev libsecret-1-dev libssl-dev \
+            xvfb imagemagick dbus-x11 gnome-keyring libgl1-mesa-dri
+      - uses: ./.github/actions/setup-flutter
+      - run: flutter build linux --release
+      - name: 打包
+        run: >-
+          tar -czf keystow-linux-${{ matrix.arch }}.tar.gz
+          -C build/linux/${{ matrix.arch }}/release
+          --transform 's/^bundle/keystow/' bundle
+      - uses: actions/upload-artifact@v7
+        with:
+          name: keystow-linux-${{ matrix.arch }}
+          path: keystow-linux-${{ matrix.arch }}.tar.gz
+          retention-days: 14
+      - name: 启动并截图
+        run: >-
+          dbus-run-session -- xvfb-run -a -s "-screen 0 1280x900x24"
+          tool/ci/smoke_linux.sh build/linux/${{ matrix.arch }}/release/bundle/keystow
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: smoke-linux-${{ matrix.arch }}
+          path: smoke/
+          retention-days: 14
+      - name: 加密、备份、改密码测试
+        run: >-
+          dbus-run-session -- xvfb-run -a
+          flutter test integration_test/vault_core_test.dart -d linux
+
+  windows:
+    name: Windows x64
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-flutter
+      - run: flutter build windows --release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: keystow-windows-x64
+          path: build/windows/x64/runner/Release/
+          retention-days: 14
+      - name: 启动并截图
+        run: tool/ci/smoke_windows.ps1 build/windows/x64/runner/Release/keystow.exe
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: smoke-windows-x64
+          path: smoke/
+          retention-days: 14
+      - name: 加密、备份、改密码测试
+        run: flutter test integration_test/vault_core_test.dart -d windows

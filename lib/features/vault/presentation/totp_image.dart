@@ -8,6 +8,11 @@ import '../../../core/platform/clipboard_bridge_provider.dart';
 import '../../../core/security/auto_lock_hold.dart';
 import 'totp_scanner_screen.dart';
 
+/// 能不能扫码、识别图片里的二维码。mobile_scanner 不支持 Windows 和 Linux，只能手动输入密钥。
+bool get canReadTotpQr =>
+    defaultTargetPlatform != TargetPlatform.windows &&
+    defaultTargetPlatform != TargetPlatform.linux;
+
 /// 选一张图片，识别里面的动态码二维码，用在电脑上。
 ///
 /// `picked` 为 false 是用户取消了；选了图片但认不出来时 `result` 为 null。

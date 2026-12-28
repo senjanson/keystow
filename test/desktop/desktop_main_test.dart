@@ -214,6 +214,31 @@ void main() {
       await app.close();
     });
 
+    testDesktop('Mac 上动态码能扫码、识别图片', (tester) async {
+      final app = await pumpDesktopApp(tester);
+      await edit(app);
+      expect(find.byIcon(Icons.qr_code_scanner_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.image_outlined), findsOneWidget);
+      await app.close();
+    });
+
+    for (final platform in [TargetPlatform.windows, TargetPlatform.linux]) {
+      testDesktop('${platform.name} 上动态码只能手动输入，Ctrl+S 保存',
+          platform: platform, (tester) async {
+        final app = await pumpDesktopApp(tester);
+        await edit(app);
+        expect(find.byIcon(Icons.qr_code_scanner_rounded), findsNothing);
+        expect(find.byIcon(Icons.image_outlined), findsNothing);
+        expect(find.byIcon(Icons.content_paste_rounded), findsNothing);
+        await tester.enterText(field('linyi@example.com'), 'new@example.com');
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await app.press(LogicalKeyboardKey.keyS);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        expect(editor, findsNothing);
+        await app.close();
+      });
+    }
+
     testDesktop('改过之后，换条目、换导航、新建都先问', (tester) async {
       final app = await pumpDesktopApp(tester);
       await edit(app);

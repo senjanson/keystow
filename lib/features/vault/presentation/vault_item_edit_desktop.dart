@@ -337,25 +337,28 @@ extension _DesktopEditor on _VaultItemEditScreenState {
         label: loc.vaultEditLabelTotp,
         controller: _totpCtrl,
         focusNode: _totpFocus,
-        hint: loc.desktopTotpHint,
+        hint:
+            canReadTotpQr ? loc.desktopTotpHint : loc.vaultTotpEnterManually,
         literal: true,
         mono: true,
         trailing: [
-          _FieldIcon(
-            icon: Icons.content_paste_rounded,
-            label: loc.shellTotpFromClipboard,
-            onTap: _totpFromClipboard,
-          ),
-          _FieldIcon(
-            icon: Icons.image_outlined,
-            label: loc.desktopTotpFromImage,
-            onTap: _totpFromImage,
-          ),
-          _FieldIcon(
-            icon: Icons.qr_code_scanner_rounded,
-            label: loc.vaultA11yScanQr,
-            onTap: _scanTotp,
-          ),
+          if (canReadTotpQr) ...[
+            _FieldIcon(
+              icon: Icons.content_paste_rounded,
+              label: loc.shellTotpFromClipboard,
+              onTap: _totpFromClipboard,
+            ),
+            _FieldIcon(
+              icon: Icons.image_outlined,
+              label: loc.desktopTotpFromImage,
+              onTap: _totpFromImage,
+            ),
+            _FieldIcon(
+              icon: Icons.qr_code_scanner_rounded,
+              label: loc.vaultA11yScanQr,
+              onTap: _scanTotp,
+            ),
+          ],
         ],
       ),
     ];

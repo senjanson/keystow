@@ -1,10 +1,12 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/screen_adapter.dart';
 import 'mac_desktop_shell.dart';
 
-/// 内容铺到了标题栏下面，窗口最上面一条的空白要能拖动窗口、双击缩放。
+/// Mac 上内容铺到了标题栏下面，窗口最上面一条的空白要能拖动窗口、双击缩放。
+/// Windows、Linux 用系统的标题栏，不用管。
 ///
 /// 包在整个界面外面：手势竞争时里层优先，按钮、输入框照常用，只有点在空白处才轮到这里。
 class WindowDragArea extends StatefulWidget {
@@ -39,7 +41,9 @@ class _WindowDragAreaState extends State<WindowDragArea> {
 
   @override
   Widget build(BuildContext context) {
-    if (!ScreenAdapter.isDesktop) return widget.child;
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.macOS) {
+      return widget.child;
+    }
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (e) => _downAt = e.timeStamp,

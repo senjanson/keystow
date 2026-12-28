@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -56,6 +57,15 @@ void main() {
         kind: mouse);
     expect(calls, isEmpty);
   });
+
+  // 用系统的标题栏，原生端也没有这个通道
+  for (final platform in [TargetPlatform.windows, TargetPlatform.linux]) {
+    testDesktop('${platform.name} 上不管', platform: platform, (tester) async {
+      await pump(tester);
+      await tester.dragFrom(blank, const Offset(60, 0), kind: mouse);
+      expect(calls, isEmpty);
+    });
+  }
 
   testDesktop('双击空白处缩放，隔久了不算', (tester) async {
     await pump(tester);

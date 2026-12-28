@@ -8,13 +8,14 @@ import 'package:password_vault/core/theme/screen_adapter.dart';
 const kDesktopWindow = Size(1024, 720);
 const kDesktopMinWindow = Size(800, 600);
 
-/// 当 macOS 跑一条测试，平台覆盖在测试体结束前还原（框架会检查）。
+/// 当 macOS（或 [platform]）跑一条测试，平台覆盖在测试体结束前还原（框架会检查）。
 void testDesktop(
   String name,
-  Future<void> Function(WidgetTester tester) body,
-) {
+  Future<void> Function(WidgetTester tester) body, {
+  TargetPlatform platform = TargetPlatform.macOS,
+}) {
   testWidgets(name, (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    debugDefaultTargetPlatformOverride = platform;
     try {
       await body(tester);
     } finally {
