@@ -7,6 +7,8 @@ export LIBGL_ALWAYS_SOFTWARE=1
 export GSK_RENDERER=cairo
 # 和真实桌面一样有“下载”文件夹
 xdg-user-dirs-update
+# 和登录后的真实桌面一样，系统密钥环是解锁的（配对用的密钥存在里面）
+printf 'ui-test' | gnome-keyring-daemon --unlock --components=secrets >/dev/null
 openbox &
 sleep 1
 dart tool/ui_test/run.dart "$1" "$2"

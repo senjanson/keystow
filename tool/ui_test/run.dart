@@ -531,7 +531,9 @@ Future<void> _generator() async {
 Future<void> _devices() async {
   await _go(3);
   await ui.see({'type': 'DevicesScreen'});
-  await ui.pause(2000);
+  // 有这个按钮说明同步服务起来了，配对二维码已经显示
+  await ui.see(text(t('syncDesktopNewCode')));
+  await ui.pause(1000);
   await ui.shot('设备');
 }
 
