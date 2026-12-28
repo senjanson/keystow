@@ -11,6 +11,7 @@ struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
   FlMethodChannel* files_channel;
+  FlMethodChannel* clipboard_channel;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -74,6 +75,49 @@ static void files_method_cb(FlMethodChannel* channel, FlMethodCall* call,
   g_signal_connect(dialog, "response", G_CALLBACK(save_response_cb),
                    g_object_ref(call));
   gtk_native_dialog_show(GTK_NATIVE_DIALOG(dialog));
+}
+
+// 别的程序来粘贴时才给内容。[info] 是 1 时要的是密码标记
+static void clipboard_get_cb(GtkClipboard* clipboard, GtkSelectionData* data,
+                             guint info, gpointer user_data) {
+  if (info == 1) {
+    gtk_selection_data_set(data, gtk_selection_data_get_target(data), 8,
+                           reinterpret_cast<const guchar*>("secret"), 6);
+  } else {
+    gtk_selection_data_set_text(data, static_cast<const gchar*>(user_data), -1);
+  }
+}
+
+static void clipboard_clear_cb(GtkClipboard* clipboard, gpointer user_data) {
+  g_free(user_data);
+}
+
+// 写入密码，带上剪贴板工具（KDE 的 Klipper 等）认的标记，不进它们的历史
+static void clipboard_method_cb(FlMethodChannel* channel, FlMethodCall* call,
+                                gpointer user_data) {
+  if (g_strcmp0(fl_method_call_get_name(call), "setSensitiveText") != 0) {
+    fl_method_call_respond_not_implemented(call, nullptr);
+    return;
+  }
+  const gchar* text = string_argument(call, "text");
+  gboolean ok = FALSE;
+  if (text != nullptr) {
+    GtkTargetList* list = gtk_target_list_new(nullptr, 0);
+    gtk_target_list_add_text_targets(list, 0);
+    gtk_target_list_add(
+        list, gdk_atom_intern_static_string("x-kde-passwordManagerHint"), 0, 1);
+    gint count = 0;
+    GtkTargetEntry* targets = gtk_target_table_new_from_list(list, &count);
+    gchar* copy = g_strdup(text);
+    ok = gtk_clipboard_set_with_data(
+        gtk_clipboard_get(GDK_SELECTION_CLIPBOARD), targets, count,
+        clipboard_get_cb, clipboard_clear_cb, copy);
+    if (!ok) g_free(copy);
+    gtk_target_table_free(targets, count);
+    gtk_target_list_unref(list);
+  }
+  g_autoptr(FlValue) result = fl_value_new_bool(ok);
+  fl_method_call_respond_success(call, result, nullptr);
 }
 
 // Implements GApplication::activate.
@@ -141,6 +185,11 @@ static void my_application_activate(GApplication* application) {
       "com.sen.password_vault/files", FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(
       self->files_channel, files_method_cb, window, nullptr);
+  self->clipboard_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "com.sen.password_vault/clipboard", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      self->clipboard_channel, clipboard_method_cb, nullptr, nullptr);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
@@ -189,6 +238,7 @@ static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   g_clear_object(&self->files_channel);
+  g_clear_object(&self->clipboard_channel);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 

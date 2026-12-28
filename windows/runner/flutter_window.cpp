@@ -1,8 +1,60 @@
 #include "flutter_window.h"
 
+#include <flutter/standard_method_codec.h>
+
 #include <optional>
+#include <string>
+#include <utility>
+#include <variant>
 
 #include "flutter/generated_plugin_registrant.h"
+
+namespace {
+
+// 剪贴板打开着时才能调用。成功后内存归系统
+bool PutOnClipboard(UINT format, const void* data, size_t size) {
+  HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, size);
+  if (memory == nullptr) return false;
+  void* target = GlobalLock(memory);
+  if (target != nullptr) {
+    memcpy(target, data, size);
+    GlobalUnlock(memory);
+    if (SetClipboardData(format, memory) != nullptr) return true;
+  }
+  GlobalFree(memory);
+  return false;
+}
+
+// 写入密码，并告诉系统不要放进剪贴板历史（Win+V）、不要同步到别的电脑
+bool SetSensitiveText(HWND window, const std::string& text) {
+  const int length = MultiByteToWideChar(
+      CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0);
+  std::wstring wide(length, L'\0');
+  MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()),
+                      wide.data(), length);
+
+  // 别的程序可能正开着剪贴板，等一小会儿
+  for (int i = 0; !OpenClipboard(window); i++) {
+    if (i == 10) return false;
+    Sleep(10);
+  }
+  EmptyClipboard();
+  // 标记先写，标记没写上就不能放密码
+  const DWORD no = 0;
+  bool ok = true;
+  for (const wchar_t* name : {L"ExcludeClipboardContentFromMonitorProcessing",
+                              L"CanIncludeInClipboardHistory",
+                              L"CanUploadToCloudClipboard"}) {
+    ok = ok && PutOnClipboard(RegisterClipboardFormatW(name), &no, sizeof(no));
+  }
+  ok = ok && PutOnClipboard(CF_UNICODETEXT, wide.c_str(),
+                            (wide.size() + 1) * sizeof(wchar_t));
+  CloseClipboard();
+  SecureZeroMemory(wide.data(), wide.size() * sizeof(wchar_t));
+  return ok;
+}
+
+}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -25,6 +77,31 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  clipboard_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          "com.sen.password_vault/clipboard",
+          &flutter::StandardMethodCodec::GetInstance());
+  clipboard_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        if (call.method_name() != "setSensitiveText") {
+          result->NotImplemented();
+          return;
+        }
+        const auto* arguments =
+            std::get_if<flutter::EncodableMap>(call.arguments());
+        const std::string* text = nullptr;
+        if (arguments != nullptr) {
+          auto it = arguments->find(flutter::EncodableValue("text"));
+          if (it != arguments->end()) {
+            text = std::get_if<std::string>(&it->second);
+          }
+        }
+        result->Success(flutter::EncodableValue(
+            text != nullptr && SetSensitiveText(GetHandle(), *text)));
+      });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -40,6 +117,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  clipboard_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }

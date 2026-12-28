@@ -21,12 +21,13 @@ import 'package:flutter/services.dart';
 class ClipboardService {
   /// 原生写入敏感内容（A2）：Android 标记 EXTRA_IS_SENSITIVE，系统的剪贴板预览不显示明文；
   /// iOS 只留在本机（不经通用剪贴板同步）并设到期时间；macOS 标记为隐藏内容，同样只留在
-  /// 本机，到期由原生端清空。
+  /// 本机，到期由原生端清空；Windows 不进剪贴板历史（Win+V）和云剪贴板；Linux 带上
+  /// KDE 等剪贴板工具认的密码标记，不进历史。
   static const sensitiveChannel = MethodChannel('com.sen.password_vault/clipboard');
 
   /// 测试用：覆盖“是否走原生通道”的判断。按真实运行的平台判断，不看
-  /// [defaultTargetPlatform]：测试里模拟成 Android 时并没有原生侧。测试本身跑在 Mac 上，
-  /// 所以 macOS 还要排除测试环境。
+  /// [defaultTargetPlatform]：测试里模拟成 Android 时并没有原生侧。测试本身跑在电脑上，
+  /// 所以桌面系统还要排除测试环境。
   @visibleForTesting
   static bool? debugUseNativeOverride;
 
@@ -35,7 +36,7 @@ class ClipboardService {
       (!kIsWeb &&
           (Platform.isAndroid ||
               Platform.isIOS ||
-              (Platform.isMacOS &&
+              ((Platform.isMacOS || Platform.isWindows || Platform.isLinux) &&
                   !Platform.environment.containsKey('FLUTTER_TEST'))));
 
   static Timer? _clearTimer;
@@ -102,8 +103,8 @@ class ClipboardService {
     return true;
   }
 
-  /// 只换写入这一步：Android、iOS、macOS 走原生通道标记为敏感内容，其他平台或原生调用
-  /// 失败时退回 Flutter 的 [Clipboard.setData]，返回 false。归属判断和计时清除不受影响。
+  /// 只换写入这一步：走原生通道标记为敏感内容，没有原生侧或原生调用失败时退回
+  /// Flutter 的 [Clipboard.setData]，返回 false。归属判断和计时清除不受影响。
   static Future<bool> _writeSensitive(String text, int clearAfterSeconds) async {
     if (_useNative) {
       try {
