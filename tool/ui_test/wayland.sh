@@ -28,6 +28,6 @@ wayvnc 127.0.0.1 5900 > wayvnc.log 2>&1 &
 sleep 2
 code=0
 dart tool/ui_test/run.dart "$@" || code=$?
-tail -20 sway.log wayvnc.log
+tail -n 20 sway.log wayvnc.log
 swaymsg exit || true
 exit $code
