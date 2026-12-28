@@ -59,6 +59,8 @@ dependencies:
 
   # 文件 & 分享（Phase 6）
   file_picker: ^8.0.0
+  # Windows 选文件夹用它（插件本来就被 image_picker 带进来了，版本不变），见 pickFolder
+  file_selector_platform_interface: ^2.6.2
   share_plus: ^10.0.0
   archive: ^4.0.9
   # KeePass 的 XML 导出和 .kdbx 解密后的内容是 XML；原本就被别的依赖间接引入，版本不变

@@ -794,6 +794,12 @@ Future<void> _backupFolder() async {
   await ui.shot('备份列表');
   await ui.tap({'icon': 'back'});
   await ui.see(text(t('desktopBackupChange')));
+  // 选文件夹用的系统对象释放错了会崩溃，但要过一阵才崩，多选几次更容易碰到
+  for (var i = 0; Platform.isWindows && i < 5; i++) {
+    await ui.tap(text(t('desktopBackupChange')));
+    await ui.choose(folder.path, save: false);
+    await ui.pause(2000);
+  }
 }
 
 Future<void> _changeMaster() async {

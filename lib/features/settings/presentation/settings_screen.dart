@@ -468,7 +468,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
 
     final start = _autoBackupDir ?? _defaultBackupDir;
     final picked = await AutoLockHold.during(
-      () => FilePicker.platform.getDirectoryPath(
+      () => pickFolder(
         dialogTitle: stripLineBreakHints(loc.settingsPickFolderDialogTitle),
         // 还没备份过时默认文件夹不存在，Windows 会报错，窗口打不开
         initialDirectory:

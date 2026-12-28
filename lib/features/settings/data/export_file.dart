@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
@@ -40,6 +41,27 @@ Future<bool> saveExportFile(
   if (path == null) return false;
   await File(path).writeAsBytes(bytes, flush: true);
   return true;
+}
+
+/// 选一个文件夹，用户取消时返回 null。
+///
+/// Windows 不用 file_picker：它把选中的文件夹对象释放了两次（自己一次，win32 的
+/// Finalizer 在垃圾回收时又一次），选完以后过一阵应用会突然崩溃。
+Future<String?> pickFolder({
+  required String dialogTitle,
+  String? initialDirectory,
+}) async {
+  if (defaultTargetPlatform != TargetPlatform.windows) {
+    return FilePicker.platform.getDirectoryPath(
+      dialogTitle: dialogTitle,
+      initialDirectory: initialDirectory,
+    );
+  }
+  final path = await FileSelectorPlatform.instance.getDirectoryPath(
+    initialDirectory: initialDirectory,
+  );
+  // “此电脑”这类不在磁盘上的位置，返回的是空字符串
+  return path == null || path.isEmpty ? null : path;
 }
 
 Future<String?> _downloadsPath() async {
