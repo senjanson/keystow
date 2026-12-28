@@ -1,5 +1,5 @@
 import 'dart:convert';
-
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -327,7 +327,10 @@ class BwImporter {
 
   static String _stripBom(String s) => s.startsWith('﻿') ? s.substring(1) : s;
 
-  /// 把 [total] 条数据逐条写进密码库。[entryAt] 返回 null 表示这一条跳过，
+  /// 一次提交多少条
+  static const _importBatch = 100;
+
+  /// 把 [total] 条数据写进密码库。[entryAt] 返回 null 表示这一条跳过，
   /// 抛异常表示这一条读不出来（记进错误，不影响别的条目）。
   static Future<ImportResult> _importEntries(
     int total,
@@ -389,51 +392,68 @@ class BwImporter {
     final errors = <String>[];
     bool interrupted = false;
 
-    for (int i = 0; i < total; i++) {
-      if (shouldStop?.call() ?? false) {
-        interrupted = true;
-        break;
+    // 每条单独提交要等一次写盘，列表也跟着刷新一次，几千条要一两分钟，所以一批
+    // 一起提交
+    Future<void> importRange(int from, int to) async {
+      for (int i = from; i < to; i++) {
+        if (shouldStop?.call() ?? false) {
+          interrupted = true;
+          break;
+        }
+        try {
+          final entry = entryAt(i);
+          if (entry == null) {
+            skipped++;
+            continue;
+          }
+          final plainJson = entry.plainJson;
+          final dupKey = _dupKey(
+            entry.type,
+            entry.title,
+            entry.type == VaultItemType.login ? entry.subtitle : null,
+            plainJson,
+          );
+          if (existingKeys.contains(dupKey)) {
+            skipped++;
+            continue;
+          }
+          existingKeys.add(dupKey); // 同一批次内也去重
+          final now = DateTime.now().millisecondsSinceEpoch;
+          final model = VaultItemModel(
+            id: _uuid.v4(),
+            categoryId: await categoryIdFor(entry.folder),
+            type: entry.type,
+            title: entry.title,
+            subtitle: entry.subtitle,
+            isFavorite: entry.favorite,
+            createdAt: now,
+            updatedAt: now,
+            useCount: 0,
+          );
+          await repo.create(model, plainJson);
+          imported++;
+        } on FieldKeyWipedError {
+          interrupted = true;
+          break;
+        } catch (e) {
+          errors.add('行 ${i + 1}: $e');
+        } finally {
+          // 放在 finally：跳过的行也要算进度
+          onProgress?.call(i + 1, total);
+        }
       }
+    }
+
+    for (int from = 0; from < total && !interrupted; from += _importBatch) {
+      final before = imported;
+      final to = math.min(from + _importBatch, total);
       try {
-        final entry = entryAt(i);
-        if (entry == null) {
-          skipped++;
-          continue;
-        }
-        final plainJson = entry.plainJson;
-        final dupKey = _dupKey(
-          entry.type,
-          entry.title,
-          entry.type == VaultItemType.login ? entry.subtitle : null,
-          plainJson,
-        );
-        if (existingKeys.contains(dupKey)) {
-          skipped++;
-          continue;
-        }
-        existingKeys.add(dupKey); // 同一批次内也去重
-        final now = DateTime.now().millisecondsSinceEpoch;
-        final model = VaultItemModel(
-          id: _uuid.v4(),
-          categoryId: await categoryIdFor(entry.folder),
-          type: entry.type,
-          title: entry.title,
-          subtitle: entry.subtitle,
-          isFavorite: entry.favorite,
-          createdAt: now,
-          updatedAt: now,
-          useCount: 0,
-        );
-        await repo.create(model, plainJson);
-        imported++;
-      } on FieldKeyWipedError {
-        interrupted = true;
-        break;
+        await repo.db.transaction(() => importRange(from, to));
       } catch (e) {
-        errors.add('行 ${i + 1}: $e');
-      } finally {
-        // 放在 finally：跳过的行也要算进度
-        onProgress?.call(i + 1, total);
+        // 这一批没提交成功，等于一条都没导进去。锁定时数据库会先关掉
+        imported = before;
+        if (shouldStop?.call() ?? false) interrupted = true;
+        if (!interrupted) rethrow;
       }
     }
 

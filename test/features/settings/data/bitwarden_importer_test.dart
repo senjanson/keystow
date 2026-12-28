@@ -47,6 +47,45 @@ void main() {
     expect((await repo.getAll()).length, 2);
   });
 
+  test('几百条分批提交，列表不会每条都刷新一次', () async {
+    var refreshed = 0;
+    final watching = repo.watchAll().listen((_) => refreshed++);
+    addTearDown(watching.cancel);
+    final rows = [
+      for (var i = 0; i < 250; i++) ',0,login,Site$i,,,0,,user$i,pw$i,',
+    ].join('\n');
+
+    final result = await BwImporter.importCsv('$_header\n$rows', repo);
+    await pumpEventQueue();
+
+    expect(result.imported, 250);
+    expect((await repo.getAll()).length, 250);
+    expect(refreshed, lessThan(10));
+  });
+
+  test('第二批导到一半数据库关了：只算已经提交的', () async {
+    final rows = [
+      for (var i = 0; i < 250; i++) ',0,login,Site$i,,,0,,user$i,pw$i,',
+    ].join('\n');
+    var closed = false;
+
+    final result = await BwImporter.importCsv(
+      '$_header\n$rows',
+      repo,
+      onProgress: (cur, _) {
+        if (cur == 150) {
+          closed = true;
+          db.close();
+        }
+      },
+      shouldStop: () => closed,
+    );
+
+    expect(result.interrupted, isTrue);
+    expect(result.imported, anyOf(100, 150));
+    expect(result.errors, isEmpty);
+  });
+
   test('密钥被清零后不再继续，也不把后面的行都记成错误', () async {
     final key = Uint8List.fromList(List<int>.filled(32, 5));
     final lockedRepo = VaultRepository(db: db, fieldKey: key);
