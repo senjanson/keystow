@@ -192,8 +192,10 @@ bool _hits(RenderBox box, Offset at) {
   if (!bounds.contains(at)) return false;
   final result = HitTestResult();
   WidgetsBinding.instance.hitTestInView(result, at, _view.flutterView.viewId);
-  final first = result.path.first.target;
-  return first is RenderObject && (_under(first, box) || _under(box, first));
+  // 正好点在字上时，最先碰到的是 TextSpan，它外面才是画文字的控件
+  final first =
+      result.path.map((e) => e.target).whereType<RenderObject>().first;
+  return _under(first, box) || _under(box, first);
 }
 
 bool _under(RenderObject child, RenderObject parent) {

@@ -33,13 +33,17 @@ abstract class Input {
   Future<void> close();
 }
 
+/// 一个动作最多等这么久
+const _limit = Duration(seconds: 20);
+
 Future<void> _pause(int ms) => Future.delayed(Duration(milliseconds: ms));
 
 class _Linux extends Input {
   String? _window;
 
-  Future<String> _run(String cmd, List<String> args, {bool check = true}) async {
-    final r = await Process.run(cmd, args);
+  Future<String> _run(String cmd, List<String> args,
+      {bool check = true}) async {
+    final r = await Process.run(cmd, args).timeout(_limit);
     if (check && r.exitCode != 0) {
       throw StateError('$cmd ${args.join(' ')}: ${r.stderr}');
     }
@@ -49,15 +53,20 @@ class _Linux extends Input {
   Future<void> _x(List<Object> args) =>
       _run('xdotool', [for (final a in args) '$a']);
 
-  /// 名字是 Keystow、属于这个进程的窗口
+  /// 所有窗口：编号、进程号、类名、标题
+  Future<List<List<String>>> _windows() async => [
+        for (final line in (await _run('wmctrl', ['-lpx'])).split('\n'))
+          line.split(RegExp(r'\s+')),
+      ];
+
   Future<String> _find() async {
-    final out = await _run(
-      'xdotool',
-      ['search', '--all', '--onlyvisible', '--pid', '$pid', '--name', '^Keystow\$'],
-      check: false,
-    );
-    if (out.isEmpty) throw StateError('找不到 Keystow 窗口');
-    return out.split('\n').last;
+    final all = await _windows();
+    return all
+        .firstWhere(
+          (w) => w.length > 3 && w[2] == '$pid',
+          orElse: () => throw StateError('找不到 Keystow 窗口，现有：$all'),
+        )
+        .first;
   }
 
   @override
@@ -91,7 +100,12 @@ class _Linux extends Input {
 
   @override
   Future<void> wheel(int notches) => _x([
-        'click', '--repeat', notches.abs(), '--delay', 30, notches > 0 ? 5 : 4,
+        'click',
+        '--repeat',
+        notches.abs(),
+        '--delay',
+        30,
+        notches > 0 ? 5 : 4,
       ]);
 
   @override
@@ -124,12 +138,10 @@ class _Linux extends Input {
 
   /// 打开、保存窗口是 zenity 开的，不属于应用的进程
   Future<String> _dialog() async {
-    final out = await _run(
-      'xdotool',
-      ['search', '--onlyvisible', '--class', 'zenity'],
-      check: false,
-    );
-    return out.split('\n').last;
+    for (final w in await _windows()) {
+      if (w.length > 3 && w[3].toLowerCase().contains('zenity')) return w.first;
+    }
+    return '';
   }
 
   @override
@@ -161,33 +173,49 @@ class _Linux extends Input {
 }
 
 class _Windows extends Input {
-  _Windows(this._process, this._lines);
-
-  final Process _process;
-  final StreamIterator<String> _lines;
+  late Process _process;
+  late StreamIterator<String> _lines;
 
   static Future<_Windows> start() async {
-    final process = await Process.start('powershell.exe', [
+    final input = _Windows();
+    await input._open();
+    return input;
+  }
+
+  Future<void> _open() async {
+    _process = await Process.start('powershell.exe', [
       '-NoProfile', '-ExecutionPolicy', 'Bypass', //
       '-File', r'tool\ui_test\windows_input.ps1',
     ]);
-    stderr.addStream(process.stderr).ignore();
-    final lines = StreamIterator(
-      process.stdout.transform(ascii.decoder).transform(const LineSplitter()),
+    _process.stderr
+        .transform(const SystemEncoding().decoder)
+        .listen((s) => stdout.writeln('  [ps] $s'));
+    _lines = StreamIterator(
+      _process.stdout
+          .transform(const SystemEncoding().decoder)
+          .transform(const LineSplitter()),
     );
-    if (!await lines.moveNext() || lines.current != 'READY') {
+    final ready = await _lines.moveNext().timeout(const Duration(minutes: 1));
+    if (!ready || _lines.current != 'READY') {
       throw StateError('windows_input.ps1 没启动起来');
     }
-    return _Windows(process, lines);
   }
 
   Future<String> _send(List<Object> args) async {
     _process.stdin.writeln(args.join('\t'));
     await _process.stdin.flush();
-    if (!await _lines.moveNext()) throw StateError('windows_input.ps1 退出了');
+    try {
+      if (!await _lines.moveNext().timeout(_limit)) {
+        throw StateError('windows_input.ps1 退出了');
+      }
+    } on TimeoutException {
+      _process.kill();
+      await _open();
+      throw StateError('${args.first} 没有回应');
+    }
     final line = _lines.current;
     final space = line.indexOf(' ');
-    final out = utf8.decode(base64Decode(line.substring(space + 1)));
+    final out = utf8.decode(base64Decode(line.substring(space + 1).trim()));
     if (!line.startsWith('OK')) throw StateError('${args.first}: $out');
     return out;
   }
@@ -247,8 +275,7 @@ class _Windows extends Input {
   Future<void> maximize() => _send(['maximize', pid]);
 
   @override
-  Future<bool> dialogOpen() async =>
-      (await _send(['dialog', pid])).isNotEmpty;
+  Future<bool> dialogOpen() async => (await _send(['dialog', pid])).isNotEmpty;
 
   @override
   Future<void> answerDialog(String path, {required bool save}) async {

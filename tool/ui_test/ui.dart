@@ -69,12 +69,19 @@ class Ui {
 
   Future<dynamic> ask(String path, [Query query = const {}]) async {
     if (!running) throw Failure('应用退出了，代码 $_exitCode');
+    final body = await _post(path, query).timeout(
+      const Duration(seconds: 20),
+      onTimeout: () => throw Failure('应用 20 秒没有回应（$path）'),
+    );
+    if (body case {'error': final Object error}) throw Failure('$error');
+    return body;
+  }
+
+  Future<dynamic> _post(String path, Query query) async {
     final request = await _http.post('127.0.0.1', _port, '/$path');
     request.write(jsonEncode(query));
     final response = await request.close();
-    final body = jsonDecode(await utf8.decodeStream(response));
-    if (body case {'error': final Object error}) throw Failure('$error');
-    return body;
+    return jsonDecode(await utf8.decodeStream(response));
   }
 
   Future<List<Map<String, dynamic>>> find(Query query) async =>

@@ -108,7 +108,7 @@ Future<void> main(List<String> args) async {
       await body().timeout(const Duration(minutes: 5));
     } catch (e, st) {
       problems.add('$e');
-      if (e is! Failure) stderr.writeln(st);
+      if (e is! Failure) stdout.writeln(st);
       await _tryShot('失败');
       if (ui.running) {
         try {
@@ -144,7 +144,7 @@ Future<void> _tryShot(String name) async {
   try {
     await ui.shot(name);
   } catch (e) {
-    stderr.writeln('截图失败：$e');
+    stdout.writeln('截图失败：$e');
   }
 }
 
@@ -163,7 +163,7 @@ Future<void> _recover() async {
     await _go(1);
     await ui.drainErrors();
   } catch (e) {
-    stderr.writeln('没能回到首页：$e');
+    stdout.writeln('没能回到首页：$e');
   }
 }
 
@@ -313,9 +313,9 @@ Future<String> _expectedCode(int counter) async {
     secretKey: SecretKey(key),
   );
   final offset = mac.bytes.last & 0xf;
-  final value = ByteData.sublistView(Uint8List.fromList(mac.bytes))
-          .getUint32(offset) &
-      0x7fffffff;
+  final value =
+      ByteData.sublistView(Uint8List.fromList(mac.bytes)).getUint32(offset) &
+          0x7fffffff;
   return '${value % 1000000}'.padLeft(6, '0');
 }
 
@@ -327,8 +327,7 @@ Future<void> _totp() async {
   ];
   String shown(String code) => '${code.substring(0, 3)} ${code.substring(3)}';
   final all = await ui.texts();
-  final code =
-      expected.where((c) => all.any((s) => s == shown(c))).firstOrNull;
+  final code = expected.where((c) => all.any((s) => s == shown(c))).firstOrNull;
   if (code == null) {
     throw Failure('页面上没有正确的动态码 ${expected.first}');
   }
