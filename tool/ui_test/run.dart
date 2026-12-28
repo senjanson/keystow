@@ -214,7 +214,14 @@ Future<void> _settings(String group) async {
 /// 列表里的一条
 Future<void> _open(String title) async {
   await _go(1);
+  // 条目多的时候只有看得见的那些在列表里，先搜出来
+  final search = (await ui.find(text(title))).isEmpty;
+  if (search) {
+    await ui.key('ctrl+f');
+    await ui.fill({'type': 'EditableText'}, title);
+  }
   await ui.tap(text(title));
+  if (search) await ui.key('Escape');
 }
 
 Future<bool> _shows(String s) async =>
@@ -446,6 +453,14 @@ Future<void> _copyPassword() async {
   await _open('GitHub');
   await ui.key('ctrl+c');
   await ui.clipboardIs('密码', (s) => s == _githubNew);
+  // 系统和剪贴板工具靠这个标记知道是密码，不放进历史
+  final marks = await ui.input.clipboardFormats();
+  check(
+    marks.contains(Platform.isWindows
+        ? 'CanIncludeInClipboardHistory'
+        : 'x-kde-passwordManagerHint'),
+    '剪贴板里的密码没有标记，会进剪贴板历史：$marks',
+  );
   await ui.shot('已复制');
   await ui.pause(20000);
   check(await ui.input.clipboard() == _githubNew, '不到 30 秒就清空了');
@@ -789,8 +804,7 @@ Future<void> _changeMaster() async {
   await ui.fill(field(t('settingsChangePwdNewLabel')), _masterNew);
   await ui.fill(field(t('settingsChangePwdConfirmLabel')), _masterNew);
   await ui.tap(text(t('commonConfirm')));
-  await ui.pause(4000);
-  await ui.see(current, seconds: 60);
+  await ui.see(text(t('vaultErrorOldPasswordWrong')), seconds: 90);
   await ui.shot('当前密码错误');
   await ui.fill(current, _master);
   await ui.tap(text(t('commonConfirm')));

@@ -165,6 +165,13 @@ public static class Ui {
 
 function Decode($text) { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($text)) }
 
+# 别的程序正开着剪贴板时会失败，过一会儿再试
+function Use-Clipboard($action) {
+  for ($i = 0; ; $i++) {
+    try { return & $action } catch { if ($i -ge 20) { throw } Start-Sleep -Milliseconds 100 }
+  }
+}
+
 function Save-Screen($path) {
   $area = [System.Windows.Forms.SystemInformation]::VirtualScreen
   $shot = New-Object System.Drawing.Bitmap $area.Width, $area.Height
@@ -194,14 +201,15 @@ while ($null -ne ($line = $reader.ReadLine())) {
       'front' { [Ui]::Front() }
       'pid' { [Ui]::Pid = $a[1] }
       'dpi' { [Ui]::Dpi($a[1]) }
-      'paste' { [System.Windows.Forms.Clipboard]::SetText((Decode $a[1])) }
+      'paste' { Use-Clipboard { [System.Windows.Forms.Clipboard]::SetText((Decode $a[1])) } }
       'origin' { [Ui]::Origin() }
       'dialog' { [Ui]::Dialog() }
       'resize' { [Ui]::Resize($a[1], $a[2]) }
       'state' { [Ui]::State() }
       'maximize' { [Ui]::Maximize() }
       'minimize' { [Ui]::Minimize() }
-      'clip' { [System.Windows.Forms.Clipboard]::GetText() }
+      'clip' { Use-Clipboard { [System.Windows.Forms.Clipboard]::GetText() } }
+      'formats' { Use-Clipboard { [System.Windows.Forms.Clipboard]::GetDataObject().GetFormats() -join ',' } }
       default { throw "unknown command $($a[0])" }
     }
     $writer.WriteLine('OK ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("$out")))

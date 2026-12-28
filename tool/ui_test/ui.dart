@@ -50,6 +50,7 @@ class Ui {
     app.stderr.listen(log.add);
     app.exitCode.then((code) => _exitCode = code).ignore();
     input.target = app.pid;
+    input.viewSize = _viewSize;
     await until('应用启动', () async {
       try {
         return (await ask('info'))['width'] != 0;
@@ -72,9 +73,15 @@ class Ui {
     if (_exitCode != 0) throw Failure('退出代码是 $_exitCode');
   }
 
+  Future<(int, int)> _viewSize() async {
+    final info = await ask('info');
+    return ((info['width'] as num).round(), (info['height'] as num).round());
+  }
+
   /// 开着好几份时，接下来的点击和按键发给这一份
   Future<void> front() async {
     input.target = _app!.pid;
+    input.viewSize = _viewSize;
     await input.focus();
   }
 
@@ -153,10 +160,20 @@ class Ui {
 
   Future<dynamic> ask(String path, [Query query = const {}]) async {
     if (!running) throw Failure('应用退出了，代码 $_exitCode');
-    final body = await _post(path, query).timeout(
-      const Duration(seconds: 20),
-      onTimeout: () => throw Failure('应用 20 秒没有回应（$path）'),
-    );
+    final dynamic body;
+    try {
+      body = await _post(path, query).timeout(
+        const Duration(seconds: 20),
+        onTimeout: () => throw Failure('应用 20 秒没有回应（$path）'),
+      );
+    } on IOException {
+      // 连接断了，多半是应用崩了，等一下就有退出代码
+      for (var i = 0; i < 100 && running; i++) {
+        await pause(100);
+      }
+      if (!running && _exitCode != 0) throw Failure('应用崩溃了，代码 $_exitCode');
+      rethrow;
+    }
     if (body case {'error': final Object error}) throw Failure('$error');
     return body;
   }

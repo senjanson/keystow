@@ -9,11 +9,11 @@ if command -v apt-get > /dev/null; then
   export DEBIAN_FRONTEND=noninteractive
   install() { apt-get install -yq --no-install-recommends "$@"; }
   apt-get update -q
-  desktop=(libgtk-3-0 libgl1-mesa-dri libegl1 libgl1 xvfb xauth imagemagick dbus fonts-dejavu-core)
+  desktop=(libgtk-3-0 libgl1-mesa-dri libegl1 libgles2 libgl1 xvfb xauth imagemagick dbus fonts-dejavu-core)
   secret=libsecret-1-0
 elif command -v dnf > /dev/null; then
   install() { dnf install -yq --setopt=install_weak_deps=False "$@"; }
-  desktop=(gtk3 mesa-dri-drivers mesa-libEGL mesa-libGL xorg-x11-server-Xvfb xauth ImageMagick dbus-daemon dejavu-sans-fonts which)
+  desktop=(gtk3 mesa-dri-drivers mesa-libEGL mesa-libGL libglvnd-gles xorg-x11-server-Xvfb xauth ImageMagick dbus-daemon dejavu-sans-fonts which)
   secret=libsecret
 elif command -v pacman > /dev/null; then
   install() { pacman -S --noconfirm --needed "$@"; }
@@ -23,7 +23,7 @@ elif command -v pacman > /dev/null; then
 else
   install() { zypper -nq install --no-recommends "$@"; }
   zypper -nq refresh
-  desktop=(libgtk-3-0 Mesa-dri Mesa-libEGL1 Mesa-libGL1 xorg-x11-server-Xvfb xauth ImageMagick dbus-1 dbus-1-daemon dejavu-fonts which)
+  desktop=(libgtk-3-0 Mesa-dri Mesa-libEGL1 Mesa-libGLESv2-2 Mesa-libGL1 xorg-x11-server-Xvfb xvfb-run xauth ImageMagick dbus-1 dbus-1-daemon dejavu-fonts which)
   secret=libsecret-1-0
 fi
 {
@@ -31,10 +31,10 @@ fi
   . /etc/os-release
   echo "== $PRETTY_NAME，$(ldd --version | head -1)"
   echo "== 只装桌面基本组件时缺的库"
-  ldd "$app/keystow" "$app"/lib/*.so 2>&1 | grep -E 'not found' | sort -u
+  ldd "$app/keystow" "$app"/lib/*.so 2>&1 | grep 'not found' | grep -v libflutter_linux_gtk | sort -u
   install "$secret" || exit 91
   echo "== 再装 $secret 后缺的库"
-  ldd "$app/keystow" "$app"/lib/*.so 2>&1 | grep -E 'not found' | sort -u
+  ldd "$app/keystow" "$app"/lib/*.so 2>&1 | grep 'not found' | grep -v libflutter_linux_gtk | sort -u
 } > setup.txt 2>&1
 
 dbus-run-session -- xvfb-run -a -s '-screen 0 1280x900x24' \

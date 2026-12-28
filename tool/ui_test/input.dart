@@ -2,13 +2,22 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
+
+part 'wayland_input.dart';
 
 abstract class Input {
-  static Future<Input> open() async =>
-      Platform.isWindows ? await WindowsInput.start() : LinuxInput();
+  static Future<Input> open() async => Platform.isWindows
+      ? await WindowsInput.start()
+      : Platform.environment['WAYLAND_DISPLAY'] != null
+          ? await WaylandInput.start()
+          : LinuxInput();
 
   /// 操作哪个进程的窗口；null 是第一个找到的
   int? target;
+
+  /// 应用内容区现在多大
+  Future<(int, int)> Function()? viewSize;
 
   /// 等到窗口出现并切到前台
   Future<void> focus();
@@ -27,6 +36,9 @@ abstract class Input {
   /// 现在的前台窗口和鼠标位置，出错时查原因用
   Future<String> state();
   Future<String> clipboard();
+
+  /// 剪贴板里有哪些格式
+  Future<String> clipboardFormats();
   Future<void> screenshot(String path);
   Future<void> resize(int width, int height);
   Future<void> maximize();
@@ -139,6 +151,13 @@ class LinuxInput extends Input {
   @override
   Future<String> clipboard() =>
       _run('xclip', ['-selection', 'clipboard', '-o'], check: false);
+
+  @override
+  Future<String> clipboardFormats() => _run(
+        'xclip',
+        ['-selection', 'clipboard', '-o', '-t', 'TARGETS'],
+        check: false,
+      );
 
   @override
   Future<void> setClipboard(String text) => _run('sh', [
@@ -305,6 +324,9 @@ class WindowsInput extends Input {
 
   @override
   Future<String> clipboard() => _send(['clip']);
+
+  @override
+  Future<String> clipboardFormats() => _send(['formats']);
 
   @override
   Future<void> setClipboard(String text) =>

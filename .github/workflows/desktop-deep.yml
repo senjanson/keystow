@@ -120,6 +120,9 @@ jobs:
       - name: 界面操作
         run: |
           tar -xzf bundles.tar.gz
+          sudo mkdir -m 777 /tmp/cores
+          sudo sysctl -qw kernel.core_pattern=/tmp/cores/core.%p
+          ulimit -c unlimited
           dir="$PWD/ui"
           if [ -n "${{ matrix.suite }}" ]; then
             dir="$HOME/应用 程序 ü/Keystow"
@@ -129,12 +132,65 @@ jobs:
           fi
           dbus-run-session -- xvfb-run -a -s "-screen 0 ${{ matrix.screen }}" \
             tool/ui_test/linux.sh "$dir/keystow" out ${{ matrix.suite }}
+      - name: 崩溃现场
+        if: failure()
+        run: |
+          mkdir -p out
+          for core in /tmp/cores/*; do
+            [ -e "$core" ] || exit 0
+            command -v gdb > /dev/null || sudo apt-get install -yq gdb > /dev/null
+            exe=$(file "$core" | sed -n "s/.*execfn: '\([^']*\)'.*/\1/p")
+            gdb -batch -ex 'info threads' -ex bt -ex 'thread apply all bt 12' "$exe" "$core" 2>&1 | tail -400
+          done | tee out/crash.txt
       - if: always()
         run: test ! -f out/report.md || cat out/report.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: ${{ matrix.out }}
+          path: out/
+          retention-days: 14
+
+  wayland:
+    name: Linux Wayland
+    needs: build-linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq libgtk-3-0 libsecret-1-0 \
+            sway wayvnc grim wl-clipboard dbus-x11 gnome-keyring libgl1-mesa-dri \
+            zenity xdg-user-dirs adwaita-icon-theme fonts-noto-cjk avahi-daemon avahi-utils
+          sudo systemctl start avahi-daemon
+      - uses: ./.github/actions/setup-flutter
+      - uses: actions/download-artifact@v7
+        with:
+          name: deep-build-linux
+      - name: 界面操作
+        run: |
+          tar -xzf bundles.tar.gz
+          sudo mkdir -m 777 /tmp/cores
+          sudo sysctl -qw kernel.core_pattern=/tmp/cores/core.%p
+          ulimit -c unlimited
+          dbus-run-session -- tool/ui_test/wayland.sh "$PWD/ui/keystow" out
+      - name: 崩溃现场
+        if: failure()
+        run: |
+          mkdir -p out
+          for core in /tmp/cores/*; do
+            [ -e "$core" ] || exit 0
+            command -v gdb > /dev/null || sudo apt-get install -yq gdb > /dev/null
+            exe=$(file "$core" | sed -n "s/.*execfn: '\([^']*\)'.*/\1/p")
+            gdb -batch -ex 'info threads' -ex bt -ex 'thread apply all bt 12' "$exe" "$core" 2>&1 | tail -400
+          done | tee out/crash.txt
+      - if: always()
+        run: test ! -f out/report.md || cat out/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: wayland
           path: out/
           retention-days: 14
 
@@ -157,7 +213,12 @@ jobs:
         with:
           name: deep-build-windows
           path: ui
-      - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\keystow.exe'
+          New-Item -Force $key | Out-Null
+          Set-ItemProperty $key DumpFolder 'C:\dumps'
+          Set-ItemProperty $key DumpType 1 -Type DWord
       - name: 界面操作
         run: |
           $dir = "$PWD\ui"
@@ -175,6 +236,20 @@ jobs:
           if ('${{ matrix.suite }}') { $list += 'deep' }
           dart tool/ui_test/run.dart @list
           exit $LASTEXITCODE
+      - name: 崩溃现场
+        if: failure()
+        run: |
+          $dumps = Get-ChildItem C:\dumps -Filter *.dmp -ErrorAction SilentlyContinue
+          if (!$dumps) { return }
+          $engine = (Get-Content "$env:RUNNER_TEMP/flutter/bin/internal/engine.version").Trim()
+          curl.exe -sLo pdb.zip "https://storage.googleapis.com/flutter_infra_release/flutter/$engine/windows-x64-release/windows-x64-flutter.zip"
+          Expand-Archive pdb.zip pdb
+          $cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
+          New-Item -ItemType Directory -Force out | Out-Null
+          $dumps | Select-Object -First 5 | ForEach-Object {
+            & $cdb -y "srv*C:\sym*https://msdl.microsoft.com/download/symbols;$PWD\pdb" -z $_.FullName -c '!analyze -v; ~*k 25; q'
+          } | Tee-Object out/crash.txt
+          Copy-Item $dumps.FullName out
       - if: always()
         shell: bash
         run: test ! -f out/report.md || cat out/report.md >> "$GITHUB_STEP_SUMMARY"

@@ -14,6 +14,7 @@ final _deepSteps = <(String, Future<void> Function())>[
   ('自动锁定改成15分钟', () => _setAutoLock('settingsTimeout15m')),
   ('中文、表情、阿拉伯文、超长内容', _oddContent),
   ('密码历史', _history),
+  ('开关12次', _reopen),
   ('存完马上断电', _crashAfterSave),
   ('导入2000条', _importBulk),
   ('2000条时搜索和滚动', _bigList),
@@ -24,6 +25,7 @@ final _deepSteps = <(String, Future<void> Function())>[
   ('同时开两个', _twoWindows),
   ('开着两个时改主密码', _twoWindowsMaster),
   ('密码库文件损坏', _damaged),
+  ('设置文件损坏', _damagedSettings),
   ('剪贴板同步', _clipboardFromPeer),
   ('断线重连和冲突', _conflict),
   ('撤销合并', _undoMerge),
@@ -85,6 +87,15 @@ Future<void> _history() async {
   await ui.shot('展开');
 }
 
+/// 退出时崩溃不是每次都有，多试几次
+Future<void> _reopen() async {
+  for (var i = 0; i < 12; i++) {
+    await ui.quit();
+    await _relaunch();
+    if (i.isEven) await _open('GitHub');
+  }
+}
+
 Future<void> _crashAfterSave() async {
   for (final title in ['Crash 1', 'Crash 2', 'Crash 3']) {
     await _newItem(null, title);
@@ -133,7 +144,7 @@ Future<void> _bigList() async {
   stdout.writeln('  输入并搜到用了 ${watch.elapsedMilliseconds} 毫秒');
   await ui.shot('搜索');
   await ui.key('Escape');
-  await ui.tap(text(_oddTitle));
+  await ui.tap(text('Bulk 1998'));
   for (var i = 0; i < 40; i++) {
     await ui.input.key('Down');
   }
@@ -142,9 +153,9 @@ Future<void> _bigList() async {
   await ui.input.wheel(60);
   await ui.pause(800);
   await ui.shot('滚动后');
-  await ui.key('ctrl+f');
-  await ui.input.type('引号');
-  await ui.key('Escape');
+  await _open(_oddTitle);
+  await _open('Bulk "引号", 逗号');
+  await ui.see(text('a,b'));
 }
 
 Future<void> _health() async {
@@ -336,6 +347,7 @@ Future<void> _damaged() async {
   ];
   stdout.writeln('  正常退出后还留着：'
       '${sides.where((f) => f.existsSync()).map((f) => f.path)}');
+  final silent = <String>[];
   for (final (name, bytes) in [
     ('开头坏了', Uint8List.fromList(good)..fillRange(0, 4096, 7)),
     (
@@ -345,30 +357,62 @@ Future<void> _damaged() async {
     ),
     ('只剩一半', Uint8List.sublistView(good, 0, good.length ~/ 8192 * 4096)),
     ('空文件', Uint8List(0)),
+    ('没了', null),
   ]) {
-    db.writeAsBytesSync(bytes, flush: true);
-    await ui.launch();
-    await ui.see({'type': 'EditableText'});
-    await _enterPassword(_master);
-    await ui.pause(9000);
-    await ui.shot(name);
-    final all = await ui.texts();
-    stdout.writeln('  $name：$all');
-    check(
-      all.any((s) =>
+    try {
+      bytes == null ? db.deleteSync() : db.writeAsBytesSync(bytes, flush: true);
+      await ui.launch();
+      await ui.see({'type': 'EditableText'});
+      await _enterPassword(_master);
+      await ui.pause(9000);
+      await ui.shot(name);
+      final all = await ui.texts();
+      stdout.writeln('  $name：$all');
+      final told = all.any((s) =>
           s == t('vaultErrorUnlockUnknown') ||
-          s == t('vaultListDbIntegrityTitle')),
-      '$name，没有告诉用户',
-    );
-    await ui.crash();
-    for (final f in sides) {
-      if (f.existsSync()) f.deleteSync();
+          s == t('vaultListDbIntegrityTitle'));
+      if (!told) silent.add(name);
+    } finally {
+      await ui.crash();
+      for (final f in sides) {
+        if (f.existsSync()) f.deleteSync();
+      }
+      db.writeAsBytesSync(good, flush: true);
     }
-    db.writeAsBytesSync(good, flush: true);
   }
   await _relaunch();
   await _intact();
   await _open('GitHub');
+  check(silent.isEmpty, '没有告诉用户：$silent');
+}
+
+/// 断电时系统可能把正在写的设置文件截断。盐和验证块在里面，不能因此当成没有密码库
+Future<void> _damagedSettings() async {
+  await ui.quit();
+  final file = File(
+    '${_dataDir.path}${Platform.pathSeparator}shared_preferences.json',
+  );
+  final good = file.readAsStringSync();
+  for (final (name, content) in [
+    ('空的', ''),
+    ('只剩一半', good.substring(0, good.length ~/ 2)),
+    ('没了', null),
+  ]) {
+    content == null ? file.deleteSync() : file.writeAsStringSync(content);
+    await ui.launch();
+    await ui.pause(1500);
+    await ui.shot(name);
+    stdout.writeln('  $name：${await ui.texts()}');
+    try {
+      check(!await _shows(t('desktopEntryNew')), '设置文件$name，当成了没有密码库');
+      await _unlock();
+      await _open('GitHub');
+    } finally {
+      await ui.crash();
+      file.writeAsStringSync(good);
+    }
+  }
+  await _relaunch();
 }
 
 /// 配好“另一台电脑”。已经配过就不用再配
@@ -413,8 +457,9 @@ Future<void> _conflict() async {
   await ui.askPeer('offline');
   await _go(3);
   await ui.tap(text(_peerName));
-  await ui.see(text(t('syncTroubleNotFound', {'name': _peerName})),
-      seconds: 60);
+  await ui.see(text(t('syncTroubleLink')), seconds: 60);
+  await ui.tap(text(t('syncTroubleLink')));
+  await ui.see(text(t('syncTroubleNotFound', {'name': _peerName})));
   await ui.shot('对方离线');
   await ui.askPeer('password', 'GitHub\npeer-Side-Pass');
   await _open('GitHub');
@@ -462,8 +507,11 @@ Future<void> _undoMerge() async {
   await ui.see(text(t('syncUndoDone')), seconds: 60);
   await ui.shot('撤销后');
   await _go(1);
+  await ui.key('ctrl+f');
+  await ui.fill({'type': 'EditableText'}, 'From peer');
   await ui.pause(800);
   check((await ui.find(text('From peer'))).isEmpty, '撤销后还有对方的条目');
+  await ui.key('Escape');
   await _open('GitHub');
   ui.killPeer();
 }
@@ -518,16 +566,18 @@ Future<void> _noKeyring() async {
 
 /// Avahi 没开时说清楚，开了以后不用重开应用就能用
 Future<void> _noAvahi() async {
-  Future<void> avahi(String action) => Process.run('sudo', [
-        'systemctl', action, 'avahi-daemon.socket', 'avahi-daemon', //
+  // 光停掉不够，一有程序用它系统就会再启动
+  Future<void> avahi(List<String> action) => Process.run('sudo', [
+        'systemctl', ...action, 'avahi-daemon.socket', 'avahi-daemon', //
       ]);
-  await avahi('stop');
+  await avahi(['mask', '--runtime', '--now']);
   await ui.quit();
   await _relaunch();
   await _go(3);
   await ui.see(text(t('syncProblemUnavailable')), seconds: 40);
   await ui.shot('没有Avahi');
-  await avahi('start');
+  await avahi(['unmask', '--runtime']);
+  await avahi(['start']);
   await ui.gone(text(t('syncProblemUnavailable')), seconds: 40);
   await ui.shot('Avahi开了以后');
 }
