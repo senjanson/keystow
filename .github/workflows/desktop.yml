@@ -5,7 +5,8 @@ on:
     # ci/ 开头的分支用来在合并前试跑
     branches: [main, 'ci/**']
     paths-ignore:
-      ['**.md', 'docs/**', 'tool/ui_test/**', .github/workflows/desktop-ui.yml]
+      ['**.md', 'docs/**', 'tool/ui_test/**', tool/ci/distro.sh,
+       .github/workflows/desktop-ui.yml, .github/workflows/desktop-deep.yml]
   pull_request:
     paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
@@ -48,17 +49,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # 用旧系统编译，Ubuntu 22.04、Debian 12 这些 glibc 较旧的系统才能运行
           - arch: x64
-            runner: ubuntu-24.04
+            runner: ubuntu-22.04
           - arch: arm64
-            runner: ubuntu-24.04-arm
+            runner: ubuntu-22.04-arm
     steps:
       - uses: actions/checkout@v7
       - name: 安装编译和运行用的系统组件
         run: |
           sudo apt-get update -q
           sudo apt-get install -yq clang cmake ninja-build pkg-config \
-            libgtk-3-dev liblzma-dev libsecret-1-dev libssl-dev \
+            libgtk-3-dev liblzma-dev libsecret-1-dev libssl-dev libstdc++-12-dev \
             xvfb imagemagick dbus-x11 gnome-keyring libgl1-mesa-dri
       - uses: ./.github/actions/setup-flutter
       - run: flutter build linux --release
