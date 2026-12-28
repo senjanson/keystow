@@ -1,6 +1,7 @@
-﻿# Windows 上的鼠标、键盘、截图、剪贴板、窗口操作。run.dart 启动它，一行一条命令，
+﻿# Windows 上的鼠标、键盘、截图、剪贴板、窗口操作。run.dart 启动它，它连回 $Port，一行一条命令，
 # 参数用制表符隔开，文字和路径是 base64；每条命令回一行“OK 结果”或“ERR 原因”，结果也是
 # base64。这个文件要带 BOM，不然 Windows 自带的 PowerShell 会读错中文。
+param([Parameter(Mandatory)][int]$Port)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -TypeDefinition @'
@@ -144,8 +145,12 @@ function Save-Screen($path) {
   $canvas.Dispose(); $shot.Dispose()
 }
 
-[Console]::Out.WriteLine('READY')
-while ($null -ne ($line = [Console]::In.ReadLine())) {
+$socket = New-Object System.Net.Sockets.TcpClient '127.0.0.1', $Port
+$stream = $socket.GetStream()
+$reader = New-Object System.IO.StreamReader $stream
+$writer = New-Object System.IO.StreamWriter $stream
+$writer.AutoFlush = $true
+while ($null -ne ($line = $reader.ReadLine())) {
   $a = $line.Split("`t")
   try {
     $out = switch ($a[0]) {
@@ -165,8 +170,8 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       'clip' { [System.Windows.Forms.Clipboard]::GetText() }
       default { throw "unknown command $($a[0])" }
     }
-    [Console]::Out.WriteLine('OK ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("$out")))
+    $writer.WriteLine('OK ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("$out")))
   } catch {
-    [Console]::Out.WriteLine('ERR ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("$_")))
+    $writer.WriteLine('ERR ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("$_")))
   }
 }

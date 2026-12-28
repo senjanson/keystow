@@ -53,7 +53,7 @@ class _Linux extends Input {
   Future<void> _x(List<Object> args) =>
       _run('xdotool', [for (final a in args) '$a']);
 
-  /// 所有窗口：编号、进程号、类名、标题
+  /// 所有窗口：编号、桌面、进程号、类名、主机、标题
   Future<List<List<String>>> _windows() async => [
         for (final line in (await _run('wmctrl', ['-lpx'])).split('\n'))
           line.split(RegExp(r'\s+')),
@@ -63,7 +63,7 @@ class _Linux extends Input {
     final all = await _windows();
     return all
         .firstWhere(
-          (w) => w.length > 3 && w[2] == '$pid',
+          (w) => w.length > 3 && w[3].startsWith('com.asen.password'),
           orElse: () => throw StateError('找不到 Keystow 窗口，现有：$all'),
         )
         .first;
@@ -174,6 +174,7 @@ class _Linux extends Input {
 
 class _Windows extends Input {
   late Process _process;
+  late Socket _socket;
   late StreamIterator<String> _lines;
 
   static Future<_Windows> start() async {
@@ -182,28 +183,29 @@ class _Windows extends Input {
     return input;
   }
 
+  /// 命令走本机端口：标准输入会被 PowerShell 自己先读走
   Future<void> _open() async {
+    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     _process = await Process.start('powershell.exe', [
       '-NoProfile', '-ExecutionPolicy', 'Bypass', //
-      '-File', r'tool\ui_test\windows_input.ps1',
+      '-File', r'tool\ui_test\windows_input.ps1', '${server.port}',
     ]);
-    _process.stderr
-        .transform(const SystemEncoding().decoder)
-        .listen((s) => stdout.writeln('  [ps] $s'));
-    _lines = StreamIterator(
-      _process.stdout
+    for (final output in [_process.stdout, _process.stderr]) {
+      output
           .transform(const SystemEncoding().decoder)
-          .transform(const LineSplitter()),
-    );
-    final ready = await _lines.moveNext().timeout(const Duration(minutes: 1));
-    if (!ready || _lines.current != 'READY') {
-      throw StateError('windows_input.ps1 没启动起来');
+          .listen((s) => stdout.writeln('  [ps] $s'));
     }
+    _socket = await server.first.timeout(const Duration(minutes: 1));
+    _lines = StreamIterator(
+      _socket.cast<List<int>>().transform(ascii.decoder).transform(
+            const LineSplitter(),
+          ),
+    );
   }
 
   Future<String> _send(List<Object> args) async {
-    _process.stdin.writeln(args.join('\t'));
-    await _process.stdin.flush();
+    _socket.writeln(args.join('\t'));
+    await _socket.flush();
     try {
       if (!await _lines.moveNext().timeout(_limit)) {
         throw StateError('windows_input.ps1 退出了');
