@@ -130,7 +130,8 @@ class AutoBackupService {
           p.isWithin(p.normalize(dir.path), normalized) ||
           p.equals(p.normalize(dir.path), normalized);
       return under(supportDir) ||
-          under(docsDir) ||
+          // Windows、Linux 上这是用户自己的“文档”，卸载 App 不会删
+          (!Platform.isWindows && !Platform.isLinux && under(docsDir)) ||
           under(cacheDir) ||
           under(tmpDir) ||
           (externalDir != null && under(externalDir)) ||

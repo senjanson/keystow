@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -26,6 +28,28 @@ import '../support/desktop.dart';
 import '../support/desktop_app.dart';
 import '../support/duo.dart';
 import '../support/shot.dart';
+
+/// 保存窗口：记下建议的文件名，返回 [path]，null 是用户点了取消
+class _SavePicker extends FilePicker {
+  _SavePicker(this.path);
+
+  final String? path;
+  String? suggested;
+
+  @override
+  Future<String?> saveFile({
+    String? dialogTitle,
+    String? fileName,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Uint8List? bytes,
+    bool lockParentWindow = false,
+  }) async {
+    suggested = fileName;
+    return path;
+  }
+}
 
 void main() {
   setUpAll(loadAppFonts);
@@ -396,6 +420,52 @@ void main() {
   });
 
   group('设置', () {
+    // Linux 没有系统分享，交给分享会直接报错
+    for (final platform in [TargetPlatform.windows, TargetPlatform.linux]) {
+      for (final (item, confirm, name) in const [
+        ('导出加密备份', '导出', 'keystow_backup.pvbak'),
+        ('导出明文 CSV', '继续导出', 'keystow_export.csv'),
+        ('导出明文 JSON', '继续导出', 'keystow_export.json'),
+      ]) {
+        testDesktop('${platform.name} 上$item存到选的位置，取消就不写', (tester) async {
+          final dir = Directory.systemTemp.createTempSync('export');
+          addTearDown(() => dir.deleteSync(recursive: true));
+          final app = await pumpDesktopApp(tester);
+          await app.go('/settings');
+          await tester.tap(find.text('数据').first);
+          await app.settle();
+          await tester.tap(find.text('导入与导出').last);
+          await app.settle();
+          Future<_SavePicker> export(String? path) async {
+            final picker = _SavePicker(path);
+            FilePicker.platform = picker;
+            await tester.tap(find.text(item));
+            await app.settle();
+            await tester.tap(find.descendant(
+              of: find.byType(GlassDialogAction),
+              matching: find.text(confirm),
+            ));
+            for (var i = 0; i < 40 && picker.suggested == null; i++) {
+              await app.settle();
+            }
+            await app.settle();
+            return picker;
+          }
+
+          expect((await export(null)).suggested, name);
+          expect(dir.listSync(), isEmpty);
+
+          final file = File('${dir.path}/$name');
+          await export(file.path);
+          expect(file.lengthSync(), greaterThan(0));
+          if (!name.endsWith('pvbak')) {
+            expect(file.readAsStringSync(), contains('GitHub'));
+          }
+          await app.close();
+        }, platform: platform);
+      }
+    }
+
     testDesktop('电脑独有的开关写进电脑外壳', (tester) async {
       final app = await pumpDesktopApp(tester);
       await app.go('/settings');

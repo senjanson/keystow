@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -44,6 +45,7 @@ import '../data/backup_status.dart';
 import '../data/bitwarden_importer.dart';
 import '../data/cloud_backup_service.dart';
 import '../data/csv_exporter.dart';
+import '../data/export_file.dart';
 import '../data/json_exporter.dart';
 import '../data/third_party_licenses.dart';
 import '../providers/backup_health_provider.dart';
@@ -464,10 +466,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       return;
     }
 
+    final start = _autoBackupDir ?? _defaultBackupDir;
     final picked = await AutoLockHold.during(
       () => FilePicker.platform.getDirectoryPath(
         dialogTitle: stripLineBreakHints(loc.settingsPickFolderDialogTitle),
-        initialDirectory: _autoBackupDir ?? _defaultBackupDir,
+        // 还没备份过时默认文件夹不存在，Windows 会报错，窗口打不开
+        initialDirectory:
+            start != null && Directory(start).existsSync() ? start : null,
       ),
     );
     if (picked == null) return;
@@ -799,6 +804,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         repo,
         categoryRepo: ref.read(categoryRepositoryProvider),
       );
+      if (exportsToFile) {
+        final saved = await saveExportFile(
+          utf8.encode(text),
+          fileName: 'keystow_export.$extension',
+          dialogTitle: subject,
+        );
+        if (saved) _showSnack(loc.commonDone);
+        return;
+      }
       final dir = await getTemporaryDirectory();
       final ts = DateTime.now().microsecondsSinceEpoch;
       file = File('${dir.path}/passwords_export_$ts.$extension');
@@ -860,11 +874,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     if (!confirmed || !mounted) return;
 
     try {
+      final subject = stripLineBreakHints(loc.settingsExportShareSubject);
+      if (exportsToFile) {
+        final saved = await saveExportFile(
+          await BackupService.generateBackupBytes(repo, categoryRepo, fieldKey),
+          fileName: 'keystow_backup.pvbak',
+          dialogTitle: subject,
+        );
+        if (saved) _showSnack(loc.settingsBackupSuccess);
+        return;
+      }
       await BackupService.export(
         repo,
         categoryRepo,
         fieldKey,
-        shareSubjectPrefix: stripLineBreakHints(loc.settingsExportShareSubject),
+        shareSubjectPrefix: subject,
         sharePositionOrigin: _shareOrigin(),
       );
     } catch (e) {
