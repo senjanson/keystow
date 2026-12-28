@@ -25,18 +25,23 @@ Future<void> runPeer(String name, int port) async {
   final vault = _Vault(AppDatabase(NativeDatabase.memory()));
   await vault.db.setSetting(vaultIdSettingKey, 'ui-test-peer');
   final items = VaultRepository(db: vault.db, fieldKey: vault.fieldKey);
-  final sync = LanSyncService(
-    session: vault,
-    discovery: LanPeerDiscovery(),
-    clipboardBridge: _NoClipboard(),
-    secrets: _Secrets(),
-    icons: _Icons(),
-    platform: DevicePlatform.parse(Platform.operatingSystem),
-    defaultName: name,
-    // 默认端口被正在测的应用占着
-    port: 0,
-  );
+  final clipboard = _FakeClipboard();
+  final secrets = _Secrets();
+  final icons = _Icons();
+  LanSyncService create() => LanSyncService(
+        session: vault,
+        discovery: LanPeerDiscovery(),
+        clipboardBridge: clipboard,
+        secrets: secrets,
+        icons: icons,
+        platform: DevicePlatform.parse(Platform.operatingSystem),
+        defaultName: name,
+        // 默认端口被正在测的应用占着
+        port: 0,
+      );
+  var sync = create();
   await sync.start();
+  var online = true;
 
   Future<void> add(String title) => items.create(
         VaultItemModel(
@@ -51,9 +56,27 @@ Future<void> runPeer(String name, int port) async {
         jsonEncode(const LoginData(username: 'peer', password: 'p').toJson()),
       );
 
+  Future<LoginData?> login(String title) async {
+    for (final d in await items.getAllDetails()) {
+      if (d.item.title == title) return d.loginData;
+    }
+    return null;
+  }
+
+  /// 改密码，别的字段不动
+  Future<void> setPassword(String title, String password) async {
+    for (final d in await items.getAllDetails()) {
+      if (d.item.title != title) continue;
+      final json = d.loginData!.toJson()..['password'] = password;
+      await items.update(d.item, jsonEncode(json));
+    }
+  }
+
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
   await for (final request in server) {
     Object? out;
+    String? sent;
+    Map<String, dynamic>? asked;
     try {
       final arg = await utf8.decodeStream(request);
       switch (request.uri.path) {
@@ -67,6 +90,25 @@ Future<void> runPeer(String name, int port) async {
           await sync.confirmPairing();
         case '/merge':
           await sync.confirmMerge();
+        case '/password':
+          final [title, password] = arg.split('\n');
+          await setPassword(title, password);
+        // 像关机、离开这个网络一样，配对还在
+        case '/offline':
+          if (online) await sync.dispose();
+          online = false;
+        case '/online':
+          if (!online) await (sync = create()).start();
+          online = true;
+        case '/clipboard':
+          await sync.setClipboardEnabled(true);
+          for (final p in sync.state.value.peers) {
+            await sync.setSyncClipboard(p.id, true);
+          }
+        case '/send':
+          sent = (await sync.sendText(arg)).name;
+        case '/login':
+          asked = (await login(arg))?.toJson();
       }
       final state = sync.state.value;
       final pairing = sync.pairing.value;
@@ -77,6 +119,9 @@ Future<void> runPeer(String name, int port) async {
         'pairing': '${pairing.runtimeType}',
         if (pairing is PairingConfirmCode) 'code': pairing.code,
         'titles': [for (final i in await items.getAll()) i.title],
+        'conflicts': state.conflicts,
+        if (sent != null) 'sent': sent,
+        if (asked != null) 'login': asked,
       };
     } catch (e, st) {
       out = {'error': '$e\n$st'};
@@ -125,7 +170,7 @@ class _Icons implements IconFiles {
   Future<void> delete(String name) async => _files.remove(name);
 }
 
-class _NoClipboard implements ClipboardBridge {
+class _FakeClipboard implements ClipboardBridge {
   @override
   Stream<CopiedText> get copied => const Stream.empty();
   @override

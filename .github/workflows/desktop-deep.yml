@@ -1,0 +1,186 @@
+name: 桌面端深入测试
+
+# 用正式版编译再测一遍：原来那套界面测试；deep.dart 里不常见的情况（中文路径、双开、
+# 断电、损坏、冲突、高分屏）；安装包在别的 Linux 发行版上能不能启动。
+# 比较费时，只在试跑分支和手动运行时跑。
+on:
+  push:
+    branches: ['ci/**']
+    paths-ignore: ['**.md', 'docs/**', 'test/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-deep-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-linux:
+    name: 编译 Linux 正式版
+    # 用旧系统编译，新旧系统才都能运行
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq clang cmake ninja-build pkg-config \
+            libgtk-3-dev liblzma-dev libsecret-1-dev libssl-dev libstdc++-12-dev
+      - uses: ./.github/actions/setup-flutter
+      - run: |
+          flutter build linux --release
+          mv build/linux/x64/release/bundle app
+          flutter build linux --release -t tool/ui_test/app_main.dart
+          mv build/linux/x64/release/bundle ui
+          tar -czf bundles.tar.gz app ui
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deep-build-linux
+          path: bundles.tar.gz
+          retention-days: 3
+
+  build-windows:
+    name: 编译 Windows 正式版
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-flutter
+      - run: flutter build windows --release -t tool/ui_test/app_main.dart
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deep-build-windows
+          path: build/windows/x64/runner/Release/
+          retention-days: 3
+
+  distros:
+    name: 各发行版启动
+    needs: build-linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: deep-build-linux
+      - name: 一起跑
+        run: |
+          tar -xzf bundles.tar.gz
+          mkdir distros
+          for image in ubuntu:22.04 ubuntu:26.04 debian:12 debian:13 \
+              fedora:latest archlinux:latest opensuse/tumbleweed; do
+            name=${image//[:\/]/-}
+            timeout 900 docker run --rm -v "$PWD:/w" "$image" \
+              /w/tool/ci/distro.sh /w/app "/w/distros/$name" > "distros/$name.log" 2>&1 &
+          done
+          wait
+          failed=0
+          for log in distros/*.log; do
+            dir=${log%.log}
+            code=$(cat "$dir/code.txt" 2>/dev/null || echo 没跑到)
+            [ "$code" = 0 ] || failed=1
+            echo "#### $(basename "$dir")：$code" | tee -a "$GITHUB_STEP_SUMMARY"
+            sed -n '/^==/,$p' "$dir/setup.txt" | tail -30
+            tail -15 "$dir/run.txt" "$log" 2>/dev/null
+          done
+          exit $failed
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: distros
+          path: distros/
+          retention-days: 14
+
+  linux:
+    name: Linux ${{ matrix.name }}
+    needs: build-linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 正式版, suite: '', out: release-linux, screen: 1440x900x24 }
+          - { name: 深入, suite: deep, out: deep-linux, screen: 2880x1800x24 }
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq libgtk-3-0 libsecret-1-0 \
+            xvfb imagemagick dbus-x11 gnome-keyring libgl1-mesa-dri \
+            openbox xdotool wmctrl xclip zenity xdg-user-dirs adwaita-icon-theme \
+            fonts-noto-cjk fonts-noto-color-emoji avahi-daemon avahi-utils
+          sudo systemctl start avahi-daemon
+      - uses: ./.github/actions/setup-flutter
+      - uses: actions/download-artifact@v7
+        with:
+          name: deep-build-linux
+      - name: 界面操作
+        run: |
+          tar -xzf bundles.tar.gz
+          dir="$PWD/ui"
+          if [ -n "${{ matrix.suite }}" ]; then
+            dir="$HOME/应用 程序 ü/Keystow"
+            mkdir -p "$(dirname "$dir")" "$HOME/张三 的数据"
+            mv ui "$dir"
+            export XDG_DATA_HOME="$HOME/张三 的数据"
+          fi
+          dbus-run-session -- xvfb-run -a -s "-screen 0 ${{ matrix.screen }}" \
+            tool/ui_test/linux.sh "$dir/keystow" out ${{ matrix.suite }}
+      - if: always()
+        run: test ! -f out/report.md || cat out/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ matrix.out }}
+          path: out/
+          retention-days: 14
+
+  windows:
+    name: Windows ${{ matrix.name }}
+    needs: build-windows
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # 和 Windows 11 24H2 是同一代系统
+          - { name: 正式版 2025, suite: '', out: release-windows, runner: windows-2025 }
+          - { name: 深入, suite: deep, out: deep-windows, runner: windows-2022 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-flutter
+      - uses: actions/download-artifact@v7
+        with:
+          name: deep-build-windows
+          path: ui
+      - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - name: 界面操作
+        run: |
+          $dir = "$PWD\ui"
+          if ('${{ matrix.suite }}') {
+            # 像中文用户名那样，程序和数据都在带中文的文件夹里
+            $dir = "$env:USERPROFILE\应用 程序 ü\Keystow"
+            New-Item -ItemType Directory -Force (Split-Path $dir) | Out-Null
+            Move-Item ui $dir
+            $data = "$env:USERPROFILE\张三 的数据"
+            New-Item -ItemType Directory -Force $data | Out-Null
+            Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' AppData $data
+            $env:APPDATA = $data
+          }
+          $list = @("$dir\keystow.exe", 'out')
+          if ('${{ matrix.suite }}') { $list += 'deep' }
+          dart tool/ui_test/run.dart @list
+          exit $LASTEXITCODE
+      - if: always()
+        shell: bash
+        run: test ! -f out/report.md || cat out/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ matrix.out }}
+          path: out/
+          retention-days: 14

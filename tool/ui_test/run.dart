@@ -2,7 +2,9 @@
 // 每一步截图。只在 Linux（X11）和 Windows 上能跑。
 //
 //   flutter build linux --debug -t tool/ui_test/app_main.dart
-//   dart tool/ui_test/run.dart <程序路径> <截图目录>
+//   dart tool/ui_test/run.dart <程序路径> <截图目录> [deep]
+//
+// 加 deep 跑 deep.dart 里的另一套：中文路径、双开、强杀、损坏、冲突、高分屏等。
 //
 // 会占用鼠标、键盘和剪贴板，要在没有密码库的机器上跑（平时在 GitHub Actions 上跑）。
 // 已经有密码库时第一步就会失败，不会动它。
@@ -15,13 +17,15 @@ import 'package:cryptography/cryptography.dart';
 import 'input.dart';
 import 'ui.dart';
 
+part 'deep.dart';
+
 const _totpKey = 'JBSWY3DPEHPK3PXP';
 const _github = 'gh-S3cret#Pass';
 const _githubNew = 'gh-N3w!Pass=77';
 const _card = '4111111111111111';
 const _onlyInFile = 'octocat@example.com';
 
-late final Ui ui;
+late Ui ui;
 late final Map<String, dynamic> _en;
 late final Directory _files;
 
@@ -89,10 +93,13 @@ final _steps = <(String, Future<void> Function())>[
 
 Future<void> main(List<String> args) async {
   final out = Directory(args[1])..createSync(recursive: true);
+  final deep = args.elementAtOrNull(2) == 'deep';
   _files = Directory(
     '${Platform.environment[Platform.isWindows ? 'USERPROFILE' : 'HOME']}'
-    '${Platform.pathSeparator}keystow_ui_test',
+    '${Platform.pathSeparator}${deep ? '测试 文件 ü' : 'keystow_ui_test'}',
   )..createSync();
+  if (deep) _master = _masterDeep;
+  final steps = deep ? _deepSteps : _steps;
   _en = _arb('en');
   ui = Ui(File(args[0]).absolute.path, out, await Input.open());
 
@@ -101,7 +108,7 @@ Future<void> main(List<String> args) async {
     '| 步骤 | 结果 | 用时 | 说明 |\n|---|---|---|---|\n',
   );
   var failed = 0;
-  for (final (i, (name, body)) in _steps.indexed) {
+  for (final (i, (name, body)) in steps.indexed) {
     ui.step = '${'${i + 1}'.padLeft(2, '0')}$name';
     final watch = Stopwatch()..start();
     final problems = <String>[];
@@ -139,7 +146,7 @@ Future<void> main(List<String> args) async {
     report.writeln('\n注意：\n');
     ui.notes.map((e) => '- $e').forEach(report.writeln);
   }
-  report.writeln('\n共 ${_steps.length} 步，不通过 $failed 步。');
+  report.writeln('\n共 ${steps.length} 步，不通过 $failed 步。');
   File('${out.path}/report.md').writeAsStringSync('$report');
   await ui.kill();
   exit(failed == 0 ? 0 : 1);
@@ -585,7 +592,8 @@ Future<void> _restart() async {
 Directory get _dataDir => Directory(
       Platform.isWindows
           ? '${Platform.environment['APPDATA']}\\com.asen\\Keystow'
-          : '${Platform.environment['HOME']}/.local/share/com.asen.password',
+          : '${Platform.environment['XDG_DATA_HOME'] ?? '${Platform.environment['HOME']}/.local/share'}'
+              '/com.asen.password',
     );
 
 Future<void> _encrypted() async {
@@ -928,20 +936,7 @@ Future<void> _pairComputer() async {
   await ui.askPeer('show');
   await ui.tap(text(peer), seconds: 40);
 
-  final code = (await ui.peerIs('显示数字', (s) => s['code'] != null))['code'];
-  await ui.see(text(t('syncDesktopSamePassword')));
-  final digits = (await ui.texts()).join().replaceAll(RegExp(r'\s'), '');
-  check(digits.contains('$code'), '两边的数字不一样，另一台是 $code');
-  await ui.shot('核对数字');
-  await ui.tap(text(t('syncDesktopSamePassword')));
-  await _enterPassword(_master);
-  await ui.askPeer('confirm');
-  await ui.see(text(t('syncMergeStart')), seconds: 60);
-  await ui.shot('合并预览');
-  await ui.tap(text(t('syncMergeStart')));
-  await ui.peerIs('配对完成', (s) => s['pairing'] == 'PairingDone', seconds: 60);
-  await ui.see(text(t('syncDoneTitle', {'name': peer})), seconds: 60);
-  await ui.shot('配对完成');
+  await _confirmPairing(peer);
   final merged = await ui.peerIs(
       '有这台的条目',
       (s) =>
@@ -963,6 +958,24 @@ Future<void> _pairComputer() async {
   await ui.tap(text(t('syncRemoveConfirm')));
   await ui.gone(text(peer));
   ui.killPeer();
+}
+
+/// 点了附近的电脑之后，一直到两边合并完
+Future<void> _confirmPairing(String peer) async {
+  final code = (await ui.peerIs('显示数字', (s) => s['code'] != null))['code'];
+  await ui.see(text(t('syncDesktopSamePassword')));
+  final digits = (await ui.texts()).join().replaceAll(RegExp(r'\s'), '');
+  check(digits.contains('$code'), '两边的数字不一样，另一台是 $code');
+  await ui.shot('核对数字');
+  await ui.tap(text(t('syncDesktopSamePassword')));
+  await _enterPassword(_master);
+  await ui.askPeer('confirm');
+  await ui.see(text(t('syncMergeStart')), seconds: 60);
+  await ui.shot('合并预览');
+  await ui.tap(text(t('syncMergeStart')));
+  await ui.peerIs('配对完成', (s) => s['pairing'] == 'PairingDone', seconds: 60);
+  await ui.see(text(t('syncDoneTitle', {'name': peer})), seconds: 60);
+  await ui.shot('配对完成');
 }
 
 /// Linux 上用 Avahi 自带的工具再看一遍，确认不是只有自己认得出

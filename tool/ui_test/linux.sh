@@ -11,4 +11,4 @@ xdg-user-dirs-update
 printf 'ui-test' | gnome-keyring-daemon --unlock --components=secrets >/dev/null
 openbox &
 sleep 1
-dart tool/ui_test/run.dart "$1" "$2"
+dart tool/ui_test/run.dart "$@"

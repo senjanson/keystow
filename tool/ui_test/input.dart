@@ -5,7 +5,10 @@ import 'dart:io';
 
 abstract class Input {
   static Future<Input> open() async =>
-      Platform.isWindows ? await _Windows.start() : _Linux();
+      Platform.isWindows ? await WindowsInput.start() : LinuxInput();
+
+  /// 操作哪个进程的窗口；null 是第一个找到的
+  int? target;
 
   /// 等到窗口出现并切到前台
   Future<void> focus();
@@ -17,6 +20,9 @@ abstract class Input {
   /// 例如 `ctrl+f`、`Return`、`Escape`
   Future<void> key(String combo);
   Future<void> type(String text, {int delay = 12});
+
+  /// 放进剪贴板，用来输入键盘打不出的字
+  Future<void> setClipboard(String text);
 
   /// 现在的前台窗口和鼠标位置，出错时查原因用
   Future<String> state();
@@ -40,7 +46,7 @@ const _limit = Duration(seconds: 20);
 
 Future<void> _pause(int ms) => Future.delayed(Duration(milliseconds: ms));
 
-class _Linux extends Input {
+class LinuxInput extends Input {
   String? _window;
 
   Future<String> _run(String cmd, List<String> args,
@@ -68,7 +74,10 @@ class _Linux extends Input {
     final all = await _windows();
     return all
         .firstWhere(
-          (w) => _isApp(w) && w.skip(5).join(' ') == 'Keystow',
+          (w) =>
+              _isApp(w) &&
+              (target == null || w[2] == '$target') &&
+              w.skip(5).join(' ') == 'Keystow',
           orElse: () => throw StateError('找不到 Keystow 窗口，现有：$all'),
         )
         .first;
@@ -132,6 +141,12 @@ class _Linux extends Input {
       _run('xclip', ['-selection', 'clipboard', '-o'], check: false);
 
   @override
+  Future<void> setClipboard(String text) => _run('sh', [
+        '-c', r'printf %s "$1" | xclip -selection clipboard >/dev/null 2>&1', //
+        'sh', text,
+      ]);
+
+  @override
   Future<void> screenshot(String path) =>
       _run('import', ['-window', 'root', path]);
 
@@ -181,10 +196,7 @@ class _Linux extends Input {
     }
     await key('ctrl+a');
     // 一个字一个字打时，自动补全会改掉路径，所以粘贴
-    await _run('sh', [
-      '-c', r'printf %s "$1" | xclip -selection clipboard >/dev/null 2>&1', //
-      'sh', path,
-    ]);
+    await setClipboard(path);
     await key('ctrl+v');
     await _pause(500);
     await key('Return');
@@ -197,13 +209,13 @@ class _Linux extends Input {
   Future<void> close() async {}
 }
 
-class _Windows extends Input {
+class WindowsInput extends Input {
   late Process _process;
   late Socket _socket;
   late StreamIterator<String> _lines;
 
-  static Future<_Windows> start() async {
-    final input = _Windows();
+  static Future<WindowsInput> start() async {
+    final input = WindowsInput();
     await input._open();
     return input;
   }
@@ -255,6 +267,7 @@ class _Windows extends Input {
 
   @override
   Future<void> focus() async {
+    await _send(['pid', target ?? 0]);
     await _send(['front']);
     await _pause(300);
   }
@@ -294,6 +307,13 @@ class _Windows extends Input {
   Future<String> clipboard() => _send(['clip']);
 
   @override
+  Future<void> setClipboard(String text) =>
+      _send(['paste', base64Encode(utf8.encode(text))]);
+
+  /// 主屏幕的缩放比例，0 是 100%，2 是 150%
+  Future<void> scale(int step) => _send(['dpi', step]);
+
+  @override
   Future<void> screenshot(String path) =>
       _send(['shot', base64Encode(utf8.encode(File(path).absolute.path))]);
 
@@ -316,7 +336,12 @@ class _Windows extends Input {
     if (path == null) return key('Return');
     // 文件名框本来就有焦点
     await key('ctrl+a');
-    await type(path);
+    if (path.codeUnits.every((c) => c < 0x7f)) {
+      await type(path);
+    } else {
+      await setClipboard(path);
+      await key('ctrl+v');
+    }
     await _pause(400);
     await key('Return');
     await _pause(700);

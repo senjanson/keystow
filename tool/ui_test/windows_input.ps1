@@ -48,8 +48,11 @@ public static class Ui {
     return found;
   }
 
+  // 操作哪个进程的窗口，0 是第一个找到的
+  public static int Pid = 0;
+
   public static IntPtr Window() {
-    IntPtr h = Find(0, "FLUTTER_RUNNER_WIN32_WINDOW");
+    IntPtr h = Find(Pid, "FLUTTER_RUNNER_WIN32_WINDOW");
     if (h == IntPtr.Zero) throw new Exception("no Keystow window");
     return h;
   }
@@ -88,6 +91,12 @@ public static class Ui {
     // 后台程序不能随便抢前台，按一下 Alt 系统就放行
     keybd_event(0x12, 0x38, 0, UIntPtr.Zero); keybd_event(0x12, 0x38, 2, UIntPtr.Zero);
     SetForegroundWindow(h);
+  }
+
+  // 主屏幕的缩放比例换到第几档（0 是 100%，2 是 150%），马上生效，不用注销
+  [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action, int p, IntPtr v, uint f);
+  public static void Dpi(int step) {
+    if (!SystemParametersInfo(0x9F, step, IntPtr.Zero, 1)) throw new Exception("cannot change scale");
   }
 
   public static string Resize(int w, int hgt) {
@@ -183,6 +192,9 @@ while ($null -ne ($line = $reader.ReadLine())) {
       'type' { [Ui]::Type((Decode $a[1]), $a[2]) }
       'shot' { Save-Screen (Decode $a[1]) }
       'front' { [Ui]::Front() }
+      'pid' { [Ui]::Pid = $a[1] }
+      'dpi' { [Ui]::Dpi($a[1]) }
+      'paste' { [System.Windows.Forms.Clipboard]::SetText((Decode $a[1])) }
       'origin' { [Ui]::Origin() }
       'dialog' { [Ui]::Dialog() }
       'resize' { [Ui]::Resize($a[1], $a[2]) }

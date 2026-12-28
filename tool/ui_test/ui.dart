@@ -11,18 +11,25 @@ Query label(String s) => {'label': s};
 Query field(String title) => {'field': title};
 
 class Ui {
-  Ui(this.exe, this.out, this.input);
+  Ui(this.exe, this.out, this.input, {int port = 47611, this.log = 'app.log'})
+      : _port = port;
 
-  final String exe;
+  String exe;
+
+  /// 日志文件名
+  final String log;
+
+  /// 启动时另加的环境变量
+  final env = <String, String>{};
   final Directory out;
   final Input input;
 
-  static const _port = 47611;
+  final int _port;
   final _http = HttpClient();
   Process? _app;
   int? _exitCode;
   IOSink? _log;
-  var _shots = 0;
+  static var _shots = 0;
 
   /// 不算失败、但要写进报告的
   final notes = <String>[];
@@ -32,16 +39,17 @@ class Ui {
   // ── 启动、退出 ──
 
   Future<void> launch() async {
-    final log = _log ??= File('${out.path}/app.log').openWrite();
+    final log = _log ??= File('${out.path}/${this.log}').openWrite();
     _exitCode = null;
     final app = _app = await Process.start(
       exe,
       [],
-      environment: {'KEYSTOW_UI_PORT': '$_port'},
+      environment: {...env, 'KEYSTOW_UI_PORT': '$_port'},
     );
     app.stdout.listen(log.add);
     app.stderr.listen(log.add);
     app.exitCode.then((code) => _exitCode = code).ignore();
+    input.target = app.pid;
     await until('应用启动', () async {
       try {
         return (await ask('info'))['width'] != 0;
@@ -64,6 +72,18 @@ class Ui {
     if (_exitCode != 0) throw Failure('退出代码是 $_exitCode');
   }
 
+  /// 开着好几份时，接下来的点击和按键发给这一份
+  Future<void> front() async {
+    input.target = _app!.pid;
+    await input.focus();
+  }
+
+  /// 像断电、死机那样直接没了，不给收尾的机会
+  Future<void> crash() async {
+    _app!.kill(ProcessSignal.sigkill);
+    await until('进程结束', () async => !running, seconds: 15);
+  }
+
   Future<void> kill() async {
     if (running) _app!.kill(ProcessSignal.sigkill);
     killPeer();
@@ -74,7 +94,7 @@ class Ui {
 
   // ── 另一台电脑（peer.dart） ──
 
-  static const _peerPort = _port + 1;
+  static const _peerPort = 47612;
   Process? _peer;
 
   Future<void> launchPeer(String name) async {
@@ -82,7 +102,11 @@ class Ui {
     final peer = _peer = await Process.start(
       exe,
       [],
-      environment: {'KEYSTOW_UI_PORT': '$_peerPort', 'KEYSTOW_UI_PEER': name},
+      environment: {
+        ...env,
+        'KEYSTOW_UI_PORT': '$_peerPort',
+        'KEYSTOW_UI_PEER': name,
+      },
     );
     peer.stdout.listen(log.add);
     peer.stderr.listen(log.add);
@@ -235,7 +259,13 @@ class Ui {
       await tap(query);
     }
     await input.key('ctrl+a');
-    await input.type(value, delay: delay);
+    if (value.codeUnits.every((c) => c < 0x7f && c >= 0x20)) {
+      await input.type(value, delay: delay);
+    } else {
+      // 键盘上没有的字粘贴进去
+      await input.setClipboard(value);
+      await input.key('ctrl+v');
+    }
     await typed(value);
   }
 
