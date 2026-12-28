@@ -83,7 +83,7 @@ jobs:
             [ "$code" = 0 ] || failed=1
             echo "#### $(basename "$dir")：$code" | tee -a "$GITHUB_STEP_SUMMARY"
             sed -n '/^==/,$p' "$dir/setup.txt" | tail -30
-            tail -15 "$dir/run.txt" "$log" 2>/dev/null
+            tail -n 15 "$dir/run.txt" "$log"
           done
           exit $failed
       - uses: actions/upload-artifact@v7
@@ -139,7 +139,7 @@ jobs:
           for core in /tmp/cores/*; do
             [ -e "$core" ] || exit 0
             command -v gdb > /dev/null || sudo apt-get install -yq gdb > /dev/null
-            exe=$(file "$core" | sed -n "s/.*execfn: '\([^']*\)'.*/\1/p")
+            exe=$(find "$PWD/ui" "$HOME/应用 程序 ü" -name keystow -type f 2>/dev/null | head -1)
             gdb -batch -ex 'info threads' -ex bt -ex 'thread apply all bt 12' "$exe" "$core" 2>&1 | tail -400
           done | tee out/crash.txt
       - if: always()
@@ -182,7 +182,7 @@ jobs:
           for core in /tmp/cores/*; do
             [ -e "$core" ] || exit 0
             command -v gdb > /dev/null || sudo apt-get install -yq gdb > /dev/null
-            exe=$(file "$core" | sed -n "s/.*execfn: '\([^']*\)'.*/\1/p")
+            exe=$(find "$PWD/ui" "$HOME/应用 程序 ü" -name keystow -type f 2>/dev/null | head -1)
             gdb -batch -ex 'info threads' -ex bt -ex 'thread apply all bt 12' "$exe" "$core" 2>&1 | tail -400
           done | tee out/crash.txt
       - if: always()

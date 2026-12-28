@@ -64,6 +64,8 @@ class Ui {
 
   /// 按 Alt+F4 关窗口，应用要自己退出
   Future<void> quit() async {
+    // 应用不在最前面时，Windows 会把它当成要关机
+    await input.focus();
     await input.key('alt+F4');
     await exited();
   }
@@ -126,6 +128,8 @@ class Ui {
         return false;
       }
     }, seconds: 60);
+    // 新开的那台可能抢走了键盘
+    await front();
   }
 
   void killPeer() => _peer?.kill(ProcessSignal.sigkill);

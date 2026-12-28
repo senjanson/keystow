@@ -14,7 +14,7 @@ final _deepSteps = <(String, Future<void> Function())>[
   ('自动锁定改成15分钟', () => _setAutoLock('settingsTimeout15m')),
   ('中文、表情、阿拉伯文、超长内容', _oddContent),
   ('密码历史', _history),
-  ('开关12次', _reopen),
+  ('开关30次', _reopen),
   ('存完马上断电', _crashAfterSave),
   ('导入2000条', _importBulk),
   ('2000条时搜索和滚动', _bigList),
@@ -89,7 +89,7 @@ Future<void> _history() async {
 
 /// 退出时崩溃不是每次都有，多试几次
 Future<void> _reopen() async {
-  for (var i = 0; i < 12; i++) {
+  for (var i = 0; i < 30; i++) {
     await ui.quit();
     await _relaunch();
     if (i.isEven) await _open('GitHub');
@@ -564,7 +564,7 @@ Future<void> _noKeyring() async {
   await _open('Without keyring');
 }
 
-/// Avahi 没开时说清楚，开了以后不用重开应用就能用
+/// Avahi 没开时说清楚，照提示重开就好；用着的时候 Avahi 重启，不用重开应用
 Future<void> _noAvahi() async {
   // 光停掉不够，一有程序用它系统就会再启动
   Future<void> avahi(List<String> action) => Process.run('sudo', [
@@ -578,6 +578,17 @@ Future<void> _noAvahi() async {
   await ui.shot('没有Avahi');
   await avahi(['unmask', '--runtime']);
   await avahi(['start']);
-  await ui.gone(text(t('syncProblemUnavailable')), seconds: 40);
+  await ui.quit();
+  await _relaunch();
+  await _go(3);
+  await ui.pause(3000);
+  check(!await _shows(t('syncProblemUnavailable')), 'Avahi 开了，重开以后还是不能同步');
   await ui.shot('Avahi开了以后');
+
+  // 广播也要跟着恢复
+  await avahi(['restart']);
+  await ui.until('Avahi 重启后又有广播', () async {
+    final seen = await Process.run('avahi-browse', ['-rpt', '_keystow._tcp']);
+    return '${seen.stdout}'.contains('nonce=');
+  }, seconds: 40);
 }
