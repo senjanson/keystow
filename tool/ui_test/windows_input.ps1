@@ -110,6 +110,15 @@ public static class Ui {
     return (r.R - r.L) + "," + (r.B - r.T);
   }
 
+  // 窗口超出可用区域（屏幕去掉任务栏）多少像素，没超出是 0
+  [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] static extern bool GetWorkArea(uint action, int p, out RECT r, uint f);
+  public static int Overflow() {
+    RECT r, area;
+    GetWindowRect(Window(), out r);
+    if (!GetWorkArea(0x30, 0, out area, 0)) throw new Exception("no work area");
+    return Math.Max(0, Math.Max(r.R - area.R, r.B - area.B));
+  }
+
   public static void Maximize() { ShowWindow(Window(), 3); }
 
   public static void Move(int x, int y) { SetCursorPos(x, y); }
@@ -207,6 +216,7 @@ while ($null -ne ($line = $reader.ReadLine())) {
       'origin' { [Ui]::Origin() }
       'dialog' { [Ui]::Dialog() }
       'resize' { [Ui]::Resize($a[1], $a[2]) }
+      'overflow' { [Ui]::Overflow() }
       'state' { [Ui]::State() }
       'maximize' { [Ui]::Maximize() }
       'minimize' { [Ui]::Minimize() }

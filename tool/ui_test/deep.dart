@@ -535,6 +535,8 @@ Future<void> _highDpi() async {
     await _relaunch();
     final info = await ui.ask('info');
     stdout.writeln('  150% 时重开：${info['width']}×${info['height']}');
+    final over = await input.overflow();
+    check(over == 0, '150% 时重开，窗口超出可用区域 $over 像素，会被任务栏挡住');
     await _pages('150%重开');
     await input.scale(0);
     await ui.pause(2500);

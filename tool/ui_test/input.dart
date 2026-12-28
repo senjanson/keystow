@@ -335,6 +335,9 @@ class WindowsInput extends Input {
   /// 主屏幕的缩放比例，0 是 100%，2 是 150%
   Future<void> scale(int step) => _send(['dpi', step]);
 
+  /// 窗口超出屏幕可用区域（去掉任务栏）多少像素
+  Future<int> overflow() async => int.parse(await _send(['overflow']));
+
   @override
   Future<void> screenshot(String path) =>
       _send(['shot', base64Encode(utf8.encode(File(path).absolute.path))]);
