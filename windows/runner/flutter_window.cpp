@@ -51,12 +51,16 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
-  // 最小尺寸和 Mac 版一致
+  // 内容区最小 800×600，和 Mac 版一致；系统要的是加上边框和标题栏的大小
   if (message == WM_GETMINMAXINFO) {
-    const double scale = GetDpiForWindow(hwnd) / 96.0;
+    const UINT dpi = GetDpiForWindow(hwnd);
+    RECT size = {0, 0, MulDiv(800, dpi, 96), MulDiv(600, dpi, 96)};
+    AdjustWindowRectExForDpi(
+        &size, static_cast<DWORD>(GetWindowLongPtr(hwnd, GWL_STYLE)), FALSE,
+        static_cast<DWORD>(GetWindowLongPtr(hwnd, GWL_EXSTYLE)), dpi);
     auto info = reinterpret_cast<MINMAXINFO*>(lparam);
-    info->ptMinTrackSize.x = static_cast<LONG>(800 * scale);
-    info->ptMinTrackSize.y = static_cast<LONG>(600 * scale);
+    info->ptMinTrackSize.x = size.right - size.left;
+    info->ptMinTrackSize.y = size.bottom - size.top;
     return 0;
   }
 
