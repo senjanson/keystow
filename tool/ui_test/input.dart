@@ -7,9 +7,6 @@ abstract class Input {
   static Future<Input> open() async =>
       Platform.isWindows ? await _Windows.start() : _Linux();
 
-  /// 应用的进程号，启动后设
-  late int pid;
-
   /// 等到窗口出现并切到前台
   Future<void> focus();
   Future<void> click(int x, int y, {bool right = false});
@@ -27,12 +24,13 @@ abstract class Input {
   Future<void> screenshot(String path);
   Future<void> resize(int width, int height);
   Future<void> maximize();
+  Future<void> minimize();
 
   /// 系统的打开、保存窗口现在开着没有；开着时切到前台
   Future<bool> dialogOpen();
 
-  /// 在打开、保存窗口里填路径并确定
-  Future<void> answerDialog(String path, {required bool save});
+  /// 在打开、保存窗口里填路径并确定；null 是不改，直接确定
+  Future<void> answerDialog(String? path, {required bool save});
   Future<void> close();
 }
 
@@ -147,6 +145,9 @@ class _Linux extends Input {
         '-ir', _window!, '-b', 'add,maximized_vert,maximized_horz', //
       ]);
 
+  @override
+  Future<void> minimize() => _x(['windowminimize', _window!]);
+
   /// 打开、保存窗口是 zenity 开的，不属于应用的进程
   Future<String> _dialog() async {
     for (final w in await _windows()) {
@@ -164,7 +165,8 @@ class _Linux extends Input {
   }
 
   @override
-  Future<void> answerDialog(String path, {required bool save}) async {
+  Future<void> answerDialog(String? path, {required bool save}) async {
+    if (path == null) return key('Return');
     // 保存窗口的文件名框本来就有焦点；打开窗口按 Ctrl+L 出现路径框
     if (!save) {
       await key('ctrl+l');
@@ -240,13 +242,13 @@ class _Windows extends Input {
 
   Future<(int, int)> _screen(int x, int y) async {
     final [left, top] =
-        (await _send(['origin', pid])).split(',').map(int.parse).toList();
+        (await _send(['origin'])).split(',').map(int.parse).toList();
     return (left + x, top + y);
   }
 
   @override
   Future<void> focus() async {
-    await _send(['front', pid]);
+    await _send(['front']);
     await _pause(300);
   }
 
@@ -290,16 +292,20 @@ class _Windows extends Input {
 
   @override
   Future<void> resize(int width, int height) =>
-      _send(['resize', pid, width, height]);
+      _send(['resize', width, height]);
 
   @override
-  Future<void> maximize() => _send(['maximize', pid]);
+  Future<void> maximize() => _send(['maximize']);
 
   @override
-  Future<bool> dialogOpen() async => (await _send(['dialog', pid])).isNotEmpty;
+  Future<void> minimize() => _send(['minimize']);
 
   @override
-  Future<void> answerDialog(String path, {required bool save}) async {
+  Future<bool> dialogOpen() async => (await _send(['dialog'])).isNotEmpty;
+
+  @override
+  Future<void> answerDialog(String? path, {required bool save}) async {
+    if (path == null) return key('Return');
     // 文件名框本来就有焦点
     await key('ctrl+a');
     await type(path);

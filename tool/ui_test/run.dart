@@ -160,6 +160,9 @@ Future<void> _recover() async {
     await ui.input.focus();
     for (var i = 0; i < 4; i++) {
       await ui.key('Escape');
+      if ((await ui.visible({'icon': 'back'})).isNotEmpty) {
+        await ui.tap({'icon': 'back'});
+      }
       final discard = text(t('vaultEditDiscardConfirm'));
       if ((await ui.visible(discard)).isNotEmpty) await ui.tap(discard);
     }
@@ -594,10 +597,10 @@ Future<void> _transfer() async {
   await ui.see(text(t('settingsExportEncryptedBackup')));
 }
 
-Future<File> _exported(String name) async {
-  final file = File(_path(name));
+Future<File> _exported(String path) async {
+  final file = File(path);
   await ui.until(
-    '导出的文件 $name',
+    '导出的文件 $path',
     () async => file.existsSync() && file.lengthSync() > 0,
     seconds: 30,
   );
@@ -610,7 +613,7 @@ Future<void> _exportBackup() async {
   await ui.tap(text(t('settingsExportEncryptedBackup')));
   await ui.tap(text(t('settingsExportBackupContinue')));
   await ui.choose(_path('backup.pvbak'), save: true);
-  final file = await _exported('backup.pvbak');
+  final file = await _exported(_path('backup.pvbak'));
   await ui.see(text(t('settingsBackupSuccess')));
   await ui.shot('导出后');
   final content = latin1.decode(file.readAsBytesSync());
@@ -629,8 +632,15 @@ Future<void> _exportPlain() async {
       'text': t('settingsExportCsvConfirm'),
       'within': 'GlassDialogAction',
     });
-    await ui.choose(_path(name), save: true);
-    final file = await _exported(name);
+    // CSV 不改位置和名字，直接按回车，看默认的对不对
+    final byDefault = name.endsWith('csv');
+    await ui.choose(byDefault ? null : _path(name), save: true);
+    final file = await _exported(
+      byDefault
+          ? '${_files.parent.path}${Platform.pathSeparator}Downloads'
+              '${Platform.pathSeparator}keystow_export.csv'
+          : _path(name),
+    );
     final content = file.readAsStringSync();
     check(
       content.contains('GitHub') && content.contains(_onlyInFile),
@@ -712,6 +722,8 @@ Future<void> _backupFolder() async {
   await ui.see(text(t('restoreTitle')));
   await ui.pause(1500);
   await ui.shot('备份列表');
+  await ui.tap({'icon': 'back'});
+  await ui.see(text(t('desktopBackupChange')));
 }
 
 Future<void> _changeMaster() async {
@@ -863,4 +875,12 @@ Future<void> _autoLock() async {
   await ui.see({'type': 'EditableText'});
   await ui.pause(1000);
   await ui.shot('锁定后');
+
+  // 最小化也要锁
+  await _unlock();
+  await ui.input.minimize();
+  await ui.pause(45000);
+  await ui.input.focus();
+  await ui.see({'type': 'LockScreen'}, seconds: 3);
+  await ui.shot('最小化再打开');
 }

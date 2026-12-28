@@ -42,7 +42,6 @@ class Ui {
     app.stdout.listen(log.add);
     app.stderr.listen(log.add);
     app.exitCode.then((code) => _exitCode = code).ignore();
-    input.pid = app.pid;
     await until('应用启动', () async {
       try {
         return (await ask('info'))['width'] != 0;
@@ -210,8 +209,8 @@ class Ui {
     );
   }
 
-  /// 等系统的打开、保存窗口出来，填 [path] 并确定
-  Future<void> choose(String path, {required bool save}) async {
+  /// 等系统的打开、保存窗口出来，填 [path] 并确定；null 是用它填好的
+  Future<void> choose(String? path, {required bool save}) async {
     await until('系统的文件窗口', input.dialogOpen, seconds: 20);
     await pause(900);
     await shot('文件窗口');

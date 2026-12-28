@@ -29,27 +29,34 @@ public static class Ui {
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref POINT p);
   [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hgt, uint f);
 
   public static void Init() { SetProcessDPIAware(); }
 
+  // pid 是 0 时不管是哪个进程的
   static IntPtr Find(int pid, string cls) {
     IntPtr found = IntPtr.Zero;
     EnumWindows((h, p) => {
       int owner; GetWindowThreadProcessId(h, out owner);
       var name = new StringBuilder(200); GetClassName(h, name, 200);
-      if (owner == pid && IsWindowVisible(h) && name.ToString() == cls) { found = h; return false; }
+      if ((pid == 0 || owner == pid) && IsWindowVisible(h) && name.ToString() == cls) { found = h; return false; }
       return true;
     }, IntPtr.Zero);
     return found;
   }
 
-  public static IntPtr Window(int pid) { return Find(pid, "FLUTTER_RUNNER_WIN32_WINDOW"); }
+  public static IntPtr Window() {
+    IntPtr h = Find(0, "FLUTTER_RUNNER_WIN32_WINDOW");
+    if (h == IntPtr.Zero) throw new Exception("no Keystow window");
+    return h;
+  }
 
   // 系统的打开、保存窗口
-  public static string Dialog(int pid) {
+  public static string Dialog() {
+    int pid; GetWindowThreadProcessId(Window(), out pid);
     IntPtr h = Find(pid, "#32770");
     if (h == IntPtr.Zero) return "";
     SetForegroundWindow(h);
@@ -66,21 +73,25 @@ public static class Ui {
     return title + " [" + name + "] pid " + owner + " mouse " + p.X + "," + p.Y;
   }
 
-  public static string Origin(int pid) {
-    var p = new POINT(); ClientToScreen(Window(pid), ref p);
+  public static string Origin() {
+    var p = new POINT();
+    if (!ClientToScreen(Window(), ref p)) throw new Exception("ClientToScreen failed");
     return p.X + "," + p.Y;
   }
 
-  public static void Front(int pid) {
-    IntPtr h = Window(pid);
+  public static void Minimize() { ShowWindow(Window(), 6); }
+
+  public static void Front() {
+    IntPtr h = Window();
+    if (IsIconic(h)) ShowWindow(h, 9);
     if (GetForegroundWindow() == h) return;
     // 后台程序不能随便抢前台，按一下 Alt 系统就放行
     keybd_event(0x12, 0x38, 0, UIntPtr.Zero); keybd_event(0x12, 0x38, 2, UIntPtr.Zero);
     SetForegroundWindow(h);
   }
 
-  public static string Resize(int pid, int w, int hgt) {
-    IntPtr h = Window(pid);
+  public static string Resize(int w, int hgt) {
+    IntPtr h = Window();
     ShowWindow(h, 9);
     SetWindowPos(h, IntPtr.Zero, 40, 20, w, hgt, 0x4);
     Thread.Sleep(400);
@@ -88,7 +99,7 @@ public static class Ui {
     return (r.R - r.L) + "," + (r.B - r.T);
   }
 
-  public static void Maximize(int pid) { ShowWindow(Window(pid), 3); }
+  public static void Maximize() { ShowWindow(Window(), 3); }
 
   public static void Move(int x, int y) { SetCursorPos(x, y); }
 
@@ -171,12 +182,13 @@ while ($null -ne ($line = $reader.ReadLine())) {
       'key' { [Ui]::Key($a[1]) }
       'type' { [Ui]::Type((Decode $a[1]), $a[2]) }
       'shot' { Save-Screen (Decode $a[1]) }
-      'front' { [Ui]::Front($a[1]) }
-      'origin' { [Ui]::Origin($a[1]) }
-      'dialog' { [Ui]::Dialog($a[1]) }
-      'resize' { [Ui]::Resize($a[1], $a[2], $a[3]) }
+      'front' { [Ui]::Front() }
+      'origin' { [Ui]::Origin() }
+      'dialog' { [Ui]::Dialog() }
+      'resize' { [Ui]::Resize($a[1], $a[2]) }
       'state' { [Ui]::State() }
-      'maximize' { [Ui]::Maximize($a[1]) }
+      'maximize' { [Ui]::Maximize() }
+      'minimize' { [Ui]::Minimize() }
       'clip' { [System.Windows.Forms.Clipboard]::GetText() }
       default { throw "unknown command $($a[0])" }
     }
