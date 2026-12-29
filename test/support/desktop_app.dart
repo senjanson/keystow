@@ -264,6 +264,7 @@ Future<DesktopApp> pumpDesktopApp(
   bool phone = false,
   bool dark = false,
   bool rtl = false,
+  Locale locale = const Locale('zh'),
   VaultStatus status = VaultStatus.unlocked,
   bool biometric = true,
   List<VaultItemModel>? items,
@@ -363,7 +364,7 @@ Future<DesktopApp> pumpDesktopApp(
       child: MaterialApp.router(
         debugShowCheckedModeBanner: false,
         theme: shotTheme(dark: dark),
-        locale: const Locale('zh'),
+        locale: locale,
         localizationsDelegates: shotLocalizations,
         supportedLocales: AppLocalizations.supportedLocales,
         routerConfig: container.read(routerProvider),

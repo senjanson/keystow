@@ -337,8 +337,7 @@ extension _DesktopEditor on _VaultItemEditScreenState {
         label: loc.vaultEditLabelTotp,
         controller: _totpCtrl,
         focusNode: _totpFocus,
-        hint:
-            canReadTotpQr ? loc.desktopTotpHint : loc.vaultTotpEnterManually,
+        hint: canReadTotpQr ? loc.desktopTotpHint : loc.vaultTotpEnterManually,
         literal: true,
         mono: true,
         trailing: [
@@ -509,7 +508,8 @@ class _BoxField extends StatelessWidget {
       children: [
         _FieldLabel(label),
         const SizedBox(height: 6),
-        Container(
+        FieldTapTarget(
+            child: Container(
           constraints: const BoxConstraints(minHeight: _kBoxHeight),
           padding: EdgeInsetsDirectional.only(
             end: trailing.isEmpty ? 0 : 4,
@@ -559,7 +559,7 @@ class _BoxField extends StatelessWidget {
               ...trailing,
             ],
           ),
-        ),
+        )),
       ],
     );
   }

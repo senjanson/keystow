@@ -104,26 +104,27 @@ void main() {
   });
 
   testDesktop('从最后一次操作算起，不从切走时算起', (tester) async {
-    await pumpApp(tester, '1');
-    await pass(tester, 700);
+    // 用的是真时间，机器忙时会多花几百毫秒，要留够余量
+    await pumpApp(tester, '3');
+    await pass(tester, 1800);
     lifecycle(tester, AppLifecycleState.inactive);
     await tester.pump();
     expect(status(), VaultStatus.unlocked);
 
-    await pass(tester, 500);
+    await pass(tester, 1400);
     expect(status(), VaultStatus.locked);
     await cleanUp(tester);
   });
 
   testDesktop('小窗里的操作也算', (tester) async {
-    await pumpApp(tester, '1');
+    await pumpApp(tester, '3');
     lifecycle(tester, AppLifecycleState.inactive);
-    await pass(tester, 700);
+    await pass(tester, 1800);
     DesktopPresence.touch();
-    await pass(tester, 700);
+    await pass(tester, 1800);
     expect(status(), VaultStatus.unlocked);
 
-    await pass(tester, 500);
+    await pass(tester, 1400);
     expect(status(), VaultStatus.locked);
     await cleanUp(tester);
   });

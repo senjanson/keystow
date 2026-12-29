@@ -1145,9 +1145,12 @@ class _SecretBlockState extends State<_SecretBlock> {
                 oneLine: DuoLayout.of(context).isDesktop,
               ));
       return ConstrainedBox(
-        // 卡号靠组间空格折行，收窄到每行两组
+        // 卡号靠组间空格折行。电脑上整个放得下就排一行，不然收窄到每行两组
         constraints: BoxConstraints(
-          maxWidth: grouped ? math.min(c.maxWidth, charWidth * 11) : c.maxWidth,
+          maxWidth: grouped &&
+                  !(DuoLayout.of(context).isDesktop && text.length <= perLine)
+              ? math.min(c.maxWidth, charWidth * 11)
+              : c.maxWidth,
         ),
         child: Text.rich(
           span,
@@ -2160,17 +2163,21 @@ class _PasswordHistoryState extends State<_PasswordHistory> {
                   alignment: AlignmentDirectional.centerEnd,
                   widthFactor: 1,
                   heightFactor: 1,
-                  child: FitTitle(
-                    _expanded
-                        ? loc.vaultDetailPasswordHistoryHide
-                        : loc.vaultDetailPasswordHistoryShow(history.length),
-                    textAlign: TextAlign.end,
-                    shrink: 1,
-                    maxLines: 6,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: context.skin.textTertiary,
+                  child: Padding(
+                    // 鼠标移上去的底色不要贴着字
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: FitTitle(
+                      _expanded
+                          ? loc.vaultDetailPasswordHistoryHide
+                          : loc.vaultDetailPasswordHistoryShow(history.length),
+                      textAlign: TextAlign.end,
+                      shrink: 1,
+                      maxLines: 6,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: context.skin.textTertiary,
+                      ),
                     ),
                   ),
                 ),

@@ -60,9 +60,12 @@ class MainShell extends StatelessWidget {
 
   int _currentIndex(BuildContext context, List<_TabItem> tabs) {
     // Shell 的 matchedLocation 在 push 后不变，uri 才是当前实际路径。
-    final location = GoRouterState.of(context).uri.path;
-    for (int i = 0; i < tabs.length; i++) {
-      if (location.startsWith(tabs[i].path)) return i;
+    final state = GoRouterState.of(context);
+    // 废纸篓、分类这些页面不属于哪个页签，留在打开它的那个上
+    for (final location in [state.uri.path, state.matchedLocation]) {
+      for (int i = 0; i < tabs.length; i++) {
+        if (location.startsWith(tabs[i].path)) return i;
+      }
     }
     return 0;
   }
@@ -530,6 +533,9 @@ enum _NavItemStyle {
   desktop,
 }
 
+/// 电脑的导航更窄，一行只能缩到 8 号字的长词，照正字法断成两行
+const _railBreaks = {'Einstellungen': 'Einstel-\nlungen'};
+
 /// 一个页签。各项等宽；长译文先折成两行，再略缩小（最小 10 号字），不截断。
 /// 只缩文字，图标保持原大。
 class _NavItem extends StatelessWidget {
@@ -590,7 +596,7 @@ class _NavItem extends StatelessWidget {
                 SizedBox(width: inline ? 7 : 0, height: 2),
                 Flexible(
                   child: FitLabel(
-                    tab.label,
+                    desktop ? _railBreaks[tab.label] ?? tab.label : tab.label,
                     // 10 号字，iOS 自带页签栏的字号
                     minScale: inline ? .85 : 10 / 12,
                     style: TextStyle(

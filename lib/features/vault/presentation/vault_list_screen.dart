@@ -22,6 +22,7 @@ import '../../../core/security/auto_lock_hold.dart';
 import '../../../core/security/clipboard_service.dart';
 import '../../../core/security/post_unlock_notice.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/field_tap_target.dart';
 import '../../../core/theme/fit_label.dart';
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/glass_dialog.dart';
@@ -1390,7 +1391,8 @@ class _SearchHeader extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Container(
+            child: FieldTapTarget(
+                child: Container(
               constraints: const BoxConstraints(minHeight: _kSearchBoxHeight),
               padding: const EdgeInsets.symmetric(horizontal: 14),
               decoration: BoxDecoration(
@@ -1438,7 +1440,7 @@ class _SearchHeader extends StatelessWidget {
                   ),
                 ],
               ),
-            ),
+            )),
           ),
           const SizedBox(width: 2),
           TextButton(

@@ -242,6 +242,8 @@ class BookTile extends StatelessWidget {
               spec.titleTop + titleBox.height + subtitleBox.height;
 
           final half = shape.body.getBounds().width / 2;
+          // 钥匙是斜着的，方的柄会比 half 再伸出来一点
+          final gap = duo.isDesktop ? 22 : 8;
           final big = fitKeyBow(shape, spec.keyScale);
           var cardTop = math.max(spec.cardTop, textBottom + 16);
           var pose =
@@ -249,8 +251,8 @@ class BookTile extends StatelessWidget {
           final textEnd =
               spec.titleStart + math.max(titleBox.width, subtitleBox.width);
           // 标题右边还剩多宽，折算成钥匙最大能画多大
-          final room = (width - 12 - textEnd - 8) / 2 / half;
-          if (textEnd <= pose.x - half * big - 8) {
+          final room = (width - 12 - textEnd - gap) / 2 / half;
+          if (textEnd <= pose.x - half * big - gap) {
             // 放得下，照设计稿
           } else if (room >= big * .75) {
             final scale = math.min(room, big);

@@ -17,6 +17,7 @@ import '../../../core/layout/duo_layout.dart';
 import '../../../core/security/edit_draft_store.dart';
 import '../../../core/locale/user_error.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/field_tap_target.dart';
 import '../../../core/theme/fit_label.dart';
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/glass_dialog.dart';
@@ -1199,7 +1200,8 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
       ];
 
   void _setType(VaultItemType t) => setState(() {
-        if (t != _type) _isDirty = true;
+        // 新建时只换了类型、什么都没填，取消时不用问
+        if (t != _type && widget.existing != null) _isDirty = true;
         _type = t;
       });
 

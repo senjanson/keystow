@@ -6,6 +6,7 @@ import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
 
+import '../../../core/theme/field_tap_target.dart';
 import '../providers/auth_provider.dart';
 import 'forgot_master_password_screen.dart';
 import 'widgets/desktop_entry.dart';
@@ -727,7 +728,8 @@ class _LockScreenState extends ConsumerState<LockScreen>
   }) {
     final loc = AppLocalizations.of(context);
     final direction = Directionality.of(context);
-    return Container(
+    return FieldTapTarget(
+        child: Container(
       constraints: BoxConstraints(minHeight: minHeight),
       padding: const EdgeInsetsDirectional.only(start: 20, end: 8),
       decoration: BoxDecoration(
@@ -808,7 +810,7 @@ class _LockScreenState extends ConsumerState<LockScreen>
           ),
         ],
       ),
-    );
+    ));
   }
 }
 

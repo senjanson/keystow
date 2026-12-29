@@ -14,6 +14,7 @@ import 'package:password_vault/core/theme/glass.dart';
 import 'package:password_vault/core/theme/glass_dialog.dart';
 import 'package:password_vault/features/settings/data/export_file.dart';
 import 'package:password_vault/features/settings/presentation/hotkey_dialog.dart';
+import 'package:password_vault/features/settings/presentation/restore_screen.dart';
 import 'package:password_vault/features/sync/domain/sync_models.dart';
 import 'package:password_vault/features/sync/presentation/conflict/conflicts_screen.dart';
 import 'package:password_vault/features/sync/presentation/desktop/devices_screen.dart';
@@ -92,6 +93,25 @@ void main() {
       await tester.tap(find.text('设置'));
       await app.settle();
       expect(find.text('导出加密备份'), findsNothing);
+      await app.close();
+    });
+
+    testDesktop('从设置打开废纸篓、分类，导航还亮着“设置”', (tester) async {
+      final app = await pumpDesktopApp(tester);
+      String? lit() => tester
+          .widgetList<GlassTapTarget>(find.byType(GlassTapTarget))
+          .where((t) => t.selected == true && {'密码库', '设置'}.contains(t.label))
+          .map((t) => t.label)
+          .singleOrNull;
+      for (final (from, label) in [('/settings', '设置'), ('/vault', '密码库')]) {
+        for (final page in ['/trash', '/categories']) {
+          await app.go(from);
+          app.router.push(page).ignore();
+          await app.settle();
+          expect(app.path, page);
+          expect(lit(), label, reason: '$from → $page');
+        }
+      }
       await app.close();
     });
 
@@ -248,8 +268,8 @@ void main() {
     });
 
     for (final platform in [TargetPlatform.windows, TargetPlatform.linux]) {
-      testDesktop('${platform.name} 上动态码只能手动输入，Ctrl+S 保存',
-          platform: platform, (tester) async {
+      testDesktop('${platform.name} 上动态码只能手动输入，Ctrl+S 保存', platform: platform,
+          (tester) async {
         final app = await pumpDesktopApp(tester);
         await edit(app);
         expect(find.byIcon(Icons.qr_code_scanner_rounded), findsNothing);
@@ -325,6 +345,17 @@ void main() {
       await app.close();
     });
 
+    testDesktop('新建时只换了类型，取消不用问', (tester) async {
+      final app = await pumpDesktopApp(tester);
+      await app.press(LogicalKeyboardKey.keyN, meta: true);
+      await tester.tap(find.text('卡').last);
+      await app.settle();
+      await app.press(LogicalKeyboardKey.escape);
+      expect(asking, findsNothing);
+      expect(editor, findsNothing);
+      await app.close();
+    });
+
     testDesktop('光标在搜索框里时按 ⌘N，光标移到标题', (tester) async {
       final app = await pumpDesktopApp(tester);
       await app.press(LogicalKeyboardKey.keyF, meta: true);
@@ -392,6 +423,27 @@ void main() {
         tester.widget<DevicesScreen>(find.byType(DevicesScreen)).startPairing,
         isTrue,
       );
+      await app.close();
+    });
+
+    testDesktop('从备份恢复：先建主密码，再直接回到恢复页', (tester) async {
+      final app = await pumpDesktopApp(
+        tester,
+        status: VaultStatus.uninitialized,
+      );
+      await tester.tap(find.text('从备份恢复'));
+      await app.settle();
+      await tester.tap(find.text('去设置主密码'));
+      await app.settle();
+      expect(find.byType(RestoreScreen), findsNothing);
+      expect(find.byType(TextFormField), findsNWidgets(2));
+      await tester.enterText(find.byType(TextFormField).first, 'Fake-Pass-91x');
+      await tester.enterText(find.byType(TextFormField).last, 'Fake-Pass-91x');
+      await tester.pump();
+      await tester.tap(find.text('创建密码库'));
+      await app.settle();
+      expect(app.path, '/restore');
+      expect(find.byType(RestoreScreen), findsOneWidget);
       await app.close();
     });
 

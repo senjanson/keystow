@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/layout/duo_cover.dart';
+import '../../../core/theme/field_tap_target.dart';
 import '../../../core/theme/glass.dart';
 
 /// 设置、恢复相关页面共用的小控件。
@@ -289,7 +290,8 @@ class DialogFieldBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final skin = context.skin;
-    return Container(
+    return FieldTapTarget(
+        child: Container(
       constraints: const BoxConstraints(minHeight: 64),
       padding: padding,
       decoration: BoxDecoration(
@@ -314,7 +316,7 @@ class DialogFieldBox extends StatelessWidget {
           child,
         ],
       ),
-    );
+    ));
   }
 }
 

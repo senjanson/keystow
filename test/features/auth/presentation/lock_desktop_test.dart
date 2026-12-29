@@ -1,9 +1,12 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:password_vault/core/security/session_manager.dart';
+import 'package:password_vault/core/theme/field_tap_target.dart';
 import 'package:password_vault/features/auth/presentation/lock_screen.dart';
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
@@ -96,6 +99,41 @@ void main() {
     lifecycle(tester, [AppLifecycleState.inactive, AppLifecycleState.resumed]);
     await tester.pump(const Duration(milliseconds: 300));
     expect(manager.prompts, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testDesktop('点输入框的上下边缘也能输入，已经在输入时不会丢掉焦点', (tester) async {
+    lifecycle(tester, [AppLifecycleState.resumed, AppLifecycleState.inactive]);
+    await pumpLock(tester);
+    final field = find.byType(TextField);
+    final box = tester.getRect(
+      find.ancestor(of: field, matching: find.byType(FieldTapTarget)),
+    );
+    bool focused() => tester
+        .state<EditableTextState>(find.byType(EditableText))
+        .widget
+        .focusNode
+        .hasFocus;
+    Future<void> click(Offset at) async {
+      await tester.tapAt(at, kind: PointerDeviceKind.mouse);
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    // 打开时光标就在框里，先点别处拿掉
+    await click(box.topCenter - const Offset(0, 40));
+    expect(focused(), isFalse);
+    await click(box.topCenter + const Offset(0, 3));
+    expect(focused(), isTrue);
+    await tester.enterText(field, 'abc');
+    await click(box.bottomCenter - const Offset(0, 3));
+    expect(focused(), isTrue);
+    // 不能全选，否则接着打的字会把前面的盖掉
+    final value = tester.widget<TextField>(field).controller!.value.selection;
+    expect(value.isCollapsed, isTrue);
+
+    // 点框外面照旧收起
+    await click(box.bottomCenter + const Offset(0, 60));
+    expect(focused(), isFalse);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

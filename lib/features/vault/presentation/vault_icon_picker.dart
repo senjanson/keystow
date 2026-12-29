@@ -10,6 +10,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../core/layout/duo_layout.dart';
 import '../../../core/security/auto_lock_hold.dart';
+import '../../../core/theme/field_tap_target.dart';
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/screen_adapter.dart';
 import '../../../core/theme/keys/key_palette.dart';
@@ -750,7 +751,8 @@ class _SearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final skin = context.skin;
-    return Container(
+    return FieldTapTarget(
+        child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
         color: skin.fillSubtle,
@@ -790,7 +792,7 @@ class _SearchField extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ));
   }
 }
 
