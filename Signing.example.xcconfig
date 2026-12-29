@@ -1,0 +1,6 @@
+// Copy this file to Signing.local.xcconfig (ignored by git) and fill in your own Apple Team ID.
+// Find it at https://developer.apple.com/account under "Membership details".
+//
+// 复制成 Signing.local.xcconfig（不进 git），填自己的 Apple Team ID。
+// 在 https://developer.apple.com/account 的“会员资格详细信息”里可以查到。
+DEVELOPMENT_TEAM = XXXXXXXXXX

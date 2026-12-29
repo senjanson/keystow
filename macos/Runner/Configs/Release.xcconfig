@@ -1,2 +1,4 @@
 #include "../../Flutter/Flutter-Release.xcconfig"
 #include "Warnings.xcconfig"
+// 签名团队，写法见仓库根目录的 Signing.example.xcconfig
+#include? "../../../Signing.local.xcconfig"

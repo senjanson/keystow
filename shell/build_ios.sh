@@ -4,7 +4,7 @@ set -e
 # ============================================================
 # iOS 打包导出脚本
 # Bundle ID: com.asen.password
-# Team ID:   YOURTEAMID
+# Team ID:   从 Signing.local.xcconfig 读，也可以用环境变量 TEAM_ID 指定
 #
 # 用法：
 #   shell/build_ios.sh                          # development 导出
@@ -16,7 +16,14 @@ PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="password_vault"
 SCHEME="Runner"
 WORKSPACE="$PROJECT_ROOT/ios/Runner.xcworkspace"
-TEAM_ID="YOURTEAMID"
+SIGNING_CONFIG="$PROJECT_ROOT/Signing.local.xcconfig"
+if [ -z "${TEAM_ID:-}" ] && [ -f "$SIGNING_CONFIG" ]; then
+  TEAM_ID="$(sed -nE 's/^[[:space:]]*DEVELOPMENT_TEAM[[:space:]]*=[[:space:]]*([A-Z0-9]{10}).*/\1/p' "$SIGNING_CONFIG" | tail -1)"
+fi
+if [ -z "${TEAM_ID:-}" ]; then
+  echo "❌ 没有签名团队：把 Signing.example.xcconfig 复制成 Signing.local.xcconfig，填上 Team ID"
+  exit 1
+fi
 BUNDLE_ID="com.asen.password"
 
 # 输出目录
