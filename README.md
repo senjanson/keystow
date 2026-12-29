@@ -6,7 +6,7 @@
 
 **An offline password manager. Your vault stays on your own devices, encrypted.**
 
-English | [简体中文](README.zh-CN.md)
+English · [简体中文](README.zh-CN.md) · [繁體中文](docs/readme/README.zh-Hant.md) · [日本語](docs/readme/README.ja.md) · [한국어](docs/readme/README.ko.md) · [Deutsch](docs/readme/README.de.md) · [Français](docs/readme/README.fr.md) · [Español](docs/readme/README.es.md) · [Italiano](docs/readme/README.it.md) · [Português (Brasil)](docs/readme/README.pt-BR.md) · [Türkçe](docs/readme/README.tr.md) · [Русский](docs/readme/README.ru.md) · [Tiếng Việt](docs/readme/README.vi.md) · [العربية](docs/readme/README.ar.md)
 
 [App Store (iPhone)](https://apps.apple.com/app/id6848472509) ·
 [Privacy policy](https://senjanson.github.io/keystow-support/privacy.html) ·

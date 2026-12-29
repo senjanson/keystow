@@ -6,7 +6,7 @@
 
 **离线的密码管理器。密码库加密保存在你自己的设备上。**
 
-[English](README.md) | 简体中文
+[English](README.md) · 简体中文 · [繁體中文](docs/readme/README.zh-Hant.md) · [日本語](docs/readme/README.ja.md) · [한국어](docs/readme/README.ko.md) · [Deutsch](docs/readme/README.de.md) · [Français](docs/readme/README.fr.md) · [Español](docs/readme/README.es.md) · [Italiano](docs/readme/README.it.md) · [Português (Brasil)](docs/readme/README.pt-BR.md) · [Türkçe](docs/readme/README.tr.md) · [Русский](docs/readme/README.ru.md) · [Tiếng Việt](docs/readme/README.vi.md) · [العربية](docs/readme/README.ar.md)
 
 [App Store（iPhone）](https://apps.apple.com/app/id6848472509) ·
 [隐私政策](https://senjanson.github.io/keystow-support/privacy.html) ·
