@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../../core/security/auto_lock_hold.dart';
+import '../../../core/storage/private_file.dart';
 
 /// Windows、Linux 上导出的文件直接存到用户选的位置，其他系统交给系统分享。
 /// Linux 没有系统分享；Windows 的分享面板里没有“存到文件夹”。
@@ -39,8 +40,28 @@ Future<bool> saveExportFile(
     );
   });
   if (path == null) return false;
-  await File(path).writeAsBytes(bytes, flush: true);
+  final file = File(path);
+  // 可能是明文密码：先建空文件、收好权限，再写内容
+  await file.create();
+  await makePrivate(file);
+  await file.writeAsBytes(bytes, flush: true);
   return true;
+}
+
+/// 手机上 file_picker 把选中的文件复制到 App 缓存目录（Android cache/file_picker，
+/// iOS tmp），不会自己清。导出的 CSV 是明文，字节读进内存后就要删。
+/// 电脑上读的是原文件，没有副本。
+Future<void> clearPickerCache() async {
+  if (defaultTargetPlatform != TargetPlatform.iOS &&
+      defaultTargetPlatform != TargetPlatform.android) {
+    return;
+  }
+  try {
+    await FilePicker.platform.clearTemporaryFiles();
+    // ignore: avoid_catches_without_on_clauses
+  } catch (e) {
+    debugPrint('Clearing file picker cache failed: $e');
+  }
 }
 
 /// 选一个文件夹，用户取消时返回 null。

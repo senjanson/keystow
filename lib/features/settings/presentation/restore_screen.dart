@@ -14,9 +14,11 @@ import '../../../core/security/session_manager.dart';
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/keys/key_art.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../l10n/line_break.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../data/backup_listing.dart';
 import '../data/cloud_backup_service.dart';
+import '../data/export_file.dart';
 import '../data/vault_id.dart';
 import 'backup_format.dart';
 import 'backup_restore_flow.dart';
@@ -26,7 +28,7 @@ import 'settings_widgets.dart';
 /// 从备份目录或云端恢复（B7），路由 `/restore`。
 ///
 /// 还没有密码库时（建库页链过来）不能直接恢复：导入要用当前库的密钥加密写入，
-/// 建库和导入的事务也不该在这里重写。这时只说明怎么做，并提供回建库页的按钮。
+/// 建库和导入的事务也不该在这里重写。这时先去设主密码，建好后路由会再回到这一页。
 class RestoreScreen extends ConsumerWidget {
   const RestoreScreen({super.key});
 
@@ -41,7 +43,10 @@ class RestoreScreen extends ConsumerWidget {
       body: GlassBackground(
         child: unlocked
             ? _RestoreList(onBack: leave)
-            : _NoVaultView(onSetup: leave),
+            : _NoVaultView(
+                onBack: leave,
+                onSetup: () => context.go('/setup?next=restore'),
+              ),
       ),
     );
   }
@@ -81,9 +86,10 @@ class RestoreScreen extends ConsumerWidget {
 }
 
 class _NoVaultView extends StatelessWidget {
+  final VoidCallback onBack;
   final VoidCallback onSetup;
 
-  const _NoVaultView({required this.onSetup});
+  const _NoVaultView({required this.onBack, required this.onSetup});
 
   @override
   Widget build(BuildContext context) {
@@ -127,7 +133,7 @@ class _NoVaultView extends StatelessWidget {
     if (duo.isBook) {
       return RestoreScreen._spread(
         context,
-        onBack: onSetup,
+        onBack: onBack,
         content: SafeArea(
           child: Center(child: SingleChildScrollView(child: card)),
         ),
@@ -142,7 +148,7 @@ class _NoVaultView extends StatelessWidget {
             bottom: MediaQuery.paddingOf(context).bottom + 24,
           ),
           children: [
-            DuoPageHeader(title: loc.restoreTitle, onBack: onSetup),
+            DuoPageHeader(title: loc.restoreTitle, onBack: onBack),
             card,
           ],
         ),
@@ -313,15 +319,15 @@ class _RestoreListState extends ConsumerState<_RestoreList>
   Future<void> _pickFile() async {
     final loc = AppLocalizations.of(context);
     final result = await AutoLockHold.during(
-      () => FilePicker.platform.pickFiles(type: FileType.any, withData: true),
+      () => FilePicker.platform.pickFiles(
+        dialogTitle: stripLineBreakHints(loc.restorePickFile),
+        type: FileType.any,
+        withData: true,
+      ),
     );
     if (result == null || result.files.isEmpty) return;
     final bytes = result.files.first.bytes;
-    try {
-      await FilePicker.platform.clearTemporaryFiles();
-    } catch (_) {
-      // 桌面端没有实现，也不会留副本
-    }
+    await clearPickerCache();
     if (!mounted) return;
     if (bytes == null) {
       _show(loc.settingsImportReadFileFailed);

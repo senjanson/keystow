@@ -42,6 +42,17 @@ class _CountingRepository extends VaultRepository {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('系统查不到“文档”文件夹（没装 xdg-user-dirs）时用用户目录下的 Documents', () async {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(_pathProvider, (_) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(_pathProvider, null));
+    expect(
+      await AutoBackupService.getDefaultBackupDirectory(),
+      '${Platform.environment['HOME']}/Documents/PasswordVault Backups',
+    );
+  });
+
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final fieldKey = Uint8List.fromList(List<int>.filled(32, 5));

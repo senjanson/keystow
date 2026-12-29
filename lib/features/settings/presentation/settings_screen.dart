@@ -839,17 +839,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     }
   }
 
-  /// file_picker 把选中的文件复制到 App 缓存目录（Android cache/file_picker，iOS tmp），
-  /// 不会自己清。Bitwarden CSV 是明文，字节读进内存后就要删。
-  Future<void> _clearPickerCache() async {
-    try {
-      await FilePicker.platform.clearTemporaryFiles();
-    } catch (e) {
-      // 桌面端没有实现这个方法，也不会产生副本
-      debugPrint('Clearing file picker cache failed: $e');
-    }
-  }
-
   Future<void> _exportBackup() async {
     final loc = AppLocalizations.of(context);
     final manager = ref.read(sessionManagerProvider);
@@ -899,12 +888,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   Future<void> _importBackup() async {
     final loc = AppLocalizations.of(context);
     final result = await AutoLockHold.during(
-      () => FilePicker.platform.pickFiles(type: FileType.any, withData: true),
+      () => FilePicker.platform.pickFiles(
+        dialogTitle: stripLineBreakHints(loc.settingsImportBackup),
+        type: FileType.any,
+        withData: true,
+      ),
     );
     if (result == null || result.files.isEmpty) return;
 
     final bytes = result.files.first.bytes;
-    await _clearPickerCache();
+    await clearPickerCache();
     if (bytes == null) {
       _showSnack(loc.settingsImportReadFileFailed);
       return;
@@ -932,6 +925,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     final loc = AppLocalizations.of(context);
     final result = await AutoLockHold.during(
       () => FilePicker.platform.pickFiles(
+        dialogTitle: stripLineBreakHints(loc.settingsImportCsv),
         // 手机上 file_picker 会把系统不认识的扩展名（1pux、kdbx）悄悄丢掉：iOS 上解析成
         // dyn. 开头的类型被跳过，Android 上查不到 MIME 类型被忽略，这些文件就会变灰
         // 选不了。格式本来就按文件内容判断，手机上不限制类型
@@ -947,7 +941,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     if (result == null || result.files.isEmpty) return;
 
     final bytes = result.files.first.bytes;
-    await _clearPickerCache();
+    await clearPickerCache();
     if (bytes == null) {
       _showSnack(loc.settingsImportReadFileFailed);
       return;
@@ -1112,12 +1106,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   }
 
   Future<void> _pickKeyFile(ValueNotifier<PickedKeyFile?> keyFile) async {
+    final loc = AppLocalizations.of(context);
     final result = await AutoLockHold.during(
-      () => FilePicker.platform.pickFiles(type: FileType.any, withData: true),
+      () => FilePicker.platform.pickFiles(
+        dialogTitle: stripLineBreakHints(loc.settingsImportKeyFile),
+        type: FileType.any,
+        withData: true,
+      ),
     );
     if (result == null || result.files.isEmpty) return;
     final file = result.files.first;
-    await _clearPickerCache();
+    await clearPickerCache();
     final bytes = file.bytes;
     if (bytes == null) {
       if (mounted) {

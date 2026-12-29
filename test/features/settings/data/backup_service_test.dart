@@ -104,7 +104,19 @@ void main() {
       );
       expect(duplicateResult.imported, 0);
       expect(duplicateResult.skipped, 1);
+      expect(duplicateResult.skippedInTrash, 0);
       expect(await restoreDb.getAllVaultItems(), hasLength(1));
+
+      // 跳过的那条在废纸篓里，要能告诉用户
+      await restoreRepo.delete('source-id');
+      final trashed = await BackupService.import(
+        backupBytes,
+        password,
+        restoreRepo,
+        restoreCategoryRepo,
+        mode: BackupImportMode.merge,
+      );
+      expect((trashed.skipped, trashed.skippedInTrash), (1, 1));
 
       await restoreDb.close();
     });

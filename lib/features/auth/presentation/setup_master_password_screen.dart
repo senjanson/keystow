@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/field_tap_target.dart';
 import '../providers/auth_provider.dart';
 import '../../../core/crypto/password_generator.dart';
 import '../../../core/layout/duo_cover.dart';
@@ -24,7 +25,14 @@ class SetupMasterPasswordScreen extends ConsumerStatefulWidget {
   /// 电脑上选了“从其他设备同步”：建好主密码后直接去配对（见路由的 redirect）
   final bool forSync;
 
-  const SetupMasterPasswordScreen({super.key, this.forSync = false});
+  /// 从恢复页过来，建好以后接着恢复
+  final bool forRestore;
+
+  const SetupMasterPasswordScreen({
+    super.key,
+    this.forSync = false,
+    this.forRestore = false,
+  });
 
   @override
   ConsumerState<SetupMasterPasswordScreen> createState() =>
@@ -47,7 +55,7 @@ class _SetupMasterPasswordScreenState
   AutovalidateMode _autovalidate = AutovalidateMode.disabled;
 
   /// 电脑上先三选一，选了新建或同步才到设主密码这一步
-  bool _choosing = true;
+  late bool _choosing = !widget.forRestore;
 
   bool _obscure1 = true;
   bool _obscure2 = true;
@@ -79,6 +87,13 @@ class _SetupMasterPasswordScreenState
         _obscure2 = true;
       });
     }
+  }
+
+  @override
+  void didUpdateWidget(SetupMasterPasswordScreen old) {
+    super.didUpdateWidget(old);
+    // 恢复页是盖在这一页上面打开的，回来时还是同一个页面
+    if (widget.forRestore && !old.forRestore) _choosing = false;
   }
 
   @override
@@ -816,7 +831,8 @@ class _PasswordField extends StatelessWidget {
     final skin = context.skin;
     final loc = AppLocalizations.of(context);
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    return Container(
+    return FieldTapTarget(
+        child: Container(
       constraints: const BoxConstraints(minHeight: 62),
       padding: const EdgeInsetsDirectional.only(
         start: 18,
@@ -912,7 +928,7 @@ class _PasswordField extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ));
   }
 }
 

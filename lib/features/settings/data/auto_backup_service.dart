@@ -95,8 +95,19 @@ class AutoBackupService {
         // fallback 到 documents
       }
     }
-    final docsDir = await getApplicationDocumentsDirectory();
+    final docsDir = await _documentsDirectory();
     return p.join(docsDir.path, _androidPublicBackupSubdir);
+  }
+
+  /// Linux 上靠 xdg-user-dir 这个命令查“文档”在哪，精简安装的系统没有它，就用默认位置
+  static Future<Directory> _documentsDirectory() async {
+    try {
+      return await getApplicationDocumentsDirectory();
+    } on MissingPlatformDirectoryException {
+      final home = Platform.environment['HOME'] ?? '';
+      if (home.isEmpty) rethrow;
+      return Directory(p.join(home, 'Documents'));
+    }
   }
 
   /// 判断指定目录是否位于 APP 沙盒内（卸载会被系统删除）
@@ -117,7 +128,7 @@ class AutoBackupService {
     }
     try {
       final supportDir = await getApplicationSupportDirectory();
-      final docsDir = await getApplicationDocumentsDirectory();
+      final docsDir = await _documentsDirectory();
       final cacheDir = await getApplicationCacheDirectory();
       final tmpDir = await getTemporaryDirectory();
       // 这两个 API 只有 Android 支持，其他平台会抛异常，整个判断就失效了
@@ -717,12 +728,11 @@ class AutoBackupService {
         await for (final entity in dir.list()) {
           if (entity is! File) continue;
           final name = p.basename(entity.path);
-          final isResidue =
-              (name.startsWith('passwords_export_') &&
-                      (name.endsWith('.csv') || name.endsWith('.json'))) ||
-                  (name.startsWith('password_vault_backup_') &&
-                      name.endsWith('.pvbak')) ||
-                  (name.startsWith('cloud_') && name.endsWith('.pvbak'));
+          final isResidue = (name.startsWith('passwords_export_') &&
+                  (name.endsWith('.csv') || name.endsWith('.json'))) ||
+              (name.startsWith('password_vault_backup_') &&
+                  name.endsWith('.pvbak')) ||
+              (name.startsWith('cloud_') && name.endsWith('.pvbak'));
           if (!isResidue) continue;
           try {
             await entity.delete();

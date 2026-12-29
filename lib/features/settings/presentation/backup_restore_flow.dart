@@ -94,7 +94,10 @@ mixin BackupRestoreFlow<T extends ConsumerStatefulWidget> on ConsumerState<T> {
             ? loc.settingsImportSuccessReplaced(result.replaced)
             : '';
         final skipped = result.skipped > 0
-            ? loc.settingsImportSuccessSkipped(result.skipped)
+            ? loc.settingsImportSuccessSkipped(result.skipped) +
+                (result.skippedInTrash > 0
+                    ? loc.settingsImportSuccessInTrash(result.skippedInTrash)
+                    : '')
             : '';
         final errors = result.errors.isNotEmpty
             ? loc.settingsImportSuccessErrors(result.errors.length)

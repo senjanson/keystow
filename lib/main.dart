@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,7 +12,9 @@ import 'core/desktop/mac_desktop_host.dart';
 import 'core/desktop/mac_desktop_shell.dart';
 import 'core/platform/app_error_handling.dart';
 import 'core/security/session_manager.dart';
+import 'core/storage/private_file.dart';
 import 'core/storage/settings_file.dart';
+import 'core/storage/vault_data_directory.dart';
 import 'core/theme/screen_adapter.dart';
 import 'core/theme/skin_provider.dart';
 import 'features/auth/providers/auth_provider.dart';
@@ -35,6 +39,8 @@ Future<void> main() async {
   await useSqlCipher();
 
   await setAsideBrokenSettings();
+  // 密码库是加密的，但也不必让同一台电脑的其他用户拿到
+  if (Platform.isLinux) await makePrivate(await vaultDataDirectory());
 
   // 首帧前确定会话状态。失败也不拦启动，VaultStatusNotifier 还会再初始化一次。
   final sessionManager = SessionManager();

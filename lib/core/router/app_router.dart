@@ -209,6 +209,11 @@ final routerProvider = Provider<GoRouter>((ref) {
               state.uri.queryParameters['next'] == 'sync') {
             return '/devices?pair=1';
           }
+          // 第一次打开选了“从备份恢复”，建好主密码后接着恢复
+          if (state.matchedLocation == '/setup' &&
+              state.uri.queryParameters['next'] == 'restore') {
+            return '/restore';
+          }
           if (state.matchedLocation == '/lock' ||
               state.matchedLocation == '/setup' ||
               state.matchedLocation == '/') {
@@ -226,6 +231,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/setup',
         builder: (_, state) => SetupMasterPasswordScreen(
           forSync: state.uri.queryParameters['next'] == 'sync',
+          forRestore: state.uri.queryParameters['next'] == 'restore',
         ),
       ),
       GoRoute(

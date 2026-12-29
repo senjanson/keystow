@@ -35,6 +35,9 @@ const _uuid = Uuid();
 class ImportResult {
   final int imported;
   final int skipped;
+
+  /// [skipped] 里现在在废纸篓的有几条，列表里看不到它们
+  final int skippedInTrash;
   final int replaced;
   final List<String> errors;
 
@@ -50,6 +53,7 @@ class ImportResult {
   const ImportResult({
     required this.imported,
     required this.skipped,
+    this.skippedInTrash = 0,
     this.replaced = 0,
     this.errors = const [],
     this.failedTitles = const [],

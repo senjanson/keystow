@@ -510,6 +510,7 @@ class BackupService {
 
     int imported = 0;
     int skipped = 0;
+    int skippedInTrash = 0;
     int replaced = 0;
     int categoriesImported = 0;
     final errors = <String>[];
@@ -583,6 +584,7 @@ class BackupService {
             final existingRow = existingItemMap[originalId];
             if (existingRow != null && mode == BackupImportMode.merge) {
               skipped++;
+              if (existingRow.deletedAt != null) skippedInTrash++;
               continue;
             }
 
@@ -625,7 +627,8 @@ class BackupService {
                 iconType = VaultIconType.auto;
                 iconValue = null;
               } else {
-                final iconBytes = _backupIconBytes(iconValue, iconsRaw, archive);
+                final iconBytes =
+                    _backupIconBytes(iconValue, iconsRaw, archive);
                 if (iconBytes != null) {
                   try {
                     await IconStorage.saveImage(iconBytes, iconValue);
@@ -719,6 +722,7 @@ class BackupService {
     return ImportResult(
       imported: imported,
       skipped: skipped,
+      skippedInTrash: skippedInTrash,
       replaced: replaced,
       errors: errors,
       failedTitles: failedTitles,
