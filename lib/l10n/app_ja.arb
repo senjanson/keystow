@@ -473,7 +473,6 @@
   "restoreTitle": "バックアップから復元",
   "restoreIntro": "復元するバックアップを選択してください。バックアップ作成時に使用していたマスターパスワードが必要です。",
   "restoreNoVaultTitle": "先に保管庫を作成してください",
-  "restoreNoVaultBody": "復元するには、復元先の保管庫が必要です。先にマスターパスワードを設定してから、「設定 › バックアップから復元」でバックアップを選択してください。\n\n復元時には、バックアップ作成時に使用していたマスターパスワードを入力します。新しい保管庫には同じマスターパスワードも、新しいマスターパスワードも使用できます。",
   "restoreNoVaultAction": "マスターパスワードを設定",
   "restoreSectionLocal": "バックアップフォルダ",
   "restoreSectionICloud": "iCloud Drive",
@@ -946,5 +945,11 @@
   "shellTotpFromClipboard": "クリップボードの画像を読み取る",
   "shellClipboardNoImage": "クリップボードに画像がありません",
 
-  "desktopTotpHint": "スキャンまたはキー入力"
+  "desktopTotpHint": "スキャンまたはキー入力",
+
+  "restoreNoVaultBody": "復元するには、復元先の保管庫が必要です。先にマスターパスワードを設定し、続けてバックアップを選択してください。\n\n復元時には、バックアップ作成時に使用していたマスターパスワードを入力します。新しい保管庫には同じマスターパスワードも、新しいマスターパスワードも使用できます。",
+  "settingsImportSuccessInTrash": "（うち{n}件はゴミ箱）",
+
+  "syncErrKeyringTitle": "システムのキーリングを使用できません",
+  "syncErrKeyringBody": "Keystow はペアリング用のキーをシステムのキーリング（GNOME キーリングまたは KWallet）に保存します。キーリングのロックを解除するか、システムにない場合はインストールしてから、もう一度お試しください。保管庫は変更されていません。"
 }

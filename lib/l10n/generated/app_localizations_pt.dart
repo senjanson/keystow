@@ -1680,10 +1680,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get restoreNoVaultTitle => 'Crie um cofre primeiro';
 
   @override
-  String get restoreNoVaultBody =>
-      'Para restaurar, é preciso um cofre para onde restaurar. Defina primeiro uma senha mestra e depois vá em Ajustes › Restaurar de um backup e escolha seu backup.\n\nAo restaurar, você vai digitar a senha mestra em uso quando o backup foi feito. O novo cofre pode usar a mesma senha mestra ou uma nova.';
-
-  @override
   String get restoreNoVaultAction => 'Definir senha mestra';
 
   @override
@@ -3330,4 +3326,20 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get desktopTotpHint => 'Escaneie ou digite';
+
+  @override
+  String get restoreNoVaultBody =>
+      'Para restaurar, é preciso um cofre para onde restaurar. Defina primeiro uma senha mestra e depois escolha seu backup.\n\nAo restaurar, você vai digitar a senha mestra em uso quando o backup foi feito. O novo cofre pode usar a mesma senha mestra ou uma nova.';
+
+  @override
+  String settingsImportSuccessInTrash(int n) {
+    return ' ($n na lixeira)';
+  }
+
+  @override
+  String get syncErrKeyringTitle => 'Não é possível usar o chaveiro do sistema';
+
+  @override
+  String get syncErrKeyringBody =>
+      'O Keystow guarda a chave de emparelhamento no chaveiro do sistema (GNOME Keyring ou KWallet). Desbloqueie o chaveiro, ou instale um se o sistema não tiver, e tente novamente. Seu cofre não foi alterado.';
 }

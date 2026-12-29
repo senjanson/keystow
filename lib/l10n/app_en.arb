@@ -708,7 +708,6 @@
   "restoreTitle": "Restore from backup",
   "restoreIntro": "Pick a backup to restore. You'll need the master password that was in use when the backup was made.",
   "restoreNoVaultTitle": "Create a vault first",
-  "restoreNoVaultBody": "Restoring needs a vault to restore into. Set a master password first, then go to Settings › Restore from backup and pick your backup.\n\nWhen restoring you'll enter the master password that was in use when the backup was made. The new vault can use the same master password or a new one.",
   "restoreNoVaultAction": "Set master password",
   "restoreSectionLocal": "Backup folder",
   "restoreSectionICloud": "iCloud Drive",
@@ -1248,5 +1247,12 @@
   "shellTotpFromClipboard": "Read image from clipboard",
   "shellClipboardNoImage": "There is no image on the clipboard",
 
-  "desktopTotpHint": "Scan or enter key"
+  "desktopTotpHint": "Scan or enter key",
+
+  "restoreNoVaultBody": "Restoring needs a vault to restore into. Set a master password first, then pick your backup.\n\nWhen restoring you'll enter the master password that was in use when the backup was made. The new vault can use the same master password or a new one.",
+  "settingsImportSuccessInTrash": " ({n} in Trash)",
+  "@settingsImportSuccessInTrash": {"placeholders": {"n": {"type": "int"}}},
+
+  "syncErrKeyringTitle": "Can’t use the system keyring",
+  "syncErrKeyringBody": "Keystow keeps its pairing key in the system keyring (GNOME Keyring or KWallet). Unlock the keyring, or install one if your system doesn’t have it, then try again. Your vault wasn’t changed."
 }

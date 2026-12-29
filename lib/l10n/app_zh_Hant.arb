@@ -473,7 +473,6 @@
   "restoreTitle": "從備份回復",
   "restoreIntro": "選擇要回復的備份。你需要輸入建立該備份時使用的主密碼。",
   "restoreNoVaultTitle": "請先建立密碼庫",
-  "restoreNoVaultBody": "回復備份需要先有一個密碼庫。請先設定主密碼，再前往「設定 › 從備份回復」選擇你的備份。\n\n回復時，你需要輸入建立該備份時使用的主密碼。新的密碼庫可以使用相同的主密碼，也可以使用新的主密碼。",
   "restoreNoVaultAction": "設定主密碼",
   "restoreSectionLocal": "備份資料夾",
   "restoreSectionICloud": "iCloud 雲碟",
@@ -946,5 +945,11 @@
   "shellTotpFromClipboard": "從剪貼板讀取圖片",
   "shellClipboardNoImage": "剪貼板上沒有圖片",
 
-  "desktopTotpHint": "掃描或輸入金鑰"
+  "desktopTotpHint": "掃描或輸入金鑰",
+
+  "restoreNoVaultBody": "回復備份需要先有一個密碼庫。請先設定主密碼，接著選擇你的備份。\n\n回復時，你需要輸入建立該備份時使用的主密碼。新的密碼庫可以使用相同的主密碼，也可以使用新的主密碼。",
+  "settingsImportSuccessInTrash": "（其中 {n} 個在垃圾桶）",
+
+  "syncErrKeyringTitle": "無法使用系統金鑰環",
+  "syncErrKeyringBody": "配對用的金鑰儲存在系統金鑰環中（GNOME 金鑰環或 KWallet）。請解鎖金鑰環後再試；如果系統沒有金鑰環，請先安裝。你的密碼庫沒有更動。"
 }

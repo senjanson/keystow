@@ -1321,9 +1321,6 @@ class PseudoLocalizations extends AppLocalizationsEn {
   String get restoreNoVaultTitle =>
       _real(_long(super.restoreNoVaultTitle, original.restoreNoVaultTitle), (l) => l.restoreNoVaultTitle);
   @override
-  String get restoreNoVaultBody =>
-      _real(_long(super.restoreNoVaultBody, original.restoreNoVaultBody), (l) => l.restoreNoVaultBody);
-  @override
   String get restoreNoVaultAction =>
       _real(_long(super.restoreNoVaultAction, original.restoreNoVaultAction), (l) => l.restoreNoVaultAction);
   @override
@@ -2527,6 +2524,15 @@ class PseudoLocalizations extends AppLocalizationsEn {
   String get desktopTotpHint =>
       _real(_long(super.desktopTotpHint, original.desktopTotpHint), (l) => l.desktopTotpHint);
   @override
+  String get restoreNoVaultBody =>
+      _real(_long(super.restoreNoVaultBody, original.restoreNoVaultBody), (l) => l.restoreNoVaultBody);
+  @override
+  String get syncErrKeyringTitle =>
+      _real(_long(super.syncErrKeyringTitle, original.syncErrKeyringTitle), (l) => l.syncErrKeyringTitle);
+  @override
+  String get syncErrKeyringBody =>
+      _real(_long(super.syncErrKeyringBody, original.syncErrKeyringBody), (l) => l.syncErrKeyringBody);
+  @override
   String snackCopyFailed(String error) =>
       _real(_long(super.snackCopyFailed(error), original.snackCopyFailed(error)),
           (l) => l.snackCopyFailed(error));
@@ -2954,6 +2960,10 @@ class PseudoLocalizations extends AppLocalizationsEn {
   String syncDesktopScannedBody(String name) =>
       _real(_long(super.syncDesktopScannedBody(name), original.syncDesktopScannedBody(name)),
           (l) => l.syncDesktopScannedBody(name));
+  @override
+  String settingsImportSuccessInTrash(int n) =>
+      _real(_long(super.settingsImportSuccessInTrash(n), original.settingsImportSuccessInTrash(n)),
+          (l) => l.settingsImportSuccessInTrash(n));
 }
 
 class PseudoDelegate extends LocalizationsDelegate<AppLocalizations> {

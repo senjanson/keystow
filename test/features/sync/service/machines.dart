@@ -73,12 +73,11 @@ final class TestNetwork extends IOOverrides {
     Duration? timeout,
   }) async {
     final target = await super.socketConnect(host, port, timeout: timeout);
-    final relay =
-        await super.serverSocketBind(InternetAddress.loopbackIPv4, 0);
+    final relay = await super.serverSocketBind(InternetAddress.loopbackIPv4, 0);
     _relays.add(relay);
     final accepted = relay.first;
-    final near = await super
-        .socketConnect(InternetAddress.loopbackIPv4, relay.port);
+    final near =
+        await super.socketConnect(InternetAddress.loopbackIPv4, relay.port);
     final far = await accepted;
     connections++;
     _pairs.add((far, target));
@@ -197,7 +196,7 @@ class TestDiscovery implements PeerDiscovery {
   Future<void> stopBrowsing() async => browsing = false;
 }
 
-class MemorySecrets implements SecretStore {
+class MemorySecrets extends SecretStore {
   final values = <String, String>{};
   bool broken = false;
 
@@ -336,6 +335,9 @@ class Machine {
   final AppDatabase db;
   late final TestVault vault;
   final secrets = MemorySecrets();
+
+  /// 换成别的安全存储；下次 [boot] 生效
+  SecretStore? secretStore;
   final icons = MemoryIcons();
   final clipboard = TestClipboard();
   late TestDiscovery discovery;
@@ -355,7 +357,7 @@ class Machine {
       session: vault,
       discovery: discovery,
       clipboardBridge: clipboard,
-      secrets: secrets,
+      secrets: secretStore ?? secrets,
       icons: icons,
       platform: platform,
       defaultName: name,

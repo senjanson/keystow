@@ -1372,9 +1372,6 @@ class LineBreakAppLocalizations extends AppLocalizations {
   String get restoreNoVaultTitle => _f(base.restoreNoVaultTitle);
 
   @override
-  String get restoreNoVaultBody => _f(base.restoreNoVaultBody);
-
-  @override
   String get restoreNoVaultAction => _f(base.restoreNoVaultAction);
 
   @override
@@ -2617,6 +2614,15 @@ class LineBreakAppLocalizations extends AppLocalizations {
   String get desktopTotpHint => _f(base.desktopTotpHint);
 
   @override
+  String get restoreNoVaultBody => _f(base.restoreNoVaultBody);
+
+  @override
+  String get syncErrKeyringTitle => _f(base.syncErrKeyringTitle);
+
+  @override
+  String get syncErrKeyringBody => _f(base.syncErrKeyringBody);
+
+  @override
   String snackCopyFailed(String error) =>
       _f.withArgs(base.snackCopyFailed(_a(0)), [error]);
 
@@ -3031,4 +3037,8 @@ class LineBreakAppLocalizations extends AppLocalizations {
   @override
   String syncDesktopScannedBody(String name) =>
       _f.withArgs(base.syncDesktopScannedBody(_a(0)), [name]);
+
+  @override
+  String settingsImportSuccessInTrash(int n) =>
+      _f(base.settingsImportSuccessInTrash(n));
 }

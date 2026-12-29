@@ -1662,10 +1662,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get restoreNoVaultTitle => 'Önce bir kasa oluşturun';
 
   @override
-  String get restoreNoVaultBody =>
-      'Geri yükleme için içine geri yüklenecek bir kasa gerekir. Önce bir ana parola belirleyin, ardından Ayarlar › Yedekten geri yükle bölümüne gidip yedeğinizi seçin.\n\nGeri yükleme sırasında, yedek oluşturulurken kullanılan ana parolayı girersiniz. Yeni kasa aynı ana parolayı veya yeni bir parolayı kullanabilir.';
-
-  @override
   String get restoreNoVaultAction => 'Ana parolayı belirle';
 
   @override
@@ -3301,4 +3297,20 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get desktopTotpHint => 'Tarayın veya girin';
+
+  @override
+  String get restoreNoVaultBody =>
+      'Geri yükleme için içine geri yüklenecek bir kasa gerekir. Önce bir ana parola belirleyin, ardından yedeğinizi seçin.\n\nGeri yükleme sırasında, yedek oluşturulurken kullanılan ana parolayı girersiniz. Yeni kasa aynı ana parolayı veya yeni bir parolayı kullanabilir.';
+
+  @override
+  String settingsImportSuccessInTrash(int n) {
+    return ' ($n tanesi Çöp Kutusu’nda)';
+  }
+
+  @override
+  String get syncErrKeyringTitle => 'Sistem anahtarlığı kullanılamıyor';
+
+  @override
+  String get syncErrKeyringBody =>
+      'Keystow, eşleme anahtarını sistem anahtarlığında (GNOME Keyring veya KWallet) saklar. Anahtarlığın kilidini açın veya sisteminizde yoksa bir tane yükleyin, sonra tekrar deneyin. Kasanız değiştirilmedi.';
 }

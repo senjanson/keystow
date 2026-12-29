@@ -1691,10 +1691,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get restoreNoVaultTitle => 'Créez d’abord un coffre-fort';
 
   @override
-  String get restoreNoVaultBody =>
-      'La restauration nécessite un coffre-fort dans lequel restaurer. Définissez d’abord un mot de passe principal, puis allez dans Réglages › Restaurer une sauvegarde et choisissez votre sauvegarde.\n\nLors de la restauration, vous saisirez le mot de passe principal utilisé lors de la création de la sauvegarde. Le nouveau coffre-fort peut utiliser le même mot de passe principal ou un nouveau.';
-
-  @override
   String get restoreNoVaultAction => 'Définir le mot de passe principal';
 
   @override
@@ -3359,4 +3355,20 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get desktopTotpHint => 'Scanner ou saisir';
+
+  @override
+  String get restoreNoVaultBody =>
+      'La restauration nécessite un coffre-fort dans lequel restaurer. Définissez d’abord un mot de passe principal, puis choisissez votre sauvegarde.\n\nLors de la restauration, vous saisirez le mot de passe principal utilisé lors de la création de la sauvegarde. Le nouveau coffre-fort peut utiliser le même mot de passe principal ou un nouveau.';
+
+  @override
+  String settingsImportSuccessInTrash(int n) {
+    return ' (dont $n dans la corbeille)';
+  }
+
+  @override
+  String get syncErrKeyringTitle => 'Trousseau du système inaccessible';
+
+  @override
+  String get syncErrKeyringBody =>
+      'Keystow conserve la clé de jumelage dans le trousseau du système (Trousseau GNOME ou KWallet). Déverrouillez-le, ou installez-en un si votre système n’en a pas, puis réessayez. Votre coffre-fort n’a pas été modifié.';
 }

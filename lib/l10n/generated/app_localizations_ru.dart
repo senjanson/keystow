@@ -1699,10 +1699,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get restoreNoVaultTitle => 'Сначала создайте хранилище';
 
   @override
-  String get restoreNoVaultBody =>
-      'Для восстановления нужно хранилище, в которое будут восстановлены данные. Сначала задайте мастер-пароль, затем откройте «Настройки › Восстановить из копии» и выберите резервную копию.\n\nПри восстановлении вы введёте мастер-пароль, который действовал при создании копии. Новое хранилище может использовать тот же мастер-пароль или новый.';
-
-  @override
   String get restoreNoVaultAction => 'Задать мастер-пароль';
 
   @override
@@ -3367,4 +3363,20 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get desktopTotpHint => 'Скан или ввод ключа';
+
+  @override
+  String get restoreNoVaultBody =>
+      'Для восстановления нужно хранилище, в которое будут восстановлены данные. Сначала задайте мастер-пароль, затем выберите резервную копию.\n\nПри восстановлении вы введёте мастер-пароль, который действовал при создании копии. Новое хранилище может использовать тот же мастер-пароль или новый.';
+
+  @override
+  String settingsImportSuccessInTrash(int n) {
+    return ' (из них в корзине: $n)';
+  }
+
+  @override
+  String get syncErrKeyringTitle => 'Связка ключей недоступна';
+
+  @override
+  String get syncErrKeyringBody =>
+      'Keystow хранит ключ сопряжения в системной связке ключей (GNOME Keyring или KWallet). Разблокируйте её или установите, если в системе её нет, и попробуйте ещё раз. Хранилище не изменилось.';
 }

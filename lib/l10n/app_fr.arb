@@ -473,7 +473,6 @@
   "restoreTitle": "Restaurer une sauvegarde",
   "restoreIntro": "Choisissez une sauvegarde à restaurer. Vous aurez besoin du mot de passe principal utilisé lors de la création de la sauvegarde.",
   "restoreNoVaultTitle": "Créez d’abord un coffre-fort",
-  "restoreNoVaultBody": "La restauration nécessite un coffre-fort dans lequel restaurer. Définissez d’abord un mot de passe principal, puis allez dans Réglages › Restaurer une sauvegarde et choisissez votre sauvegarde.\n\nLors de la restauration, vous saisirez le mot de passe principal utilisé lors de la création de la sauvegarde. Le nouveau coffre-fort peut utiliser le même mot de passe principal ou un nouveau.",
   "restoreNoVaultAction": "Définir le mot de passe principal",
   "restoreSectionLocal": "Dossier de sauvegarde",
   "restoreSectionICloud": "iCloud Drive",
@@ -946,5 +945,11 @@
   "shellTotpFromClipboard": "Lire l’image du presse-papiers",
   "shellClipboardNoImage": "Il n’y a pas d’image dans le presse-papiers",
 
-  "desktopTotpHint": "Scanner ou saisir"
+  "desktopTotpHint": "Scanner ou saisir",
+
+  "restoreNoVaultBody": "La restauration nécessite un coffre-fort dans lequel restaurer. Définissez d’abord un mot de passe principal, puis choisissez votre sauvegarde.\n\nLors de la restauration, vous saisirez le mot de passe principal utilisé lors de la création de la sauvegarde. Le nouveau coffre-fort peut utiliser le même mot de passe principal ou un nouveau.",
+  "settingsImportSuccessInTrash": " (dont {n} dans la corbeille)",
+
+  "syncErrKeyringTitle": "Trousseau du système inaccessible",
+  "syncErrKeyringBody": "Keystow conserve la clé de jumelage dans le trousseau du système (Trousseau GNOME ou KWallet). Déverrouillez-le, ou installez-en un si votre système n’en a pas, puis réessayez. Votre coffre-fort n’a pas été modifié."
 }

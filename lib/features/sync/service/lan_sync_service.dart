@@ -221,6 +221,7 @@ class LanSyncService implements SyncService {
         if (id != null) {
           if (_profile?.vaultId != id) {
             _setProfile(null);
+            await _profiles.unlock(setup: false);
             _setProfile(await _profiles.load(id));
           }
           await _refreshVaultState();
@@ -831,8 +832,7 @@ class LanSyncService implements SyncService {
     final keys = _profile?.keys;
     if (!_online || keys == null) return false;
     try {
-      final socket =
-          await Socket.connect(host, port, timeout: _timing.connect);
+      final socket = await Socket.connect(host, port, timeout: _timing.connect);
       final channel = await SecureChannel.connect(
         socket,
         pattern: NoisePattern.ik,
@@ -1191,8 +1191,8 @@ class LanSyncService implements SyncService {
     if (_undoUntil == null) return;
     await _forget(_peers.values.toList());
     final orphans = await _vault((v) async {
-      final icons = await v.snapshots
-          .restore(selfId: _profile!.deviceId, now: _now());
+      final icons =
+          await v.snapshots.restore(selfId: _profile!.deviceId, now: _now());
       _replicaSuffix = _newSuffix();
       return icons;
     });

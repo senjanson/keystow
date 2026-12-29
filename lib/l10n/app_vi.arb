@@ -473,7 +473,6 @@
   "restoreTitle": "Khôi phục từ bản sao lưu",
   "restoreIntro": "Chọn bản sao lưu để khôi phục. Bạn sẽ cần mật khẩu chính đã dùng khi tạo bản sao lưu.",
   "restoreNoVaultTitle": "Hãy tạo kho mật khẩu trước",
-  "restoreNoVaultBody": "Để khôi phục, cần có một kho mật khẩu để khôi phục vào. Hãy đặt mật khẩu chính trước, rồi vào Cài đặt › Khôi phục từ bản sao lưu và chọn bản sao lưu của bạn.\n\nKhi khôi phục, bạn sẽ nhập mật khẩu chính đã dùng khi tạo bản sao lưu. Kho mật khẩu mới có thể dùng cùng mật khẩu chính hoặc một mật khẩu mới.",
   "restoreNoVaultAction": "Đặt mật khẩu chính",
   "restoreSectionLocal": "Thư mục sao lưu",
   "restoreSectionICloud": "iCloud Drive",
@@ -946,5 +945,11 @@
   "shellTotpFromClipboard": "Đọc ảnh từ bảng nhớ tạm",
   "shellClipboardNoImage": "Không có ảnh nào trong bảng nhớ tạm",
 
-  "desktopTotpHint": "Quét hoặc nhập khóa"
+  "desktopTotpHint": "Quét hoặc nhập khóa",
+
+  "restoreNoVaultBody": "Để khôi phục, cần có một kho mật khẩu để khôi phục vào. Hãy đặt mật khẩu chính trước, rồi chọn bản sao lưu của bạn.\n\nKhi khôi phục, bạn sẽ nhập mật khẩu chính đã dùng khi tạo bản sao lưu. Kho mật khẩu mới có thể dùng cùng mật khẩu chính hoặc một mật khẩu mới.",
+  "settingsImportSuccessInTrash": " ({n} trong thùng rác)",
+
+  "syncErrKeyringTitle": "Không dùng được chùm khóa hệ thống",
+  "syncErrKeyringBody": "Keystow lưu khóa ghép đôi trong chùm khóa hệ thống (GNOME Keyring hoặc KWallet). Hãy mở khóa chùm khóa, hoặc cài đặt nếu hệ thống chưa có, rồi thử lại. Kho mật khẩu của bạn không bị thay đổi."
 }

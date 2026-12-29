@@ -1710,10 +1710,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get restoreNoVaultTitle => 'أنشئ خزنة أولًا';
 
   @override
-  String get restoreNoVaultBody =>
-      'تحتاج الاستعادة إلى خزنة تُستعاد إليها البيانات. عيّن كلمة مرور رئيسية أولًا، ثم انتقل إلى «الإعدادات › الاستعادة من نسخة احتياطية» واختر نسختك الاحتياطية.\n\nعند الاستعادة ستُدخل كلمة المرور الرئيسية التي كانت مستخدمة عند إنشاء النسخة الاحتياطية. يمكن للخزنة الجديدة أن تستخدم كلمة المرور الرئيسية نفسها أو كلمة جديدة.';
-
-  @override
   String get restoreNoVaultAction => 'تعيين كلمة المرور الرئيسية';
 
   @override
@@ -3366,4 +3362,20 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get desktopTotpHint => 'امسح أو أدخل المفتاح';
+
+  @override
+  String get restoreNoVaultBody =>
+      'تحتاج الاستعادة إلى خزنة تُستعاد إليها البيانات. عيّن كلمة مرور رئيسية أولًا، ثم اختر نسختك الاحتياطية.\n\nعند الاستعادة ستُدخل كلمة المرور الرئيسية التي كانت مستخدمة عند إنشاء النسخة الاحتياطية. يمكن للخزنة الجديدة أن تستخدم كلمة المرور الرئيسية نفسها أو كلمة جديدة.';
+
+  @override
+  String settingsImportSuccessInTrash(int n) {
+    return ' ($n في سلة المهملات)';
+  }
+
+  @override
+  String get syncErrKeyringTitle => 'تعذّر استخدام سلسلة مفاتيح النظام';
+
+  @override
+  String get syncErrKeyringBody =>
+      'يحفظ Keystow مفتاح الإقران في سلسلة مفاتيح النظام (GNOME Keyring أو KWallet). افتح قفلها، أو ثبّت واحدة إذا لم تكن موجودة في نظامك، ثم حاول مرة أخرى. لم تتغيّر خزنتك.';
 }

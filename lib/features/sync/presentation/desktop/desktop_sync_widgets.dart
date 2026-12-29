@@ -262,8 +262,12 @@ class DesktopStep extends StatelessWidget {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.only(top: 2),
-              child: Text(
+              // 窄窗口里放不下德语的长词时缩小，不从词中间断开
+              child: FitTitle(
                 text,
+                shrink: 1,
+                maxLines: 8,
+                minScale: .7,
                 style: TextStyle(
                   fontSize: 17,
                   height: 1.5,

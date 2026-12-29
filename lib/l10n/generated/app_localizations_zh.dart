@@ -1580,10 +1580,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get restoreNoVaultTitle => '请先建一个密码库';
 
   @override
-  String get restoreNoVaultBody =>
-      '恢复备份要先有一个密码库。请先设置主密码建库，建好后到「设置 › 从备份恢复」选择备份。\n\n恢复时要输入生成那份备份时的主密码。新库可以用同一个主密码，也可以用新的。';
-
-  @override
   String get restoreNoVaultAction => '去设置主密码';
 
   @override
@@ -3110,6 +3106,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get desktopTotpHint => '扫码或输入密钥';
+
+  @override
+  String get restoreNoVaultBody =>
+      '恢复备份要先有一个密码库。请先设置主密码建库，建好后接着选择备份。\n\n恢复时要输入生成那份备份时的主密码。新库可以用同一个主密码，也可以用新的。';
+
+  @override
+  String settingsImportSuccessInTrash(int n) {
+    return '（其中 $n 条在废纸篓里）';
+  }
+
+  @override
+  String get syncErrKeyringTitle => '用不了系统密钥环';
+
+  @override
+  String get syncErrKeyringBody =>
+      '配对用的密钥存在系统密钥环里（GNOME 密钥环或 KWallet）。请解锁密钥环再试；系统里没有时，先安装一个。密码库没有改动。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -4717,10 +4729,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get restoreNoVaultTitle => '請先建立密碼庫';
 
   @override
-  String get restoreNoVaultBody =>
-      '回復備份需要先有一個密碼庫。請先設定主密碼，再前往「設定 › 從備份回復」選擇你的備份。\n\n回復時，你需要輸入建立該備份時使用的主密碼。新的密碼庫可以使用相同的主密碼，也可以使用新的主密碼。';
-
-  @override
   String get restoreNoVaultAction => '設定主密碼';
 
   @override
@@ -6269,4 +6277,20 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get desktopTotpHint => '掃描或輸入金鑰';
+
+  @override
+  String get restoreNoVaultBody =>
+      '回復備份需要先有一個密碼庫。請先設定主密碼，接著選擇你的備份。\n\n回復時，你需要輸入建立該備份時使用的主密碼。新的密碼庫可以使用相同的主密碼，也可以使用新的主密碼。';
+
+  @override
+  String settingsImportSuccessInTrash(int n) {
+    return '（其中 $n 個在垃圾桶）';
+  }
+
+  @override
+  String get syncErrKeyringTitle => '無法使用系統金鑰環';
+
+  @override
+  String get syncErrKeyringBody =>
+      '配對用的金鑰儲存在系統金鑰環中（GNOME 金鑰環或 KWallet）。請解鎖金鑰環後再試；如果系統沒有金鑰環，請先安裝。你的密碼庫沒有更動。';
 }

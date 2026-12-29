@@ -1661,10 +1661,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restoreNoVaultTitle => 'Hãy tạo kho mật khẩu trước';
 
   @override
-  String get restoreNoVaultBody =>
-      'Để khôi phục, cần có một kho mật khẩu để khôi phục vào. Hãy đặt mật khẩu chính trước, rồi vào Cài đặt › Khôi phục từ bản sao lưu và chọn bản sao lưu của bạn.\n\nKhi khôi phục, bạn sẽ nhập mật khẩu chính đã dùng khi tạo bản sao lưu. Kho mật khẩu mới có thể dùng cùng mật khẩu chính hoặc một mật khẩu mới.';
-
-  @override
   String get restoreNoVaultAction => 'Đặt mật khẩu chính';
 
   @override
@@ -3294,4 +3290,20 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get desktopTotpHint => 'Quét hoặc nhập khóa';
+
+  @override
+  String get restoreNoVaultBody =>
+      'Để khôi phục, cần có một kho mật khẩu để khôi phục vào. Hãy đặt mật khẩu chính trước, rồi chọn bản sao lưu của bạn.\n\nKhi khôi phục, bạn sẽ nhập mật khẩu chính đã dùng khi tạo bản sao lưu. Kho mật khẩu mới có thể dùng cùng mật khẩu chính hoặc một mật khẩu mới.';
+
+  @override
+  String settingsImportSuccessInTrash(int n) {
+    return ' ($n trong thùng rác)';
+  }
+
+  @override
+  String get syncErrKeyringTitle => 'Không dùng được chùm khóa hệ thống';
+
+  @override
+  String get syncErrKeyringBody =>
+      'Keystow lưu khóa ghép đôi trong chùm khóa hệ thống (GNOME Keyring hoặc KWallet). Hãy mở khóa chùm khóa, hoặc cài đặt nếu hệ thống chưa có, rồi thử lại. Kho mật khẩu của bạn không bị thay đổi.';
 }

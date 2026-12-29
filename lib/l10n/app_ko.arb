@@ -473,7 +473,6 @@
   "restoreTitle": "백업에서 복원",
   "restoreIntro": "복원할 백업을 선택하세요. 백업을 만들 때 사용한 마스터 비밀번호가 필요해요.",
   "restoreNoVaultTitle": "먼저 보관함을 만드세요",
-  "restoreNoVaultBody": "복원하려면 복원할 보관함이 있어야 해요. 먼저 마스터 비밀번호를 설정한 다음 ‘설정 › 백업에서 복원’에서 백업을 선택하세요.\n\n복원할 때는 백업을 만들 때 사용한 마스터 비밀번호를 입력해야 해요. 새 보관함에는 같은 마스터 비밀번호를 써도 되고 새 비밀번호를 써도 돼요.",
   "restoreNoVaultAction": "마스터 비밀번호 설정",
   "restoreSectionLocal": "백업 폴더",
   "restoreSectionICloud": "iCloud Drive",
@@ -946,5 +945,11 @@
   "shellTotpFromClipboard": "클립보드 이미지 읽기",
   "shellClipboardNoImage": "클립보드에 이미지가 없어요",
 
-  "desktopTotpHint": "스캔하거나 키 입력"
+  "desktopTotpHint": "스캔하거나 키 입력",
+
+  "restoreNoVaultBody": "복원하려면 복원할 보관함이 있어야 해요. 먼저 마스터 비밀번호를 설정한 다음 백업을 선택하세요.\n\n복원할 때는 백업을 만들 때 사용한 마스터 비밀번호를 입력해야 해요. 새 보관함에는 같은 마스터 비밀번호를 써도 되고 새 비밀번호를 써도 돼요.",
+  "settingsImportSuccessInTrash": "(휴지통에 {n}개)",
+
+  "syncErrKeyringTitle": "시스템 키링을 사용할 수 없어요",
+  "syncErrKeyringBody": "Keystow는 페어링 키를 시스템 키링(GNOME 키링 또는 KWallet)에 저장해요. 키링을 잠금 해제하거나, 시스템에 없으면 설치한 다음 다시 시도하세요. 보관함은 변경되지 않았어요."
 }

@@ -473,7 +473,6 @@
   "restoreTitle": "Restaurar de um backup",
   "restoreIntro": "Escolha um backup para restaurar. Você vai precisar da senha mestra em uso quando o backup foi feito.",
   "restoreNoVaultTitle": "Crie um cofre primeiro",
-  "restoreNoVaultBody": "Para restaurar, é preciso um cofre para onde restaurar. Defina primeiro uma senha mestra e depois vá em Ajustes › Restaurar de um backup e escolha seu backup.\n\nAo restaurar, você vai digitar a senha mestra em uso quando o backup foi feito. O novo cofre pode usar a mesma senha mestra ou uma nova.",
   "restoreNoVaultAction": "Definir senha mestra",
   "restoreSectionLocal": "Pasta de backup",
   "restoreSectionICloud": "iCloud Drive",
@@ -946,5 +945,11 @@
   "shellTotpFromClipboard": "Ler imagem da Área de Transferência",
   "shellClipboardNoImage": "Não há imagem na Área de Transferência",
 
-  "desktopTotpHint": "Escaneie ou digite"
+  "desktopTotpHint": "Escaneie ou digite",
+
+  "restoreNoVaultBody": "Para restaurar, é preciso um cofre para onde restaurar. Defina primeiro uma senha mestra e depois escolha seu backup.\n\nAo restaurar, você vai digitar a senha mestra em uso quando o backup foi feito. O novo cofre pode usar a mesma senha mestra ou uma nova.",
+  "settingsImportSuccessInTrash": " ({n} na lixeira)",
+
+  "syncErrKeyringTitle": "Não é possível usar o chaveiro do sistema",
+  "syncErrKeyringBody": "O Keystow guarda a chave de emparelhamento no chaveiro do sistema (GNOME Keyring ou KWallet). Desbloqueie o chaveiro, ou instale um se o sistema não tiver, e tente novamente. Seu cofre não foi alterado."
 }

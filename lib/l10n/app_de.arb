@@ -473,7 +473,6 @@
   "restoreTitle": "Aus Backup wiederherstellen",
   "restoreIntro": "Wähle ein Backup zum Wiederherstellen. Du brauchst das Master-Passwort, das beim Erstellen des Backups verwendet wurde.",
   "restoreNoVaultTitle": "Erstelle zuerst einen Tresor",
-  "restoreNoVaultBody": "Zum Wiederherstellen brauchst du einen Tresor, in den das Backup eingespielt wird. Lege zuerst ein Master-Passwort fest, öffne dann Einstellungen › Aus Backup wiederherstellen und wähle dein Backup.\n\nBeim Wiederherstellen gibst du das Master-Passwort ein, das beim Erstellen des Backups verwendet wurde. Der neue Tresor kann dasselbe oder ein neues Master-Passwort verwenden.",
   "restoreNoVaultAction": "Master-Passwort festlegen",
   "restoreSectionLocal": "Backup-Ordner",
   "restoreSectionICloud": "iCloud Drive",
@@ -946,5 +945,11 @@
   "shellTotpFromClipboard": "Bild aus Zwischenablage lesen",
   "shellClipboardNoImage": "In der Zwischenablage ist kein Bild",
 
-  "desktopTotpHint": "Scannen oder eingeben"
+  "desktopTotpHint": "Scannen oder eingeben",
+
+  "restoreNoVaultBody": "Zum Wiederherstellen brauchst du einen Tresor, in den das Backup eingespielt wird. Lege zuerst ein Master-Passwort fest, wähle danach dein Backup aus.\n\nBeim Wiederherstellen gibst du das Master-Passwort ein, das beim Erstellen des Backups verwendet wurde. Der neue Tresor kann dasselbe oder ein neues Master-Passwort verwenden.",
+  "settingsImportSuccessInTrash": " ({n} davon im Papierkorb)",
+
+  "syncErrKeyringTitle": "Kein Zugriff auf den Schlüsselbund",
+  "syncErrKeyringBody": "Keystow speichert den Kopplungsschlüssel im Schlüsselbund des Systems (GNOME-Schlüsselbund oder KWallet). Entsperre ihn oder installiere einen, falls dein System keinen hat, und versuche es erneut. Dein Tresor wurde nicht verändert."
 }

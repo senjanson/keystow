@@ -473,7 +473,6 @@
   "restoreTitle": "Yedekten geri yükle",
   "restoreIntro": "Geri yüklenecek bir yedek seçin. Yedek oluşturulurken kullanılan ana parola gerekecek.",
   "restoreNoVaultTitle": "Önce bir kasa oluşturun",
-  "restoreNoVaultBody": "Geri yükleme için içine geri yüklenecek bir kasa gerekir. Önce bir ana parola belirleyin, ardından Ayarlar › Yedekten geri yükle bölümüne gidip yedeğinizi seçin.\n\nGeri yükleme sırasında, yedek oluşturulurken kullanılan ana parolayı girersiniz. Yeni kasa aynı ana parolayı veya yeni bir parolayı kullanabilir.",
   "restoreNoVaultAction": "Ana parolayı belirle",
   "restoreSectionLocal": "Yedekleme klasörü",
   "restoreSectionICloud": "iCloud Drive",
@@ -946,5 +945,11 @@
   "shellTotpFromClipboard": "Panodaki resmi oku",
   "shellClipboardNoImage": "Panoda resim yok",
 
-  "desktopTotpHint": "Tarayın veya girin"
+  "desktopTotpHint": "Tarayın veya girin",
+
+  "restoreNoVaultBody": "Geri yükleme için içine geri yüklenecek bir kasa gerekir. Önce bir ana parola belirleyin, ardından yedeğinizi seçin.\n\nGeri yükleme sırasında, yedek oluşturulurken kullanılan ana parolayı girersiniz. Yeni kasa aynı ana parolayı veya yeni bir parolayı kullanabilir.",
+  "settingsImportSuccessInTrash": " ({n} tanesi Çöp Kutusu’nda)",
+
+  "syncErrKeyringTitle": "Sistem anahtarlığı kullanılamıyor",
+  "syncErrKeyringBody": "Keystow, eşleme anahtarını sistem anahtarlığında (GNOME Keyring veya KWallet) saklar. Anahtarlığın kilidini açın veya sisteminizde yoksa bir tane yükleyin, sonra tekrar deneyin. Kasanız değiştirilmedi."
 }

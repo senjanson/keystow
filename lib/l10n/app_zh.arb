@@ -563,7 +563,6 @@
   "restoreTitle": "从备份恢复",
   "restoreIntro": "选择要恢复的备份。恢复时需要输入生成那份备份时的主密码。",
   "restoreNoVaultTitle": "请先建一个密码库",
-  "restoreNoVaultBody": "恢复备份要先有一个密码库。请先设置主密码建库，建好后到「设置 › 从备份恢复」选择备份。\n\n恢复时要输入生成那份备份时的主密码。新库可以用同一个主密码，也可以用新的。",
   "restoreNoVaultAction": "去设置主密码",
   "restoreSectionLocal": "备份目录",
   "restoreSectionICloud": "iCloud Drive",
@@ -1036,5 +1035,11 @@
   "shellTotpFromClipboard": "识别剪贴板里的图片",
   "shellClipboardNoImage": "剪贴板里没有图片",
 
-  "desktopTotpHint": "扫码或输入密钥"
+  "desktopTotpHint": "扫码或输入密钥",
+
+  "restoreNoVaultBody": "恢复备份要先有一个密码库。请先设置主密码建库，建好后接着选择备份。\n\n恢复时要输入生成那份备份时的主密码。新库可以用同一个主密码，也可以用新的。",
+  "settingsImportSuccessInTrash": "（其中 {n} 条在废纸篓里）",
+
+  "syncErrKeyringTitle": "用不了系统密钥环",
+  "syncErrKeyringBody": "配对用的密钥存在系统密钥环里（GNOME 密钥环或 KWallet）。请解锁密钥环再试；系统里没有时，先安装一个。密码库没有改动。"
 }

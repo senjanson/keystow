@@ -1689,10 +1689,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get restoreNoVaultTitle => 'Primero crea una caja fuerte';
 
   @override
-  String get restoreNoVaultBody =>
-      'Para restaurar necesitas una caja fuerte en la que restaurar. Primero establece una contraseña maestra; después ve a Ajustes › Restaurar copia de seguridad y elige tu copia.\n\nAl restaurar, introducirás la contraseña maestra que estaba en uso cuando se hizo la copia. La nueva caja fuerte puede usar la misma contraseña maestra u otra nueva.';
-
-  @override
   String get restoreNoVaultAction => 'Establecer contraseña maestra';
 
   @override
@@ -3345,4 +3341,20 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get desktopTotpHint => 'Escanear o introducir';
+
+  @override
+  String get restoreNoVaultBody =>
+      'Para restaurar necesitas una caja fuerte en la que restaurar. Primero establece una contraseña maestra; después elige tu copia.\n\nAl restaurar, introducirás la contraseña maestra que estaba en uso cuando se hizo la copia. La nueva caja fuerte puede usar la misma contraseña maestra u otra nueva.';
+
+  @override
+  String settingsImportSuccessInTrash(int n) {
+    return ' ($n en la papelera)';
+  }
+
+  @override
+  String get syncErrKeyringTitle => 'No se puede usar el llavero del sistema';
+
+  @override
+  String get syncErrKeyringBody =>
+      'Keystow guarda la clave de enlace en el llavero del sistema (GNOME Keyring o KWallet). Desbloquéalo, o instala uno si tu sistema no lo tiene, e inténtalo de nuevo. Tu caja fuerte no ha cambiado.';
 }

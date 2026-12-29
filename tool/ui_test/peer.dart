@@ -148,7 +148,7 @@ class _Vault extends ChangeNotifier implements VaultSession {
   set beforeKeyChange(Future<void> Function()? callback) {}
 }
 
-class _Secrets implements SecretStore {
+class _Secrets extends SecretStore {
   final _values = <String, String>{};
   @override
   Future<String?> read(String key) async => _values[key];

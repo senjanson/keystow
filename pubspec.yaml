@@ -78,6 +78,8 @@ dependencies:
   lan_discovery:
     path: packages/lan_discovery
   qr: ^4.0.0
+  # Linux 上看系统钥匙环锁没锁；lan_discovery 本来就在用，版本不变
+  dbus: ^0.7.12
 
 dev_dependencies:
   flutter_test:

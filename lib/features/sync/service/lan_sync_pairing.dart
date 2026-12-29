@@ -78,10 +78,12 @@ extension _PairingFlow on LanSyncService {
         _finishPairing(const PairingFailed(PairingError.unreachable));
         return;
       }
-      _code = _ShownCode(psk, Timer(_timing.code, () {
-        // 正在核对数字时二维码已经清掉了，不会走到这里
-        _finishPairing(const PairingFailed(PairingError.expired));
-      }));
+      _code = _ShownCode(
+          psk,
+          Timer(_timing.code, () {
+            // 正在核对数字时二维码已经清掉了，不会走到这里
+            _finishPairing(const PairingFailed(PairingError.expired));
+          }));
       _pairing.value = PairingShowCode(
         payload: PairingCode(
           publicKey: _profile!.keys!.publicKey,
@@ -97,15 +99,23 @@ extension _PairingFlow on LanSyncService {
     } catch (e) {
       _log('start pairing', e);
       if (run != _pairingRun) return;
-      _finishPairing(const PairingFailed(PairingError.failed));
+      _finishPairing(PairingFailed(_prepareError(e)));
     }
   }
+
+  static PairingError _prepareError(Object e) =>
+      e is SecretStoreLocked || e is SecretStoreUnavailable
+          ? PairingError.keyring
+          : PairingError.failed;
 
   /// 密码库要开着，而且没有停在“恢复备份后等用户选”
   Future<void> _prepareIdentity() async {
     await _sessionWork;
-    if (_profile == null) {
-      // 上次读系统安全存储可能失败了，再试一次
+    if (!_vaultReady) throw const _VaultClosed();
+    await _profiles.unlock(setup: true);
+    if (_profile?.keys == null) {
+      // 上次可能没读系统安全存储，或者没读到，再试一次
+      _setProfile(null);
       _onSessionChanged();
       await _sessionWork;
     }
@@ -174,8 +184,8 @@ extension _PairingFlow on LanSyncService {
 
   _Pairing _begin({required bool scanned, required String name}) {
     _pairingRun++;
-    final a = _attempt =
-        _Pairing(scanned: scanned, initiator: true, name: name);
+    final a =
+        _attempt = _Pairing(scanned: scanned, initiator: true, name: name);
     _pairing.value = PairingConnecting(peerName: name);
     return a;
   }
@@ -188,7 +198,7 @@ extension _PairingFlow on LanSyncService {
     } catch (e) {
       if (a.ended) return;
       _log('pairing', e);
-      _fail(a, PairingError.failed);
+      _fail(a, _prepareError(e));
     }
   }
 
@@ -610,8 +620,7 @@ extension _PairingFlow on LanSyncService {
     peer.session?.sendState();
     await _run('refresh', _refreshVaultState);
     if (peer.session != null) {
-      await peer.settled!.future
-          .timeout(_timing.transfer, onTimeout: () {});
+      await peer.settled!.future.timeout(_timing.transfer, onTimeout: () {});
     }
     if (a.ended) return;
     a.ended = true;

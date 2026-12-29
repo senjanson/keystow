@@ -1691,10 +1691,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get restoreNoVaultTitle => 'Erstelle zuerst einen Tresor';
 
   @override
-  String get restoreNoVaultBody =>
-      'Zum Wiederherstellen brauchst du einen Tresor, in den das Backup eingespielt wird. Lege zuerst ein Master-Passwort fest, öffne dann Einstellungen › Aus Backup wiederherstellen und wähle dein Backup.\n\nBeim Wiederherstellen gibst du das Master-Passwort ein, das beim Erstellen des Backups verwendet wurde. Der neue Tresor kann dasselbe oder ein neues Master-Passwort verwenden.';
-
-  @override
   String get restoreNoVaultAction => 'Master-Passwort festlegen';
 
   @override
@@ -3345,4 +3341,20 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get desktopTotpHint => 'Scannen oder eingeben';
+
+  @override
+  String get restoreNoVaultBody =>
+      'Zum Wiederherstellen brauchst du einen Tresor, in den das Backup eingespielt wird. Lege zuerst ein Master-Passwort fest, wähle danach dein Backup aus.\n\nBeim Wiederherstellen gibst du das Master-Passwort ein, das beim Erstellen des Backups verwendet wurde. Der neue Tresor kann dasselbe oder ein neues Master-Passwort verwenden.';
+
+  @override
+  String settingsImportSuccessInTrash(int n) {
+    return ' ($n davon im Papierkorb)';
+  }
+
+  @override
+  String get syncErrKeyringTitle => 'Kein Zugriff auf den Schlüsselbund';
+
+  @override
+  String get syncErrKeyringBody =>
+      'Keystow speichert den Kopplungsschlüssel im Schlüsselbund des Systems (GNOME-Schlüsselbund oder KWallet). Entsperre ihn oder installiere einen, falls dein System keinen hat, und versuche es erneut. Dein Tresor wurde nicht verändert.';
 }

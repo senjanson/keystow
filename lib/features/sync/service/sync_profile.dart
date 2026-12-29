@@ -8,14 +8,36 @@ import '../domain/sync_models.dart';
 import '../transport/noise.dart';
 
 /// 系统安全存储（钥匙串 / Keystore）
-abstract interface class SecretStore {
+///
+/// 读写都不会弹窗问用户；锁着时抛 [SecretStoreLocked]，系统没有时抛
+/// [SecretStoreUnavailable]。
+abstract class SecretStore {
   Future<String?> read(String key);
   Future<void> write(String key, String value);
   Future<void> delete(String key);
+
+  /// 有没有配对过的设备。没有时不用去读
+  Future<void> setInUse(bool value) async {}
+
+  /// 锁着就请用户解锁，只在密码库开着时调用。只有 Linux 的钥匙环会单独锁上。
+  ///
+  /// [setup]：用户正要配对，一定要能写进去，不行就抛异常。不是的话只在有配对过的
+  /// 设备时问，而且每次运行只问一次。
+  Future<void> unlock({required bool setup}) async {}
+}
+
+/// 系统安全存储锁着，用户没有解锁
+class SecretStoreLocked implements Exception {
+  const SecretStoreLocked();
+}
+
+/// 系统里没有安全存储的服务
+class SecretStoreUnavailable implements Exception {
+  const SecretStoreUnavailable();
 }
 
 /// 和生物识别密钥用同一套访问组和平台选项，Team ID 变了也读得到
-class KeychainSecretStore implements SecretStore {
+class KeychainSecretStore extends SecretStore {
   final _storage = BiometricKeyStorage(keys: const []);
 
   @override
@@ -147,6 +169,10 @@ class SyncProfileStore {
     return result;
   }
 
+  /// 见 [SecretStore.unlock]
+  Future<void> unlock({required bool setup}) =>
+      _queued(() => _store.unlock(setup: setup));
+
   /// 上次用的密码库的
   Future<SyncProfile?> loadCurrent() => _queued(() async {
         final id = await _store.read(_currentKey);
@@ -156,9 +182,10 @@ class SyncProfileStore {
   /// 解锁后按密码库 ID 取。换了密码库的话，旧的身份和配对一起删掉
   Future<SyncProfile> load(String vaultId) => _queued(() async {
         final previous = await _store.read(_currentKey);
-        if (previous != vaultId) {
-          if (previous != null) await _store.delete(_keyOf(previous));
-          await _store.write(_currentKey, vaultId);
+        if (previous != null && previous != vaultId) {
+          await _store.delete(_keyOf(previous));
+          await _store.delete(_currentKey);
+          await _store.setInUse(false);
         }
         return await _read(vaultId) ?? SyncProfile(vaultId);
       });
@@ -197,6 +224,12 @@ class SyncProfileStore {
       'skipConcealed': p.skipConcealed,
       'peers': [for (final peer in p.peers.values) peer.toJson()],
     });
-    return _queued(() => _store.write(_keyOf(p.vaultId), json));
+    return _queued(() async {
+      await _store.write(_keyOf(p.vaultId), json);
+      if (await _store.read(_currentKey) != p.vaultId) {
+        await _store.write(_currentKey, p.vaultId);
+      }
+      await _store.setInUse(p.peers.isNotEmpty);
+    });
   }
 }

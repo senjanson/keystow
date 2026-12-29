@@ -1682,10 +1682,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get restoreNoVaultTitle => 'Crea prima una cassaforte';
 
   @override
-  String get restoreNoVaultBody =>
-      'Per ripristinare serve una cassaforte in cui farlo. Imposta prima una password principale, poi vai in Impostazioni › Ripristina da backup e scegli il tuo backup.\n\nDurante il ripristino inserirai la password principale in uso quando è stato creato il backup. La nuova cassaforte può usare la stessa password principale o una nuova.';
-
-  @override
   String get restoreNoVaultAction => 'Imposta password principale';
 
   @override
@@ -3335,4 +3331,20 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get desktopTotpHint => 'Scansiona o inserisci';
+
+  @override
+  String get restoreNoVaultBody =>
+      'Per ripristinare serve una cassaforte in cui farlo. Imposta prima una password principale, poi scegli il tuo backup.\n\nDurante il ripristino inserirai la password principale in uso quando è stato creato il backup. La nuova cassaforte può usare la stessa password principale o una nuova.';
+
+  @override
+  String settingsImportSuccessInTrash(int n) {
+    return ' ($n nel cestino)';
+  }
+
+  @override
+  String get syncErrKeyringTitle => 'Portachiavi di sistema non accessibile';
+
+  @override
+  String get syncErrKeyringBody =>
+      'Keystow conserva la chiave di abbinamento nel portachiavi di sistema (GNOME Keyring o KWallet). Sbloccalo, o installane uno se il sistema non lo ha, poi riprova. La cassaforte non è stata modificata.';
 }

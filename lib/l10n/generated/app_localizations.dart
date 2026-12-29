@@ -2962,12 +2962,6 @@ abstract class AppLocalizations {
   /// **'Create a vault first'**
   String get restoreNoVaultTitle;
 
-  /// No description provided for @restoreNoVaultBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Restoring needs a vault to restore into. Set a master password first, then go to Settings › Restore from backup and pick your backup.\n\nWhen restoring you\'ll enter the master password that was in use when the backup was made. The new vault can use the same master password or a new one.'**
-  String get restoreNoVaultBody;
-
   /// No description provided for @restoreNoVaultAction.
   ///
   /// In en, this message translates to:
@@ -5715,6 +5709,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scan or enter key'**
   String get desktopTotpHint;
+
+  /// No description provided for @restoreNoVaultBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring needs a vault to restore into. Set a master password first, then pick your backup.\n\nWhen restoring you\'ll enter the master password that was in use when the backup was made. The new vault can use the same master password or a new one.'**
+  String get restoreNoVaultBody;
+
+  /// No description provided for @settingsImportSuccessInTrash.
+  ///
+  /// In en, this message translates to:
+  /// **' ({n} in Trash)'**
+  String settingsImportSuccessInTrash(int n);
+
+  /// No description provided for @syncErrKeyringTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t use the system keyring'**
+  String get syncErrKeyringTitle;
+
+  /// No description provided for @syncErrKeyringBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Keystow keeps its pairing key in the system keyring (GNOME Keyring or KWallet). Unlock the keyring, or install one if your system doesn’t have it, then try again. Your vault wasn’t changed.'**
+  String get syncErrKeyringBody;
 }
 
 class _AppLocalizationsDelegate

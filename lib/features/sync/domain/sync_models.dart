@@ -209,6 +209,9 @@ enum PairingError {
   peerTooOld,
   selfTooOld,
   noPermission,
+
+  /// Linux 的系统钥匙环锁着或者没有，存不了配对用的密钥
+  keyring,
   failed,
 }
 

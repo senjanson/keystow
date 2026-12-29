@@ -28,6 +28,7 @@ final _deepSteps = <(String, Future<void> Function())>[
   ('设置文件损坏', _damagedSettings),
   ('剪贴板同步', _clipboardFromPeer),
   ('断线重连和冲突', _conflict),
+  if (Platform.isLinux) ('密钥环锁着', _lockedKeyring),
   ('撤销合并', _undoMerge),
   ('高分屏', _highDpi),
   if (Platform.isLinux) ('没有密钥环', _noKeyring),
@@ -555,6 +556,62 @@ Future<void> _highDpi() async {
   await _relaunch();
 }
 
+/// 配对过以后系统密钥环锁上了：锁定密码库要马上生效，不能被系统的密码框卡住，
+/// 否则明文密码留在屏幕上；重开、锁定时都不弹窗，解锁密码库后只问一次
+Future<void> _lockedKeyring() async {
+  await _paired();
+  Future<bool> prompting() async =>
+      (await Process.run('pgrep', ['-f', 'gcr-prompter'])).exitCode == 0;
+  Future<void> lockKeyring() async {
+    final r = await Process.run('dbus-send', [
+      '--session', '--print-reply', '--dest=org.freedesktop.secrets', //
+      '/org/freedesktop/secrets', 'org.freedesktop.Secret.Service.Lock',
+      'array:objpath:/org/freedesktop/secrets/collection/login',
+    ]);
+    check(r.exitCode == 0, '锁不上密钥环：${r.stderr}');
+  }
+
+  await _open('GitHub');
+  await lockKeyring();
+  final watch = Stopwatch()..start();
+  await ui.key('ctrl+l');
+  await ui.see({'type': 'LockScreen'}, seconds: 5);
+  stdout.writeln('  锁定用了 ${watch.elapsedMilliseconds} 毫秒');
+  await ui.pause(1500);
+  check(!await prompting(), '锁定密码库时弹了系统的密码框');
+  await ui.shot('锁定后');
+
+  await ui.quit();
+  await ui.launch();
+  await ui.pause(2500);
+  check(!await prompting(), '还没解锁就弹了系统的密码框');
+
+  // 关掉系统的密码框，密码库照样能用，也不再问
+  await _unlock();
+  await ui.until('解锁后问一次', prompting, seconds: 20);
+  await ui.shot('系统的密码框');
+  await Process.run('pkill', ['-f', 'gcr-prompter']);
+  await ui.until('密码框关掉', () async => !await prompting());
+  await ui.input.focus();
+  await _open('GitHub');
+  await ui.key('ctrl+l');
+  await ui.see({'type': 'LockScreen'}, seconds: 5);
+  await _unlock();
+  await ui.pause(2500);
+  check(!await prompting(), '取消以后又弹了系统的密码框');
+
+  // 密钥环开着时重开，配对还在
+  await ui.quit();
+  final daemon = await Process.start('gnome-keyring-daemon', ['--unlock']);
+  daemon.stdin.write('ui-test');
+  await daemon.stdin.close();
+  await daemon.exitCode;
+  await _relaunch();
+  await _go(3);
+  await ui.see(text(_peerName), seconds: 40);
+  await ui.shot('密钥环开了以后');
+}
+
 /// 精简的桌面没有 gnome-keyring、KWallet，密码库照样要能用
 Future<void> _noKeyring() async {
   await ui.quit();
@@ -563,7 +620,7 @@ Future<void> _noKeyring() async {
   await _newItem(null, 'Without keyring');
   await _save('Without keyring');
   await _go(3);
-  await ui.pause(4000);
+  await ui.see(text(t('syncErrKeyringTitle')), seconds: 20);
   await ui.shot('设备页');
   stdout.writeln('  设备页：${await ui.texts()}');
   await ui.quit();

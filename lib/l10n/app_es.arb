@@ -473,7 +473,6 @@
   "restoreTitle": "Restaurar copia de seguridad",
   "restoreIntro": "Elige una copia para restaurarla. Necesitarás la contraseña maestra que estaba en uso cuando se hizo la copia.",
   "restoreNoVaultTitle": "Primero crea una caja fuerte",
-  "restoreNoVaultBody": "Para restaurar necesitas una caja fuerte en la que restaurar. Primero establece una contraseña maestra; después ve a Ajustes › Restaurar copia de seguridad y elige tu copia.\n\nAl restaurar, introducirás la contraseña maestra que estaba en uso cuando se hizo la copia. La nueva caja fuerte puede usar la misma contraseña maestra u otra nueva.",
   "restoreNoVaultAction": "Establecer contraseña maestra",
   "restoreSectionLocal": "Carpeta de copias",
   "restoreSectionICloud": "iCloud Drive",
@@ -946,5 +945,11 @@
   "shellTotpFromClipboard": "Leer imagen del portapapeles",
   "shellClipboardNoImage": "No hay ninguna imagen en el portapapeles",
 
-  "desktopTotpHint": "Escanear o introducir"
+  "desktopTotpHint": "Escanear o introducir",
+
+  "restoreNoVaultBody": "Para restaurar necesitas una caja fuerte en la que restaurar. Primero establece una contraseña maestra; después elige tu copia.\n\nAl restaurar, introducirás la contraseña maestra que estaba en uso cuando se hizo la copia. La nueva caja fuerte puede usar la misma contraseña maestra u otra nueva.",
+  "settingsImportSuccessInTrash": " ({n} en la papelera)",
+
+  "syncErrKeyringTitle": "No se puede usar el llavero del sistema",
+  "syncErrKeyringBody": "Keystow guarda la clave de enlace en el llavero del sistema (GNOME Keyring o KWallet). Desbloquéalo, o instala uno si tu sistema no lo tiene, e inténtalo de nuevo. Tu caja fuerte no ha cambiado."
 }

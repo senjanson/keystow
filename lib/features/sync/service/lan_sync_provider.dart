@@ -10,6 +10,7 @@ import '../../vault/providers/vault_providers.dart';
 import '../domain/sync_models.dart';
 import 'lan_peer_discovery.dart';
 import 'lan_sync_service.dart';
+import 'linux_secret_store.dart';
 import 'sync_profile.dart';
 
 /// 真正的同步服务：`syncServiceProvider.overrideWith(createLanSyncService)`。
@@ -21,7 +22,9 @@ LanSyncService createLanSyncService(Ref ref) {
     session: ref.watch(sessionManagerProvider),
     discovery: LanPeerDiscovery(),
     clipboardBridge: ref.watch(clipboardBridgeProvider),
-    secrets: KeychainSecretStore(),
+    secrets: platform == DevicePlatform.linux
+        ? LinuxSecretStore(KeychainSecretStore())
+        : KeychainSecretStore(),
     platform: platform,
     defaultName: _defaultName(platform),
     onVaultChanged: () {

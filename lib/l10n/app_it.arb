@@ -473,7 +473,6 @@
   "restoreTitle": "Ripristina da backup",
   "restoreIntro": "Scegli un backup da ripristinare. Ti servirà la password principale in uso quando è stato creato il backup.",
   "restoreNoVaultTitle": "Crea prima una cassaforte",
-  "restoreNoVaultBody": "Per ripristinare serve una cassaforte in cui farlo. Imposta prima una password principale, poi vai in Impostazioni › Ripristina da backup e scegli il tuo backup.\n\nDurante il ripristino inserirai la password principale in uso quando è stato creato il backup. La nuova cassaforte può usare la stessa password principale o una nuova.",
   "restoreNoVaultAction": "Imposta password principale",
   "restoreSectionLocal": "Cartella di backup",
   "restoreSectionICloud": "iCloud Drive",
@@ -946,5 +945,11 @@
   "shellTotpFromClipboard": "Leggi immagine dagli appunti",
   "shellClipboardNoImage": "Nessuna immagine negli appunti",
 
-  "desktopTotpHint": "Scansiona o inserisci"
+  "desktopTotpHint": "Scansiona o inserisci",
+
+  "restoreNoVaultBody": "Per ripristinare serve una cassaforte in cui farlo. Imposta prima una password principale, poi scegli il tuo backup.\n\nDurante il ripristino inserirai la password principale in uso quando è stato creato il backup. La nuova cassaforte può usare la stessa password principale o una nuova.",
+  "settingsImportSuccessInTrash": " ({n} nel cestino)",
+
+  "syncErrKeyringTitle": "Portachiavi di sistema non accessibile",
+  "syncErrKeyringBody": "Keystow conserva la chiave di abbinamento nel portachiavi di sistema (GNOME Keyring o KWallet). Sbloccalo, o installane uno se il sistema non lo ha, poi riprova. La cassaforte non è stata modificata."
 }

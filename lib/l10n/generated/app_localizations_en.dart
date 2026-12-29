@@ -1669,10 +1669,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restoreNoVaultTitle => 'Create a vault first';
 
   @override
-  String get restoreNoVaultBody =>
-      'Restoring needs a vault to restore into. Set a master password first, then go to Settings › Restore from backup and pick your backup.\n\nWhen restoring you\'ll enter the master password that was in use when the backup was made. The new vault can use the same master password or a new one.';
-
-  @override
   String get restoreNoVaultAction => 'Set master password';
 
   @override
@@ -3294,4 +3290,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get desktopTotpHint => 'Scan or enter key';
+
+  @override
+  String get restoreNoVaultBody =>
+      'Restoring needs a vault to restore into. Set a master password first, then pick your backup.\n\nWhen restoring you\'ll enter the master password that was in use when the backup was made. The new vault can use the same master password or a new one.';
+
+  @override
+  String settingsImportSuccessInTrash(int n) {
+    return ' ($n in Trash)';
+  }
+
+  @override
+  String get syncErrKeyringTitle => 'Can’t use the system keyring';
+
+  @override
+  String get syncErrKeyringBody =>
+      'Keystow keeps its pairing key in the system keyring (GNOME Keyring or KWallet). Unlock the keyring, or install one if your system doesn’t have it, then try again. Your vault wasn’t changed.';
 }

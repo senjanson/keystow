@@ -1629,10 +1629,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get restoreNoVaultTitle => '先に保管庫を作成してください';
 
   @override
-  String get restoreNoVaultBody =>
-      '復元するには、復元先の保管庫が必要です。先にマスターパスワードを設定してから、「設定 › バックアップから復元」でバックアップを選択してください。\n\n復元時には、バックアップ作成時に使用していたマスターパスワードを入力します。新しい保管庫には同じマスターパスワードも、新しいマスターパスワードも使用できます。';
-
-  @override
   String get restoreNoVaultAction => 'マスターパスワードを設定';
 
   @override
@@ -3203,4 +3199,20 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get desktopTotpHint => 'スキャンまたはキー入力';
+
+  @override
+  String get restoreNoVaultBody =>
+      '復元するには、復元先の保管庫が必要です。先にマスターパスワードを設定し、続けてバックアップを選択してください。\n\n復元時には、バックアップ作成時に使用していたマスターパスワードを入力します。新しい保管庫には同じマスターパスワードも、新しいマスターパスワードも使用できます。';
+
+  @override
+  String settingsImportSuccessInTrash(int n) {
+    return '（うち$n件はゴミ箱）';
+  }
+
+  @override
+  String get syncErrKeyringTitle => 'システムのキーリングを使用できません';
+
+  @override
+  String get syncErrKeyringBody =>
+      'Keystow はペアリング用のキーをシステムのキーリング（GNOME キーリングまたは KWallet）に保存します。キーリングのロックを解除するか、システムにない場合はインストールしてから、もう一度お試しください。保管庫は変更されていません。';
 }

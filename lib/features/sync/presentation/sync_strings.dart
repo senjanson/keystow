@@ -126,6 +126,10 @@ String? peerHintText(AppLocalizations loc, PeerDevice peer) =>
         title: loc.syncErrNoPermissionTitle,
         body: loc.syncErrNoPermissionBody,
       ),
+    PairingError.keyring => (
+        title: loc.syncErrKeyringTitle,
+        body: loc.syncErrKeyringBody,
+      ),
     PairingError.failed => (
         title: loc.syncErrFailedTitle,
         body: loc.syncErrFailedBody,
