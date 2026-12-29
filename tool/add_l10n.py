@@ -9,7 +9,7 @@
                     "placeholders": {"n": {"type": "int"}}}
     }
 
-其他语言先填英文，键名记进 dev/active/desktop-lan-sync/l10n_pending.txt，上线前统一翻译。
+其他语言先填英文，键名记进 l10n_pending.txt（不进 git），上线前统一翻译。
 已有的键会更新中文和英文；英文没变时保留已有译文。值为 null 表示删掉这个键。
 
 写译文：python3 tool/add_l10n.py --lang de 译文.json，内容是 {"键": "译文"}。
@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ARB = ROOT / "lib/l10n"
-PENDING = ROOT / "dev/active/desktop-lan-sync/l10n_pending.txt"
+PENDING = ROOT / "l10n_pending.txt"
 
 
 def entry(key, value):

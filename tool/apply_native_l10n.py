@@ -4,7 +4,8 @@
 用法（项目根目录）：
     python3 tool/apply_native_l10n.py <译文目录>
 
-<译文目录>/<语言>.json 的结构见 dev/active/i18n-14-languages/agent/source.json（值直接是译文）。
+<译文目录>/<语言>.json 分四节：ios_runner_infoplist、ios_ext_infoplist、ios_ext_localizable、
+android，每节是 {"键": "译文"}。
 做的事：写 ios/Runner、ios/AutofillExtension 的 <语言>.lproj，登记到 project.pbxproj 的
 knownRegions 和本地化分组，更新两个 Info.plist 的 CFBundleLocalizations；写 Android 的
 values-*/strings.xml 和 res/xml/locales_config.xml。可以重复运行，结果相同。

@@ -4,7 +4,7 @@
 用法（项目根目录）：
     python3 tool/check_l10n.py              # 检查全部语言
     python3 tool/check_l10n.py de ja zh-Hant
-    python3 tool/check_l10n.py --native dev/active/i18n-14-languages/agent/out de
+    python3 tool/check_l10n.py --native <译文目录> de
 
 错误（ERROR）必须改；提醒（WARN）逐条看一眼，确实没问题可以不改。有 ERROR 时退出码为 1。
 """
@@ -17,7 +17,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 L10N = ROOT / "lib/l10n"
-SOURCE = ROOT / "dev/active/i18n-14-languages/agent/source.json"
 
 # 语言代码 → ARB 文件名里的写法
 ARB_NAME = {"zh-Hant": "zh_Hant", "pt-BR": "pt"}
@@ -195,7 +194,8 @@ STORE_LIMITS = {"名称": 30, "副标题": 30, "宣传文本": 170, "描述": 40
 
 
 def check_native(lang, out_dir, errors, warns):
-    src = json.loads(SOURCE.read_text(encoding="utf-8"))
+    # 原文 source.json 放在译文目录的上一级
+    src = json.loads((Path(out_dir).resolve().parent / "source.json").read_text(encoding="utf-8"))
     p = Path(out_dir) / f"{lang}.json"
     try:
         tr = json.loads(p.read_text(encoding="utf-8"))

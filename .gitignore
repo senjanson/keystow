@@ -61,8 +61,27 @@ macos/Pods/
 ios/Runner/GeneratedPluginRegistrant.h
 ios/Runner/GeneratedPluginRegistrant.m
 
-# Claude Code 运行时生成的定时任务锁
-.claude/scheduled_tasks.lock
+# 签名和密钥，不能提交
+Signing.local.xcconfig
+key.properties
+*.jks
+*.keystore
+*.p8
+*.p12
+*.mobileprovision
+*.provisionprofile
+.env
+.env.*
 
+# 本地工具和测试产物
+.claude/
+.cursor/
+.fvm/
+coverage/
+/ui/
+/smoke/
+l10n_pending.txt
+
+# 内部文档，不公开
 doc/
 dev/
