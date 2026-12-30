@@ -25,7 +25,10 @@ final _lastSteps = <(String, Future<void> Function())>[
   ('大字号', _largeText),
   ('磁盘写满', _diskFull),
   ('连续使用', _soak),
-  if (Platform.isLinux) ('内存涨在哪', _memoryByAction),
+  if (Platform.isLinux) ...[
+    ('每个页面的内存', _memoryByPage),
+    ('连续切页的内存', _memoryLongRun),
+  ],
   ('数据和日志里没有明文', _noPlaintext),
   if (Platform.isLinux) ('真的系统总线：睡眠、锁屏', _logind),
   // 锁了以后没法再操作，放在最后
@@ -373,59 +376,57 @@ Future<void> _soak() async {
   await ui.input.focus();
 }
 
-/// 分开反复做每种操作，看哪一种让内存一直涨。只打印，不判断
-Future<void> _memoryByAction() async {
-  // 程序自己申请的、文件映射的、和显示共用的，单位 MB
-  String memory() {
-    final status = File('/proc/${ui.pid}/status').readAsStringSync();
-    int mb(String key) =>
-        int.parse(RegExp('$key:\\s+(\\d+)').firstMatch(status)!.group(1)!) >>
-        10;
-    return '${mb('RssAnon')}+${mb('RssFile')}+${mb('RssShmem')}';
-  }
+/// 总内存，和 C 分配器里还在用的、已经释放但没还给系统的，单位 MB
+Future<String> _memory({bool trim = false}) async {
+  final m = await ui.ask('memory', {'trim': trim});
+  final status = File('/proc/${ui.pid}/status').readAsStringSync();
+  final total = RegExp(r'RssAnon:\s+(\d+)').firstMatch(status)!.group(1)!;
+  return '${int.parse(total) >> 10}(${m['used']}/${m['free']})';
+}
 
-  var n = 0;
+Future<void> _freshStart() async {
   await ui.quit();
   await _relaunch();
   await _open('Soak 0010');
-  for (final (name, action) in <(String, Future<void> Function())>[
-    ('什么都不做', () => ui.pause(1000)),
-    (
-      '打开并复制',
-      () async {
-        await _open(++n % 2 == 0 ? 'Soak 0010' : 'Soak 0400');
-        await ui.key('ctrl+c');
-      }
-    ),
-    (
-      '切页',
-      () async {
-        for (final page in [2, 3, 4, 1]) {
-          await _go(page);
-        }
-      }
-    ),
-    ('滚动', () => ui.input.wheel(++n % 2 == 0 ? 30 : -30)),
-    (
-      '锁定解锁',
-      () async {
-        await ui.key('ctrl+l');
-        await _unlock();
-      }
-    ),
-  ]) {
+}
+
+/// 每个页面单独和密码库来回切，看是哪一个让内存涨。只打印，不判断
+Future<void> _memoryByPage() async {
+  for (final (page, name) in [(2, '生成器'), (3, '设备'), (4, '设置')]) {
+    await _freshStart();
     final watch = Stopwatch()..start();
-    final seen = [memory()];
+    final seen = [await _memory()];
     var times = 0;
-    for (var part = 1; part <= 5; part++) {
+    for (var part = 1; part <= 4; part++) {
       while (watch.elapsed.inSeconds < part * 20) {
-        await action();
+        await _go(page);
+        await _go(1);
         times++;
       }
-      seen.add(memory());
+      seen.add(await _memory());
     }
-    stdout.writeln('  $name $times 次，每 20 秒：${seen.join('  ')}');
+    stdout.writeln('  密码库和$name来回切 $times 次，每 20 秒：${seen.join('  ')}'
+        '  还给系统后 ${await _memory(trim: true)}');
   }
+}
+
+/// 缓存填满就该停。只打印，不判断
+Future<void> _memoryLongRun() async {
+  await _freshStart();
+  final watch = Stopwatch()..start();
+  final seen = [await _memory()];
+  var times = 0;
+  for (var part = 1; part <= 12; part++) {
+    while (watch.elapsed.inSeconds < part * 30) {
+      for (final page in [2, 3, 4, 1]) {
+        await _go(page);
+      }
+      times++;
+    }
+    seen.add(await _memory());
+  }
+  stdout.writeln('  连续切页 $times 轮，每 30 秒：${seen.join('  ')}'
+      '  还给系统后 ${await _memory(trim: true)}');
 }
 
 Future<void> _noPlaintext() async {

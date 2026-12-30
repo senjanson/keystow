@@ -3,6 +3,7 @@
 //
 // 正式版从 lib/main.dart 编译，不含这个文件。用法见 run.dart。
 import 'dart:convert';
+import 'dart:ffi' as c;
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -58,6 +59,7 @@ Future<void> main() async {
         '/texts' => _texts(),
         '/errors' => _drainErrors(),
         '/info' => _info(),
+        '/memory' => _memory(trim: query['trim'] == true),
         _ => {'error': 'unknown path'},
       };
     } catch (e, st) {
@@ -75,6 +77,46 @@ List<String> _drainErrors() {
   final out = List.of(_errors);
   _errors.clear();
   return out;
+}
+
+/// glibc 的 `struct mallinfo2`
+final class _MallInfo extends c.Struct {
+  @c.Size()
+  external int arena;
+  @c.Size()
+  external int ordblks;
+  @c.Size()
+  external int smblks;
+  @c.Size()
+  external int hblks;
+  @c.Size()
+  external int hblkhd;
+  @c.Size()
+  external int usmblks;
+  @c.Size()
+  external int fsmblks;
+  @c.Size()
+  external int uordblks;
+  @c.Size()
+  external int fordblks;
+  @c.Size()
+  external int keepcost;
+}
+
+/// 只在 Linux 上问
+Map<String, Object?> _memory({required bool trim}) {
+  final libc = c.DynamicLibrary.process();
+  if (trim) {
+    libc.lookupFunction<c.Int Function(c.Size), int Function(int)>(
+        'malloc_trim')(0);
+  }
+  final info = libc.lookupFunction<_MallInfo Function(), _MallInfo Function()>(
+    'mallinfo2',
+  )();
+  return {
+    'used': (info.uordblks + info.hblkhd) >> 20,
+    'free': info.fordblks >> 20,
+  };
 }
 
 Map<String, Object?> _info() {
