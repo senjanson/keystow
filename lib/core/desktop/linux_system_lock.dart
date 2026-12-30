@@ -54,8 +54,9 @@ class LinuxSystemLock {
     try {
       final bus = connect();
       _buses.add(bus);
-      // 先连上：没有总线时在这里报错，直接监听的话错误没人接
-      await bus.ping();
+      // 先连上：没有总线时在这里报错，直接监听的话错误没人接。
+      // 不用 ping：系统总线不让普通程序发
+      await bus.getId();
       await listen(bus);
     } catch (e) {
       debugPrint('Cannot watch $what: $e');
@@ -71,7 +72,7 @@ class LinuxSystemLock {
         }
       });
     }
-    await bus.ping(); // 监听是排队发出去的，等总线都收到
+    await bus.getId(); // 监听是排队发出去的，等总线都收到
   }
 
   Future<void> _watchLogin(DBusClient bus) async {
@@ -104,7 +105,7 @@ class LinuxSystemLock {
         name: 'PropertiesChanged',
       ).listen(_onSessionChanged);
     }
-    await bus.ping();
+    await bus.getId();
   }
 
   void _onSessionChanged(DBusSignal signal) {
