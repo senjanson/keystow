@@ -147,20 +147,43 @@ Future<void> _otherScales() async {
   await _relaunch();
 }
 
-Future<void> _textScale(int percent) => Platform.isWindows
-    ? _run('reg', [
-        'add', r'HKCU\Software\Microsoft\Accessibility', '/v', //
-        'TextScaleFactor', '/t', 'REG_DWORD', '/d', '$percent', '/f',
-      ])
-    : _run('gsettings', [
-        'set', 'org.gnome.desktop.interface', 'text-scaling-factor', //
-        '${percent / 100}',
-      ]);
+Process? _portal;
+
+/// Linux 上 Flutter 只从桌面的 portal 服务读字号，测试机上没有，用 dbusmock 装一个
+Future<void> _textScale(int percent) async {
+  if (Platform.isWindows) {
+    await _run('reg', [
+      'add', r'HKCU\Software\Microsoft\Accessibility', '/v', //
+      'TextScaleFactor', '/t', 'REG_DWORD', '/d', '$percent', '/f',
+    ]);
+    return;
+  }
+  _portal?.kill();
+  _portal = null;
+  if (percent == 100) return;
+  const service = 'org.freedesktop.portal.Desktop';
+  const path = '/org/freedesktop/portal/desktop';
+  _portal = await Process.start('/usr/bin/python3', [
+    '-m', 'dbusmock', '--session', service, path, //
+    'org.freedesktop.portal.Settings',
+  ]);
+  await ui.pause(2000);
+  await _run('gdbus', [
+    'call', '--session', '-d', service, '-o', path, //
+    '-m', 'org.freedesktop.DBus.Mock.AddMethod',
+    'org.freedesktop.portal.Settings', 'Read', 'ss', 'v',
+    "if args[1] != 'text-scaling-factor': "
+        "raise dbus.exceptions.DBusException('no such setting')\n"
+        'ret = dbus.Double(${percent / 100}, variant_level=2)',
+  ]);
+}
 
 Future<void> _largeText() async {
   await ui.quit();
   await _textScale(150);
   await _relaunch();
+  final scale = (await ui.ask('info'))['textScale'];
+  check(scale == 1.5, '系统字号设成 150%，应用收到的是 $scale');
   await _pages('150%字号');
   await ui.input.resize(800, 600);
   await ui.pause(600);
@@ -292,6 +315,18 @@ Future<(int, int)> _usage() async {
 Future<void> _soak() async {
   await _startImport(_bulkCsv('Soak', 500));
   await ui.see({'contains': 'Imported 5'}, seconds: 120);
+  // 导入后的自动备份在 5 秒后开始。它要是卡住了，“立即备份”会一直等它
+  await ui.pause(7000);
+  await _settings('desktopSectionBackup');
+  await ui.tap(text(t('settingsBackupNow')));
+  await ui.until(
+    '导入后备份完成',
+    () async =>
+        await _shows(t('settingsBackupSuccess')) ||
+        await _shows(t('settingsBackupUpToDate')),
+    seconds: 30,
+  );
+  await ui.shot('导入后备份');
   final watch = Stopwatch()..start();
   final memory = <int>[];
   for (var round = 0; watch.elapsed.inMinutes < 5; round++) {

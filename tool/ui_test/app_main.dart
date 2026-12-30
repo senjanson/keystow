@@ -82,6 +82,7 @@ Map<String, Object?> _info() {
   return {
     'width': size.width,
     'height': size.height,
+    'textScale': ui.PlatformDispatcher.instance.textScaleFactor,
     'lifecycle': WidgetsBinding.instance.lifecycleState?.name,
     'typing': _typing?.controller.text,
     'focus': '${FocusManager.instance.primaryFocus}',
