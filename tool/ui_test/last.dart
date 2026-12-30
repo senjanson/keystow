@@ -25,6 +25,7 @@ final _lastSteps = <(String, Future<void> Function())>[
   ('大字号', _largeText),
   ('磁盘写满', _diskFull),
   ('连续使用', _soak),
+  if (Platform.isLinux) ('内存涨在哪', _memoryByAction),
   ('数据和日志里没有明文', _noPlaintext),
   if (Platform.isLinux) ('真的系统总线：睡眠、锁屏', _logind),
   // 锁了以后没法再操作，放在最后
@@ -370,6 +371,61 @@ Future<void> _soak() async {
     check(percent < 15, '$name 时一直占着 ${percent.toStringAsFixed(1)}% 处理器');
   }
   await ui.input.focus();
+}
+
+/// 分开反复做每种操作，看哪一种让内存一直涨。只打印，不判断
+Future<void> _memoryByAction() async {
+  // 程序自己申请的、文件映射的、和显示共用的，单位 MB
+  String memory() {
+    final status = File('/proc/${ui.pid}/status').readAsStringSync();
+    int mb(String key) =>
+        int.parse(RegExp('$key:\\s+(\\d+)').firstMatch(status)!.group(1)!) >>
+        10;
+    return '${mb('RssAnon')}+${mb('RssFile')}+${mb('RssShmem')}';
+  }
+
+  var n = 0;
+  await ui.quit();
+  await _relaunch();
+  await _open('Soak 0010');
+  for (final (name, action) in <(String, Future<void> Function())>[
+    ('什么都不做', () => ui.pause(1000)),
+    (
+      '打开并复制',
+      () async {
+        await _open(++n % 2 == 0 ? 'Soak 0010' : 'Soak 0400');
+        await ui.key('ctrl+c');
+      }
+    ),
+    (
+      '切页',
+      () async {
+        for (final page in [2, 3, 4, 1]) {
+          await _go(page);
+        }
+      }
+    ),
+    ('滚动', () => ui.input.wheel(++n % 2 == 0 ? 30 : -30)),
+    (
+      '锁定解锁',
+      () async {
+        await ui.key('ctrl+l');
+        await _unlock();
+      }
+    ),
+  ]) {
+    final watch = Stopwatch()..start();
+    final seen = [memory()];
+    var times = 0;
+    for (var part = 1; part <= 5; part++) {
+      while (watch.elapsed.inSeconds < part * 20) {
+        await action();
+        times++;
+      }
+      seen.add(memory());
+    }
+    stdout.writeln('  $name $times 次，每 20 秒：${seen.join('  ')}');
+  }
 }
 
 Future<void> _noPlaintext() async {
