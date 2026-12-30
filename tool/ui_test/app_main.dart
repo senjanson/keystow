@@ -5,6 +5,7 @@
 import 'dart:convert';
 import 'dart:ffi' as c;
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -59,7 +60,7 @@ Future<void> main() async {
         '/texts' => _texts(),
         '/errors' => _drainErrors(),
         '/info' => _info(),
-        '/memory' => _memory(trim: query['trim'] == true),
+        '/memory' => await _memory(collect: query['collect'] == true),
         _ => {'error': 'unknown path'},
       };
     } catch (e, st) {
@@ -103,20 +104,56 @@ final class _MallInfo extends c.Struct {
   external int keepcost;
 }
 
-/// 只在 Linux 上问
-Map<String, Object?> _memory({required bool trim}) {
+/// [collect]：先逼 Dart 回收一次，再让 C 分配器把空闲的还给系统，剩下的才是真占着的
+Future<Map<String, Object?>> _memory({required bool collect}) async {
+  if (collect) {
+    // 正式版没有回收的接口，申请一大堆再丢掉，它就会回收
+    for (var i = 0; i < 20; i++) {
+      Uint8List(32 << 20)[i] = 1;
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+  }
+  final total = {'total': ProcessInfo.currentRss >> 20};
+  if (!Platform.isLinux) return total;
   final libc = c.DynamicLibrary.process();
-  if (trim) {
+  if (collect) {
     libc.lookupFunction<c.Int Function(c.Size), int Function(int)>(
-        'malloc_trim')(0);
+      'malloc_trim',
+    )(0);
   }
   final info = libc.lookupFunction<_MallInfo Function(), _MallInfo Function()>(
     'mallinfo2',
   )();
   return {
+    'total': ProcessInfo.currentRss >> 20,
     'used': (info.uordblks + info.hblkhd) >> 20,
     'free': info.fordblks >> 20,
+    'kinds': _kinds(),
   };
+}
+
+/// 占的内存按来源分，单位 MB
+Map<String, int> _kinds() {
+  final kinds = <String, int>{};
+  var kind = '';
+  for (final line in File('/proc/self/smaps').readAsLinesSync()) {
+    final head = RegExp(r'^[0-9a-f]+-[0-9a-f]+ (\S+) \S+ \S+ \d+\s*(.*)$')
+        .firstMatch(line);
+    if (head != null) {
+      final name = head.group(2)!;
+      kind = switch (name) {
+        '' when head.group(1)!.contains('x') => '现编的代码',
+        '' => '没名字的',
+        _ when name.startsWith('[') => name,
+        _ => '文件',
+      };
+    } else if (line.startsWith('Rss:')) {
+      final kb = int.parse(RegExp(r'\d+').firstMatch(line)!.group(0)!);
+      kinds[kind] = (kinds[kind] ?? 0) + kb;
+    }
+  }
+  return kinds.map((k, v) => MapEntry(k, v >> 10))
+    ..removeWhere((_, v) => v == 0);
 }
 
 Map<String, Object?> _info() {

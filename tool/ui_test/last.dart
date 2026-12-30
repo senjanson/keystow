@@ -25,10 +25,8 @@ final _lastSteps = <(String, Future<void> Function())>[
   ('大字号', _largeText),
   ('磁盘写满', _diskFull),
   ('连续使用', _soak),
-  if (Platform.isLinux) ...[
-    ('每个页面的内存', _memoryByPage),
-    ('连续切页的内存', _memoryLongRun),
-  ],
+  ('每个页面的内存', _memoryByPage),
+  ('连续切页的内存', _memoryLongRun),
   ('数据和日志里没有明文', _noPlaintext),
   if (Platform.isLinux) ('真的系统总线：睡眠、锁屏', _logind),
   // 锁了以后没法再操作，放在最后
@@ -376,12 +374,12 @@ Future<void> _soak() async {
   await ui.input.focus();
 }
 
-/// 总内存，和 C 分配器里还在用的、已经释放但没还给系统的，单位 MB
-Future<String> _memory({bool trim = false}) async {
-  final m = await ui.ask('memory', {'trim': trim});
-  final status = File('/proc/${ui.pid}/status').readAsStringSync();
-  final total = RegExp(r'RssAnon:\s+(\d+)').firstMatch(status)!.group(1)!;
-  return '${int.parse(total) >> 10}(${m['used']}/${m['free']})';
+/// 总共占了多少。Linux 上还有 C 分配器里在用的、已经释放但没还给系统的，单位 MB
+Future<String> _memory({bool collect = false}) async {
+  final m = await ui.ask('memory', {'collect': collect});
+  if (!Platform.isLinux) return '${m['total']}';
+  final short = '${m['total']}(${m['used']}/${m['free']})';
+  return collect ? '$short ${m['kinds']}' : short;
 }
 
 Future<void> _freshStart() async {
@@ -406,7 +404,7 @@ Future<void> _memoryByPage() async {
       seen.add(await _memory());
     }
     stdout.writeln('  密码库和$name来回切 $times 次，每 20 秒：${seen.join('  ')}'
-        '  还给系统后 ${await _memory(trim: true)}');
+        '  回收后 ${await _memory(collect: true)}');
   }
 }
 
@@ -414,6 +412,7 @@ Future<void> _memoryByPage() async {
 Future<void> _memoryLongRun() async {
   await _freshStart();
   final watch = Stopwatch()..start();
+  final before = await _memory(collect: true);
   final seen = [await _memory()];
   var times = 0;
   for (var part = 1; part <= 12; part++) {
@@ -425,8 +424,8 @@ Future<void> _memoryLongRun() async {
     }
     seen.add(await _memory());
   }
-  stdout.writeln('  连续切页 $times 轮，每 30 秒：${seen.join('  ')}'
-      '  还给系统后 ${await _memory(trim: true)}');
+  stdout.writeln('  连续切页 $times 轮，开始前 $before  每 30 秒：${seen.join('  ')}'
+      '  回收后 ${await _memory(collect: true)}');
 }
 
 Future<void> _noPlaintext() async {
