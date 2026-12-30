@@ -582,10 +582,20 @@ Future<void> _lockUnlock() async {
 
 /// 自动锁定设的是 15 分钟，系统一锁屏、一睡眠也要马上锁
 Future<void> _systemLock() async {
+  // 睡眠的信号没法假装，至少确认监听接上了
+  final log = utf8.decode(
+    File('${ui.out.path}/${ui.log}').readAsBytesSync(),
+    allowMalformed: true,
+  );
+  check(!log.contains('Cannot watch'), '没接上系统的锁屏、睡眠通知，见 ${ui.log}');
   for (final event in ui.input.systemEvents) {
     await _open('GitHub');
     await ui.key('ctrl+c');
-    await ui.see({'type': 'SnackBar'}, seconds: 3);
+    await ui.until(
+      '“已复制”出现',
+      () async => (await ui.find({'type': 'SnackBar'})).isNotEmpty,
+      seconds: 3,
+    );
     await ui.input.systemEvent(event, begin: true);
     await ui.see({'type': 'LockScreen'}, seconds: 5);
     check((await ui.find({'type': 'SnackBar'})).isEmpty, '“已复制”留到了锁屏上');

@@ -559,10 +559,28 @@ Future<void> _highDpi() async {
 }
 
 Future<void> _unlockKeyring() async {
-  final daemon = await Process.start('gnome-keyring-daemon', ['--unlock']);
+  // 开着的那个不接受从外面解锁，换一个新的
+  Future<bool> running() async =>
+      (await Process.run('pgrep', ['-f', '^gnome-keyring-daemon'])).exitCode == 0;
+  await Process.run('pkill', ['-f', '^gnome-keyring-daemon']);
+  await ui.until('旧的密钥环退出', () async => !await running());
+  final daemon = await Process.start(
+    'gnome-keyring-daemon',
+    ['--unlock', '--components=secrets'],
+  );
   daemon.stdin.write('ui-test');
   await daemon.stdin.close();
   await daemon.exitCode;
+  final locked = await Process.run('dbus-send', [
+    '--session', '--print-reply', '--dest=org.freedesktop.secrets', //
+    '/org/freedesktop/secrets/collection/login',
+    'org.freedesktop.DBus.Properties.Get',
+    'string:org.freedesktop.Secret.Collection', 'string:Locked',
+  ]);
+  check(
+    '${locked.stdout}'.contains('boolean false'),
+    '密钥环没解开：${locked.stdout}${locked.stderr}',
+  );
 }
 
 Future<void> _lockedKeyring() async {
