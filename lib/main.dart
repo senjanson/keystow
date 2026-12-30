@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -10,6 +11,7 @@ import 'core/database/app_database.dart';
 import 'core/desktop/desktop_shell.dart';
 import 'core/desktop/mac_desktop_host.dart';
 import 'core/desktop/mac_desktop_shell.dart';
+import 'core/desktop/system_lock_host.dart';
 import 'core/platform/app_error_handling.dart';
 import 'core/security/session_manager.dart';
 import 'core/storage/private_file.dart';
@@ -71,5 +73,9 @@ Future<void> main() async {
   // 现在就建：等打开同步页面才建的话，启动后不会自动同步
   container.read(syncServiceProvider);
 
-  if (macShell != null) await MacDesktopHost(container, macShell).start();
+  if (macShell != null) {
+    await MacDesktopHost(container, macShell).start();
+  } else if (Platform.isWindows || Platform.isLinux) {
+    unawaited(SystemLockHost(container).start());
+  }
 }

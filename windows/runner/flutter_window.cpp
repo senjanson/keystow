@@ -1,6 +1,7 @@
 #include "flutter_window.h"
 
 #include <flutter/standard_method_codec.h>
+#include <wtsapi32.h>
 
 #include <optional>
 #include <string>
@@ -102,6 +103,15 @@ bool FlutterWindow::OnCreate() {
         result->Success(flutter::EncodableValue(
             text != nullptr && SetSensitiveText(GetHandle(), *text)));
       });
+  system_lock_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          "com.sen.password_vault/system_lock",
+          &flutter::StandardMethodCodec::GetInstance());
+  WTSRegisterSessionNotification(GetHandle(), NOTIFY_FOR_THIS_SESSION);
+  // 新式待机的电脑，不登记就收不到睡眠的消息
+  suspend_notification_ = RegisterSuspendResumeNotification(
+      GetHandle(), DEVICE_NOTIFY_WINDOW_HANDLE);
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -117,12 +127,24 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  if (suspend_notification_ != nullptr) {
+    UnregisterSuspendResumeNotification(suspend_notification_);
+    suspend_notification_ = nullptr;
+  }
+  system_lock_channel_ = nullptr;
   clipboard_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
 
   Win32Window::OnDestroy();
+}
+
+void FlutterWindow::NotifySystemLock(const char* reason, bool away) {
+  if (system_lock_channel_) {
+    system_lock_channel_->InvokeMethod(
+        reason, std::make_unique<flutter::EncodableValue>(away));
+  }
 }
 
 LRESULT
@@ -140,6 +162,37 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     info->ptMinTrackSize.x = size.right - size.left;
     info->ptMinTrackSize.y = size.bottom - size.top;
     return 0;
+  }
+
+  switch (message) {
+    case WM_WTSSESSION_CHANGE:
+      switch (wparam) {
+        case WTS_SESSION_LOCK:
+        case WTS_SESSION_UNLOCK:
+          NotifySystemLock("lock", wparam == WTS_SESSION_LOCK);
+          break;
+        // 切换到别的用户，或者断开远程桌面
+        case WTS_CONSOLE_DISCONNECT:
+        case WTS_REMOTE_DISCONNECT:
+          NotifySystemLock("switched", true);
+          break;
+        case WTS_CONSOLE_CONNECT:
+        case WTS_REMOTE_CONNECT:
+          NotifySystemLock("switched", false);
+          break;
+      }
+      break;
+    case WM_POWERBROADCAST:
+      if (wparam == PBT_APMSUSPEND) {
+        NotifySystemLock("sleep", true);
+      } else if (wparam == PBT_APMRESUMEAUTOMATIC ||
+                 wparam == PBT_APMRESUMESUSPEND) {
+        NotifySystemLock("sleep", false);
+      }
+      break;
+    case WM_DESTROY:
+      WTSUnRegisterSessionNotification(hwnd);
+      break;
   }
 
   // Give Flutter, including plugins, an opportunity to handle window messages.

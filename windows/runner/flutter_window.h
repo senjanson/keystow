@@ -34,6 +34,12 @@ class FlutterWindow : public Win32Window {
   // 写密码到剪贴板
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       clipboard_channel_;
+
+  // 睡眠、锁屏、切换用户时告诉 Dart，见 lib/core/desktop/system_lock_host.dart
+  void NotifySystemLock(const char* reason, bool away);
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      system_lock_channel_;
+  HPOWERNOTIFY suspend_notification_ = nullptr;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

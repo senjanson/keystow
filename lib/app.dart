@@ -121,6 +121,8 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+
   void _onVaultStatusChanged(VaultStatus status) {
     if (status == VaultStatus.unlocked) {
       _idleElapsed = Duration.zero;
@@ -137,6 +139,10 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
       _cancelIdleTimer();
       _awayTimer?.cancel();
       _unlockedWhileAway = false;
+      // 解锁期间的提示（比如“已复制”）不留到锁屏上
+      _messengerKey.currentState
+        ?..clearSnackBars()
+        ..removeCurrentSnackBar();
       // 锁定和未解锁时一律禁止截屏
       unawaited(ScreenSecurityService.apply(false));
     }
@@ -398,6 +404,7 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
       darkTheme: AppTheme.fromSkin(keywallDark),
       themeMode: themeMode,
       routerConfig: router,
+      scaffoldMessengerKey: _messengerKey,
       debugShowCheckedModeBanner: false,
       // 本地化：locale = null 时跟随系统，否则使用用户选定的语言
       locale: appLocale.locale,
