@@ -5,17 +5,23 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:password_vault/core/database/app_database.dart';
+import 'package:password_vault/core/security/session_manager.dart';
+import 'package:password_vault/features/auth/providers/auth_provider.dart';
 import 'package:password_vault/features/categories/data/category_repository.dart';
+import 'package:password_vault/features/categories/providers/category_provider.dart';
 import 'package:password_vault/features/settings/data/auto_backup_service.dart';
 import 'package:password_vault/features/settings/data/backup_status.dart';
+import 'package:password_vault/features/settings/data/bitwarden_importer.dart';
 import 'package:password_vault/features/settings/data/cloud_backup_service.dart';
 import 'package:password_vault/features/settings/data/vault_id.dart';
 import 'package:password_vault/features/vault/data/vault_repository.dart';
 import 'package:password_vault/features/vault/domain/vault_item_model.dart';
+import 'package:password_vault/features/vault/providers/vault_providers.dart';
 
 const _pathProvider = MethodChannel('plugins.flutter.io/path_provider');
 const _googleSignIn = MethodChannel('plugins.flutter.io/google_sign_in');
@@ -37,6 +43,22 @@ class _CountingRepository extends VaultRepository {
     active--;
     return super.getAllDetails(includeTrash: includeTrash);
   }
+}
+
+class _FakeSessionManager extends SessionManager {
+  _FakeSessionManager(this.database, this.fieldKey);
+
+  @override
+  final AppDatabase database;
+
+  @override
+  final Uint8List fieldKey;
+
+  @override
+  VaultStatus get status => VaultStatus.unlocked;
+
+  @override
+  Future<void> initialize() async {}
 }
 
 void main() {
@@ -145,6 +167,36 @@ void main() {
     expect(header['vaultId'], vaultId);
     // 新增字段不升版本号，旧版本 App 还能读
     expect(header['version'], 3);
+  });
+
+  test('导入密码后自动备份能完成，不会一直等导入用的事务', () async {
+    // 和应用里一样用后台 isolate：在结束了的事务里查询会一直等，不会报错
+    await db.close();
+    db = AppDatabase(
+      NativeDatabase.createInBackground(File('${root.path}/vault.db')),
+    );
+    final container = ProviderContainer(
+      overrides: [
+        sessionManagerProvider
+            .overrideWithValue(_FakeSessionManager(db, fieldKey)),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final result = await BwImporter.importCsv(
+      'name,url,username,password,note\n'
+      'A,https://a.example,a,Pw-1,\n'
+      'B,https://b.example,b,Pw-2,\n',
+      container.read(vaultRepositoryProvider)!,
+      categoryRepo: container.read(categoryRepositoryProvider),
+    );
+    expect(result.imported, 2);
+
+    // 自动备份在最后一次改动 5 秒后开始
+    await Future<void>.delayed(const Duration(seconds: 6));
+    await AutoBackupService.waitForIdle().timeout(const Duration(seconds: 5));
+    expect(backupNames(), hasLength(1));
+    expect(await AutoBackupService.hasUnbackedChanges(), isFalse);
   });
 
   test('连点立即备份不会并发：在途备份结束后逐个执行', () async {

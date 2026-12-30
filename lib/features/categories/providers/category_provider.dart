@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/providers/auth_provider.dart';
@@ -19,11 +21,12 @@ final categoryRepositoryProvider = Provider<CategoryRepository?>((ref) {
   final fieldKey = manager.fieldKey;
   if (db == null) return null;
   final repo = CategoryRepository(db: db);
-  repo.onChanged = () {
+  // 不能在事务的 zone 里排备份，原因见 vaultRepositoryProvider
+  repo.onChanged = Zone.current.bindCallback(() {
     if (fieldKey == null) return;
     final vaultRepo = VaultRepository(db: db, fieldKey: fieldKey);
     AutoBackupService.scheduleBackup(vaultRepo, repo, fieldKey);
-  };
+  });
   return repo;
 });
 

@@ -126,12 +126,14 @@ final vaultRepositoryProvider = Provider<VaultRepository?>((ref) {
   final fieldKey = manager.fieldKey;
   if (db == null || fieldKey == null) return null;
   final repo = VaultRepository(db: db, fieldKey: fieldKey);
-  repo.onChanged = () {
+  // 绑定在当前 zone：导入在事务里写入，计时器要是也在事务的 zone 里创建，几秒后
+  // 备份会去用已经结束的事务，正式版里一直等不到结果
+  repo.onChanged = Zone.current.bindCallback(() {
     // 延迟 read：避免在构造 vaultRepositoryProvider 期间读取另一个 provider
     final categoryRepo = ref.read(categoryRepositoryProvider);
     if (categoryRepo == null) return;
     AutoBackupService.scheduleBackup(repo, categoryRepo, fieldKey);
-  };
+  });
   // 上次的改动没来得及备份（App 被杀或备份失败），或者备份文件被删掉了，
   // 解锁后补做一次
   var disposed = false;
