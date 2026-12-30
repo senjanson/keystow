@@ -3,8 +3,10 @@
 //
 // 正式版从 lib/main.dart 编译，不含这个文件。用法见 run.dart。
 import 'dart:convert';
+import 'dart:developer' as dev;
 import 'dart:ffi' as c;
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -60,6 +62,8 @@ Future<void> main() async {
         '/texts' => _texts(),
         '/errors' => _drainErrors(),
         '/info' => _info(),
+        '/objects' => await _objects(),
+        '/holders' => await _holders(query['id'] as String),
         '/memory' => await _memory(collect: query['collect'] == true),
         _ => {'error': 'unknown path'},
       };
@@ -77,6 +81,63 @@ RenderView get _view => WidgetsBinding.instance.renderViews.first;
 List<String> _drainErrors() {
   final out = List.of(_errors);
   _errors.clear();
+  return out;
+}
+
+/// 问 Dart 虚拟机。正式版没有这个接口，只有调试版和性能分析版能用
+Future<Map> _vm(String method, Map<String, String> query) async {
+  final base = (await dev.Service.getInfo()).serverUri!;
+  final uri = base.resolve(method).replace(
+    queryParameters: {
+      'isolateId': dev.Service.getIsolateId(Isolate.current)!,
+      ...query,
+    },
+  );
+  final client = HttpClient();
+  try {
+    final response = await (await client.getUrl(uri)).close();
+    final body = jsonDecode(await utf8.decodeStream(response)) as Map;
+    return (body['result'] ?? body) as Map;
+  } finally {
+    client.close();
+  }
+}
+
+/// 先回收，再数每个类还活着多少个、占多少字节
+Future<Map<String, Object?>> _objects() async {
+  await _vm('getAllocationProfile', {'gc': 'true'});
+  final profile = await _vm('getAllocationProfile', {'gc': 'true'});
+  return {
+    for (final m in profile['members'] as List)
+      if (m['instancesCurrent'] as int > 0)
+        '${m['class']['id']}': [
+          m['class']['name'],
+          m['instancesCurrent'],
+          m['bytesCurrent'],
+        ],
+  };
+}
+
+/// 这个类活着的对象被谁引用着，一层层往上到根
+Future<List<String>> _holders(String classId) async {
+  final found =
+      await _vm('getInstances', {'objectId': classId, 'limit': '200'});
+  final instances = found['instances'] as List? ?? const [];
+  final out = <String>[];
+  for (final i in {0, instances.length ~/ 2, instances.length - 1}) {
+    if (i < 0 || i >= instances.length) continue;
+    final path = await _vm('getRetainingPath', {
+      'targetId': instances[i]['id'] as String,
+      'limit': '60',
+    });
+    out.add([
+      for (final e in path['elements'] as List? ?? const [])
+        '${e['value']['class']?['name'] ?? e['value']['type']}'
+            '${e['value']['name'] == null ? '' : ' ${e['value']['name']}'}'
+            '.${e['parentField'] ?? e['parentListIndex'] ?? ''}',
+      '根：${path['gcRootType']}',
+    ].join(' ← '));
+  }
   return out;
 }
 

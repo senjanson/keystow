@@ -105,6 +105,7 @@ Future<void> main(List<String> args) async {
   final steps = switch (suite) {
     'deep' => _deepSteps,
     'last' => _lastSteps,
+    'objects' => _objectSteps,
     _ => _steps,
   };
   _en = _arb('en');
