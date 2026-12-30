@@ -124,11 +124,16 @@ Future<List<String>> _holders(String classId) async {
       await _vm('getInstances', {'objectId': classId, 'limit': '200'});
   final instances = found['instances'] as List? ?? const [];
   final out = <String>[];
-  for (final i in {0, instances.length ~/ 2, instances.length - 1}) {
+  for (final i in {
+    0,
+    instances.length ~/ 3,
+    instances.length ~/ 2,
+    instances.length - 1,
+  }) {
     if (i < 0 || i >= instances.length) continue;
     final path = await _vm('getRetainingPath', {
       'targetId': instances[i]['id'] as String,
-      'limit': '60',
+      'limit': '200',
     });
     out.add([
       for (final e in path['elements'] as List? ?? const [])

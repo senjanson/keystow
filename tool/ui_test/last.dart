@@ -454,18 +454,20 @@ Future<void> _leftovers() async {
     int more(String id, int i) =>
         ((after[id] as List)[i] as int) -
         ((before[id] as List?)?[i] as int? ?? 0);
-    final grown = after.keys.where((id) => more(id, 1) >= 20).toList()
-      ..sort((a, b) => more(b, 2).compareTo(more(a, 2)));
     final total = after.keys.fold(0, (sum, id) => sum + more(id, 2));
     stdout.writeln('  密码库和$name来回切 40 次，回收后多出 ${total >> 10} KB');
-    for (final id in grown.take(40)) {
-      stdout.writeln('    +${more(id, 1)} 个 '
-          '${more(id, 2) >> 10} KB ${(after[id] as List)[0]}');
-    }
-    final own = grown.where((id) => RegExp(r'State$|Element$|^Render|Semantics')
-        .hasMatch('${(after[id] as List)[0]}'));
-    for (final id in {...own.take(6), ...grown.take(3)}) {
-      stdout.writeln('    谁拿着 ${(after[id] as List)[0]}：');
+    if (total < 1 << 20) continue;
+    String nameOf(String id) => '${(after[id] as List)[0]}';
+    // 每次留下一个的，就是没销毁的页面里的东西
+    final once = [
+      for (final id in after.keys)
+        if (more(id, 1) >= 38 && more(id, 1) <= 42) id,
+    ];
+    stdout.writeln('    每次留下一个的：${once.map(nameOf).join(' ')}');
+    for (final id in once.where((id) => RegExp(
+            r'^_?(Generator|SelectableText|EditableText|RenderEditable|FocusNode|TextInput|SemanticsOwner)')
+        .hasMatch(nameOf(id)))) {
+      stdout.writeln('    谁拿着 ${nameOf(id)}：');
       for (final path in (await ui.ask('holders', {'id': id})) as List) {
         stdout.writeln('      $path');
       }
