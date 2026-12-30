@@ -34,6 +34,8 @@ class Ui {
   /// 不算失败、但要写进报告的
   final notes = <String>[];
 
+  int get pid => _app!.pid;
+
   bool get running => _app != null && _exitCode == null;
 
   // ── 启动、退出 ──

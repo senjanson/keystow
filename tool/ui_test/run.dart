@@ -18,6 +18,7 @@ import 'input.dart';
 import 'ui.dart';
 
 part 'deep.dart';
+part 'last.dart';
 
 const _totpKey = 'JBSWY3DPEHPK3PXP';
 const _github = 'gh-S3cret#Pass';
@@ -94,13 +95,18 @@ final _steps = <(String, Future<void> Function())>[
 
 Future<void> main(List<String> args) async {
   final out = Directory(args[1])..createSync(recursive: true);
-  final deep = args.elementAtOrNull(2) == 'deep';
+  final suite = args.elementAtOrNull(2);
+  final deep = suite == 'deep';
   _files = Directory(
     '${Platform.environment[Platform.isWindows ? 'USERPROFILE' : 'HOME']}'
     '${Platform.pathSeparator}${deep ? '测试 文件 ü' : 'keystow_ui_test'}',
   )..createSync();
   if (deep) _master = _masterDeep;
-  final steps = deep ? _deepSteps : _steps;
+  final steps = switch (suite) {
+    'deep' => _deepSteps,
+    'last' => _lastSteps,
+    _ => _steps,
+  };
   _en = _arb('en');
   ui = Ui(File(args[0]).absolute.path, out, await Input.open());
 

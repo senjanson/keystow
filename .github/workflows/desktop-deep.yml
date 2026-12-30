@@ -104,6 +104,7 @@ jobs:
         include:
           - { name: 正式版, suite: '', out: release-linux, screen: 1440x900x24 }
           - { name: 深入, suite: deep, out: deep-linux, screen: 2880x1800x24 }
+          - { name: 发版前补测, suite: last, out: last-linux, screen: 1440x900x24 }
     steps:
       - uses: actions/checkout@v7
       - run: |
@@ -129,6 +130,12 @@ jobs:
             mkdir -p "$(dirname "$dir")" "$HOME/张三 的数据"
             mv ui "$dir"
             export XDG_DATA_HOME="$HOME/张三 的数据"
+          fi
+          if [ "${{ matrix.suite }}" = last ]; then
+            sudo apt-get install -yq python3-dbusmock dconf-gsettings-backend \
+              gsettings-desktop-schemas libglib2.0-bin iproute2 > /dev/null
+            sudo mount -t tmpfs -o "size=60m,uid=$(id -u),mode=755" tmpfs "$XDG_DATA_HOME"
+            export KEYSTOW_SMALL_DISK="$XDG_DATA_HOME/fill"
           fi
           dbus-run-session -- xvfb-run -a -s "-screen 0 ${{ matrix.screen }}" \
             tool/ui_test/linux.sh "$dir/keystow" out ${{ matrix.suite }}
@@ -191,6 +198,56 @@ jobs:
         if: always()
         with:
           name: wayland
+          path: out/
+          retention-days: 14
+
+  windows-last:
+    name: Windows 发版前补测
+    # 要恢复 Linux 那边导出的备份
+    needs: [build-windows, linux]
+    if: ${{ !cancelled() && needs.build-windows.result == 'success' }}
+    runs-on: windows-2025
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-flutter
+      - uses: actions/download-artifact@v7
+        with:
+          name: deep-build-windows
+          path: ui
+      - uses: actions/download-artifact@v7
+        with:
+          name: last-linux
+          path: linux
+      - name: 界面操作
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          # 数据放在一个 100 MB 的虚拟磁盘上，方便写满
+          @'
+          create vdisk file="C:\small.vhdx" maximum=100 type=expandable
+          select vdisk file="C:\small.vhdx"
+          attach vdisk
+          create partition primary
+          format fs=ntfs quick label=small
+          assign letter=V
+          '@ | Set-Content disk.txt
+          diskpart /s disk.txt
+          New-Item -ItemType Directory V:\data | Out-Null
+          Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' AppData 'V:\data'
+          $env:APPDATA = 'V:\data'
+          $env:KEYSTOW_SMALL_DISK = 'V:\fill'
+          if (Test-Path linux\linux.pvbak) {
+            $env:KEYSTOW_FOREIGN_BACKUP = (Resolve-Path linux\linux.pvbak).Path
+          }
+          dart tool/ui_test/run.dart ui\keystow.exe out last
+          exit $LASTEXITCODE
+      - if: always()
+        shell: bash
+        run: test ! -f out/report.md || cat out/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: last-windows
           path: out/
           retention-days: 14
 
