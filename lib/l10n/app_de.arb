@@ -951,5 +951,8 @@
   "settingsImportSuccessInTrash": " ({n} davon im Papierkorb)",
 
   "syncErrKeyringTitle": "Kein Zugriff auf den Schlüsselbund",
-  "syncErrKeyringBody": "Keystow speichert den Kopplungsschlüssel im Schlüsselbund des Systems (GNOME-Schlüsselbund oder KWallet). Entsperre ihn oder installiere einen, falls dein System keinen hat, und versuche es erneut. Dein Tresor wurde nicht verändert."
+  "syncErrKeyringBody": "Keystow speichert den Kopplungsschlüssel im Schlüsselbund des Systems (GNOME-Schlüsselbund oder KWallet). Entsperre ihn oder installiere einen, falls dein System keinen hat, und versuche es erneut. Dein Tresor wurde nicht verändert.",
+
+  "syncTroubleFirewall": "Keystow in der Firewall zulassen",
+  "syncTroubleFirewallBody": "Die Firewall dieses Computers blockiert möglicherweise Verbindungen"
 }

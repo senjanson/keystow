@@ -951,5 +951,8 @@
   "settingsImportSuccessInTrash": " ({n} na lixeira)",
 
   "syncErrKeyringTitle": "Não é possível usar o chaveiro do sistema",
-  "syncErrKeyringBody": "O Keystow guarda a chave de emparelhamento no chaveiro do sistema (GNOME Keyring ou KWallet). Desbloqueie o chaveiro, ou instale um se o sistema não tiver, e tente novamente. Seu cofre não foi alterado."
+  "syncErrKeyringBody": "O Keystow guarda a chave de emparelhamento no chaveiro do sistema (GNOME Keyring ou KWallet). Desbloqueie o chaveiro, ou instale um se o sistema não tiver, e tente novamente. Seu cofre não foi alterado.",
+
+  "syncTroubleFirewall": "Permita o Keystow no firewall",
+  "syncTroubleFirewallBody": "O firewall deste computador pode estar bloqueando as conexões"
 }

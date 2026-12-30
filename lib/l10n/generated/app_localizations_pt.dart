@@ -3342,4 +3342,11 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get syncErrKeyringBody =>
       'O Keystow guarda a chave de emparelhamento no chaveiro do sistema (GNOME Keyring ou KWallet). Desbloqueie o chaveiro, ou instale um se o sistema não tiver, e tente novamente. Seu cofre não foi alterado.';
+
+  @override
+  String get syncTroubleFirewall => 'Permita o Keystow no firewall';
+
+  @override
+  String get syncTroubleFirewallBody =>
+      'O firewall deste computador pode estar bloqueando as conexões';
 }

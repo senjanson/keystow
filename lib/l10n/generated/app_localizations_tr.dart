@@ -3313,4 +3313,11 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get syncErrKeyringBody =>
       'Keystow, eşleme anahtarını sistem anahtarlığında (GNOME Keyring veya KWallet) saklar. Anahtarlığın kilidini açın veya sisteminizde yoksa bir tane yükleyin, sonra tekrar deneyin. Kasanız değiştirilmedi.';
+
+  @override
+  String get syncTroubleFirewall => 'Güvenlik duvarında Keystow\'a izin verin';
+
+  @override
+  String get syncTroubleFirewallBody =>
+      'Bu bilgisayarın güvenlik duvarı bağlantıları engelliyor olabilir';
 }

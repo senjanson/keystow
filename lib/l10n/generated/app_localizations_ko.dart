@@ -3205,4 +3205,10 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get syncErrKeyringBody =>
       'Keystow는 페어링 키를 시스템 키링(GNOME 키링 또는 KWallet)에 저장해요. 키링을 잠금 해제하거나, 시스템에 없으면 설치한 다음 다시 시도하세요. 보관함은 변경되지 않았어요.';
+
+  @override
+  String get syncTroubleFirewall => 'Keystow의 네트워크 연결 허용';
+
+  @override
+  String get syncTroubleFirewallBody => '이 컴퓨터의 네트워크 보안 설정이 연결을 막고 있을 수 있어요';
 }

@@ -951,5 +951,8 @@
   "settingsImportSuccessInTrash": " ({n} tanesi Çöp Kutusu’nda)",
 
   "syncErrKeyringTitle": "Sistem anahtarlığı kullanılamıyor",
-  "syncErrKeyringBody": "Keystow, eşleme anahtarını sistem anahtarlığında (GNOME Keyring veya KWallet) saklar. Anahtarlığın kilidini açın veya sisteminizde yoksa bir tane yükleyin, sonra tekrar deneyin. Kasanız değiştirilmedi."
+  "syncErrKeyringBody": "Keystow, eşleme anahtarını sistem anahtarlığında (GNOME Keyring veya KWallet) saklar. Anahtarlığın kilidini açın veya sisteminizde yoksa bir tane yükleyin, sonra tekrar deneyin. Kasanız değiştirilmedi.",
+
+  "syncTroubleFirewall": "Güvenlik duvarında Keystow'a izin verin",
+  "syncTroubleFirewallBody": "Bu bilgisayarın güvenlik duvarı bağlantıları engelliyor olabilir"
 }

@@ -951,5 +951,8 @@
   "settingsImportSuccessInTrash": "（うち{n}件はゴミ箱）",
 
   "syncErrKeyringTitle": "システムのキーリングを使用できません",
-  "syncErrKeyringBody": "Keystow はペアリング用のキーをシステムのキーリング（GNOME キーリングまたは KWallet）に保存します。キーリングのロックを解除するか、システムにない場合はインストールしてから、もう一度お試しください。保管庫は変更されていません。"
+  "syncErrKeyringBody": "Keystow はペアリング用のキーをシステムのキーリング（GNOME キーリングまたは KWallet）に保存します。キーリングのロックを解除するか、システムにない場合はインストールしてから、もう一度お試しください。保管庫は変更されていません。",
+
+  "syncTroubleFirewall": "ファイアウォールで Keystow を許可",
+  "syncTroubleFirewallBody": "このコンピュータのファイアウォールが接続をブロックしている可能性があります"
 }

@@ -3306,4 +3306,11 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get syncErrKeyringBody =>
       'Keystow lưu khóa ghép đôi trong chùm khóa hệ thống (GNOME Keyring hoặc KWallet). Hãy mở khóa chùm khóa, hoặc cài đặt nếu hệ thống chưa có, rồi thử lại. Kho mật khẩu của bạn không bị thay đổi.';
+
+  @override
+  String get syncTroubleFirewall => 'Cho phép Keystow qua tường lửa';
+
+  @override
+  String get syncTroubleFirewallBody =>
+      'Tường lửa của máy tính này có thể đang chặn kết nối';
 }

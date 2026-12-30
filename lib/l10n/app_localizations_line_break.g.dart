@@ -2623,6 +2623,12 @@ class LineBreakAppLocalizations extends AppLocalizations {
   String get syncErrKeyringBody => _f(base.syncErrKeyringBody);
 
   @override
+  String get syncTroubleFirewall => _f(base.syncTroubleFirewall);
+
+  @override
+  String get syncTroubleFirewallBody => _f(base.syncTroubleFirewallBody);
+
+  @override
   String snackCopyFailed(String error) =>
       _f.withArgs(base.snackCopyFailed(_a(0)), [error]);
 

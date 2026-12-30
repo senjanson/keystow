@@ -3371,4 +3371,11 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get syncErrKeyringBody =>
       'Keystow conserve la clé de jumelage dans le trousseau du système (Trousseau GNOME ou KWallet). Déverrouillez-le, ou installez-en un si votre système n’en a pas, puis réessayez. Votre coffre-fort n’a pas été modifié.';
+
+  @override
+  String get syncTroubleFirewall => 'Autorisez Keystow dans le pare-feu';
+
+  @override
+  String get syncTroubleFirewallBody =>
+      'Le pare-feu de cet ordinateur bloque peut-être les connexions';
 }

@@ -3357,4 +3357,11 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get syncErrKeyringBody =>
       'Keystow speichert den Kopplungsschlüssel im Schlüsselbund des Systems (GNOME-Schlüsselbund oder KWallet). Entsperre ihn oder installiere einen, falls dein System keinen hat, und versuche es erneut. Dein Tresor wurde nicht verändert.';
+
+  @override
+  String get syncTroubleFirewall => 'Keystow in der Firewall zulassen';
+
+  @override
+  String get syncTroubleFirewallBody =>
+      'Die Firewall dieses Computers blockiert möglicherweise Verbindungen';
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -280,6 +281,7 @@ class _Trouble extends StatelessWidget {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final computer = peer.platform.isDesktop;
+    final mac = defaultTargetPlatform == TargetPlatform.macOS;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         kDesktopCardInset,
@@ -325,15 +327,21 @@ class _Trouble extends StatelessWidget {
             inset: 0,
             divider: true,
             leading: const StepNumber(3),
-            title: loc.syncTroublePermission,
-            subtitle: loc.syncTroublePermissionBody,
-            trailing: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 140),
-              child: SyncSmallButton(
-                label: loc.syncOpenSettings,
-                onTap: () => openMacPrivacy(context, MacPrivacy.localNetwork),
-              ),
-            ),
+            // 只有 Mac 要给“本地网络”权限，Windows、Linux 上拦住连接的是防火墙
+            title: mac ? loc.syncTroublePermission : loc.syncTroubleFirewall,
+            subtitle: mac
+                ? loc.syncTroublePermissionBody
+                : loc.syncTroubleFirewallBody,
+            trailing: mac
+                ? ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 140),
+                    child: SyncSmallButton(
+                      label: loc.syncOpenSettings,
+                      onTap: () =>
+                          openMacPrivacy(context, MacPrivacy.localNetwork),
+                    ),
+                  )
+                : null,
           ),
           const SizedBox(height: 6),
           KeyButton(

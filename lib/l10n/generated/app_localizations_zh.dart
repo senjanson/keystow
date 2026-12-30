@@ -3122,6 +3122,12 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get syncErrKeyringBody =>
       '配对用的密钥存在系统密钥环里（GNOME 密钥环或 KWallet）。请解锁密钥环再试；系统里没有时，先安装一个。密码库没有改动。';
+
+  @override
+  String get syncTroubleFirewall => '允许 Keystow 连接网络';
+
+  @override
+  String get syncTroubleFirewallBody => '这台电脑的网络安全设置可能不让 Keystow 连接';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -6293,4 +6299,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get syncErrKeyringBody =>
       '配對用的金鑰儲存在系統金鑰環中（GNOME 金鑰環或 KWallet）。請解鎖金鑰環後再試；如果系統沒有金鑰環，請先安裝。你的密碼庫沒有更動。';
+
+  @override
+  String get syncTroubleFirewall => '允許 Keystow 連接網路';
+
+  @override
+  String get syncTroubleFirewallBody => '這台電腦的網路安全設定可能不讓 Keystow 連接';
 }

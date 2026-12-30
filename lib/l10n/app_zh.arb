@@ -1041,5 +1041,8 @@
   "settingsImportSuccessInTrash": "（其中 {n} 条在废纸篓里）",
 
   "syncErrKeyringTitle": "用不了系统密钥环",
-  "syncErrKeyringBody": "配对用的密钥存在系统密钥环里（GNOME 密钥环或 KWallet）。请解锁密钥环再试；系统里没有时，先安装一个。密码库没有改动。"
+  "syncErrKeyringBody": "配对用的密钥存在系统密钥环里（GNOME 密钥环或 KWallet）。请解锁密钥环再试；系统里没有时，先安装一个。密码库没有改动。",
+
+  "syncTroubleFirewall": "允许 Keystow 连接网络",
+  "syncTroubleFirewallBody": "这台电脑的网络安全设置可能不让 Keystow 连接"
 }

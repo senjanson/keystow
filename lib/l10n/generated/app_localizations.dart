@@ -5733,6 +5733,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keystow keeps its pairing key in the system keyring (GNOME Keyring or KWallet). Unlock the keyring, or install one if your system doesn’t have it, then try again. Your vault wasn’t changed.'**
   String get syncErrKeyringBody;
+
+  /// No description provided for @syncTroubleFirewall.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Keystow through the firewall'**
+  String get syncTroubleFirewall;
+
+  /// No description provided for @syncTroubleFirewallBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer’s firewall may be blocking connections'**
+  String get syncTroubleFirewallBody;
 }
 
 class _AppLocalizationsDelegate

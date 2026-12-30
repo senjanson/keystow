@@ -223,6 +223,36 @@ void main() {
     await leaveSync(tester);
   });
 
+  for (final platform in [
+    TargetPlatform.macOS,
+    TargetPlatform.windows,
+    TargetPlatform.linux,
+  ]) {
+    testDesktop('${platform.name} 找不到设备时的第三步', platform: platform,
+        (tester) async {
+      await setDesktopWindow(tester, kDesktopWindow);
+      final s = FakeSyncService(state: FakeSync.twoPeers());
+      await pumpSync(tester, s, const DevicesScreen());
+      await tester
+          .tap(find.byKey(ValueKey('peer-${s.state.value.peers.last.id}')));
+      await settle(tester);
+      await tester.tap(find.text(zh.syncTroubleLink));
+      await settle(tester);
+      // “本地网络”权限和打开它的按钮只有 Mac 有
+      final mac = platform == TargetPlatform.macOS;
+      expect(
+        find.text(zh.syncTroublePermission),
+        mac ? findsOneWidget : findsNothing,
+      );
+      expect(find.text(zh.syncOpenSettings), mac ? findsOneWidget : findsNothing);
+      expect(
+        find.text(zh.syncTroubleFirewall),
+        mac ? findsNothing : findsOneWidget,
+      );
+      await leaveSync(tester);
+    });
+  }
+
   testDesktop('手动输入地址：格式不对、连不上都留在弹窗里', (tester) async {
     await setDesktopWindow(tester, kDesktopWindow);
     final s = FakeSyncService(state: FakeSync.twoPeers())

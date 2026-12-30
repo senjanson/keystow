@@ -3378,4 +3378,11 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get syncErrKeyringBody =>
       'يحفظ Keystow مفتاح الإقران في سلسلة مفاتيح النظام (GNOME Keyring أو KWallet). افتح قفلها، أو ثبّت واحدة إذا لم تكن موجودة في نظامك، ثم حاول مرة أخرى. لم تتغيّر خزنتك.';
+
+  @override
+  String get syncTroubleFirewall => 'اسمح لتطبيق Keystow في جدار الحماية';
+
+  @override
+  String get syncTroubleFirewallBody =>
+      'قد يكون جدار الحماية في هذا الكمبيوتر يحظر الاتصالات';
 }

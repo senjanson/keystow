@@ -3357,4 +3357,11 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get syncErrKeyringBody =>
       'Keystow guarda la clave de enlace en el llavero del sistema (GNOME Keyring o KWallet). Desbloquéalo, o instala uno si tu sistema no lo tiene, e inténtalo de nuevo. Tu caja fuerte no ha cambiado.';
+
+  @override
+  String get syncTroubleFirewall => 'Permite Keystow en el firewall';
+
+  @override
+  String get syncTroubleFirewallBody =>
+      'Puede que el firewall de este ordenador esté bloqueando las conexiones';
 }

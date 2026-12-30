@@ -3215,4 +3215,10 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get syncErrKeyringBody =>
       'Keystow はペアリング用のキーをシステムのキーリング（GNOME キーリングまたは KWallet）に保存します。キーリングのロックを解除するか、システムにない場合はインストールしてから、もう一度お試しください。保管庫は変更されていません。';
+
+  @override
+  String get syncTroubleFirewall => 'ファイアウォールで Keystow を許可';
+
+  @override
+  String get syncTroubleFirewallBody => 'このコンピュータのファイアウォールが接続をブロックしている可能性があります';
 }

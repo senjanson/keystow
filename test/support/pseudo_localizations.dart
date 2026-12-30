@@ -2533,6 +2533,12 @@ class PseudoLocalizations extends AppLocalizationsEn {
   String get syncErrKeyringBody =>
       _real(_long(super.syncErrKeyringBody, original.syncErrKeyringBody), (l) => l.syncErrKeyringBody);
   @override
+  String get syncTroubleFirewall =>
+      _real(_long(super.syncTroubleFirewall, original.syncTroubleFirewall), (l) => l.syncTroubleFirewall);
+  @override
+  String get syncTroubleFirewallBody =>
+      _real(_long(super.syncTroubleFirewallBody, original.syncTroubleFirewallBody), (l) => l.syncTroubleFirewallBody);
+  @override
   String snackCopyFailed(String error) =>
       _real(_long(super.snackCopyFailed(error), original.snackCopyFailed(error)),
           (l) => l.snackCopyFailed(error));

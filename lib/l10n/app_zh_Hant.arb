@@ -951,5 +951,8 @@
   "settingsImportSuccessInTrash": "（其中 {n} 個在垃圾桶）",
 
   "syncErrKeyringTitle": "無法使用系統金鑰環",
-  "syncErrKeyringBody": "配對用的金鑰儲存在系統金鑰環中（GNOME 金鑰環或 KWallet）。請解鎖金鑰環後再試；如果系統沒有金鑰環，請先安裝。你的密碼庫沒有更動。"
+  "syncErrKeyringBody": "配對用的金鑰儲存在系統金鑰環中（GNOME 金鑰環或 KWallet）。請解鎖金鑰環後再試；如果系統沒有金鑰環，請先安裝。你的密碼庫沒有更動。",
+
+  "syncTroubleFirewall": "允許 Keystow 連接網路",
+  "syncTroubleFirewallBody": "這台電腦的網路安全設定可能不讓 Keystow 連接"
 }

@@ -951,5 +951,8 @@
   "settingsImportSuccessInTrash": " ({n} en la papelera)",
 
   "syncErrKeyringTitle": "No se puede usar el llavero del sistema",
-  "syncErrKeyringBody": "Keystow guarda la clave de enlace en el llavero del sistema (GNOME Keyring o KWallet). Desbloquéalo, o instala uno si tu sistema no lo tiene, e inténtalo de nuevo. Tu caja fuerte no ha cambiado."
+  "syncErrKeyringBody": "Keystow guarda la clave de enlace en el llavero del sistema (GNOME Keyring o KWallet). Desbloquéalo, o instala uno si tu sistema no lo tiene, e inténtalo de nuevo. Tu caja fuerte no ha cambiado.",
+
+  "syncTroubleFirewall": "Permite Keystow en el firewall",
+  "syncTroubleFirewallBody": "Puede que el firewall de este ordenador esté bloqueando las conexiones"
 }

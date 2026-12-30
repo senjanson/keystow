@@ -3306,4 +3306,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get syncErrKeyringBody =>
       'Keystow keeps its pairing key in the system keyring (GNOME Keyring or KWallet). Unlock the keyring, or install one if your system doesn’t have it, then try again. Your vault wasn’t changed.';
+
+  @override
+  String get syncTroubleFirewall => 'Allow Keystow through the firewall';
+
+  @override
+  String get syncTroubleFirewallBody =>
+      'This computer’s firewall may be blocking connections';
 }

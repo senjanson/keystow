@@ -3379,4 +3379,11 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get syncErrKeyringBody =>
       'Keystow хранит ключ сопряжения в системной связке ключей (GNOME Keyring или KWallet). Разблокируйте её или установите, если в системе её нет, и попробуйте ещё раз. Хранилище не изменилось.';
+
+  @override
+  String get syncTroubleFirewall => 'Разрешите Keystow в брандмауэре';
+
+  @override
+  String get syncTroubleFirewallBody =>
+      'Брандмауэр этого компьютера может блокировать подключения';
 }
