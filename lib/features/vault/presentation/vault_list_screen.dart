@@ -155,6 +155,7 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _justSavedTimer?.cancel();
     _searchCtrl.dispose();
     _scrollCtrl.dispose();
     super.dispose();
@@ -687,7 +688,12 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
     final categories = ref.watch(categoryListProvider).valueOrNull;
 
     final openedId = ref.watch(openedVaultItemProvider);
-    final opened = items?.where((i) => i.id == openedId).firstOrNull;
+    var opened = items?.where((i) => i.id == openedId).firstOrNull;
+    if (opened != null || openedId != _justSaved?.id) {
+      _forgetSaved();
+    } else {
+      opened = _justSaved;
+    }
     if (openedId != null &&
         opened == null &&
         items != null &&
@@ -768,10 +774,26 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
     );
   }
 
-  /// 右页的编辑关掉了，[savedId] 是刚保存的条目，接着显示它。
-  void _closeEditor(String? savedId) {
-    if (savedId != null) {
-      ref.read(openedVaultItemProvider.notifier).set(savedId);
+  /// 刚保存、列表里还没出现的条目。列表晚一点才更新，中间右页直接显示它，
+  /// 不然会跳到第一条，这时复制的就是别的条目的密码。
+  VaultItemModel? _justSaved;
+  Timer? _justSavedTimer;
+
+  void _forgetSaved() {
+    _justSaved = null;
+    _justSavedTimer?.cancel();
+  }
+
+  /// 右页的编辑关掉了，[saved] 是刚保存的条目，接着显示它。
+  void _closeEditor(VaultItemModel? saved) {
+    if (saved != null) {
+      _justSaved = saved;
+      // 一直没出现，多半是马上又被删了
+      _justSavedTimer?.cancel();
+      _justSavedTimer = Timer(const Duration(seconds: 10), () {
+        if (mounted) setState(_forgetSaved);
+      });
+      ref.read(openedVaultItemProvider.notifier).set(saved.id);
     }
     ref.read(vaultEditingProvider.notifier).close();
   }

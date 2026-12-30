@@ -50,9 +50,9 @@ class VaultItemEditScreen extends ConsumerStatefulWidget {
   /// 新建时先填上的密码
   final String? password;
 
-  /// 不为空时嵌在电脑窗口的右页里，关掉时调用，参数是刚保存的条目编号。
+  /// 不为空时嵌在电脑窗口的右页里，关掉时调用，参数是刚保存的条目。
   /// 为空时是单独的页面，关掉就是返回。
-  final ValueChanged<String?>? onClose;
+  final ValueChanged<VaultItemModel?>? onClose;
 
   const VaultItemEditScreen({
     super.key,
@@ -502,11 +502,11 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
   }
 
   /// 离开编辑，[savedId] 是刚保存的条目。
-  void _close([String? savedId]) {
+  void _close([VaultItemModel? saved]) {
     final onClose = widget.onClose;
     if (onClose == null) return context.pop();
     _unsaved.clear(this);
-    onClose(savedId);
+    onClose(saved);
   }
 
   Future<bool> _showDiscardDialog() async {
@@ -670,6 +670,8 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
   }
 
   Future<void> _save() async {
+    // 上一次没存成的原因不留到这一次
+    ScaffoldMessenger.of(context).clearSnackBars();
     final formValid = _formKey.currentState!.validate();
     final missing = _missingRequiredField(AppLocalizations.of(context)) ??
         _invalidCardExpiry(AppLocalizations.of(context));
@@ -869,7 +871,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
       if (!mounted) return;
 
       if (ex != null) ref.invalidate(vaultItemDetailProvider(model.id));
-      _close(model.id);
+      _close(model);
     } catch (e, st) {
       if (mounted) {
         final loc = AppLocalizations.of(context);
