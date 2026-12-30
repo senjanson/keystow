@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/glass.dart';
@@ -69,21 +71,92 @@ class GeneratorLengthSlider extends StatelessWidget {
               trackShape: const _FullTrackShape(),
               thumbShape: _RingThumbShape(ringColor ?? skin.bg),
             ),
-            child: Slider(
-              value: value.clamp(min, max).toDouble(),
-              min: min.toDouble(),
-              max: max.toDouble(),
-              divisions: max - min,
-              // 默认读百分比，听不出是几位
-              semanticFormatterCallback: (v) => '${v.round()}',
+            child: _LengthSlider(
+              value: value.clamp(min, max),
+              min: min,
+              max: max,
               onChanged: (v) {
-                final rounded = v.round();
-                if (rounded != value) onChanged(rounded);
+                if (v != value) onChanged(v);
               },
             ),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// [Slider] 自带一个一直开着的数值浮层，Flutter 3.44 把它登记给读屏后不会删，整个
+/// 页面跟着留在内存里。Linux 一直开着读屏接口，每进一次生成器就多占不到 1 MB；别的
+/// 系统开着读屏时也一样。所以给它单独一个 [Overlay]，不让框架登记，读屏内容自己写。
+/// 上游主干已经修好，升级 Flutter 后可以直接用 [Slider]。
+class _LengthSlider extends StatefulWidget {
+  final int value;
+  final int min;
+  final int max;
+  final ValueChanged<int> onChanged;
+
+  const _LengthSlider({
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.onChanged,
+  });
+
+  @override
+  State<_LengthSlider> createState() => _LengthSliderState();
+}
+
+class _LengthSliderState extends State<_LengthSlider> {
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _step(int by) =>
+      widget.onChanged((widget.value + by).clamp(widget.min, widget.max));
+
+  @override
+  Widget build(BuildContext context) {
+    final value = widget.value;
+    return ListenableBuilder(
+      listenable: _focus,
+      builder: (context, child) => Semantics(
+        container: true,
+        slider: true,
+        enabled: true,
+        focusable: true,
+        focused: _focus.hasFocus,
+        // 读几位，不读百分比
+        value: '$value',
+        increasedValue: '${math.min(value + 1, widget.max)}',
+        decreasedValue: '${math.max(value - 1, widget.min)}',
+        onIncrease: () => _step(1),
+        onDecrease: () => _step(-1),
+        onFocus: _focus.requestFocus,
+        // 和 Slider 一样，只有 Windows 的读屏走到时要跟着拿焦点
+        onDidGainAccessibilityFocus:
+            Theme.of(context).platform == TargetPlatform.windows
+                ? _focus.requestFocus
+                : null,
+        child: child,
+      ),
+      child: ExcludeSemantics(
+        child: Overlay.wrap(
+          clipBehavior: Clip.none,
+          child: Slider(
+            focusNode: _focus,
+            value: value.toDouble(),
+            min: widget.min.toDouble(),
+            max: widget.max.toDouble(),
+            divisions: widget.max - widget.min,
+            onChanged: (v) => widget.onChanged(v.round()),
+          ),
+        ),
+      ),
     );
   }
 }
