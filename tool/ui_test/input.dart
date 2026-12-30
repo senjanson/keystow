@@ -44,6 +44,10 @@ abstract class Input {
   Future<void> maximize();
   Future<void> minimize();
 
+  /// 装作系统锁屏、睡眠：发一样的消息，不会真的锁屏、睡眠
+  List<String> get systemEvents;
+  Future<void> systemEvent(String event, {required bool begin});
+
   /// 系统的打开、保存窗口现在开着没有；开着时切到前台
   Future<bool> dialogOpen();
 
@@ -185,6 +189,17 @@ class LinuxInput extends Input {
 
   @override
   Future<void> minimize() => _x(['windowminimize', _window!]);
+
+  /// 睡眠的信号只有系统自己能发，这里只试两种桌面的锁屏
+  @override
+  List<String> get systemEvents => const ['freedesktop', 'gnome'];
+
+  @override
+  Future<void> systemEvent(String event, {required bool begin}) =>
+      _run('dbus-send', [
+        '--session', '--type=signal', '/org/$event/ScreenSaver', //
+        'org.$event.ScreenSaver.ActiveChanged', 'boolean:$begin',
+      ]);
 
   /// 打开窗口是 zenity 开的，保存窗口是应用自己开的。同时有几个时取最后开的
   Future<String> _dialog() async {
@@ -331,6 +346,13 @@ class WindowsInput extends Input {
   @override
   Future<void> setClipboard(String text) =>
       _send(['paste', base64Encode(utf8.encode(text))]);
+
+  @override
+  List<String> get systemEvents => const ['lock', 'sleep'];
+
+  @override
+  Future<void> systemEvent(String event, {required bool begin}) =>
+      _send(['system', event, begin ? '1' : '0']);
 
   /// 主屏幕的缩放比例，0 是 100%，2 是 150%
   Future<void> scale(int step) => _send(['dpi', step]);

@@ -467,6 +467,8 @@ Future<void> _conflict() async {
   await ui.see(text(t('syncTroubleLink')), seconds: 60);
   await ui.tap(text(t('syncTroubleLink')));
   await ui.see(text(t('syncTroubleNotFound', {'name': _peerName})));
+  await ui.see(text(t('syncTroubleFirewall')));
+  check(!await _shows(t('syncTroublePermission')), '出现了只有 Mac 才有的权限说明');
   await ui.shot('对方离线');
   await ui.askPeer('password', 'GitHub\npeer-Side-Pass');
   await _open('GitHub');
@@ -556,9 +558,27 @@ Future<void> _highDpi() async {
   await _relaunch();
 }
 
+Future<void> _unlockKeyring() async {
+  final daemon = await Process.start('gnome-keyring-daemon', ['--unlock']);
+  daemon.stdin.write('ui-test');
+  await daemon.stdin.close();
+  await daemon.exitCode;
+}
+
+Future<void> _lockedKeyring() async {
+  try {
+    await _lockKeyringAndUse();
+  } catch (_) {
+    // 后面的步骤要用密钥环，别让它们跟着失败
+    await Process.run('pkill', ['-f', 'gcr-prompter']);
+    await _unlockKeyring();
+    rethrow;
+  }
+}
+
 /// 配对过以后系统密钥环锁上了：锁定密码库要马上生效，不能被系统的密码框卡住，
 /// 否则明文密码留在屏幕上；重开、锁定时都不弹窗，解锁密码库后只问一次
-Future<void> _lockedKeyring() async {
+Future<void> _lockKeyringAndUse() async {
   await _paired();
   Future<bool> prompting() async =>
       (await Process.run('pgrep', ['-f', 'gcr-prompter'])).exitCode == 0;
@@ -602,10 +622,7 @@ Future<void> _lockedKeyring() async {
 
   // 密钥环开着时重开，配对还在
   await ui.quit();
-  final daemon = await Process.start('gnome-keyring-daemon', ['--unlock']);
-  daemon.stdin.write('ui-test');
-  await daemon.stdin.close();
-  await daemon.exitCode;
+  await _unlockKeyring();
   await _relaunch();
   await _go(3);
   await ui.see(text(_peerName), seconds: 40);

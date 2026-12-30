@@ -119,6 +119,13 @@ public static class Ui {
     return Math.Max(0, Math.Max(r.R - area.R, r.B - area.B));
   }
 
+  // 系统锁屏、睡眠时发给每个窗口的消息
+  [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  public static void SystemEvent(string name, bool begin) {
+    if (name == "lock") SendMessage(Window(), 0x2B1, new IntPtr(begin ? 7 : 8), IntPtr.Zero);
+    else SendMessage(Window(), 0x218, new IntPtr(begin ? 4 : 0x12), IntPtr.Zero);
+  }
+
   public static void Maximize() { ShowWindow(Window(), 3); }
 
   public static void Move(int x, int y) { SetCursorPos(x, y); }
@@ -217,6 +224,7 @@ while ($null -ne ($line = $reader.ReadLine())) {
       'dialog' { [Ui]::Dialog() }
       'resize' { [Ui]::Resize($a[1], $a[2]) }
       'overflow' { [Ui]::Overflow() }
+      'system' { [Ui]::SystemEvent($a[1], $a[2] -eq '1') }
       'state' { [Ui]::State() }
       'maximize' { [Ui]::Maximize() }
       'minimize' { [Ui]::Minimize() }

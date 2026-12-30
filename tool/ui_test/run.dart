@@ -75,6 +75,7 @@ final _steps = <(String, Future<void> Function())>[
   ('密码生成器', _generator),
   ('设备页', _devices),
   ('锁定和解锁', _lockUnlock),
+  ('系统锁屏、睡眠时锁定', _systemLock),
   ('退出后重开', _restart),
   ('密码库文件已加密', _encrypted),
   ('导出加密备份', _exportBackup),
@@ -248,6 +249,8 @@ Future<void> _save(String title) async {
   await ui.see(text(title));
   await ui.pause(500);
   await ui.shot('保存后');
+  // 右页要是刚保存的这条，跳到别的条目的话 Ctrl+C 会复制错密码
+  await ui.see({'text': title, 'within': 'VaultItemPane'}, seconds: 2);
 }
 
 Future<void> _setAutoLock(String option) async {
@@ -390,6 +393,7 @@ Future<void> _addNote() async {
   await ui.see(text(t('vaultEditNoteRequired')));
   await ui.fill(field(t('vaultEditSectionNoteContent')), 'Behind the router');
   await _save('Wi-Fi');
+  check(!await _shows(t('vaultEditNoteRequired')), '存成以后还提示没填内容');
 }
 
 Future<void> _edit() async {
@@ -574,6 +578,22 @@ Future<void> _lockUnlock() async {
   await ui.shot('密码错误');
   await _unlock();
   await ui.see(text('GitHub'));
+}
+
+/// 自动锁定设的是 15 分钟，系统一锁屏、一睡眠也要马上锁
+Future<void> _systemLock() async {
+  for (final event in ui.input.systemEvents) {
+    await _open('GitHub');
+    await ui.key('ctrl+c');
+    await ui.see({'type': 'SnackBar'}, seconds: 3);
+    await ui.input.systemEvent(event, begin: true);
+    await ui.see({'type': 'LockScreen'}, seconds: 5);
+    check((await ui.find({'type': 'SnackBar'})).isEmpty, '“已复制”留到了锁屏上');
+    check(!await _shows('GitHub'), '锁屏上还看得到条目');
+    await ui.shot(event);
+    await ui.input.systemEvent(event, begin: false);
+    await _unlock();
+  }
 }
 
 Future<void> _restart() async {
