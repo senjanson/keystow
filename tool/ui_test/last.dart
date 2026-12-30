@@ -437,6 +437,7 @@ final _objectSteps = <(String, Future<void> Function())>[
 ];
 
 Future<void> _leftovers() async {
+  final kept = <String>[];
   Future<Map<String, dynamic>> count() async =>
       (await ui.ask('objects')) as Map<String, dynamic>;
   for (final (page, name) in [(4, '设置'), (2, '生成器')]) {
@@ -456,7 +457,8 @@ Future<void> _leftovers() async {
         ((before[id] as List?)?[i] as int? ?? 0);
     final total = after.keys.fold(0, (sum, id) => sum + more(id, 2));
     stdout.writeln('  密码库和$name来回切 40 次，回收后多出 ${total >> 10} KB');
-    if (total < 1 << 20) continue;
+    if (total < 5 << 20) continue;
+    kept.add('$name多出 ${total >> 20} MB');
     String nameOf(String id) => '${(after[id] as List)[0]}';
     // 每次留下一个的，就是没销毁的页面里的东西
     final once = [
@@ -473,6 +475,7 @@ Future<void> _leftovers() async {
       }
     }
   }
+  check(kept.isEmpty, '离开的页面还留在内存里：$kept');
 }
 
 Future<void> _noPlaintext() async {
