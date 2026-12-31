@@ -50,11 +50,12 @@ bool BecomeOnlyInstance() {
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
+  // 不能加 const：调试版的值固定，下面的 if 会报 C4127，警告按错误处理，编译不过
 #ifdef _DEBUG
-  const bool single = false;
+  bool single = false;
 #else
   // 界面测试里的“另一台电脑”（tool/ui_test/peer.dart）是同一个程序，密码库在内存里
-  const bool single =
+  bool single =
       ::GetEnvironmentVariableW(L"KEYSTOW_UI_PEER", nullptr, 0) == 0;
 #endif
   if (single && !BecomeOnlyInstance()) return EXIT_SUCCESS;
