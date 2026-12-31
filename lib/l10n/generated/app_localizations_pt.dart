@@ -3349,4 +3349,50 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get syncTroubleFirewallBody =>
       'O firewall deste computador pode estar bloqueando as conexões';
+
+  @override
+  String get vaultErrorAlreadyExists =>
+      'Já existe um cofre neste dispositivo. Digite a senha mestra dele';
+
+  @override
+  String get vaultErrorBiometricsChanged =>
+      'As digitais ou os rostos cadastrados neste dispositivo mudaram, então o desbloqueio biométrico foi desativado. Desbloqueie com sua senha mestra e ative-o de novo nos ajustes';
+
+  @override
+  String get syncDesktopClipWaylandHint =>
+      'O texto copiado neste computador só é enviado quando você volta ao Keystow. O texto recebido vai automaticamente para a Área de Transferência.';
+
+  @override
+  String get settingsImportUntitled => 'Sem título';
+
+  @override
+  String get settingsBannerBackupDirLost =>
+      '⚠ Não é possível abrir a pasta de backup, então as alterações recentes não estão sendo salvas no backup. Se ela estiver em um disco externo, conecte-o. Caso contrário, escolha a pasta de backup novamente.';
+
+  @override
+  String syncSendOffHere(String name, String toggle) {
+    return 'Não enviado. Neste dispositivo, escolha $name e ative “$toggle”. Também precisa estar ativado no outro.';
+  }
+
+  @override
+  String syncSendOffThere(String name, String toggle) {
+    return 'Não enviado. “$toggle” está desativado em $name ou a tela está bloqueada. No Keystow em $name, escolha este dispositivo e ative “$toggle”.';
+  }
+
+  @override
+  String syncSendPeerLocked(String name) {
+    return 'Não enviado, $name está bloqueado. Desbloqueie e envie de novo.';
+  }
+
+  @override
+  String syncSendPartly(String names, String toggle) {
+    return 'Não enviado para: $names. Verifique se estão online e se “$toggle” está ativado.';
+  }
+
+  @override
+  String get syncMergeDiffOther => 'outros dados diferentes';
+
+  @override
+  String get syncConflictChanged =>
+      'Este item acabou de mudar de novo. Confira o novo conteúdo e escolha.';
 }

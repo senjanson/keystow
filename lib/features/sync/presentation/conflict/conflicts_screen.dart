@@ -46,13 +46,22 @@ class _ConflictsScreenState extends ConsumerState<ConflictsScreen> {
     final before = _visible(ref.read(conflictsProvider).valueOrNull);
     final index = before.indexWhere((c) => c.id == conflict.id);
     setState(() => _busy = true);
-    final ok = await guardSync(
-      context,
-      'resolve conflict',
-      () => ref.read(syncServiceProvider).resolveConflict(conflict.id, choice),
-    );
+    var done = false;
+    final ok = await guardSync(context, 'resolve conflict', () async {
+      done = await ref.read(syncServiceProvider).resolveConflict(
+            conflict,
+            choice,
+          );
+    });
     if (!mounted) return;
-    if (!ok) {
+    if (ok && !done) {
+      ref.invalidate(conflictsProvider);
+      showSyncSnack(
+        context,
+        AppLocalizations.of(context).syncConflictChanged,
+      );
+    }
+    if (!done) {
       setState(() => _busy = false);
       return;
     }

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,7 +8,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/layout/duo_cover.dart';
 import '../../../core/layout/duo_layout.dart';
 import '../../../core/locale/user_error.dart';
-import '../../../core/security/auto_lock_hold.dart';
 import '../../../core/security/session_manager.dart';
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/keys/key_art.dart';
@@ -297,10 +295,16 @@ class _RestoreListState extends ConsumerState<_RestoreList>
     final loc = AppLocalizations.of(context);
     setState(() => _reading = true);
     // 云端要先下载，可能要一会儿
-    final closeDialog = showImportProgressDialog(context, loc);
-    Uint8List bytes;
+    final canceled = Completer<Uint8List?>();
+    final closeDialog = showImportProgressDialog(
+      context,
+      loc,
+      onCancel: canceled.complete,
+    );
+    final Uint8List? bytes;
     try {
-      bytes = await BackupListing.read(entry);
+      // 取消后不再等：读取那边会自己结束或超时，结果不要
+      bytes = await Future.any([BackupListing.read(entry), canceled.future]);
     } catch (e, st) {
       closeDialog();
       if (mounted) {
@@ -313,22 +317,17 @@ class _RestoreListState extends ConsumerState<_RestoreList>
     closeDialog();
     if (!mounted) return;
     setState(() => _reading = false);
+    if (bytes == null) return;
     await restoreBackupBytes(bytes);
   }
 
   Future<void> _pickFile() async {
     final loc = AppLocalizations.of(context);
-    final result = await AutoLockHold.during(
-      () => FilePicker.platform.pickFiles(
-        dialogTitle: stripLineBreakHints(loc.restorePickFile),
-        type: FileType.any,
-        withData: true,
-      ),
+    final file = await pickImportFile(
+      dialogTitle: stripLineBreakHints(loc.restorePickFile),
     );
-    if (result == null || result.files.isEmpty) return;
-    final bytes = result.files.first.bytes;
-    await clearPickerCache();
-    if (!mounted) return;
+    if (file == null || !mounted) return;
+    final bytes = file.bytes;
     if (bytes == null) {
       _show(loc.settingsImportReadFileFailed);
       return;

@@ -224,8 +224,7 @@ class _Row {
 bool _isTrue(String value) =>
     const {'1', 'true', 'yes'}.contains(value.trim().toLowerCase());
 
-/// 只有一个网址的普通登录。没有标题时用网址代替（否则整行被当成空行跳过），
-/// 标题和网址都没有就跳过。
+/// 只有一个网址的普通登录。没有标题时用网址代替。
 ///
 /// [url]、[username] 不传时读 `url`、`username` 两列，密码读 `password` 列。
 ImportEntry? _simpleLogin(
@@ -243,7 +242,6 @@ ImportEntry? _simpleLogin(
 }) {
   final link = (url ?? row['url']).trim();
   final name = title.trim().isEmpty ? link : title;
-  if (name.isEmpty) return null;
   return ImportEntry.login(
     name,
     LoginData(
@@ -270,7 +268,6 @@ ImportEntry? _bitwarden(_Row row) {
   // type 是关键字不是用户数据，放在最后一列时可能带着行尾空白
   final type = row['type'].trim();
   final name = row['name'];
-  if (name.isEmpty) return null;
   final folder = importNonEmpty(row['folder']);
   final favorite = row['favorite'].trim() == '1';
 
@@ -306,9 +303,25 @@ ImportEntry? _bitwarden(_Row row) {
   return null;
 }
 
-/// Bitwarden 把一个条目的多个网址用逗号拼在 login_uri 一列里
-List<String> _splitUris(String raw) =>
-    raw.split(',').map((u) => u.trim()).where((u) => u.isNotEmpty).toList();
+/// Bitwarden 把一个条目的多个网址用逗号拼在 login_uri 一列里。
+///
+/// 网址的路径里也可以有逗号，那种不能拆，否则网址被截断，还可能多出一个别人的域名。
+/// 逗号后面是 `协议://`，或者前面只有域名（域名里不会有逗号）时才是分隔符。
+List<String> _splitUris(String raw) {
+  final uris = <String>[];
+  for (final part in raw.split(',')) {
+    if (uris.isEmpty ||
+        _uriScheme.hasMatch(part) ||
+        !uris.last.replaceFirst(_uriScheme, '').contains(RegExp('[/?#]'))) {
+      uris.add(part);
+    } else {
+      uris.last = '${uris.last},$part';
+    }
+  }
+  return uris.map((u) => u.trim()).where((u) => u.isNotEmpty).toList();
+}
+
+final _uriScheme = RegExp(r'^\s*[a-zA-Z][a-zA-Z0-9+.\-]*://');
 
 /// Bitwarden 的 fields 列：每行一个 `name: value`。没有分隔符的行算上一个值的换行。
 /// CSV 不带字段类型，默认隐藏，免得密保答案之类的直接显示出来。

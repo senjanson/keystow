@@ -88,7 +88,11 @@ class BackupTargetStatus {
 class BackupStatus {
   final Map<BackupTarget, BackupTargetStatus> targets;
 
-  const BackupStatus([this.targets = const {}]);
+  /// iCloud 空间不足是从什么时候开始的，没有这个问题时为 null。写进 iCloud 只代表
+  /// 存到了本机，传不上去不算失败，要单独记。
+  final DateTime? iCloudFullSince;
+
+  const BackupStatus([this.targets = const {}, this.iCloudFullSince]);
 
   BackupTargetStatus of(BackupTarget target) =>
       targets[target] ?? const BackupTargetStatus();
@@ -131,6 +135,8 @@ class BackupStatusStore {
   static String _lastFileKey(BackupTarget t) =>
       'backup_${_keyName(t)}_last_file';
 
+  static const _iCloudFullSinceKey = 'backup_cloud_full_since';
+
   static bool _anyFailCount(SharedPreferences prefs) =>
       BackupTarget.values.any((t) => (prefs.getInt(_failCountKey(t)) ?? 0) > 0);
 
@@ -158,7 +164,13 @@ class BackupStatusStore {
           consecutiveFailures: 1,
         );
       }
-      return BackupStatus(targets);
+      final fullSince = prefs.getInt(_iCloudFullSinceKey);
+      return BackupStatus(
+        targets,
+        fullSince == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(fullSince),
+      );
     } catch (e) {
       debugPrint('[BackupStatus] 读取失败: ${e.runtimeType}');
       return const BackupStatus();
@@ -236,6 +248,24 @@ class BackupStatusStore {
     revision.value++;
   }
 
+  /// 记下 iCloud 空间不足。已经记过的不改，这样才知道持续了多久。
+  static Future<void> markICloudFull({DateTime? now}) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.containsKey(_iCloudFullSinceKey)) return;
+    await prefs.setInt(
+      _iCloudFullSinceKey,
+      (now ?? DateTime.now()).millisecondsSinceEpoch,
+    );
+    revision.value++;
+  }
+
+  static Future<void> clearICloudFull() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!prefs.containsKey(_iCloudFullSinceKey)) return;
+    await prefs.remove(_iCloudFullSinceKey);
+    revision.value++;
+  }
+
   /// 关掉某个云备份后，它之前的失败次数不再有意义，不能一直在首页提示。
   static Future<void> clear(BackupTarget target) async {
     try {
@@ -243,6 +273,7 @@ class BackupStatusStore {
       await prefs.remove(_failCountKey(target));
       await prefs.remove(_fingerprintKey(target));
       await prefs.remove(_lastFileKey(target));
+      if (target == BackupTarget.iCloud) await prefs.remove(_iCloudFullSinceKey);
       await prefs.setBool(legacyLastFailedKey, _anyFailCount(prefs));
     } catch (e) {
       debugPrint('[BackupStatus] 清除状态失败: ${e.runtimeType}');

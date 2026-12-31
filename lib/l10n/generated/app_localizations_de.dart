@@ -3364,4 +3364,50 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get syncTroubleFirewallBody =>
       'Die Firewall dieses Computers blockiert möglicherweise Verbindungen';
+
+  @override
+  String get vaultErrorAlreadyExists =>
+      'Auf diesem Gerät gibt es schon einen Tresor. Gib sein Master-Passwort ein';
+
+  @override
+  String get vaultErrorBiometricsChanged =>
+      'Die auf diesem Gerät registrierten Fingerabdrücke oder Gesichter haben sich geändert. Das biometrische Entsperren wurde deshalb ausgeschaltet. Entsperre mit deinem Master-Passwort und schalte es in den Einstellungen wieder ein';
+
+  @override
+  String get syncDesktopClipWaylandHint =>
+      'Auf diesem Computer kopierter Text wird erst gesendet, wenn du zu Keystow zurückwechselst. Empfangener Text landet automatisch in der Zwischenablage.';
+
+  @override
+  String get settingsImportUntitled => 'Ohne Titel';
+
+  @override
+  String get settingsBannerBackupDirLost =>
+      '⚠ Der Backup-Ordner lässt sich nicht öffnen, neue Änderungen werden nicht gesichert. Liegt er auf einer externen Festplatte, schließe sie an. Wähle andernfalls den Backup-Ordner erneut aus.';
+
+  @override
+  String syncSendOffHere(String name, String toggle) {
+    return 'Nicht gesendet. Wähle auf diesem Gerät $name und schalte „$toggle“ ein. Es muss auch dort eingeschaltet sein.';
+  }
+
+  @override
+  String syncSendOffThere(String name, String toggle) {
+    return 'Nicht gesendet. „$toggle“ ist auf $name ausgeschaltet oder der Bildschirm ist gesperrt. Wähle in Keystow auf $name dieses Gerät und schalte „$toggle“ ein.';
+  }
+
+  @override
+  String syncSendPeerLocked(String name) {
+    return 'Nicht gesendet, $name ist gesperrt. Entsperre das Gerät und sende erneut.';
+  }
+
+  @override
+  String syncSendPartly(String names, String toggle) {
+    return 'Nicht gesendet an: $names. Prüfe, ob die Geräte online sind und „$toggle“ eingeschaltet ist.';
+  }
+
+  @override
+  String get syncMergeDiffOther => 'andere Angaben unterschiedlich';
+
+  @override
+  String get syncConflictChanged =>
+      'Dieser Eintrag wurde gerade erneut geändert. Sieh dir den neuen Inhalt an und wähle dann.';
 }

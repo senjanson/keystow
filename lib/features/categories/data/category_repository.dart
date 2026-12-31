@@ -62,23 +62,21 @@ class CategoryRepository {
     return model.copyWith(id: id);
   }
 
+  /// 只改名称、图标和颜色。[model] 是打开编辑窗口时读的，这期间其他设备可能同步来了
+  /// 新的顺序，一起写回去会把它盖掉。
   Future<void> update(CategoryModel model) async {
-    final now = DateTime.now().millisecondsSinceEpoch;
-    final existing = await (_db.select(_db.categories)
+    final updated = await (_db.update(_db.categories)
           ..where((t) => t.id.equals(model.id)))
-        .getSingle();
-    await _db.updateCategory(
+        .write(
       CategoriesCompanion(
-        id: Value(model.id),
         name: Value(model.name),
         icon: Value(model.icon),
         colorValue: Value(model.colorValue),
-        parentId: Value(model.parentId),
-        sortOrder: Value(model.sortOrder),
-        createdAt: Value(existing.createdAt),
-        updatedAt: Value(now),
+        updatedAt: Value(DateTime.now().millisecondsSinceEpoch),
       ),
     );
+    // 编辑期间在别的设备上删掉了，不能当成保存成功
+    if (updated == 0) throw StateError('category not found');
     onChanged?.call();
   }
 

@@ -3385,4 +3385,50 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get syncTroubleFirewallBody =>
       'قد يكون جدار الحماية في هذا الكمبيوتر يحظر الاتصالات';
+
+  @override
+  String get vaultErrorAlreadyExists =>
+      'توجد خزنة على هذا الجهاز بالفعل. أدخل كلمة المرور الرئيسية الخاصة بها';
+
+  @override
+  String get vaultErrorBiometricsChanged =>
+      'تغيّرت البصمات أو الوجوه المسجّلة على هذا الجهاز، لذلك أُوقف فتح القفل بالقياسات الحيوية. افتح القفل بكلمة المرور الرئيسية، ثم أعد تفعيله من الإعدادات';
+
+  @override
+  String get syncDesktopClipWaylandHint =>
+      'لا يُرسَل النص المنسوخ على هذا الكمبيوتر إلا بعد العودة إلى Keystow. أما النص المستلَم فيوضع في الحافظة تلقائيًا.';
+
+  @override
+  String get settingsImportUntitled => 'بلا عنوان';
+
+  @override
+  String get settingsBannerBackupDirLost =>
+      '⚠ يتعذّر فتح مجلد النسخ الاحتياطي، لذلك لا تُحفظ نسخة احتياطية من التغييرات الأخيرة. إذا كان المجلد على قرص خارجي، فوصّل القرص. وإلا فاختر مجلد النسخ الاحتياطي من جديد.';
+
+  @override
+  String syncSendOffHere(String name, String toggle) {
+    return 'لم يُرسل. اختر $name على هذا الجهاز وشغّل «$toggle». يجب تشغيله على الجهاز الآخر أيضًا.';
+  }
+
+  @override
+  String syncSendOffThere(String name, String toggle) {
+    return 'لم يُرسل. «$toggle» متوقف على $name أو شاشته مقفلة. في Keystow على $name، اختر هذا الجهاز وشغّل «$toggle».';
+  }
+
+  @override
+  String syncSendPeerLocked(String name) {
+    return 'لم يُرسل. $name مقفل. افتح قفله ثم أعد الإرسال.';
+  }
+
+  @override
+  String syncSendPartly(String names, String toggle) {
+    return 'لم يُرسل إلى: $names. تأكد من أنها متصلة وأن «$toggle» قيد التشغيل.';
+  }
+
+  @override
+  String get syncMergeDiffOther => 'تفاصيل أخرى مختلفة';
+
+  @override
+  String get syncConflictChanged =>
+      'تغيّر هذا العنصر مجددًا للتو. راجع المحتوى الجديد ثم اختر.';
 }

@@ -94,7 +94,7 @@ enum PasswordUnlockOutcome {
 
 enum BiometricUnlockOutcome {
   case unlocked(UnlockedVault)
-  /// 主 App 没开面容解锁（钥匙串里没有密钥），或者设备不能用面容。
+  /// 主 App 没开面容解锁（钥匙串里没有密钥）、开启后又新录过指纹或面容，或者设备不能用面容。
   case unavailable
   /// 用户取消、点了“使用主密码”，或者没认出来。
   case cancelled
@@ -119,6 +119,7 @@ final class VaultUnlocker {
 
   let files: VaultFiles
   private let biometricKeys: BiometricKeyStore
+  private let enrollment: BiometricEnrollmentCheck
   private let authenticator: BiometricAuthenticating
   private let throttle: UnlockThrottle
   private let deriveKeys: KeyDerivation
@@ -132,6 +133,7 @@ final class VaultUnlocker {
   ) {
     self.files = files
     self.biometricKeys = BiometricKeyStore(keychain: keychain)
+    self.enrollment = BiometricEnrollmentCheck(fileURL: files.biometricEnrollment)
     self.authenticator = authenticator
     self.throttle = UnlockThrottle(store: UnlockThrottleStore(fileURL: files.unlockThrottle), now: now)
     self.deriveKeys = deriveKeys
@@ -154,9 +156,14 @@ final class VaultUnlocker {
     throttle.waitRemaining()
   }
 
-  /// 要不要显示面容按钮：设备能用，且主 App 开过面容解锁。
+  /// 要不要显示面容按钮：设备能用，主 App 开过面容解锁，之后录入的指纹、面容没变过。
   func canUseBiometrics() -> Bool {
-    authenticator.isAvailable() && biometricKeys.hasKeys()
+    authenticator.isAvailable() && hasUsableBiometricKeys()
+  }
+
+  private func hasUsableBiometricKeys() -> Bool {
+    biometricKeys.hasKeys()
+      && !enrollment.hasChanged(current: authenticator.enrollmentState())
   }
 
   var biometryType: LABiometryType { authenticator.biometryType }
@@ -210,7 +217,7 @@ final class VaultUnlocker {
     } catch {
       return .failed
     }
-    guard biometricKeys.hasKeys() else { return .unavailable }
+    guard hasUsableBiometricKeys() else { return .unavailable }
 
     switch await authenticator.authenticate(reason: reason, fallbackTitle: fallbackTitle) {
     case .success: break

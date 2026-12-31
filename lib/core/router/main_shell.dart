@@ -258,6 +258,33 @@ class DuoRail extends StatelessWidget {
   }
 }
 
+/// 电脑上切到导航里的 [path]，编辑页有没保存的内容时先问；返回 false 是用户选了继续
+/// 编辑。左边的导航和 Mac 的应用菜单共用。[shell] 是页面所在的导航器。
+Future<bool> goDesktopTab(
+  ProviderContainer container,
+  GoRouter router,
+  GlobalKey<NavigatorState>? shell,
+  String path,
+) async {
+  if (!await leaveDesktopEditor(container)) return false;
+  shell?.currentState?.popUntil((route) => route.settings is Page);
+  router.go(path);
+  return true;
+}
+
+/// 电脑上开始搜索，不在密码库时先切过去。
+Future<void> startDesktopSearch(
+  ProviderContainer container,
+  GoRouter router,
+  GlobalKey<NavigatorState>? shell,
+) async {
+  if (router.state.uri.path != '/vault' &&
+      !await goDesktopTab(container, router, shell, '/vault')) {
+    return;
+  }
+  container.read(searchActivateProvider.notifier).state++;
+}
+
 /// 电脑窗口左边的导航：上面让开红黄绿按钮，下面是同步状态和新建。
 class _DesktopRail extends ConsumerWidget {
   final int currentIndex;
@@ -273,19 +300,18 @@ class _DesktopRail extends ConsumerWidget {
   static const double _start = 14;
   static const double _inset = 5;
 
-  /// 切换导航，编辑页有没保存的内容时先问。
-  Future<void> _go(BuildContext context, WidgetRef ref, int index) async {
-    if (!await ref.read(unsavedEditsProvider).confirmLeave()) return;
-    ref.read(vaultEditingProvider.notifier).close();
-    navigatorKey?.currentState?.popUntil((route) => route.settings is Page);
-    if (context.mounted) context.go(tabs[index].path);
-  }
+  void _go(BuildContext context, int index) => goDesktopTab(
+        ProviderScope.containerOf(context, listen: false),
+        GoRouter.of(context),
+        navigatorKey,
+        tabs[index].path,
+      );
 
-  Future<void> _search(BuildContext context, WidgetRef ref) async {
-    final vault = GoRouterState.of(context).uri.path == '/vault';
-    if (!vault) await _go(context, ref, 0);
-    if (context.mounted) ref.read(searchActivateProvider.notifier).state++;
-  }
+  void _search(BuildContext context) => startDesktopSearch(
+        ProviderScope.containerOf(context, listen: false),
+        GoRouter.of(context),
+        navigatorKey,
+      );
 
   static bool _run(void Function() action) {
     action();
@@ -310,11 +336,11 @@ class _DesktopRail extends ConsumerWidget {
             LogicalKeyboardKey.digit3,
             LogicalKeyboardKey.digit4,
           ].indexed)
-            desktopKey(key): () => _run(() => _go(context, ref, i)),
+            desktopKey(key): () => _run(() => _go(context, i)),
           desktopKey(LogicalKeyboardKey.keyN): () =>
               _run(() => startVaultEdit(context, ref)),
           desktopKey(LogicalKeyboardKey.keyF): () =>
-              _run(() => _search(context, ref)),
+              _run(() => _search(context)),
           desktopKey(LogicalKeyboardKey.keyL): () => _run(() {
                 ClipboardService.clear().ignore();
                 ref.read(vaultStatusProvider.notifier).lock();
@@ -335,7 +361,7 @@ class _DesktopRail extends ConsumerWidget {
                     _NavItem(
                       tab: tabs[i],
                       selected: i == currentIndex,
-                      onTap: () => _go(context, ref, i),
+                      onTap: () => _go(context, i),
                       style: _NavItemStyle.desktop,
                     ),
                   ],
@@ -343,7 +369,7 @@ class _DesktopRail extends ConsumerWidget {
               ),
             ),
             const Spacer(),
-            _SyncDot(onTap: () => _go(context, ref, 2)),
+            _SyncDot(onTap: () => _go(context, 2)),
             _PlusButton(
               size: 62,
               label: loc.vaultA11yNewItem,

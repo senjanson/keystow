@@ -18,11 +18,20 @@ bool get exportsToFile =>
 /// Linux 的保存窗口，见 linux/runner/my_application.cc
 const exportFilesChannel = MethodChannel('com.sen.password_vault/files');
 
+/// 选好位置时密码库已经锁定，没有写出文件。
+class ExportLockedException implements Exception {
+  const ExportLockedException();
+}
+
 /// 让用户选位置并写入 [bytes]。用户取消时返回 false。
+///
+/// 保存窗口开着时密码库可能被锁定。[stillUnlocked] 在选好位置后查一次，返回 false 就
+/// 不写，抛 [ExportLockedException]，否则走近电脑的人点一下保存就能拿到全部内容。
 Future<bool> saveExportFile(
   List<int> bytes, {
   required String fileName,
   required String dialogTitle,
+  required bool Function() stillUnlocked,
 }) async {
   final path = await AutoLockHold.during(() async {
     final directory = await _downloadsPath();
@@ -40,12 +49,49 @@ Future<bool> saveExportFile(
     );
   });
   if (path == null) return false;
-  final file = File(path);
-  // 可能是明文密码：先建空文件、收好权限，再写内容
-  await file.create();
-  await makePrivate(file);
-  await file.writeAsBytes(bytes, flush: true);
+  if (!stillUnlocked()) throw const ExportLockedException();
+  // 先写到旁边的临时文件再换上去：直接写会先清空选中的旧备份，写到一半 U 盘拔了或空间
+  // 满了，新旧两份都没有
+  final file = File('$path.${DateTime.now().microsecondsSinceEpoch}.tmp');
+  try {
+    // 可能是明文密码：先建空文件、收好权限，再写内容
+    await file.create();
+    await makePrivate(file);
+    await file.writeAsBytes(bytes, flush: true);
+    await file.rename(path);
+  } catch (_) {
+    try {
+      await file.delete();
+    } on FileSystemException {
+      // 没建成，或者盘已经拔了
+    }
+    rethrow;
+  }
   return true;
+}
+
+/// 选一个文件并读进内存，用户取消时返回 null。
+///
+/// 手机上选择器会留下一份副本（见 [clearPickerCache]），选到、取消、复制到一半出错都
+/// 当场清掉。
+Future<PlatformFile?> pickImportFile({
+  required String dialogTitle,
+  FileType type = FileType.any,
+  List<String>? allowedExtensions,
+}) async {
+  try {
+    final result = await AutoLockHold.during(
+      () => FilePicker.platform.pickFiles(
+        dialogTitle: dialogTitle,
+        type: type,
+        allowedExtensions: allowedExtensions,
+        withData: true,
+      ),
+    );
+    return result?.files.firstOrNull;
+  } finally {
+    await clearPickerCache();
+  }
 }
 
 /// 手机上 file_picker 把选中的文件复制到 App 缓存目录（Android cache/file_picker，

@@ -67,6 +67,9 @@ class ClipboardService {
   static Future<void>? _pending;
   static int? _pendingGeneration;
 
+  /// [text] 是不是本应用刚复制、还没清掉的那条
+  static bool owns(String text) => text == _owned;
+
   /// 将文本复制到剪贴板，并在 [clearAfterSeconds] 秒后自动清除
   ///
   /// [clearAfterSeconds] 为 0 时不自动清除（[clear] 仍会清掉它）。
@@ -131,6 +134,21 @@ class ClipboardService {
     if (_copiesInFlight > 0) _clearWhenCopiesDone = true;
     _due = true;
     return _clearIfOwned();
+  }
+
+  /// 退出前调用：计时器跟着进程没了，而 Windows 的剪贴板不会跟着清空。
+  ///
+  /// 剪贴板可能正被别的程序占用，隔一会儿再试，但最多等 1 秒，不能拦着退出。
+  static Future<void> clearBeforeExit() {
+    Future<void> attempt() async {
+      for (var i = 0; i < 10; i++) {
+        await clear();
+        if (_owned == null && _copiesInFlight == 0) return;
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+    }
+
+    return attempt().timeout(const Duration(seconds: 1), onTimeout: () {});
   }
 
   /// App 回到前台时调用：后台到期没清的在这里补清。iOS 在后台会挂起计时器，

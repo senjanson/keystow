@@ -8,6 +8,7 @@ import 'package:local_auth/local_auth.dart';
 
 import '../../../core/theme/field_tap_target.dart';
 import '../providers/auth_provider.dart';
+import 'away_clear.dart';
 import 'forgot_master_password_screen.dart';
 import 'widgets/desktop_entry.dart';
 import 'widgets/key_wall.dart';
@@ -17,6 +18,7 @@ import '../../../core/locale/user_error.dart';
 import '../../../core/locale/vault_error_translator.dart';
 import '../../../core/security/biometric_service.dart';
 import '../../../core/security/privacy_shield.dart' show lockGround, lockPage;
+import '../../../core/security/secret_copy.dart';
 import '../../../core/security/session_manager.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/glass.dart';
@@ -33,6 +35,7 @@ class LockScreen extends ConsumerStatefulWidget {
 class _LockScreenState extends ConsumerState<LockScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final _passwordCtrl = TextEditingController();
+  late final AwayClear _awayClear;
   bool _obscure = true;
   bool _loading = false;
   int _failCount = 0;
@@ -63,6 +66,7 @@ class _LockScreenState extends ConsumerState<LockScreen>
       duration: const Duration(milliseconds: 500),
     )..forward();
     _fadeAnim = CurvedAnimation(parent: _fadeCtrl, curve: Curves.easeOut);
+    _awayClear = AwayClear(_passwordCtrl.clear);
     WidgetsBinding.instance.addObserver(this);
     _initBiometrics();
     _refreshThrottle();
@@ -74,7 +78,11 @@ class _LockScreenState extends ConsumerState<LockScreen>
     if (state != AppLifecycleState.resumed && !_obscure) {
       setState(() => _obscure = true);
     }
-    if (state == AppLifecycleState.resumed && _promptOnResume) {
+    _awayClear.onLifecycleChanged(state);
+    if (state != AppLifecycleState.resumed) return;
+    // 在后台时倒计时不走，可能早就过了
+    _refreshThrottle();
+    if (_promptOnResume) {
       _promptOnResume = false;
       _tryBiometrics();
     }
@@ -84,13 +92,14 @@ class _LockScreenState extends ConsumerState<LockScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _throttleTimer?.cancel();
+    _awayClear.dispose();
     _passwordCtrl.dispose();
     _fadeCtrl.dispose();
     super.dispose();
   }
 
   /// 问一下还要等多久。打开锁屏时（上次输错太多次后杀掉 App 重进）、每次输错后、
-  /// 倒计时走完时调用。
+  /// 回到前台时、倒计时走完时调用。
   Future<void> _refreshThrottle() async {
     Duration? wait;
     try {
@@ -109,6 +118,7 @@ class _LockScreenState extends ConsumerState<LockScreen>
 
   void _startThrottle(Duration wait) {
     final seconds = (wait.inMilliseconds / 1000).ceil();
+    final until = DateTime.now().add(wait);
     _throttleTimer?.cancel();
     setState(() {
       _throttleSecondsLeft = seconds < 1 ? 1 : seconds;
@@ -116,7 +126,11 @@ class _LockScreenState extends ConsumerState<LockScreen>
     });
     _throttleTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      final left = (_throttleSecondsLeft ?? 0) - 1;
+      // 电脑睡眠时计时器不走，醒来后按截止时间算
+      final left = math.min(
+        (_throttleSecondsLeft ?? 0) - 1,
+        (until.difference(DateTime.now()).inMilliseconds / 1000).ceil(),
+      );
       if (left > 0) {
         setState(() => _throttleSecondsLeft = left);
         return;
@@ -149,7 +163,14 @@ class _LockScreenState extends ConsumerState<LockScreen>
     if (!available || !mounted) return;
 
     final hasKey = await notifier.hasBiometricKey();
-    if (!hasKey || !mounted) return;
+    if (!mounted) return;
+    if (!hasKey) {
+      if (notifier.takeBiometricsChanged()) {
+        final loc = AppLocalizations.of(context);
+        setState(() => _errorText = loc.vaultErrorBiometricsChanged);
+      }
+      return;
+    }
 
     // Android 只返回 strong/weak，表示安全等级而不是具体方式，要用通用文案。
     final types = await BiometricService.getAvailableBiometrics();
@@ -199,6 +220,11 @@ class _LockScreenState extends ConsumerState<LockScreen>
       setState(() {
         _loading = false;
         _errorText = _errorMessage(loc, e, st, 'biometric unlock');
+        // 密钥已经删掉，按钮再点也没用
+        if (e is VaultOperationException &&
+            e.kind == VaultErrorKind.biometricsChanged) {
+          _biometricAvailable = false;
+        }
       });
       return;
     }
@@ -745,47 +771,50 @@ class _LockScreenState extends ConsumerState<LockScreen>
       child: Row(
         children: [
           Expanded(
-            child: TextField(
-              controller: _passwordCtrl,
-              obscureText: _obscure,
-              autocorrect: false,
-              enableSuggestions: false,
-              autofocus: !_biometricAvailable,
-              onSubmitted: (_) => _unlockWithPassword(),
-              // 密码始终从左往右，只有对齐方式跟着语言走
-              textDirection: TextDirection.ltr,
-              textAlign: direction == TextDirection.rtl
-                  ? TextAlign.right
-                  : TextAlign.left,
-              textAlignVertical: TextAlignVertical.center,
-              cursorColor: colors.onField,
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
-                color: colors.onField,
-                height: 1.2,
-              ),
-              decoration: InputDecoration(
-                // 没有副标题时由占位文字说明要输入什么
-                hintText: DuoLayout.of(context).isDesktop && _biometricAvailable
-                    ? loc.desktopOrMasterPassword
-                    : fullHint
-                        ? loc.authLockSubtitle
-                        : loc.authLockPasswordHint,
-                hintTextDirection: direction,
-                hintMaxLines: 2,
-                hintStyle: TextStyle(
+            child: SecretCopy(
+              child: TextField(
+                controller: _passwordCtrl,
+                contextMenuBuilder: SecretCopy.menu,
+                obscureText: _obscure,
+                autocorrect: false,
+                enableSuggestions: false,
+                autofocus: !_biometricAvailable,
+                onSubmitted: (_) => _unlockWithPassword(),
+                // 密码始终从左往右，只有对齐方式跟着语言走
+                textDirection: TextDirection.ltr,
+                textAlign: direction == TextDirection.rtl
+                    ? TextAlign.right
+                    : TextAlign.left,
+                textAlignVertical: TextAlignVertical.center,
+                cursorColor: colors.onField,
+                style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w600,
-                  color: colors.hint,
+                  color: colors.onField,
                   height: 1.2,
                 ),
-                filled: false,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                isCollapsed: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                decoration: InputDecoration(
+                  // 没有副标题时由占位文字说明要输入什么
+                  hintText: DuoLayout.of(context).isDesktop && _biometricAvailable
+                      ? loc.desktopOrMasterPassword
+                      : fullHint
+                          ? loc.authLockSubtitle
+                          : loc.authLockPasswordHint,
+                  hintTextDirection: direction,
+                  hintMaxLines: 2,
+                  hintStyle: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    color: colors.hint,
+                    height: 1.2,
+                  ),
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  isCollapsed: true,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                ),
               ),
             ),
           ),

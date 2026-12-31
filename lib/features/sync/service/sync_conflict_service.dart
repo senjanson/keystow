@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cryptography/cryptography.dart' show Sha256;
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
@@ -41,7 +42,8 @@ class SyncConflictService {
     for (final row in rows) {
       final item = await _item(row.itemId);
       if (item == null) continue;
-      final current = _fields(await _contentOf(item));
+      final content = await _contentOf(item);
+      final current = _fields(content);
       final other = _fields(await _copyOf(row));
       final keys = [
         for (final k in {...current.keys, ...other.keys})
@@ -75,6 +77,7 @@ class SyncConflictService {
           title: item.title,
           current: version(editor, item.updatedAt, current),
           other: version(device(row.editor), row.updatedAt, other),
+          revision: await _revision(content),
         ),
       );
     }
@@ -83,8 +86,15 @@ class SyncConflictService {
 
   static const _self = 'self';
 
-  Future<void> resolve(
+  static Future<String> _revision(Fields content) async =>
+      base64Encode((await Sha256().hash(utf8.encode(contentIdentity(content))))
+          .bytes);
+
+  /// [revision] 是用户看到的那份（[ItemConflict.revision]）。条目之后又变了就不改，
+  /// 返回 false：“用另一份”是整条写回，会把刚同步来的修改盖掉。
+  Future<bool> resolve(
     String conflictId,
+    String revision,
     ConflictChoice choice,
     DateTime now,
   ) =>
@@ -93,10 +103,15 @@ class SyncConflictService {
               ..where((t) => t.id.equals(conflictId)))
             .getSingleOrNull();
         // 在另一台设备上已经选过了
-        if (row == null) return;
+        if (row == null) return true;
         final item = await _item(row.itemId);
         if (item != null) {
           final current = await _contentOf(item);
+          // “两份都留”不改现在这份，变了也不要紧
+          if (choice != ConflictChoice.keepBoth &&
+              await _revision(current) != revision) {
+            return false;
+          }
           final other = await _copyOf(row);
           switch (choice) {
             case ConflictChoice.keepCurrent:
@@ -111,6 +126,7 @@ class SyncConflictService {
         await (_db.delete(_db.syncConflicts)
               ..where((t) => t.id.equals(conflictId)))
             .go();
+        return true;
       });
 
   Future<void> _keep(

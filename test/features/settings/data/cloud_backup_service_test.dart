@@ -49,6 +49,8 @@ class _FakeFiles extends Fake implements drive.FilesResource {
   final failures = <String, List<Object>>{};
   List<drive.File> folders = [];
   List<drive.File> backups = [];
+  bool? trashed;
+  Stream<List<int>>? download;
 
   void _call(String name) {
     calls.add(name);
@@ -67,8 +69,12 @@ class _FakeFiles extends Fake implements drive.FilesResource {
       drive.DownloadOptions downloadOptions =
           drive.DownloadOptions.metadata}) async {
     _call('get');
+    if (downloadOptions == drive.DownloadOptions.fullMedia) {
+      return drive.Media(download!, null);
+    }
     return drive.File()
       ..id = fileId
+      ..trashed = trashed
       ..mimeType = 'application/vnd.google-apps.folder';
   }
 
@@ -265,13 +271,17 @@ void main() {
     late List<MethodCall> native;
     late List<MethodCall> plugin;
     late List<String> cloudPaths;
+    late Set<String> notUploaded;
     late Object? writeResult;
     late Object? stateResult;
+    late bool uploadedKnown;
 
     setUp(() {
+      uploadedKnown = true;
       native = [];
       plugin = [];
       cloudPaths = [];
+      notUploaded = {};
       writeResult = true;
       stateResult = 'uploading';
       SharedPreferences.setMockInitialValues({'cloud_icloud_enabled': true});
@@ -299,7 +309,7 @@ void main() {
               'downloadStatus':
                   'NSMetadataUbiquitousItemDownloadingStatusCurrent',
               'isUploading': false,
-              'isUploaded': true,
+              'isUploaded': uploadedKnown ? !notUploaded.contains(path) : null,
               'hasUnresolvedConflicts': false,
             },
         ];
@@ -353,6 +363,92 @@ void main() {
         ),
         isEmpty,
       );
+    });
+
+    List<String> deleted() => [
+          for (final c in plugin)
+            if (c.method == 'delete')
+              ((c.arguments as Map)['cloudFileName'] as String)
+                  .split('/')
+                  .last,
+        ];
+
+    test('传不上去的备份再多，也不会把已上传的挤掉；自己也不会越积越多', () async {
+      final uploaded = [
+        auto('2026-12-01T09-00-00-000-0001'),
+        auto('2026-12-02T09-00-00-000-0001'),
+      ];
+      final pending = [
+        for (var day = 10; day < 22; day++)
+          for (final hour in ['08', '09', '10'])
+            auto('2026-12-${day}T$hour-00-00-000-0001'),
+      ];
+      cloudPaths = [
+        for (final name in [...uploaded, ...pending, justWritten])
+          'Documents/backups/$name',
+      ];
+      notUploaded = {
+        for (final name in [...pending, justWritten]) 'Documents/backups/$name',
+      };
+
+      expect(await upload(), isTrue);
+
+      final gone = deleted();
+      expect(gone.toSet().intersection({...uploaded, justWritten}), isEmpty);
+      expect(pending.length - gone.length, lessThanOrEqualTo(10));
+      expect(gone, isNot(contains(pending.last)));
+    });
+
+    test('拿不到上传状态时一份都不删', () async {
+      uploadedKnown = false;
+      cloudPaths = [
+        for (var i = 10; i < 40; i++)
+          'Documents/backups/${auto('2026-12-21T09-00-00-000-00$i')}',
+      ];
+      expect(await upload(), isTrue);
+      expect(deleted(), isEmpty);
+    });
+
+    test('文件名有中文、空格、百分号时列出真名，下载也用真名', () async {
+      const name = '我的 备份 100%.pvbak';
+      cloudPaths = [
+        'Documents/backups/${Uri.encodeComponent(name)}',
+        'Documents/backups/%E6.pvbak',
+      ];
+      final files = await CloudBackupService.listICloudBackups();
+      expect(files.map((f) => f.id), [name]);
+      expect(files.single.name, name);
+    });
+
+    test('空间不足记下从什么时候开始，等待上传时不清，传上去了才清', () async {
+      Future<DateTime?> fullSince() async =>
+          (await BackupStatusStore.read()).iCloudFullSince;
+      await upload();
+      expect(await CloudBackupService.iCloudUploadState(), isNotNull);
+      expect(await fullSince(), isNull);
+
+      stateResult = 'quotaExceeded';
+      await CloudBackupService.iCloudUploadState();
+      final since = await fullSince();
+      expect(since, isNotNull);
+
+      final before = BackupStatusStore.revision.value;
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      await CloudBackupService.iCloudUploadState();
+      stateResult = 'uploading';
+      await CloudBackupService.iCloudUploadState();
+      expect(await fullSince(), since);
+      // 设置页收到变化就会再查一次状态，没变也通知的话停不下来
+      expect(BackupStatusStore.revision.value, before);
+
+      stateResult = 'uploaded';
+      await CloudBackupService.iCloudUploadState();
+      expect(await fullSince(), isNull);
+
+      stateResult = 'quotaExceeded';
+      await CloudBackupService.iCloudUploadState();
+      await CloudBackupService.setICloudEnabled(false);
+      expect(await fullSince(), isNull);
     });
 
     test('写入走原生通道，之后能查到这份备份的上传状态', () async {
@@ -536,6 +632,77 @@ void main() {
       signIn['requestScopes'] = () => true;
       expect(
           await CloudBackupService.signInGoogle(), GoogleSignInOutcome.success);
+    });
+
+    test('没给权限时，没开 Drive 备份就登出，好让用户换账号；开了的不动', () async {
+      signIn['requestScopes'] = () => false;
+      await CloudBackupService.signInGoogle();
+      expect(signInCalls, isNot(contains('signOut')));
+
+      SharedPreferences.setMockInitialValues({});
+      expect(await CloudBackupService.signInGoogle(),
+          GoogleSignInOutcome.permissionDenied);
+      expect(signInCalls.last, 'signOut');
+    });
+
+    test('重新登录后不沿用上一个账号的记录', () async {
+      expect(await upload(), isTrue);
+      await BackupStatusStore.record(
+        BackupTarget.googleDrive,
+        BackupTargetOutcome.success,
+        fingerprint: 'x',
+      );
+      expect(
+          await CloudBackupService.signInGoogle(), GoogleSignInOutcome.success);
+      expect(await cachedFolder(), isNull);
+      expect(
+          await BackupStatusStore.fingerprint(BackupTarget.googleDrive), isNull);
+    });
+
+    test('上次的备份在不在：删了、进回收站才算不在，没网和出错不算', () async {
+      expect(await CloudBackupService.isGDriveBackupMissing(), isTrue,
+          reason: '旧版本没记文件 id');
+      expect(await upload(), isTrue);
+      expect(await CloudBackupService.isGDriveBackupMissing(), isFalse);
+
+      files.trashed = true;
+      expect(await CloudBackupService.isGDriveBackupMissing(), isTrue);
+      files.trashed = null;
+      files.failures['get'] = [api(404)];
+      expect(await CloudBackupService.isGDriveBackupMissing(), isTrue);
+
+      for (final e in [
+        const SocketException('x'),
+        TimeoutException('x'),
+        api(500),
+        api(403, 'insufficientPermissions'),
+      ]) {
+        files.failures['get'] = [e];
+        expect(await CloudBackupService.isGDriveBackupMissing(), isFalse,
+            reason: '$e');
+      }
+    });
+
+    test('下载到一半没有新数据时按断网报错，不会一直等', () async {
+      CloudBackupService.stallTimeout = const Duration(milliseconds: 50);
+      addTearDown(() =>
+          CloudBackupService.stallTimeout = const Duration(seconds: 30));
+      final stalled = StreamController<List<int>>()..add([1, 2]);
+      addTearDown(stalled.close);
+      files.download = stalled.stream;
+
+      await expectLater(
+        CloudBackupService.downloadDriveBackup('1')
+            .timeout(const Duration(seconds: 5)),
+        throwsA(isA<GDriveException>()
+            .having((e) => e.issue, 'issue', GDriveIssue.offline)),
+      );
+
+      files.download = Stream.fromIterable([
+        [1, 2],
+        [3],
+      ]);
+      expect(await CloudBackupService.downloadDriveBackup('1'), [1, 2, 3]);
     });
 
     test('授权被撤销后重新登录会真的弹出登录，而不是沿用旧账号', () async {

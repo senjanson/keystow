@@ -2,6 +2,7 @@ import 'dart:ui' show AppExitResponse;
 
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +13,7 @@ import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/desktop/desktop_presence.dart';
 import 'package:password_vault/core/router/app_router.dart';
 import 'package:password_vault/core/security/auto_lock_hold.dart';
+import 'package:password_vault/core/security/clipboard_service.dart';
 import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
 import 'package:password_vault/features/vault/providers/vault_editor_provider.dart';
@@ -163,6 +165,34 @@ void main() {
     expect(status(), VaultStatus.locked);
     await cleanUp(tester);
   }, platform: TargetPlatform.windows);
+
+  for (final locked in [false, true]) {
+    testDesktop('退出前清掉复制的密码${locked ? '，已经锁着也清' : ''}', (tester) async {
+      await pumpApp(tester, '0');
+      String? clipboard;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          clipboard = (call.arguments as Map)['text'] as String?;
+        }
+        return call.method == 'Clipboard.getData' ? {'text': clipboard} : null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await ClipboardService.copyWithAutoClear('secret');
+      if (locked) {
+        await container.read(vaultStatusProvider.notifier).lock();
+        await tester.pump();
+        // 自动锁定不清剪贴板，刚复制的还要能粘贴
+        expect(clipboard, 'secret');
+      }
+      expect(await tester.binding.handleRequestAppExit(), AppExitResponse.exit);
+      expect(clipboard, '');
+      await tester.pump(const Duration(seconds: 31));
+      await cleanUp(tester);
+    }, platform: TargetPlatform.windows);
+  }
 
   group('「立即」', () {
     testDesktop('切到别的 App 就锁', (tester) async {

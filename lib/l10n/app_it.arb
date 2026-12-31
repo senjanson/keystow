@@ -954,5 +954,17 @@
   "syncErrKeyringBody": "Keystow conserva la chiave di abbinamento nel portachiavi di sistema (GNOME Keyring o KWallet). Sbloccalo, o installane uno se il sistema non lo ha, poi riprova. La cassaforte non è stata modificata.",
 
   "syncTroubleFirewall": "Consenti Keystow nel firewall",
-  "syncTroubleFirewallBody": "Il firewall di questo computer potrebbe bloccare le connessioni"
+  "syncTroubleFirewallBody": "Il firewall di questo computer potrebbe bloccare le connessioni",
+
+  "vaultErrorAlreadyExists": "Su questo dispositivo c’è già una cassaforte. Inserisci la sua password principale",
+  "vaultErrorBiometricsChanged": "Le impronte o i volti registrati su questo dispositivo sono cambiati, quindi lo sblocco biometrico è stato disattivato. Sblocca con la password principale, poi riattivalo nelle impostazioni",
+  "syncDesktopClipWaylandHint": "Il testo copiato su questo computer viene inviato solo quando torni a Keystow. Il testo ricevuto viene inserito automaticamente negli appunti.",
+  "settingsImportUntitled": "Senza titolo",
+  "settingsBannerBackupDirLost": "⚠ Impossibile aprire la cartella di backup: le modifiche recenti non vengono salvate nel backup. Se si trova su un disco esterno, collegalo. Altrimenti scegli di nuovo la cartella di backup.",
+  "syncSendOffHere": "Non inviato. Su questo dispositivo scegli {name} e attiva “{toggle}”. Deve essere attivo anche sull’altro.",
+  "syncSendOffThere": "Non inviato. “{toggle}” è disattivato su {name} oppure lo schermo è bloccato. In Keystow su {name}, scegli questo dispositivo e attiva “{toggle}”.",
+  "syncSendPeerLocked": "Non inviato, {name} è bloccato. Sbloccalo e invia di nuovo.",
+  "syncSendPartly": "Non inviato a: {names}. Controlla che siano online e che “{toggle}” sia attivo.",
+  "syncMergeDiffOther": "altri dettagli diversi",
+  "syncConflictChanged": "Questo elemento è appena cambiato di nuovo. Controlla il nuovo contenuto, poi scegli."
 }

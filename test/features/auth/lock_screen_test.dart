@@ -20,6 +20,16 @@ class _FakeSessionManager extends SessionManager {
   /// 模拟旧版明文库，要先用主密码解锁一次完成迁移。
   bool needsPassword = false;
 
+  /// 录入的指纹、面容变过，密钥已经或即将删掉
+  bool enrollmentChanged = false;
+
+  @override
+  bool takeBiometricsChanged() {
+    final changed = enrollmentChanged && !hasKey;
+    if (changed) enrollmentChanged = false;
+    return changed;
+  }
+
   /// 非 null 时认证停在进行中
   Completer<bool>? pending;
 
@@ -41,6 +51,10 @@ class _FakeSessionManager extends SessionManager {
   @override
   Future<bool> unlockWithBiometrics({required String reason}) async {
     biometricAttempts++;
+    if (enrollmentChanged) {
+      hasKey = enrollmentChanged = false;
+      throw const VaultOperationException(VaultErrorKind.biometricsChanged);
+    }
     if (keysAreStale) hasKey = false;
     return pending?.future ?? false;
   }
@@ -147,6 +161,30 @@ void main() {
 
     expect(manager.biometricAttempts, 1);
     expect(biometricButton, findsNothing);
+  });
+
+  testWidgets('录入的指纹、面容变过：说明原因，没有生物识别按钮', (tester) async {
+    final text =
+        lookupAppLocalizations(const Locale('en')).vaultErrorBiometricsChanged;
+
+    // 打开锁屏时就发现了
+    manager
+      ..hasKey = false
+      ..enrollmentChanged = true;
+    await pumpLockScreen(tester);
+    expect(manager.biometricAttempts, 0);
+    expect(biometricButton, findsNothing);
+    expect(find.text(text), findsOneWidget);
+
+    // 识别的时候才发现
+    await tester.pumpWidget(const SizedBox.shrink());
+    manager
+      ..hasKey = true
+      ..enrollmentChanged = true;
+    await pumpLockScreen(tester);
+    expect(manager.biometricAttempts, 1);
+    expect(biometricButton, findsNothing);
+    expect(find.text(text), findsOneWidget);
   });
 
   testWidgets('只是取消认证时按钮还在', (tester) async {

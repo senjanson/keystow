@@ -3313,4 +3313,50 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get syncTroubleFirewallBody =>
       'Tường lửa của máy tính này có thể đang chặn kết nối';
+
+  @override
+  String get vaultErrorAlreadyExists =>
+      'Thiết bị này đã có kho mật khẩu. Hãy nhập mật khẩu chính của kho đó';
+
+  @override
+  String get vaultErrorBiometricsChanged =>
+      'Vân tay hoặc khuôn mặt đã đăng ký trên thiết bị này đã thay đổi nên tính năng mở khóa bằng sinh trắc học đã bị tắt. Hãy mở khóa bằng mật khẩu chính, rồi bật lại trong Cài đặt';
+
+  @override
+  String get syncDesktopClipWaylandHint =>
+      'Văn bản sao chép trên máy tính này chỉ được gửi khi bạn quay lại Keystow. Văn bản nhận được sẽ tự động vào bảng nhớ tạm.';
+
+  @override
+  String get settingsImportUntitled => 'Chưa có tên';
+
+  @override
+  String get settingsBannerBackupDirLost =>
+      '⚠ Không mở được thư mục sao lưu nên các thay đổi gần đây chưa được sao lưu. Nếu thư mục nằm trên ổ đĩa ngoài, hãy kết nối ổ đĩa. Nếu không, hãy chọn lại thư mục sao lưu.';
+
+  @override
+  String syncSendOffHere(String name, String toggle) {
+    return 'Chưa gửi được. Trên thiết bị này, hãy chọn $name và bật “$toggle”. Thiết bị kia cũng phải bật.';
+  }
+
+  @override
+  String syncSendOffThere(String name, String toggle) {
+    return 'Chưa gửi được. “$toggle” đang tắt trên $name hoặc màn hình đang khóa. Trong Keystow trên $name, hãy chọn thiết bị này và bật “$toggle”.';
+  }
+
+  @override
+  String syncSendPeerLocked(String name) {
+    return 'Chưa gửi được. $name đang khóa. Hãy mở khóa rồi gửi lại.';
+  }
+
+  @override
+  String syncSendPartly(String names, String toggle) {
+    return 'Chưa gửi được đến: $names. Hãy kiểm tra xem thiết bị có trực tuyến và đã bật “$toggle” chưa.';
+  }
+
+  @override
+  String get syncMergeDiffOther => 'khác nội dung khác';
+
+  @override
+  String get syncConflictChanged =>
+      'Mục này vừa được sửa lần nữa. Hãy xem nội dung mới rồi chọn.';
 }

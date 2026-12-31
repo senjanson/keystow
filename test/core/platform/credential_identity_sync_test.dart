@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:password_vault/core/platform/credential_identity_sync.dart';
 import 'package:password_vault/features/vault/domain/vault_item_model.dart';
@@ -33,26 +35,14 @@ VaultItemDetail _login(
 
 void main() {
   group('autofillHost（和扩展 LoginMatcher.savedHost 一致）', () {
-    final cases = <String, String?>{
-      'https://www.Example.COM/login?x=1': 'example.com',
-      'example.com': 'example.com',
-      'login.example.com:8443/path': 'login.example.com',
-      'https://user:pw@accounts.example.org/#a': 'accounts.example.org',
-      'https://example.com./': 'example.com',
-      '  https://app.localhost  ': 'app.localhost',
-      'androidapp://com.example.app': null,
-      'AndroidApp://com.example.app': null,
-      'https://localhost/': null,
-      'https://[::1]:8080/': null,
-      '': null,
-      '   ': null,
-      'https://': null,
-    };
-    cases.forEach((input, expected) {
-      test('"$input" → $expected', () {
-        expect(autofillHost(input), expected);
+    final vectors = jsonDecode(
+      File('test/fixtures/autofill/host_vectors.json').readAsStringSync(),
+    ) as Map<String, Object?>;
+    for (final v in (vectors['hosts']! as List).cast<Map<String, Object?>>()) {
+      test('"${v['url']}" → ${v['host']}', () {
+        expect(autofillHost(v['url']! as String), v['host']);
       });
-    });
+    }
   });
 
   group('buildCredentialIdentities', () {

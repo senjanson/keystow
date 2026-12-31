@@ -21,6 +21,9 @@ const _iCloudEnabledKey = 'cloud_icloud_enabled';
 const _gDriveEnabledKey = 'cloud_gdrive_enabled';
 const _gDriveFolderIdKey = 'cloud_gdrive_folder_id';
 
+/// 上次传到 Google Drive 的备份的文件 id，用来查它还在不在。
+const _gDriveLastFileIdKey = 'cloud_gdrive_last_file_id';
+
 /// 上次用 Google Drive 失败的原因（[GDriveIssue] 的名字），成功后清掉。
 const _gDriveIssueKey = 'cloud_gdrive_issue';
 const _iCloudContainerId = 'iCloud.com.asen.password';
@@ -132,6 +135,10 @@ class CloudBackupService {
   /// 网络卡住时不能永远占着“备份在途”，否则后续备份全部排队，改主密码也会一直等
   @visibleForTesting
   static Duration uploadTimeout = const Duration(minutes: 2);
+
+  /// 下载、核对时这么久没有新数据就算断网
+  @visibleForTesting
+  static Duration stallTimeout = const Duration(seconds: 30);
 
   // 超时只是调用方不再等，底层上传还在跑，这期间临时文件不能删，也不能再发一批。
   // 但 Google 的 client 关不掉底层请求，它可能永远不结束，所以占用超过
@@ -355,6 +362,7 @@ class CloudBackupService {
   static bool? debugNativeICloudOverride;
 
   /// 上次写进 iCloud 的备份有没有传到云端。没开启、还没写过或查不到时返回 null。
+  /// 顺便记下空间不足从什么时候开始，首页据此提醒。
   static Future<ICloudUploadState?> iCloudUploadState() async {
     if (!_useNativeICloud || !await isICloudEnabled()) return null;
     final prefs = await SharedPreferences.getInstance();
@@ -365,7 +373,14 @@ class CloudBackupService {
         'iosICloudUploadState',
         {'containerId': _iCloudContainerId, 'fileName': fileName},
       );
-      return ICloudUploadState.values.asNameMap()[name];
+      final state = ICloudUploadState.values.asNameMap()[name];
+      if (state == ICloudUploadState.quotaExceeded) {
+        await BackupStatusStore.markICloudFull();
+      } else if (state == ICloudUploadState.uploaded) {
+        // 只有真的传上去才算好了：每次写新备份后，都会先有一阵是“等待上传”
+        await BackupStatusStore.clearICloudFull();
+      }
+      return state;
     } catch (e) {
       debugPrint('iCloud upload state failed: ${e.runtimeType}');
       return null;
@@ -434,9 +449,19 @@ class CloudBackupService {
   }
 
   /// 直接放在 [_iCloudBackupDir] 下的文件返回文件名，其他位置的返回 null。
+  ///
+  /// 插件给的是网址编码后的路径，下载和删除时却按普通路径拼，中文名或带空格的不
+  /// 解码就找不到文件。
   static String? _iCloudBackupName(String relativePath) {
-    if (!relativePath.startsWith(_iCloudBackupDir)) return null;
-    final name = relativePath.substring(_iCloudBackupDir.length);
+    final String path;
+    try {
+      path = Uri.decodeComponent(relativePath);
+    } catch (_) {
+      // 编码不完整时抛 ArgumentError，解出来不是 UTF-8 时抛 FormatException
+      return null;
+    }
+    if (!path.startsWith(_iCloudBackupDir)) return null;
+    final name = path.substring(_iCloudBackupDir.length);
     return name.isEmpty || name.contains('/') ? null : name;
   }
 
@@ -449,6 +474,7 @@ class CloudBackupService {
     final file = File(
       '${tmpDir.path}/cloud_${DateTime.now().microsecondsSinceEpoch}_$name',
     );
+    StreamSubscription<double>? progress;
     try {
       // 不传 onProgress 的话 download 不等下载完就返回
       final done = Completer<void>();
@@ -457,7 +483,7 @@ class CloudBackupService {
         relativePath: '$_iCloudBackupDir$name',
         destinationFilePath: file.path,
         onProgress: (stream) {
-          stream.listen(
+          progress = stream.listen(
             (_) {},
             onDone: () {
               if (!done.isCompleted) done.complete();
@@ -472,13 +498,18 @@ class CloudBackupService {
       await done.future.timeout(uploadTimeout);
       return await file.readAsBytes();
     } finally {
+      // 超时后插件还在等这个文件，不停掉的话之后又会写出一份临时文件
+      await progress?.cancel();
       try {
         if (await file.exists()) await file.delete();
       } catch (_) {}
     }
   }
 
-  /// 按 [selectBackupsToDelete] 的规则轮转 iCloud 里本库的自动备份
+  /// 按 [selectBackupsToDelete] 的规则轮转 iCloud 里本库的自动备份。
+  ///
+  /// 已上传的和只存在本机的分开算：空间满了以后新备份一直传不上去，合在一起算的话
+  /// 它们会把云端仅有的旧备份挤掉。没上传的也照同样的规则留，不会越积越多。
   static Future<void> _rotateICloudBackups(
     String vaultId,
     String justWritten,
@@ -487,15 +518,21 @@ class CloudBackupService {
       final files = await ICloudStorage.gather(
         containerId: _iCloudContainerId,
       );
-      final names = [
-        for (final f in files)
-          if (_iCloudBackupName(f.relativePath) case final name?) name,
+      final uploaded = <String>[];
+      final localOnly = <String>[];
+      for (final f in files) {
+        final name = _iCloudBackupName(f.relativePath);
+        if (name == null || name == justWritten) continue;
+        (f.isUploaded ? uploaded : localOnly).add(name);
+      }
+      final toDelete = [
+        ...selectBackupsToDelete(uploaded, vaultId: vaultId),
+        ...selectBackupsToDelete(
+          localOnly,
+          vaultId: vaultId,
+          justWritten: justWritten,
+        ),
       ];
-      final toDelete = selectBackupsToDelete(
-        names,
-        vaultId: vaultId,
-        justWritten: justWritten,
-      );
       for (final name in toDelete) {
         await ICloudStorage.delete(
           containerId: _iCloudContainerId,
@@ -561,8 +598,12 @@ class CloudBackupService {
       // 授权页上云盘权限是单独的勾选框，没勾也算登录成功。已有权限时这一步
       // 直接返回 true，没有时会再弹一次授权页
       if (!await _signIn.requestScopes([drive.DriveApi.driveFileScope])) {
+        // 插件还记着这个账号的话，再点登录不会弹出选账号，登错了就换不了
+        await signOutGoogleIfBackupOff();
         return GoogleSignInOutcome.permissionDenied;
       }
+      // 这次登录的可能是另一个账号，那边还没有备份
+      await _forgetGDriveBackup();
       await _setGDriveIssue(null);
       return GoogleSignInOutcome.success;
     } catch (e, st) {
@@ -581,10 +622,15 @@ class CloudBackupService {
     } catch (e, st) {
       debugPrint('Google sign-out failed: $e\n$st');
     }
-    // 切换账号后，缓存的 folder id 属于上一个账号，必须清掉
+    await _forgetGDriveBackup();
+    await _setGDriveIssue(null);
+  }
+
+  /// 清掉属于上一个账号的记录：文件夹、上次传的文件、内容指纹。
+  static Future<void> _forgetGDriveBackup() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_gDriveFolderIdKey);
-    await _setGDriveIssue(null);
+    await prefs.remove(_gDriveLastFileIdKey);
     await BackupStatusStore.invalidate(BackupTarget.googleDrive);
   }
 
@@ -754,7 +800,7 @@ class CloudBackupService {
           final folderId = await _getOrCreateDriveFolder(api);
           if (folderId == null || lane.isStale(generation)) return false;
 
-          await api.files.create(
+          final created = await api.files.create(
             drive.File()
               ..name = fileName
               ..parents = [folderId],
@@ -764,6 +810,10 @@ class CloudBackupService {
             ),
           );
           if (lane.isStale(generation)) return false;
+          if (created.id case final id?) {
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setString(_gDriveLastFileIdKey, id);
+          }
 
           await _rotateDriveBackups(api, folderId, vaultId, fileName);
           return true;
@@ -773,6 +823,37 @@ class CloudBackupService {
       return false;
     } finally {
       if (identical(lane.close, close)) lane.close = null;
+    }
+  }
+
+  /// 上次传到 Google Drive 的备份已经不在了（用户在网页上删了，或进了回收站）。
+  ///
+  /// 没网、登录失效这些查不到的情况都返回 false，不能当成不在。旧版本没记文件 id，
+  /// 核对不了，返回 true，补传一份后就有记录了。
+  static Future<bool> isGDriveBackupMissing() async {
+    final prefs = await SharedPreferences.getInstance();
+    final id = prefs.getString(_gDriveLastFileIdKey);
+    if (id == null) return true;
+    var timedOut = false;
+    try {
+      return await _withDrive(
+        isStale: () => timedOut,
+        (api) async {
+          try {
+            final file =
+                await api.files.get(id, $fields: 'id,trashed') as drive.File;
+            return file.trashed ?? false;
+          } on drive.DetailedApiRequestError catch (e) {
+            if (e.status == 404) return true;
+            rethrow;
+          }
+        },
+      ).timeout(stallTimeout, onTimeout: () {
+        timedOut = true;
+        return false;
+      });
+    } on GDriveException {
+      return false;
     }
   }
 
@@ -805,12 +886,11 @@ class CloudBackupService {
   /// 失败时抛 [GDriveException]。
   static Future<Uint8List> downloadDriveBackup(String fileId) =>
       _withDrive((api) async {
-        final media = await api.files.get(
-          fileId,
-          downloadOptions: drive.DownloadOptions.fullMedia,
-        ) as drive.Media;
+        final media = await api.files
+            .get(fileId, downloadOptions: drive.DownloadOptions.fullMedia)
+            .timeout(stallTimeout) as drive.Media;
         final builder = BytesBuilder(copy: false);
-        await for (final chunk in media.stream) {
+        await for (final chunk in media.stream.timeout(stallTimeout)) {
           builder.add(chunk);
         }
         return builder.takeBytes();

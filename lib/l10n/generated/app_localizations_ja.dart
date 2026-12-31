@@ -3221,4 +3221,49 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get syncTroubleFirewallBody => 'このコンピュータのファイアウォールが接続をブロックしている可能性があります';
+
+  @override
+  String get vaultErrorAlreadyExists =>
+      'このデバイスにはすでに保管庫があります。その保管庫のマスターパスワードを入力してください';
+
+  @override
+  String get vaultErrorBiometricsChanged =>
+      'このデバイスの生体認証の登録内容が変更されたため、生体認証でのロック解除をオフにしました。マスターパスワードでロックを解除し、設定でもう一度オンにしてください';
+
+  @override
+  String get syncDesktopClipWaylandHint =>
+      'このコンピュータでコピーしたテキストは、Keystow に戻ったときに送信されます。受け取ったテキストは自動でクリップボードに入ります';
+
+  @override
+  String get settingsImportUntitled => '無題';
+
+  @override
+  String get settingsBannerBackupDirLost =>
+      '⚠ バックアップフォルダを開けないため、最近の変更がバックアップされていません。外付けドライブにある場合は、ドライブを接続してください。それ以外の場合は、バックアップフォルダを選択し直してください。';
+
+  @override
+  String syncSendOffHere(String name, String toggle) {
+    return '送信できませんでした。このデバイスで$nameを選び、「$toggle」をオンにしてください。相手側でもオンにする必要があります。';
+  }
+
+  @override
+  String syncSendOffThere(String name, String toggle) {
+    return '送信できませんでした。$nameで「$toggle」がオフになっているか、画面がロックされています。$nameの Keystow でこのデバイスを選び、「$toggle」をオンにしてください。';
+  }
+
+  @override
+  String syncSendPeerLocked(String name) {
+    return '送信できませんでした。$nameはロックされています。ロックを解除してからもう一度送信してください。';
+  }
+
+  @override
+  String syncSendPartly(String names, String toggle) {
+    return '$namesには送信できませんでした。オンラインか、「$toggle」がオンになっているか確認してください。';
+  }
+
+  @override
+  String get syncMergeDiffOther => 'その他の内容が異なる';
+
+  @override
+  String get syncConflictChanged => 'この項目はたった今また変更されました。新しい内容を確認してから選んでください。';
 }

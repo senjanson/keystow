@@ -9,6 +9,7 @@ import '../../../core/platform/credential_identity_sync.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../categories/providers/category_provider.dart';
 import '../../settings/data/auto_backup_service.dart';
+import '../../settings/data/cloud_backup_service.dart';
 import '../data/vault_repository.dart';
 import '../data/vault_search_index_controller.dart';
 import '../domain/title_sort.dart';
@@ -134,17 +135,24 @@ final vaultRepositoryProvider = Provider<VaultRepository?>((ref) {
     if (categoryRepo == null) return;
     AutoBackupService.scheduleBackup(repo, categoryRepo, fieldKey);
   });
-  // 上次的改动没来得及备份（App 被杀或备份失败），或者备份文件被删掉了，
-  // 解锁后补做一次
+  // 上次的改动没来得及备份（App 被杀或备份失败），备份文件被删掉了，或者新开的云备份
+  // 还没成功过，解锁后补做一次
   var disposed = false;
   ref.onDispose(() => disposed = true);
   () async {
     final needed = await AutoBackupService.hasUnbackedChanges() ||
-        await AutoBackupService.localBackupMissing();
+        await AutoBackupService.localBackupMissing() ||
+        await AutoBackupService.cloudNeverBackedUp();
     if (needed && !disposed) repo.onChanged?.call();
+    // 看看 iCloud 是不是一直空间不足，首页要提醒
+    await CloudBackupService.iCloudUploadState();
   }();
   return repo;
 });
+
+/// 锁定时要给一个空列表：给空的数据流的话，Riverpod 会留着上一次的值，标题和用户名
+/// 锁定后还在内存里。
+Stream<List<VaultItemModel>> _emptyWhenLocked() => Stream.value(const []);
 
 /// 全量密码列表流
 ///
@@ -153,7 +161,7 @@ final vaultRepositoryProvider = Provider<VaultRepository?>((ref) {
 /// 的分组和分类过滤逻辑），避免为每种过滤维度都开一条 DB stream。
 final vaultListProvider = StreamProvider<List<VaultItemModel>>((ref) {
   final repo = ref.watch(vaultRepositoryProvider);
-  if (repo == null) return const Stream.empty();
+  if (repo == null) return _emptyWhenLocked();
   return repo.watchAll();
 });
 
@@ -264,7 +272,7 @@ final vaultItemDetailProvider =
 /// 废纸篓列表流
 final trashListProvider = StreamProvider<List<VaultItemModel>>((ref) {
   final repo = ref.watch(vaultRepositoryProvider);
-  if (repo == null) return const Stream.empty();
+  if (repo == null) return _emptyWhenLocked();
   return repo.watchTrash();
 });
 

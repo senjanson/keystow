@@ -2,11 +2,13 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:password_vault/core/crypto/field_encryptor.dart';
 import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/security/session_manager.dart';
+import 'package:password_vault/features/auth/providers/auth_provider.dart';
 import 'package:password_vault/features/generator/providers/generator_providers.dart';
 
 final _key = Uint8List.fromList(List<int>.filled(32, 8));
@@ -20,6 +22,26 @@ class _UnlockedManager extends SessionManager {
 
   @override
   Uint8List? get fieldKey => _key;
+}
+
+class _LockableManager extends _UnlockedManager {
+  _LockableManager(super.db);
+  bool locked = false;
+
+  @override
+  Future<void> initialize() async {}
+
+  @override
+  VaultStatus get status => locked ? VaultStatus.locked : VaultStatus.unlocked;
+
+  @override
+  AppDatabase? get database => locked ? null : super.database;
+
+  @override
+  Uint8List? get fieldKey => locked ? null : super.fieldKey;
+
+  @override
+  Future<void> lock() async => locked = true;
 }
 
 void main() {
@@ -126,5 +148,28 @@ void main() {
 
     expect(notifier.state, isEmpty);
     expect(await stored(), isEmpty);
+  });
+
+  test('锁定后不留明文，没有页面在看也一样；解锁后读得回来', () async {
+    final session = _LockableManager(db);
+    final c = ProviderContainer(
+      overrides: [sessionManagerProvider.overrideWithValue(session)],
+    );
+    addTearDown(c.dispose);
+    await c.read(generatorHistoryProvider.notifier).add('S3cret-1');
+    await c.read(vaultStatusProvider.notifier).lock();
+
+    // 不能用 read 查：一读就重新建了，看不出锁定后留着什么
+    final element = c
+        .getAllProviderElements()
+        .firstWhere((e) => e.origin == generatorHistoryProvider);
+    // ignore: invalid_use_of_internal_member
+    expect(element.getState()!.requireState, isEmpty);
+
+    session.locked = false;
+    c.invalidate(generatorHistoryProvider);
+    c.read(generatorHistoryProvider);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(c.read(generatorHistoryProvider), ['S3cret-1', 'old-1', 'old-2']);
   });
 }

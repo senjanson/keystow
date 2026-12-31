@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -46,6 +47,15 @@ void main() {
   test('平台报错（比如没录入生物识别）时返回 false，不抛出', () async {
     result = PlatformException(code: 'NotEnrolled');
     expect(await BiometricService.authenticate(reason: 'unlock'), isFalse);
+  });
+
+  test('Windows、Linux 上不提供，也不去问系统', () async {
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    for (final platform in [TargetPlatform.windows, TargetPlatform.linux]) {
+      debugDefaultTargetPlatformOverride = platform;
+      expect(await BiometricService.isAvailable(), isFalse);
+    }
+    expect(calls, isEmpty);
   });
 
   test('交给系统弹窗的文字不带断行控制符', () async {

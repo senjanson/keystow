@@ -1,4 +1,5 @@
 import Flutter
+import LocalAuthentication
 import UIKit
 import UniformTypeIdentifiers
 
@@ -32,6 +33,7 @@ import UniformTypeIdentifiers
       self?.handle(call: call, result: result)
     }
     registerClipboardChannel(binaryMessenger: messenger)
+    registerBiometricEnrollmentChannel(binaryMessenger: messenger)
     CredentialIdentitySync.register(binaryMessenger: messenger)
     PostureChannel.register(binaryMessenger: messenger)
   }
@@ -336,27 +338,29 @@ import UniformTypeIdentifiers
     result(entries)
   }
 
-  /// 读出所选目录里的一个备份文件（恢复用）。文件名不能带路径。
+  /// 读出所选目录里的一个备份文件（恢复用）。文件名不能带路径。文件可能要先从 iCloud
+  /// 下载，不能在主线程等。
   private func readBackupFile(fileName: String, result: @escaping FlutterResult) {
     guard !fileName.contains("/"), fileName.hasSuffix(".pvbak"),
           let url = resolveBookmarkURL() else {
       result(nil)
       return
     }
-    let started = url.startAccessingSecurityScopedResource()
-    defer { if started { url.stopAccessingSecurityScopedResource() } }
-    let fileURL = url.appendingPathComponent(fileName)
-    // iCloud Drive 里的文件可能还没下载到本机，用 NSFileCoordinator 读会先下载
-    var coordError: NSError?
-    var data: Data?
-    NSFileCoordinator().coordinate(readingItemAt: fileURL, options: [], error: &coordError) { readURL in
-      data = try? Data(contentsOf: readURL)
-    }
-    if let data = data {
-      result(FlutterStandardTypedData(bytes: data))
-    } else {
-      NSLog("[BackupStorage] 读取备份失败: \(coordError?.localizedDescription ?? "unknown")")
-      result(nil)
+    DispatchQueue.global(qos: .userInitiated).async {
+      let started = url.startAccessingSecurityScopedResource()
+      defer { if started { url.stopAccessingSecurityScopedResource() } }
+      let fileURL = url.appendingPathComponent(fileName)
+      // iCloud Drive 里的文件可能还没下载到本机，用 NSFileCoordinator 读会先下载
+      var coordError: NSError?
+      var data: Data?
+      NSFileCoordinator().coordinate(readingItemAt: fileURL, options: [], error: &coordError) { readURL in
+        data = try? Data(contentsOf: readURL)
+      }
+      if data == nil {
+        NSLog("[BackupStorage] 读取备份失败: \(coordError?.localizedDescription ?? "unknown")")
+      }
+      let bytes = data.map { FlutterStandardTypedData(bytes: $0) }
+      DispatchQueue.main.async { result(bytes) }
     }
   }
 
@@ -434,6 +438,25 @@ import UniformTypeIdentifiers
       }
     }
     result(true)
+  }
+}
+
+// MARK: - Biometric enrollment
+
+extension AppDelegate {
+  /// 录入的指纹、面容变了，这个值就会变。取不到时回 nil，不代表变过
+  func registerBiometricEnrollmentChannel(binaryMessenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "com.sen.password_vault/biometric_enrollment",
+      binaryMessenger: binaryMessenger)
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "state" else { return result(FlutterMethodNotImplemented) }
+      let context = LAContext()
+      // 没录入、被锁定时取到的值没有意义
+      guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+      else { return result(nil) }
+      result(context.evaluatedPolicyDomainState?.base64EncodedString())
+    }
   }
 }
 

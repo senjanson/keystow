@@ -82,6 +82,31 @@ final unsavedEditsProvider = Provider<UnsavedEdits>((ref) {
   return edits;
 });
 
+/// 电脑上离开右页的编辑：没保存的先问，选了放弃就关掉编辑页。返回 false 是用户选了
+/// 继续编辑。应用菜单、小窗没有 WidgetRef，所以传 [ProviderContainer]。
+Future<bool> leaveDesktopEditor(ProviderContainer container) async {
+  if (!await container.read(unsavedEditsProvider).confirmLeave()) return false;
+  container.read(vaultEditingProvider.notifier).close();
+  return true;
+}
+
+/// 电脑上在密码库的右页里编辑，正在编辑别的先问。
+Future<void> openDesktopEditor(
+  ProviderContainer container,
+  GoRouter router, {
+  VaultItemDetail? existing,
+  String? password,
+}) async {
+  if (!await leaveDesktopEditor(container)) return;
+  if (container.read(vaultStatusProvider) != VaultStatus.unlocked) return;
+  // 光标还在搜索框里时，新建页的标题拿不到光标
+  FocusManager.instance.primaryFocus?.unfocus();
+  container
+      .read(vaultEditingProvider.notifier)
+      .open(VaultEditing(existing: existing, password: password));
+  router.go('/vault');
+}
+
 /// 打开编辑页：[existing] 为空是新建。电脑上在密码库的右页里改，正在编辑别的先问；
 /// 其余形态打开单独的页面。
 Future<void> startVaultEdit(
@@ -96,12 +121,10 @@ Future<void> startVaultEdit(
         : context.push('/vault/${existing.item.id}/edit', extra: existing));
     return;
   }
-  if (!await ref.read(unsavedEditsProvider).confirmLeave()) return;
-  if (!context.mounted) return;
-  // 光标还在搜索框里时，新建页的标题拿不到光标
-  FocusManager.instance.primaryFocus?.unfocus();
-  ref
-      .read(vaultEditingProvider.notifier)
-      .open(VaultEditing(existing: existing, password: password));
-  context.go('/vault');
+  await openDesktopEditor(
+    ProviderScope.containerOf(context, listen: false),
+    GoRouter.of(context),
+    existing: existing,
+    password: password,
+  );
 }

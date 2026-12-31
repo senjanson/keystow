@@ -34,6 +34,10 @@ struct VaultFiles {
   /// 解锁失败记录，主 App 和扩展都读写。
   var unlockThrottle: URL { file(suffix: ".throttle") }
 
+  /// 扩展自己记的指纹、面容录入状态，见 `BiometricEnrollmentCheck`。
+  /// 主 App 重新开启面容解锁时删掉。
+  var biometricEnrollment: URL { file(suffix: ".biometry") }
+
   /// 自动填充选项，主 App 写，扩展只读。
   var autofillOptions: URL { file(suffix: ".autofill") }
 

@@ -159,11 +159,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // 从系统设置回来时刷新自动填充和 iCloud 的状态
+    // 切回 App 时刷新自动填充和 iCloud 的状态
     if (state == AppLifecycleState.resumed) {
       _loadAutofillStatus();
       if (SettingsScreen.iCloudSupported()) _checkICloudUsable();
       _refreshICloudUpload();
+      // 可能刚接上移动硬盘
+      if (_autoBackupDirLost) _loadAutoBackupDir();
     }
   }
 
@@ -340,8 +342,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   bool _gDriveChecked = false;
   GDriveIssue? _gDriveIssue;
 
-  /// “立即备份”（或开启备份后的首次备份）正在进行。
-  bool _backupBusy = false;
+  /// “立即备份”（或开启备份后的首次备份）正在进行或在排队的有几个。
+  int _backupsRunning = 0;
+  bool get _backupBusy => _backupsRunning > 0;
 
   Future<void> _reSignInGoogle() async {
     final loc = AppLocalizations.of(context);
@@ -422,8 +425,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   String? _defaultBackupDir;
   bool _autoBackupDirInsideSandbox = false;
 
+  /// Mac 上打不开选好的文件夹了，见 [AutoBackupService.backupDirectoryLost]。
+  bool _autoBackupDirLost = false;
+
   Future<void> _loadAutoBackupDir() async {
     final dir = await AutoBackupService.getBackupDirectory();
+    final lost = await AutoBackupService.backupDirectoryLost();
     final defaultDir = await AutoBackupService.getDefaultBackupDirectory();
     final insideSandbox =
         dir != null ? await AutoBackupService.isInsideSandbox(dir) : false;
@@ -433,6 +440,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         _autoBackupDir = dir;
         _defaultBackupDir = defaultDir;
         _autoBackupDirInsideSandbox = insideSandbox;
+        _autoBackupDirLost = lost;
         _autoBackupConfigured = configured;
       });
     }
@@ -491,7 +499,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     }
 
     // 当场试写：写不进去的目录不能提示“已设置”，否则之后每次备份都静默失败
-    if (!await AutoBackupService.probeWritable(picked)) {
+    if (!await AutoBackupService.probeWritable(picked) ||
+        !await AutoBackupService.setBackupDirectory(picked)) {
       _showSnack(
         loc.settingsBackupDirNotWritable,
         duration: const Duration(seconds: 5),
@@ -499,12 +508,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       return;
     }
 
-    await AutoBackupService.setBackupDirectory(picked);
     final configured = await AutoBackupService.isAutoBackupConfigured();
     if (mounted) {
       setState(() {
         _autoBackupDir = picked;
         _autoBackupDirInsideSandbox = insideSandbox;
+        _autoBackupDirLost = false;
         _autoBackupConfigured = configured;
       });
     }
@@ -534,6 +543,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       setState(() {
         _autoBackupDir = null;
         _autoBackupDirInsideSandbox = false;
+        _autoBackupDirLost = false;
         _autoBackupConfigured = configured;
       });
     }
@@ -604,10 +614,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   }
 
   /// 立即备份一次并提示结果。[setupMessage] 是刚完成的设置（选好目录、开启云
-  /// 备份）的提示，和备份结果拼在一起显示。
+  /// 备份）的提示，和备份结果拼在一起显示。这时已有备份在跑也不能跳过：那一次不知道
+  /// 新开的位置，要排在它后面再备份一次。
   Future<void> _runBackupNow({String? setupMessage}) async {
     final loc = AppLocalizations.of(context);
-    if (!mounted || _backupBusy) return;
+    if (!mounted || (_backupBusy && setupMessage == null)) return;
     final manager = ref.read(sessionManagerProvider);
     final fieldKey = manager.fieldKey;
     final repo = ref.read(vaultRepositoryProvider);
@@ -616,12 +627,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       _showSnack(setupMessage ?? loc.settingsBackupNowUnlockFirst);
       return;
     }
-    setState(() => _backupBusy = true);
+    setState(() => _backupsRunning++);
     final BackupRunResult result;
     try {
       result = await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
     } finally {
-      if (mounted) setState(() => _backupBusy = false);
+      if (mounted) setState(() => _backupsRunning--);
     }
     unawaited(_refreshICloudUpload());
     unawaited(_refreshGDriveIssue());
@@ -798,6 +809,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     );
     if (!confirmed) return;
 
+    // 保存窗口开着时可能被锁定，那时本页已销毁，ref 不能再用，先把要用的取出来
+    final notice = ref.read(postUnlockNoticeProvider.notifier);
+    final manager = ref.read(sessionManagerProvider);
+    final db = manager.database;
     File? file;
     try {
       final text = await generate(
@@ -809,6 +824,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           utf8.encode(text),
           fileName: 'keystow_export.$extension',
           dialogTitle: subject,
+          stillUnlocked: () => identical(manager.database, db),
         );
         if (saved) _showSnack(loc.commonDone);
         return;
@@ -821,6 +837,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         [XFile(file.path, mimeType: mimeType)],
         subject: subject,
         sharePositionOrigin: _shareOrigin(),
+      );
+    } on ExportLockedException {
+      _reportImport(
+        notice,
+        (loc) => loc.settingsExportFailed(loc.shellLocked),
+        interrupted: true,
       );
     } catch (e, st) {
       if (mounted) {
@@ -869,6 +891,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           await BackupService.generateBackupBytes(repo, categoryRepo, fieldKey),
           fileName: 'keystow_backup.pvbak',
           dialogTitle: subject,
+          // 备份是加密的，这期间锁定了也可以存
+          stillUnlocked: () => true,
         );
         if (saved) _showSnack(loc.settingsBackupSuccess);
         return;
@@ -887,17 +911,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
 
   Future<void> _importBackup() async {
     final loc = AppLocalizations.of(context);
-    final result = await AutoLockHold.during(
-      () => FilePicker.platform.pickFiles(
-        dialogTitle: stripLineBreakHints(loc.settingsImportBackup),
-        type: FileType.any,
-        withData: true,
-      ),
+    final file = await pickImportFile(
+      dialogTitle: stripLineBreakHints(loc.settingsImportBackup),
     );
-    if (result == null || result.files.isEmpty) return;
+    if (file == null) return;
 
-    final bytes = result.files.first.bytes;
-    await clearPickerCache();
+    final bytes = file.bytes;
     if (bytes == null) {
       _showSnack(loc.settingsImportReadFileFailed);
       return;
@@ -906,7 +925,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     await restoreBackupBytes(bytes);
   }
 
-  /// 导入结束后给出结果。页面还在就直接提示；途中被锁定时页面已经没了，留到
+  /// 导入、导出结束后给出结果。页面还在就直接提示；途中被锁定时页面已经没了，留到
   /// 解锁后由密码库列表页提示，否则用户不知道导入只做了一半。
   void _reportImport(
     StateController<PostUnlockNotice?> notice,
@@ -923,25 +942,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
 
   Future<void> _importBitwardenCsv() async {
     final loc = AppLocalizations.of(context);
-    final result = await AutoLockHold.during(
-      () => FilePicker.platform.pickFiles(
-        dialogTitle: stripLineBreakHints(loc.settingsImportCsv),
-        // 手机上 file_picker 会把系统不认识的扩展名（1pux、kdbx）悄悄丢掉：iOS 上解析成
-        // dyn. 开头的类型被跳过，Android 上查不到 MIME 类型被忽略，这些文件就会变灰
-        // 选不了。格式本来就按文件内容判断，手机上不限制类型
-        type: Platform.isIOS || Platform.isAndroid
-            ? FileType.any
-            : FileType.custom,
-        allowedExtensions: Platform.isIOS || Platform.isAndroid
-            ? null
-            : const ['csv', 'json', 'xml', 'zip', '1pux', 'kdbx'],
-        withData: true,
-      ),
+    final file = await pickImportFile(
+      dialogTitle: stripLineBreakHints(loc.settingsImportCsv),
+      // 手机上 file_picker 会把系统不认识的扩展名（1pux、kdbx）悄悄丢掉：iOS 上解析成
+      // dyn. 开头的类型被跳过，Android 上查不到 MIME 类型被忽略，这些文件就会变灰
+      // 选不了。格式本来就按文件内容判断，手机上不限制类型
+      type:
+          Platform.isIOS || Platform.isAndroid ? FileType.any : FileType.custom,
+      allowedExtensions: Platform.isIOS || Platform.isAndroid
+          ? null
+          : const ['csv', 'json', 'xml', 'zip', '1pux', 'kdbx'],
     );
-    if (result == null || result.files.isEmpty) return;
+    if (file == null) return;
 
-    final bytes = result.files.first.bytes;
-    await clearPickerCache();
+    final bytes = file.bytes;
     if (bytes == null) {
       _showSnack(loc.settingsImportReadFileFailed);
       return;
@@ -1001,6 +1015,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       batch,
       repo,
       categoryRepo: ref.read(categoryRepositoryProvider),
+      untitled: stripLineBreakHints(loc.settingsImportUntitled),
       onProgress: (cur, tot) => progress.value = (cur, tot),
       shouldStop: () => !identical(manager.database, repo.db),
     );
@@ -1107,16 +1122,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
 
   Future<void> _pickKeyFile(ValueNotifier<PickedKeyFile?> keyFile) async {
     final loc = AppLocalizations.of(context);
-    final result = await AutoLockHold.during(
-      () => FilePicker.platform.pickFiles(
-        dialogTitle: stripLineBreakHints(loc.settingsImportKeyFile),
-        type: FileType.any,
-        withData: true,
-      ),
+    final file = await pickImportFile(
+      dialogTitle: stripLineBreakHints(loc.settingsImportKeyFile),
     );
-    if (result == null || result.files.isEmpty) return;
-    final file = result.files.first;
-    await clearPickerCache();
+    if (file == null) return;
     final bytes = file.bytes;
     if (bytes == null) {
       if (mounted) {
@@ -1234,6 +1243,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       return '${loc.settingsBannerIosNotConfigured}\n'
           '${loc.iosBackupWirelessDataNote}';
     }
+    if (_autoBackupDirLost) return loc.settingsBannerBackupDirLost;
     final failing = _failingTargets;
     if (failing.isNotEmpty) {
       return loc.settingsBannerLastBackupFailed([
@@ -1323,6 +1333,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
 
   bool get _autoBackupBannerIsWarning =>
       (Platform.isIOS && !_autoBackupConfigured) ||
+      _autoBackupDirLost ||
       _failingTargets.isNotEmpty ||
       (_autoBackupDir != null && _autoBackupDirInsideSandbox);
 

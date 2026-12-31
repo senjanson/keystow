@@ -2629,6 +2629,29 @@ class LineBreakAppLocalizations extends AppLocalizations {
   String get syncTroubleFirewallBody => _f(base.syncTroubleFirewallBody);
 
   @override
+  String get vaultErrorAlreadyExists => _f(base.vaultErrorAlreadyExists);
+
+  @override
+  String get vaultErrorBiometricsChanged =>
+      _f(base.vaultErrorBiometricsChanged);
+
+  @override
+  String get syncDesktopClipWaylandHint => _f(base.syncDesktopClipWaylandHint);
+
+  @override
+  String get settingsImportUntitled => _f(base.settingsImportUntitled);
+
+  @override
+  String get settingsBannerBackupDirLost =>
+      _f(base.settingsBannerBackupDirLost);
+
+  @override
+  String get syncMergeDiffOther => _f(base.syncMergeDiffOther);
+
+  @override
+  String get syncConflictChanged => _f(base.syncConflictChanged);
+
+  @override
   String snackCopyFailed(String error) =>
       _f.withArgs(base.snackCopyFailed(_a(0)), [error]);
 
@@ -3047,4 +3070,20 @@ class LineBreakAppLocalizations extends AppLocalizations {
   @override
   String settingsImportSuccessInTrash(int n) =>
       _f(base.settingsImportSuccessInTrash(n));
+
+  @override
+  String syncSendOffHere(String name, String toggle) =>
+      _f.withArgs(base.syncSendOffHere(_a(0), _a(1)), [name, toggle]);
+
+  @override
+  String syncSendOffThere(String name, String toggle) =>
+      _f.withArgs(base.syncSendOffThere(_a(0), _a(1)), [name, toggle]);
+
+  @override
+  String syncSendPeerLocked(String name) =>
+      _f.withArgs(base.syncSendPeerLocked(_a(0)), [name]);
+
+  @override
+  String syncSendPartly(String names, String toggle) =>
+      _f.withArgs(base.syncSendPartly(_a(0), _a(1)), [names, toggle]);
 }

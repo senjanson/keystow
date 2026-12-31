@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -11,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
+import 'package:password_vault/features/settings/data/auto_backup_service.dart';
 import 'package:password_vault/features/settings/data/backup_listing.dart';
 import 'package:password_vault/features/settings/data/cloud_backup_service.dart';
 import 'package:password_vault/features/settings/data/vault_id.dart';
@@ -85,6 +87,7 @@ void main() {
   late AppDatabase db;
 
   setUp(() async {
+    AutoBackupService.debugIsMacOverride = false;
     tmp = Directory.systemTemp.createTempSync('restore_screen_test');
     backupDir = Directory('${tmp.path}/backups')..createSync();
     SharedPreferences.setMockInitialValues({
@@ -96,6 +99,7 @@ void main() {
   });
 
   tearDown(() async {
+    AutoBackupService.debugIsMacOverride = null;
     messenger.setMockMethodCallHandler(_pathProvider, null);
     CloudBackupService.debugICloudAvailableOverride = null;
     await db.close();
@@ -225,6 +229,54 @@ void main() {
 
     expect(find.text('iCloud Drive'), findsOneWidget);
     expect(find.textContaining('from-icloud.pvbak'), findsWidgets);
+  });
+
+  testWidgets('读取备份时可以取消，取消后不再继续恢复', (tester) async {
+    final download = Completer<Object?>();
+    CloudBackupService.debugICloudUsableOverride = () async => true;
+    messenger.setMockMethodCallHandler(_iCloudPlugin, (call) {
+      if (call.method != 'gather') return download.future;
+      return Future.value([
+        {
+          'relativePath': 'Documents/backups/from-icloud.pvbak',
+          'sizeInBytes': 3,
+          'creationDate': 1.0,
+          'contentChangeDate': 1.0,
+          'isDownloading': false,
+          'downloadStatus': 'NSMetadataUbiquitousItemDownloadingStatusCurrent',
+          'isUploading': false,
+          'isUploaded': true,
+          'hasUnresolvedConflicts': false,
+        },
+      ]);
+    });
+    addTearDown(() {
+      CloudBackupService.debugICloudUsableOverride = null;
+      messenger.setMockMethodCallHandler(_iCloudPlugin, null);
+    });
+    await pumpRestore(tester);
+
+    await tester.tap(find.textContaining('from-icloud.pvbak').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+    await tester.tap(find.text(loc.commonCancel));
+    await tester.pumpAndSettle();
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+
+    // 之后读取才出错，也不弹提示
+    download.completeError(PlatformException(code: 'x'));
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump();
+    }
+    expect(find.byType(SnackBar), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text(loc.restorePickFile), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('没开 Google 备份：点登录前不联系 Google，登录后列出备份，离开时登出', (tester) async {

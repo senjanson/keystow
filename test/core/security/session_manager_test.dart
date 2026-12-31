@@ -7,6 +7,9 @@ import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
+// ignore: depend_on_referenced_packages
+import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -15,6 +18,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_platfor
 
 import 'package:password_vault/core/crypto/field_encryptor.dart';
 import 'package:password_vault/core/database/app_database.dart';
+import 'package:password_vault/core/security/biometric_service.dart';
 import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/core/security/unlock_throttle_store.dart';
 import 'package:password_vault/features/categories/data/category_repository.dart';
@@ -67,6 +71,27 @@ class _SignalRepository extends VaultRepository {
   }
 }
 
+/// 存第二把密钥时停住。
+class _SlowSecureStorage extends TestFlutterSecureStoragePlatform {
+  _SlowSecureStorage() : super({});
+
+  final reached = Completer<void>();
+  final release = Completer<void>();
+
+  @override
+  Future<void> write({
+    required String key,
+    required String value,
+    required Map<String, String> options,
+  }) async {
+    if (key == 'vault_master_key.db') {
+      reached.complete();
+      await release.future;
+    }
+    await super.write(key: key, value: value, options: options);
+  }
+}
+
 const _oldPassword = 'old-password';
 const _newPassword = 'new-password';
 const _itemId = 'item-1';
@@ -87,6 +112,9 @@ void main() {
   File snapshotFile() => File(p.join(dir.path, 'vault.db.bak'));
   File recordFile() => File(p.join(dir.path, 'vault.db.change'));
   File throttleFile() => File(p.join(dir.path, 'vault.db.throttle'));
+
+  Matcher isKind(VaultErrorKind kind) =>
+      isA<VaultOperationException>().having((e) => e.kind, 'kind', kind);
 
   Future<Map<String, dynamic>> readJson(File file) async =>
       jsonDecode(await file.readAsString()) as Map<String, dynamic>;
@@ -180,16 +208,35 @@ void main() {
       await manager.lock();
     }, timeout: _slow);
 
+    test('数据库文件没了、加载到的又不是 SQLCipher：报错，不能建出没加密的库', () async {
+      final manager = await newVaultWithItem();
+      await manager.lock();
+      final file = File(p.join(dir.path, 'vault.db'));
+      await file.delete();
+      debugAllowPlainSqlite = false;
+
+      await expectLater(
+        manager.unlockWithPassword(_oldPassword),
+        throwsA(isA<VaultOperationException>()),
+      );
+      expect(manager.status, VaultStatus.locked);
+      expect(await file.exists() ? await file.length() : 0, 0);
+
+      // 换回能用的版本后照常解锁，丢失的提示还在
+      debugAllowPlainSqlite = true;
+      expect(await manager.unlockWithPassword(_oldPassword), isTrue);
+      expect(manager.takeDatabaseLost(), isTrue);
+      await manager.lock();
+    }, timeout: _slow);
+
     test('已有密码库时拒绝重新设置，不删数据库', () async {
       final manager = await newVaultWithItem();
 
       await expectLater(
         manager.setupMasterPassword(_newPassword),
-        throwsA(
-          isA<VaultOperationException>()
-              .having((e) => e.kind, 'kind', VaultErrorKind.setupFailed),
-        ),
+        throwsA(isKind(VaultErrorKind.vaultAlreadyExists)),
       );
+      expect(manager.status, VaultStatus.unlocked);
       expect(await readItem(manager), _plainJson);
 
       await manager.lock();
@@ -215,6 +262,31 @@ void main() {
         manager.unlockWithPassword(_oldPassword),
         throwsA(isA<UnlockThrottledException>()),
       );
+    }, timeout: _slow);
+
+    test('修改主密码时输错旧密码也算次数，等待期间不能再试', () async {
+      final manager = await newVaultWithItem();
+      for (var i = 0; i < 5; i++) {
+        await expectLater(
+          manager.changeMasterPassword('wrong', _newPassword),
+          throwsA(isKind(VaultErrorKind.oldPasswordWrong)),
+        );
+      }
+      await expectLater(
+        manager.changeMasterPassword(_oldPassword, _newPassword),
+        throwsA(isA<UnlockThrottledException>()),
+      );
+      await expectLater(
+        manager.verifyMasterPassword(_oldPassword),
+        throwsA(isA<UnlockThrottledException>()),
+      );
+
+      // 等够了再改，次数清零
+      await throttleFile().delete();
+      await manager.changeMasterPassword(_oldPassword, _newPassword);
+      expect(await manager.unlockWaitRemaining(), isNull);
+      expect(await readItem(manager), _plainJson);
+      await manager.lock();
     }, timeout: _slow);
 
     test('锁着时核对一律不过', () async {
@@ -882,6 +954,26 @@ void main() {
       await manager.lock();
     }, timeout: _slow);
 
+    test('开启生物识别时正好自动锁定，存下的密钥仍能解锁', () async {
+      messenger.setMockMethodCallHandler(authChannel, (_) async => true);
+      final manager = await newVaultWithItem();
+      const channel = BiometricService.enrollmentChannel;
+      messenger.setMockMethodCallHandler(channel, (_) async {
+        messenger.setMockMethodCallHandler(channel, (_) async => 'now');
+        await manager.lock();
+        return 'now';
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      await manager.saveMasterKeyForBiometrics();
+
+      expect(manager.status, VaultStatus.locked);
+      expect(await manager.unlockWithBiometrics(reason: 'test'), isTrue);
+      expect(await readItem(manager), _plainJson);
+
+      await manager.lock();
+    }, timeout: _slow);
+
     test('修改途中被自动锁定，已启用的生物识别也换成新密钥', () async {
       messenger.setMockMethodCallHandler(authChannel, (_) async => true);
       final manager = await newVaultWithItem();
@@ -918,6 +1010,38 @@ void main() {
 
       expect(manager.status, VaultStatus.locked);
       expect(await manager.hasBiometricKey(), isFalse);
+    }, timeout: _slow);
+
+    for (final missing in ['field', 'db']) {
+      test('只剩一把密钥（缺 $missing）：不算开启，清掉剩下的', () async {
+        messenger.setMockMethodCallHandler(authChannel, (_) async => true);
+        final manager = await newVaultWithItem();
+        await manager.saveMasterKeyForBiometrics();
+        await manager.lock();
+        const storage = FlutterSecureStorage();
+        await storage.delete(key: 'vault_master_key.$missing');
+
+        expect(await manager.hasBiometricKey(), isFalse);
+        expect(await storage.readAll(), isEmpty);
+        expect(manager.takeBiometricsChanged(), isFalse);
+      }, timeout: _slow);
+    }
+
+    test('正在保存时去看有没有开启，不会把写了一半的当残留清掉', () async {
+      final manager = await newVaultWithItem();
+      final storage = _SlowSecureStorage();
+      FlutterSecureStoragePlatform.instance = storage;
+
+      final saving = manager.saveMasterKeyForBiometrics();
+      await storage.reached.future;
+      final seen = manager.hasBiometricKey();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      storage.release.complete();
+      await saving;
+
+      expect(await seen, isTrue);
+      expect(await manager.hasBiometricKey(), isTrue);
+      await manager.lock();
     }, timeout: _slow);
 
     test('重装后（未初始化）启动时清除 Keychain 残留', () async {
@@ -970,6 +1094,113 @@ void main() {
       expect(await snapshotFile().exists(), isFalse);
 
       await restarted.lock();
+    }, timeout: _slow);
+  });
+
+  group('录入的指纹、面容变了', () {
+    const enrollmentKey = 'vault_master_key.enrollment';
+    const storage = FlutterSecureStorage();
+    String? enrollment;
+
+    setUp(() {
+      enrollment = 'mine';
+      messenger.setMockMethodCallHandler(authChannel, (_) async => true);
+      messenger.setMockMethodCallHandler(
+        BiometricService.enrollmentChannel,
+        (call) async => call.method == 'state' ? enrollment : null,
+      );
+    });
+    tearDown(() => messenger.setMockMethodCallHandler(
+        BiometricService.enrollmentChannel, null));
+
+    test('没变时照常解锁', () async {
+      final manager = await newVaultWithItem();
+      // iOS 自动填充扩展以前记的，重新开启时要跟着重新记
+      final autofill = File(p.join(dir.path, 'vault.db.biometry'));
+      await autofill.writeAsString('old');
+      await manager.saveMasterKeyForBiometrics();
+      expect(await autofill.exists(), isFalse);
+      await manager.lock();
+
+      expect(await storage.read(key: enrollmentKey), 'mine');
+      expect(await manager.hasBiometricKey(), isTrue);
+      expect(await manager.unlockWithBiometrics(reason: 'test'), isTrue);
+      await manager.lock();
+    }, timeout: _slow);
+
+    test('变了：删掉保存的密钥，只报一次，用主密码解锁后能重新开启', () async {
+      final manager = await newVaultWithItem();
+      await manager.saveMasterKeyForBiometrics();
+      await manager.lock();
+
+      enrollment = 'mine and theirs';
+      expect(await manager.hasBiometricKey(), isFalse);
+      expect(await storage.readAll(), isEmpty);
+      expect(manager.takeBiometricsChanged(), isTrue);
+      expect(manager.takeBiometricsChanged(), isFalse);
+      expect(await manager.unlockWithBiometrics(reason: 'test'), isFalse);
+
+      expect(await manager.unlockWithPassword(_oldPassword), isTrue);
+      await manager.saveMasterKeyForBiometrics();
+      await manager.lock();
+      expect(await manager.unlockWithBiometrics(reason: 'test'), isTrue);
+      await manager.lock();
+    }, timeout: _slow);
+
+    test('锁屏开着时去新录了一个：识别通过也不解锁', () async {
+      final manager = await newVaultWithItem();
+      await manager.saveMasterKeyForBiometrics();
+      await manager.lock();
+      expect(await manager.hasBiometricKey(), isTrue);
+
+      enrollment = 'mine and theirs';
+      await expectLater(
+        manager.unlockWithBiometrics(reason: 'test'),
+        throwsA(isKind(VaultErrorKind.biometricsChanged)),
+      );
+      expect(manager.status, VaultStatus.locked);
+      expect(await storage.readAll(), isEmpty);
+    }, timeout: _slow);
+
+    test('旧版本开启的没有记录：第一次记下现在的，不关掉，之后变了才关', () async {
+      final manager = await newVaultWithItem();
+      await manager.saveMasterKeyForBiometrics();
+      await manager.lock();
+      await storage.delete(key: enrollmentKey);
+
+      expect(await manager.unlockWithBiometrics(reason: 'test'), isTrue);
+      expect(await storage.read(key: enrollmentKey), 'mine');
+      await manager.lock();
+
+      enrollment = 'mine and theirs';
+      expect(await manager.hasBiometricKey(), isFalse);
+    }, timeout: _slow);
+
+    test('取不到录入状态时不删，也不改记录', () async {
+      final manager = await newVaultWithItem();
+      await manager.saveMasterKeyForBiometrics();
+      await manager.lock();
+
+      enrollment = null;
+      expect(await manager.unlockWithBiometrics(reason: 'test'), isTrue);
+      expect(await storage.read(key: enrollmentKey), 'mine');
+      await manager.lock();
+
+      messenger.setMockMethodCallHandler(BiometricService.enrollmentChannel,
+          (_) async => throw PlatformException(code: 'failed'));
+      expect(await manager.hasBiometricKey(), isTrue);
+    }, timeout: _slow);
+
+    test('修改主密码后仍按开启时的录入判断', () async {
+      final manager = await newVaultWithItem();
+      await manager.saveMasterKeyForBiometrics();
+
+      enrollment = 'mine and theirs';
+      await manager.changeMasterPassword(_oldPassword, _newPassword);
+      await manager.lock();
+
+      expect(await manager.hasBiometricKey(), isFalse);
+      expect(await storage.readAll(), isEmpty);
     }, timeout: _slow);
   });
 
@@ -1210,6 +1441,47 @@ void main() {
       );
     }, timeout: _slow);
 
+    test('打开后别的窗口先建好了库：不删它，转到锁定状态，用那个库的主密码解锁', () async {
+      final second = SessionManager();
+      await second.initialize();
+      expect(second.status, VaultStatus.uninitialized);
+      final other = await newVaultWithItem();
+      await other.lock();
+      // 这个进程里的设置还是启动时读到的
+      SharedPreferences.setMockInitialValues({});
+
+      await expectLater(
+        second.setupMasterPassword(_newPassword),
+        throwsA(isKind(VaultErrorKind.vaultAlreadyExists)),
+      );
+      expect(second.status, VaultStatus.locked);
+      expect(await second.unlockWithPassword(_newPassword), isFalse);
+      expect(await second.unlockWithPassword(_oldPassword), isTrue);
+      expect(await readItem(second), _plainJson);
+      await second.lock();
+    }, timeout: _slow);
+
+    test('有数据库却没有能用的 salt：能新建，原来的文件改名留着，不覆盖以前留的', () async {
+      final db = File(p.join(dir.path, 'vault.db'));
+      for (final (i, suffix) in ['.broken', '.broken2'].indexed) {
+        await db.writeAsString('old vault $i');
+        await recordFile().writeAsString('{"salt":');
+        SharedPreferences.setMockInitialValues({});
+        final manager = SessionManager();
+        await manager.initialize();
+        expect(manager.status, VaultStatus.uninitialized);
+
+        await manager.setupMasterPassword(_oldPassword);
+        await manager.lock();
+        expect(await manager.unlockWithPassword(_oldPassword), isTrue);
+        await manager.lock();
+
+        expect(await File('${db.path}$suffix').readAsString(), 'old vault $i');
+        expect(await File('${recordFile().path}$suffix').readAsString(),
+            '{"salt":');
+      }
+    }, timeout: _slow);
+
     test('只写入了 salt、也没有数据库文件时不算已初始化，可以重新设置', () async {
       SharedPreferences.setMockInitialValues({'vault_salt': 'AAAAAAAAAAAAAAAAAAAAAA=='});
       final manager = SessionManager();
@@ -1374,6 +1646,50 @@ void main() {
       expect(await prefsSnapshot(), saved);
       expect(await restarted.unlockWithPassword(_oldPassword), isTrue);
       await restarted.lock();
+    }, timeout: _slow);
+
+    for (final (name, broken) in [
+      ('是空的', <int>[]),
+      ('写了一半', utf8.encode('{"pending":false,"salt":"AA')),
+      ('不是文字', [0xff, 0xfe, 0x00, 0x80]),
+      ('缺字段', utf8.encode('{"pending":false}')),
+    ]) {
+      test('记录$name：用 SharedPreferences 里的重写一份，照常解锁', () async {
+        final manager = await newVaultWithItem();
+        final saved = await prefsSnapshot();
+        await manager.lock();
+        await recordFile().writeAsBytes(broken);
+
+        final restarted = SessionManager();
+        await restarted.initialize();
+        expect(restarted.status, VaultStatus.locked);
+        expect(await restarted.unlockWithPassword(_oldPassword), isTrue);
+        expect(await readItem(restarted), _plainJson);
+        expect(await readJson(recordFile()), {
+          'pending': false,
+          'salt': saved['vault_salt'],
+          'verify': saved['vault_verify'],
+        });
+        final kept = File('${recordFile().path}.broken');
+        expect(await kept.exists(), broken.isNotEmpty);
+        await restarted.lock();
+      }, timeout: _slow);
+    }
+
+    test('记录坏了又留着改密前的快照：分不清是哪一份密钥，什么都不动', () async {
+      final manager = await newVaultWithItem();
+      await manager.lock();
+      await recordFile().writeAsString('{"pend');
+      await snapshotFile().writeAsString('snapshot');
+
+      final restarted = SessionManager();
+      await restarted.initialize();
+      await expectLater(
+        restarted.unlockWithPassword(_oldPassword),
+        throwsA(anything),
+      );
+      expect(await recordFile().readAsString(), '{"pend');
+      expect(await snapshotFile().readAsString(), 'snapshot');
     }, timeout: _slow);
 
     test('修改主密码后记录换成新的 salt 和验证块', () async {

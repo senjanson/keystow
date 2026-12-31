@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
+import 'package:password_vault/features/settings/data/auto_backup_service.dart';
 import 'package:password_vault/features/settings/data/vault_id.dart';
 import 'package:password_vault/features/settings/presentation/restore_screen.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
@@ -47,6 +48,7 @@ void main() {
   late AppDatabase db;
 
   setUp(() async {
+    AutoBackupService.debugIsMacOverride = false;
     tmp = Directory.systemTemp.createTempSync('restore_duo_test');
     backupDir = Directory('${tmp.path}/backups')..createSync();
     SharedPreferences.setMockInitialValues({
@@ -56,6 +58,7 @@ void main() {
     db = AppDatabase(NativeDatabase.memory());
   });
   tearDown(() async {
+    AutoBackupService.debugIsMacOverride = null;
     messenger.setMockMethodCallHandler(pathProvider, null);
     await db.close();
     tmp.deleteSync(recursive: true);

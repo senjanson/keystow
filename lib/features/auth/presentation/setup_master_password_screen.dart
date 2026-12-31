@@ -6,12 +6,14 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/field_tap_target.dart';
 import '../providers/auth_provider.dart';
+import 'away_clear.dart';
 import '../../../core/crypto/password_generator.dart';
 import '../../../core/layout/duo_cover.dart';
 import '../../../core/layout/duo_layout.dart';
 import '../../../core/locale/user_error.dart';
 import '../../../core/locale/vault_error_translator.dart';
 import '../../../core/security/biometric_service.dart';
+import '../../../core/security/secret_copy.dart';
 import '../../../core/security/session_manager.dart';
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/screen_adapter.dart';
@@ -44,6 +46,7 @@ class _SetupMasterPasswordScreenState
     with WidgetsBindingObserver {
   final _passwordCtrl = TextEditingController();
   final _confirmCtrl = TextEditingController();
+  late final AwayClear _awayClear;
   final _formKey = GlobalKey<FormState>();
   final _confirmFocus = FocusNode();
 
@@ -69,6 +72,10 @@ class _SetupMasterPasswordScreenState
   @override
   void initState() {
     super.initState();
+    _awayClear = AwayClear(() {
+      _passwordCtrl.clear();
+      _confirmCtrl.clear();
+    });
     WidgetsBinding.instance.addObserver(this);
     _passwordCtrl.addListener(() => setState(() {}));
     // 两次一致时确认框行尾要打勾
@@ -87,6 +94,7 @@ class _SetupMasterPasswordScreenState
         _obscure2 = true;
       });
     }
+    _awayClear.onLifecycleChanged(state);
   }
 
   @override
@@ -99,6 +107,7 @@ class _SetupMasterPasswordScreenState
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _awayClear.dispose();
     _passwordCtrl.dispose();
     _confirmCtrl.dispose();
     _confirmFocus.dispose();
@@ -114,10 +123,11 @@ class _SetupMasterPasswordScreenState
     }
     FocusScope.of(context).unfocus();
 
+    // 确认框开着时切走 App 会清空输入框，要用提交那一刻的
+    final password = _passwordCtrl.text;
     final loc = AppLocalizations.of(context);
     // 弱密码（比如 12345678）能过 8 位的校验，建库前再确认一次
-    if (PasswordGenerator.evaluate(_passwordCtrl.text) ==
-        PasswordStrength.weak) {
+    if (PasswordGenerator.evaluate(password) == PasswordStrength.weak) {
       _confirmingWeak = true;
       final useAnyway = await showGlassConfirm(
         context: context,
@@ -136,7 +146,7 @@ class _SetupMasterPasswordScreenState
     setState(() => _loading = true);
     try {
       final notifier = ref.read(vaultStatusProvider.notifier);
-      await notifier.setup(_passwordCtrl.text);
+      await notifier.setup(password);
 
       if (_enableBiometrics) {
         var enabled = await BiometricService.authenticate(
@@ -859,51 +869,54 @@ class _PasswordField extends StatelessWidget {
                     color: skin.textTertiary,
                   ),
                 ),
-                TextFormField(
-                  controller: controller,
-                  focusNode: focusNode,
-                  obscureText: obscure,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  textInputAction: textInputAction,
-                  onFieldSubmitted:
-                      onSubmitted == null ? null : (_) => onSubmitted!(),
-                  scrollPadding: EdgeInsets.fromLTRB(20, 20, 20, revealBelow),
-                  // 密码始终从左往右，只有对齐方式跟着语言走
-                  textDirection: TextDirection.ltr,
-                  textAlign: rtl ? TextAlign.right : TextAlign.left,
-                  cursorColor: skin.textPrimary,
-                  // 圆点和明文用的字体不同，固定行高，切换时输入框不跳
-                  strutStyle: const StrutStyle(
-                    fontSize: 18,
-                    height: 1.3,
-                    forceStrutHeight: true,
-                  ),
-                  style: TextStyle(
-                    fontFamily: obscure ? null : kMonoFamily,
-                    fontSize: obscure ? 18 : 16,
-                    letterSpacing: obscure ? 2 : 0,
-                    fontWeight: FontWeight.w700,
-                    color: skin.textPrimary,
-                  ),
-                  decoration: InputDecoration(
-                    filled: false,
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    errorBorder: InputBorder.none,
-                    focusedErrorBorder: InputBorder.none,
-                    isCollapsed: true,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 2),
-                    errorMaxLines: 3,
-                    errorStyle: TextStyle(
-                      fontSize: 13,
+                SecretCopy(
+                  child: TextFormField(
+                    controller: controller,
+                    focusNode: focusNode,
+                    contextMenuBuilder: SecretCopy.menu,
+                    obscureText: obscure,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textInputAction: textInputAction,
+                    onFieldSubmitted:
+                        onSubmitted == null ? null : (_) => onSubmitted!(),
+                    scrollPadding: EdgeInsets.fromLTRB(20, 20, 20, revealBelow),
+                    // 密码始终从左往右，只有对齐方式跟着语言走
+                    textDirection: TextDirection.ltr,
+                    textAlign: rtl ? TextAlign.right : TextAlign.left,
+                    cursorColor: skin.textPrimary,
+                    // 圆点和明文用的字体不同，固定行高，切换时输入框不跳
+                    strutStyle: const StrutStyle(
+                      fontSize: 18,
                       height: 1.3,
-                      fontWeight: FontWeight.w600,
-                      color: skin.danger,
+                      forceStrutHeight: true,
                     ),
+                    style: TextStyle(
+                      fontFamily: obscure ? null : kMonoFamily,
+                      fontSize: obscure ? 18 : 16,
+                      letterSpacing: obscure ? 2 : 0,
+                      fontWeight: FontWeight.w700,
+                      color: skin.textPrimary,
+                    ),
+                    decoration: InputDecoration(
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      errorBorder: InputBorder.none,
+                      focusedErrorBorder: InputBorder.none,
+                      isCollapsed: true,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 2),
+                      errorMaxLines: 3,
+                      errorStyle: TextStyle(
+                        fontSize: 13,
+                        height: 1.3,
+                        fontWeight: FontWeight.w600,
+                        color: skin.danger,
+                      ),
+                    ),
+                    validator: validator,
                   ),
-                  validator: validator,
                 ),
               ],
             ),

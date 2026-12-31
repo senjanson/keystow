@@ -1,11 +1,16 @@
+import 'dart:convert';
 import 'dart:ui';
 
+import 'package:cryptography/cryptography.dart' show Sha256;
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:uuid/uuid.dart';
 
 import '../../../core/crypto/field_encryptor.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/database/tables.dart' show SyncKinds;
+import '../../sync/data/sync_merge.dart' show canonicalJson;
+import '../domain/vault_item_edit_merge.dart';
 import '../domain/vault_item_model.dart';
 import 'icon_storage.dart';
 
@@ -137,36 +142,143 @@ class VaultRepository {
     );
   }
 
-  /// 保存编辑。不写 createdAt 和使用统计：[item] 是打开编辑页时的快照，
-  /// 写回去会让这期间的使用记录丢失。
-  Future<void> update(VaultItemModel item, String plainJson) async {
-    final now = DateTime.now().millisecondsSinceEpoch;
-    final encryptedData = await FieldEncryptor.encrypt(plainJson, _fieldKey);
-    final old = await (_db.select(_db.vaultItems)
-          ..where((t) => t.id.equals(item.id)))
-        .getSingleOrNull();
+  /// 保存编辑，返回实际存下的条目。不写 createdAt 和使用统计：[item] 是打开编辑页时的
+  /// 快照，写回去会让这期间的使用记录丢失。
+  ///
+  /// [base] 是打开编辑页时的完整内容。编辑期间条目可能被同步改过，给了 [base] 就只写
+  /// 用户改过的地方（见 [mergeVaultItemEdit]）；被移进废纸篓或彻底删除的，保存后又回到
+  /// 列表里，和同步时“改过的优先于删除”一致。
+  Future<VaultItemModel> update(
+    VaultItemModel item,
+    String plainJson, {
+    VaultItemDetail? base,
+  }) async {
+    final (saved, orphan) = await _db.transaction(() async {
+      final old = await (_db.select(_db.vaultItems)
+            ..where((t) => t.id.equals(item.id)))
+          .getSingleOrNull();
+      final now = DateTime.now().millisecondsSinceEpoch;
+      // 同步靠更新时间判断内容有没有变、谁更新，一定要比原来的大（对方的时钟可能更快）
+      final updatedAt =
+          old != null && old.updatedAt >= now ? old.updatedAt + 1 : now;
+      var model = item.copyWith(updatedAt: updatedAt);
+      var plain = plainJson;
+      VaultItemDetail? other;
+      if (base != null) {
+        final merge = mergeVaultItemEdit(
+          base: base,
+          edited: VaultItemDetail.fromDecryptedJson(model, plainJson),
+          current: old == null ? base : await _toDetail(old),
+          now: now,
+        );
+        model = await _dropMissingReferences(merge.merged.item, old);
+        plain = merge.merged.toEncryptedJson();
+        other = merge.other;
+      }
 
-    await _db.patchVaultItem(
-      item.id,
-      VaultItemsCompanion(
-        categoryId: Value(item.categoryId),
-        type: Value(item.type.dbValue),
-        title: Value(item.title),
-        subtitle: Value(item.subtitle),
-        isFavorite: Value(item.isFavorite ? 1 : 0),
-        encryptedData: Value(encryptedData),
-        updatedAt: Value(now),
-        iconType: Value(item.iconType.dbValue),
-        iconValue: Value(item.iconValue),
-      ),
-    );
-    // 换图后旧文件不再被引用，留着就是磁盘上的明文残留
-    if (old != null &&
-        (item.iconType != VaultIconType.custom ||
-            item.iconValue != old.iconValue)) {
-      await _deleteIconFile(old);
-    }
+      final row = VaultItemsCompanion(
+        categoryId: Value(model.categoryId),
+        type: Value(model.type.dbValue),
+        title: Value(model.title),
+        subtitle: Value(model.subtitle),
+        isFavorite: Value(model.isFavorite ? 1 : 0),
+        encryptedData: Value(await FieldEncryptor.encrypt(plain, _fieldKey)),
+        updatedAt: Value(updatedAt),
+        iconType: Value(model.iconType.dbValue),
+        iconValue: Value(model.iconValue),
+        deletedAt: base == null ? const Value.absent() : const Value(null),
+      );
+      if (old == null && base != null) {
+        await _db.insertVaultItem(
+          row.copyWith(
+            id: Value(model.id),
+            createdAt: Value(model.createdAt),
+            lastUsedAt: Value(model.lastUsedAt),
+            useCount: Value(model.useCount),
+          ),
+        );
+      } else {
+        // 要在写条目之前：写了之后就查不到库里那份是哪台设备改的
+        if (other != null) await _saveConflict(other);
+        await _db.patchVaultItem(model.id, row);
+      }
+
+      // 换图后旧文件不再被引用，留着就是磁盘上的明文残留
+      final iconGone = old != null &&
+          (model.iconType != VaultIconType.custom ||
+              model.iconValue != old.iconValue) &&
+          other?.item.iconValue != old.iconValue;
+      return (model, iconGone ? old : null);
+    });
+    if (orphan != null) await _deleteIconFile(orphan);
     onChanged?.call();
+    return saved;
+  }
+
+  /// 编辑期间分类可能被删掉了；条目被彻底删除时图标文件也跟着删了。
+  Future<VaultItemModel> _dropMissingReferences(
+    VaultItemModel model,
+    VaultItem? old,
+  ) async {
+    final categoryId = model.categoryId;
+    if (categoryId != null) {
+      final category = await (_db.select(_db.categories)
+            ..where((t) => t.id.equals(categoryId)))
+          .getSingleOrNull();
+      if (category == null) model = model.copyWith(categoryId: null);
+    }
+    if (old == null && model.iconType == VaultIconType.custom) {
+      final icon = model.iconValue;
+      if (icon == null || !await (await IconStorage.getFile(icon)).exists()) {
+        model = model.copyWith(iconType: VaultIconType.auto, iconValue: null);
+      }
+    }
+    return model;
+  }
+
+  /// 保存编辑时两边都改了同一处：把没采用的那份放进“两边都改过”，由用户选。
+  /// 内容和 ID 的格式与 SyncStore 合并时留下的一样。
+  Future<void> _saveConflict(VaultItemDetail other) async {
+    final item = other.item;
+    final plain = canonicalJson({
+      'type': item.type.dbValue,
+      'title': item.title,
+      'subtitle': item.subtitle,
+      'iconType': item.iconType.dbValue,
+      'iconValue': item.iconValue,
+      'createdAt': item.createdAt,
+      'updatedAt': item.updatedAt,
+      'plain': canonicalJson(jsonDecode(other.toEncryptedJson())),
+    });
+    final hash = await Sha256().hash(utf8.encode('${item.id}|$plain'));
+    final id = hash.bytes
+        .take(16)
+        .map((b) => b.toRadixString(16).padLeft(2, '0'))
+        .join();
+    Future<SyncRecord?> record(int kind, String id) =>
+        (_db.select(_db.syncRecords)
+              ..where((t) => t.kind.equals(kind) & t.id.equals(id)))
+            .getSingleOrNull();
+    if (await record(SyncKinds.conflict, id) != null) return;
+    final source = await record(SyncKinds.item, item.id);
+    // 还没盖版本号的是本机改的，记录里的设备是更早的那一次
+    final editor =
+        source == null || source.dirty & 1 != 0 ? null : source.editor;
+    await _db.into(_db.syncConflicts).insert(
+          SyncConflictsCompanion.insert(
+            id: id,
+            itemId: item.id,
+            encryptedData: await FieldEncryptor.encrypt(plain, _fieldKey),
+            updatedAt: item.updatedAt,
+            editor: Value(editor),
+          ),
+        );
+    // 只标状态改过：标内容的话，盖版本号时修改的设备会变成本机
+    await (_db.update(_db.syncRecords)
+          ..where((t) => t.kind.equals(SyncKinds.conflict) & t.id.equals(id)))
+        .write(
+      SyncRecordsCompanion(dirty: const Value(2), editor: Value(editor)),
+    );
   }
 
   /// 软删除：移入废纸篓
@@ -186,15 +298,20 @@ class VaultRepository {
     onChanged?.call();
   }
 
-  /// 彻底删除单条（废纸篓中永久删除），同时清理自定义图标文件
-  Future<void> deletePermanently(String id) async {
-    // 先检查是否有自定义图标需要清理
-    final row = await (_db.select(_db.vaultItems)
-          ..where((t) => t.id.equals(id)))
-        .getSingleOrNull();
-    await _db.deleteVaultItem(id);
-    if (row != null) await _deleteIconFile(row);
+  /// 彻底删除废纸篓里的一条，同时清理自定义图标文件。确认框开着时可能被另一台设备
+  /// 恢复了，已经不在废纸篓里的不删，返回 false。
+  Future<bool> deletePermanently(String id) async {
+    final deleted = await _db.transaction(() async {
+      final row = await (_db.select(_db.vaultItems)
+            ..where((t) => t.id.equals(id) & t.deletedAt.isNotNull()))
+          .getSingleOrNull();
+      if (row != null) await _db.deleteVaultItem(id);
+      return row;
+    });
+    if (deleted == null) return false;
+    await _deleteIconFile(deleted);
     onChanged?.call();
+    return true;
   }
 
   /// 删除 [row] 的自定义图标文件。文件是附属品，删不掉不能拦住条目本身的操作。
@@ -246,11 +363,14 @@ class VaultRepository {
 
   /// 清空废纸篓（同时清理自定义图标文件，避免明文残留）
   Future<void> emptyTrash() async {
-    final trashed = await (_db.select(_db.vaultItems)
-          ..where((t) => t.deletedAt.isNotNull()))
-        .get();
-    // 先删行：删行失败时条目还在，图标不能先没了
-    await _db.emptyTrash();
+    // 放在一个事务里：查完到删之间被恢复的条目不会被删，它的图标也要留着
+    final trashed = await _db.transaction(() async {
+      final rows = await (_db.select(_db.vaultItems)
+            ..where((t) => t.deletedAt.isNotNull()))
+          .get();
+      await _db.emptyTrash();
+      return rows;
+    });
     for (final row in trashed) {
       await _deleteIconFile(row);
     }

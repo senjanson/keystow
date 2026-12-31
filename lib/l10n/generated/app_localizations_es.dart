@@ -3364,4 +3364,50 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get syncTroubleFirewallBody =>
       'Puede que el firewall de este ordenador esté bloqueando las conexiones';
+
+  @override
+  String get vaultErrorAlreadyExists =>
+      'Ya hay una caja fuerte en este dispositivo. Introduce su contraseña maestra';
+
+  @override
+  String get vaultErrorBiometricsChanged =>
+      'Las huellas o los rostros registrados en este dispositivo han cambiado, así que se ha desactivado el desbloqueo biométrico. Desbloquea con tu contraseña maestra y vuelve a activarlo en Ajustes';
+
+  @override
+  String get syncDesktopClipWaylandHint =>
+      'El texto copiado en este ordenador solo se envía cuando vuelves a Keystow. El texto recibido pasa automáticamente al portapapeles.';
+
+  @override
+  String get settingsImportUntitled => 'Sin título';
+
+  @override
+  String get settingsBannerBackupDirLost =>
+      '⚠ No se puede abrir la carpeta de copias, así que los cambios recientes no se están guardando en ninguna copia. Si está en un disco externo, conéctalo. Si no, vuelve a elegir la carpeta de copias.';
+
+  @override
+  String syncSendOffHere(String name, String toggle) {
+    return 'No se ha enviado. Elige $name en este dispositivo y activa “$toggle”. También debe estar activado en el otro.';
+  }
+
+  @override
+  String syncSendOffThere(String name, String toggle) {
+    return 'No se ha enviado. “$toggle” está desactivado en $name o su pantalla está bloqueada. En Keystow en $name, elige este dispositivo y activa “$toggle”.';
+  }
+
+  @override
+  String syncSendPeerLocked(String name) {
+    return 'No se ha enviado, $name está bloqueado. Desbloquéalo y vuelve a enviar.';
+  }
+
+  @override
+  String syncSendPartly(String names, String toggle) {
+    return 'No se ha enviado a: $names. Comprueba que estén en línea y que “$toggle” esté activado.';
+  }
+
+  @override
+  String get syncMergeDiffOther => 'otros datos distintos';
+
+  @override
+  String get syncConflictChanged =>
+      'Este elemento acaba de cambiar otra vez. Revisa el contenido nuevo y elige.';
 }

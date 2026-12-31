@@ -122,6 +122,44 @@ void main() {
     });
   });
 
+  test('安全备注的自定义字段写进 fields 列，再导入不丢失', () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final key = Uint8List.fromList(List<int>.filled(32, 3));
+    final repo = VaultRepository(db: db, fieldKey: key);
+    await repo.create(
+      VaultItemModel(
+        id: '',
+        type: VaultItemType.secureNote,
+        title: 'Bank',
+        isFavorite: false,
+        createdAt: 1,
+        updatedAt: 1,
+        useCount: 0,
+      ),
+      jsonEncode(
+        const SecureNoteData(
+          notes: 'body',
+          customFields: [
+            CustomField(name: 'PIN', value: '1234', hidden: true),
+            CustomField(name: 'Branch', value: 'East'),
+          ],
+        ).toJson(),
+      ),
+    );
+
+    final csv = await CsvExporter.generate(repo);
+
+    final otherDb = AppDatabase(NativeDatabase.memory());
+    addTearDown(otherDb.close);
+    final otherRepo = VaultRepository(db: otherDb, fieldKey: key);
+    await BwImporter.importCsv(csv, otherRepo);
+    expect(
+      (await otherRepo.getAllDetails()).single.secureNoteData!.notes,
+      'body\n\nPIN: 1234\nBranch: East',
+    );
+  });
+
   group('CsvExporter.scheduleShareCopyCleanup', () {
     test('到期后只删这次导出在 share_plus 里的副本', () async {
       final dir = await Directory.systemTemp.createTemp('csv_share_test');

@@ -1,13 +1,13 @@
 package com.asen.password.autofill
 
 import android.content.Context
-import android.net.Uri
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import android.util.Log
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.asen.password.BiometricEnrollment
 import net.zetetic.database.sqlcipher.SQLiteDatabase
 import org.json.JSONObject
 import java.io.File
@@ -81,6 +81,13 @@ class DbHelper(private val context: Context) {
                 ?: return null
             val fieldKeyB64 = prefs.getString("${SECURE_KEY_PREFIX}_vault_master_key.field", null)
                 ?: return null
+            // 开启后又新录了指纹或面容：不给用，打开主 App 时会删掉密钥（session_manager.dart）
+            val enrollment =
+                prefs.getString("${SECURE_KEY_PREFIX}_vault_master_key.enrollment", null)
+            if (enrollment != null) {
+                val current = BiometricEnrollment.current()
+                if (current != null && current != enrollment) return null
+            }
             Keys(dbKeyHex, Base64.decode(fieldKeyB64, Base64.DEFAULT))
         } catch (e: Exception) {
             Log.w(TAG, "readKeys failed: ${e.javaClass.simpleName}")
@@ -121,15 +128,17 @@ class DbHelper(private val context: Context) {
     /**
      * 只把网址和请求方对得上的登录条目列出来：网页按域名（含子域名），App 按
      * `androidapp://包名`。对不上就什么都不给，不能把全部密码列给任意 App。
+     *
+     * 每条都要解密，条目多时比较慢：要在后台线程调用，[isCanceled] 返回 true 就提前结束。
      */
     fun findCandidates(
         packageName: String,
         webDomain: String?,
         kind: FillKind,
+        isCanceled: () -> Boolean,
     ): List<Candidate> =
-        readMatching(packageName, webDomain, kind, null)
+        readMatching(packageName, webDomain, kind, null, isCanceled)
             .map { Candidate(it.id, it.title, it.username) }
-            .take(MAX_CANDIDATES)
 
     /** 认证通过后取凭据，再核对一次条目确实和请求方匹配。 */
     fun loadCredential(
@@ -147,6 +156,7 @@ class DbHelper(private val context: Context) {
         webDomain: String?,
         kind: FillKind,
         onlyId: String?,
+        isCanceled: () -> Boolean = { false },
     ): List<Row> {
         val keys = readKeys() ?: return emptyList()
         val dbFile = File(context.filesDir, "vault.db")
@@ -175,7 +185,7 @@ class DbHelper(private val context: Context) {
                 val args: Array<String>? = onlyId?.let { arrayOf(it) }
                 val rows = mutableListOf<Row>()
                 db.rawQuery(sql, args).use { cursor ->
-                    while (cursor.moveToNext()) {
+                    while (rows.size < MAX_CANDIDATES && !isCanceled() && cursor.moveToNext()) {
                         val row = parseRow(
                             id = cursor.getString(0),
                             title = cursor.getString(1) ?: "",
@@ -256,16 +266,17 @@ internal class LoginFields(
 }
 
 /**
- * 条目网址和自动填充请求方的匹配规则。
+ * 条目网址和自动填充请求方的匹配规则。主机名的规则和 credential_identity_sync.dart 的
+ * `autofillHost`、iOS 的 `LoginMatcher` 一致，共用样例 test/fixtures/autofill/host_vectors.json。
  *
- * [webDomain] 必须已由调用方按 [TrustedBrowsers] 核对过：非受信请求方上报的域名一律传 null，
- * 这样只按 `androidapp://包名` 匹配。
+ * webDomain 不为 null 就是网页，只按域名匹配；必须已由调用方按 [TrustedBrowsers] 核对过。
+ * 为 null 是 App 自己的界面，只按 `androidapp://包名` 匹配。
  */
 internal object UrlMatcher {
 
     fun matches(urls: List<String>, packageName: String, webDomain: String?): Boolean {
-        val domain = webDomain?.let(::normalizeHost)
-        if (domain != null) {
+        if (webDomain != null) {
+            val domain = normalizeHost(webDomain) ?: return false
             // 网页：保存的主机名和当前域名相同，或当前域名是它的子域名
             return urls.any { url ->
                 val host = hostOf(url) ?: return@any false
@@ -276,13 +287,19 @@ internal object UrlMatcher {
         return urls.any { it.trim().lowercase().trimEnd('/') == app }
     }
 
-    private fun hostOf(url: String): String? {
+    fun hostOf(url: String): String? {
         val s = url.trim()
-        if (s.isEmpty() || s.lowercase().startsWith("androidapp://")) return null
-        val withScheme = if (s.contains("://")) s else "https://$s"
-        val host = Uri.parse(withScheme).host ?: return null
-        return normalizeHost(host)
+        if (s.lowercase().startsWith("androidapp://")) return null
+        // 只认开头的 scheme：查询参数里可能也有网址（example.com/login?next=https://…）
+        val authority = s.replaceFirst(schemePrefix, "")
+            .substringBefore('/').substringBefore('?').substringBefore('#')
+            .substringAfterLast('@')
+        // IPv6 字面量没有域名可比
+        if (authority.startsWith("[")) return null
+        return normalizeHost(authority.substringBeforeLast(':'))
     }
+
+    private val schemePrefix = Regex("^[a-zA-Z][a-zA-Z0-9+.\\-]*://")
 
     private fun normalizeHost(host: String): String? {
         val h = host.trim().lowercase().trimEnd('.').removePrefix("www.")

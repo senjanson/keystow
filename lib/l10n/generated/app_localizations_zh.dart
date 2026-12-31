@@ -3128,6 +3128,50 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get syncTroubleFirewallBody => '这台电脑的网络安全设置可能不让 Keystow 连接';
+
+  @override
+  String get vaultErrorAlreadyExists => '这台设备上已经有密码库了，请输入它的主密码';
+
+  @override
+  String get vaultErrorBiometricsChanged =>
+      '这台设备的生物识别录入变过，生物识别解锁已关闭。请用主密码解锁，再到设置里重新开启';
+
+  @override
+  String get syncDesktopClipWaylandHint =>
+      '在这台电脑上复制后，切回 Keystow 才会发出去；收到的文字会自动写进剪贴板';
+
+  @override
+  String get settingsImportUntitled => '无标题';
+
+  @override
+  String get settingsBannerBackupDirLost =>
+      '⚠ 打不开备份目录，新的改动没有备份。如果它在移动硬盘上，请先接好硬盘；否则请重新选择备份目录。';
+
+  @override
+  String syncSendOffHere(String name, String toggle) {
+    return '没发出去。先在这台设备上选 $name，打开“$toggle”，对方也要打开。';
+  }
+
+  @override
+  String syncSendOffThere(String name, String toggle) {
+    return '没发出去，$name 没开“$toggle”，或者正锁着屏幕。请在 $name 上的 Keystow 里选这台设备，打开“$toggle”。';
+  }
+
+  @override
+  String syncSendPeerLocked(String name) {
+    return '没发出去，$name 已锁定。解锁后再发一次。';
+  }
+
+  @override
+  String syncSendPartly(String names, String toggle) {
+    return '没发到 $names。请检查是否在线、有没有打开“$toggle”。';
+  }
+
+  @override
+  String get syncMergeDiffOther => '其他内容不同';
+
+  @override
+  String get syncConflictChanged => '这个条目刚刚有新修改，请看过新内容再选。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -6305,4 +6349,48 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get syncTroubleFirewallBody => '這台電腦的網路安全設定可能不讓 Keystow 連接';
+
+  @override
+  String get vaultErrorAlreadyExists => '這部裝置上已經有密碼庫了，請輸入它的主密碼';
+
+  @override
+  String get vaultErrorBiometricsChanged =>
+      '這部裝置登錄的生物辨識有變動，生物辨識解鎖已關閉。請用主密碼解鎖，再到設定裡重新開啟';
+
+  @override
+  String get syncDesktopClipWaylandHint =>
+      '在這台電腦上拷貝後，切回 Keystow 才會傳送；收到的文字會自動寫入剪貼板';
+
+  @override
+  String get settingsImportUntitled => '無標題';
+
+  @override
+  String get settingsBannerBackupDirLost =>
+      '⚠ 無法開啟備份資料夾，最近的變更沒有備份。如果它在外接硬碟上，請先接上硬碟；如果不是，請重新選擇備份資料夾。';
+
+  @override
+  String syncSendOffHere(String name, String toggle) {
+    return '未送出。請先在這部裝置上選擇 $name，開啟「$toggle」，對方也要開啟。';
+  }
+
+  @override
+  String syncSendOffThere(String name, String toggle) {
+    return '未送出，$name 沒有開啟「$toggle」，或螢幕已鎖定。請在 $name 上的 Keystow 裡選擇這部裝置，開啟「$toggle」。';
+  }
+
+  @override
+  String syncSendPeerLocked(String name) {
+    return '未送出，$name 已鎖定。請解鎖後再傳送一次。';
+  }
+
+  @override
+  String syncSendPartly(String names, String toggle) {
+    return '未傳送到 $names。請確認是否在線上，以及有沒有開啟「$toggle」。';
+  }
+
+  @override
+  String get syncMergeDiffOther => '其他內容不同';
+
+  @override
+  String get syncConflictChanged => '這個項目剛才有新的修改，請看過新內容再選擇。';
 }

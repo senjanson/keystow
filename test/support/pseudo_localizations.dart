@@ -2539,6 +2539,27 @@ class PseudoLocalizations extends AppLocalizationsEn {
   String get syncTroubleFirewallBody =>
       _real(_long(super.syncTroubleFirewallBody, original.syncTroubleFirewallBody), (l) => l.syncTroubleFirewallBody);
   @override
+  String get vaultErrorAlreadyExists =>
+      _real(_long(super.vaultErrorAlreadyExists, original.vaultErrorAlreadyExists), (l) => l.vaultErrorAlreadyExists);
+  @override
+  String get vaultErrorBiometricsChanged =>
+      _real(_long(super.vaultErrorBiometricsChanged, original.vaultErrorBiometricsChanged), (l) => l.vaultErrorBiometricsChanged);
+  @override
+  String get syncDesktopClipWaylandHint =>
+      _real(_long(super.syncDesktopClipWaylandHint, original.syncDesktopClipWaylandHint), (l) => l.syncDesktopClipWaylandHint);
+  @override
+  String get settingsImportUntitled =>
+      _real(_long(super.settingsImportUntitled, original.settingsImportUntitled), (l) => l.settingsImportUntitled);
+  @override
+  String get settingsBannerBackupDirLost =>
+      _real(_long(super.settingsBannerBackupDirLost, original.settingsBannerBackupDirLost), (l) => l.settingsBannerBackupDirLost);
+  @override
+  String get syncMergeDiffOther =>
+      _real(_long(super.syncMergeDiffOther, original.syncMergeDiffOther), (l) => l.syncMergeDiffOther);
+  @override
+  String get syncConflictChanged =>
+      _real(_long(super.syncConflictChanged, original.syncConflictChanged), (l) => l.syncConflictChanged);
+  @override
   String snackCopyFailed(String error) =>
       _real(_long(super.snackCopyFailed(error), original.snackCopyFailed(error)),
           (l) => l.snackCopyFailed(error));
@@ -2970,6 +2991,22 @@ class PseudoLocalizations extends AppLocalizationsEn {
   String settingsImportSuccessInTrash(int n) =>
       _real(_long(super.settingsImportSuccessInTrash(n), original.settingsImportSuccessInTrash(n)),
           (l) => l.settingsImportSuccessInTrash(n));
+  @override
+  String syncSendOffHere(String name, String toggle) =>
+      _real(_long(super.syncSendOffHere(name, toggle), original.syncSendOffHere(name, toggle)),
+          (l) => l.syncSendOffHere(name, toggle));
+  @override
+  String syncSendOffThere(String name, String toggle) =>
+      _real(_long(super.syncSendOffThere(name, toggle), original.syncSendOffThere(name, toggle)),
+          (l) => l.syncSendOffThere(name, toggle));
+  @override
+  String syncSendPeerLocked(String name) =>
+      _real(_long(super.syncSendPeerLocked(name), original.syncSendPeerLocked(name)),
+          (l) => l.syncSendPeerLocked(name));
+  @override
+  String syncSendPartly(String names, String toggle) =>
+      _real(_long(super.syncSendPartly(names, toggle), original.syncSendPartly(names, toggle)),
+          (l) => l.syncSendPartly(names, toggle));
 }
 
 class PseudoDelegate extends LocalizationsDelegate<AppLocalizations> {

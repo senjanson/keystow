@@ -34,6 +34,17 @@ class SyncScreen extends ConsumerWidget {
     ];
     final first = online.firstOrNull ?? others.firstOrNull;
     final undoUntil = state.undoUntil;
+    // 移除最后一台设备之后也还能撤销
+    final undo = [
+      if (undoUntil != null && undoUntil.isAfter(DateTime.now()))
+        SyncRow(
+          leading: const _PlainChip(Icons.history_rounded),
+          title: loc.syncUndoTitle,
+          subtitle: loc.syncUndoUntil(syncDateText(context, undoUntil)),
+          trailing: SyncRow.chevron(context),
+          onTap: () => _undo(context, ref),
+        ),
+    ];
     void openDevice(PeerDevice p) => DeviceDetailScreen.open(context, p.id);
 
     return SyncPage(
@@ -60,9 +71,10 @@ class SyncScreen extends ConsumerWidget {
             text: loc.syncConflictsBanner(state.conflicts),
             onTap: () => context.push('/conflicts'),
           ),
-        if (!paired)
-          const _Intro()
-        else ...[
+        if (!paired) ...[
+          const _Intro(),
+          ...undo,
+        ] else ...[
           for (final (i, p) in online.indexed)
             Padding(
               padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
@@ -97,14 +109,7 @@ class SyncScreen extends ConsumerWidget {
             trailing: SyncRow.chevron(context),
             onTap: () => context.push('/sync/clipboard'),
           ),
-          if (undoUntil != null && undoUntil.isAfter(DateTime.now()))
-            SyncRow(
-              leading: const _PlainChip(Icons.history_rounded),
-              title: loc.syncUndoTitle,
-              subtitle: loc.syncUndoUntil(syncDateText(context, undoUntil)),
-              trailing: SyncRow.chevron(context),
-              onTap: () => _undo(context, ref),
-            ),
+          ...undo,
           GlassSectionTitle(label: loc.syncHowTitle),
           SyncBodyText(loc.syncHowBody),
         ],

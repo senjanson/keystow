@@ -3211,4 +3211,49 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get syncTroubleFirewallBody => '이 컴퓨터의 네트워크 보안 설정이 연결을 막고 있을 수 있어요';
+
+  @override
+  String get vaultErrorAlreadyExists =>
+      '이 기기에 이미 보관함이 있어요. 그 보관함의 마스터 비밀번호를 입력하세요';
+
+  @override
+  String get vaultErrorBiometricsChanged =>
+      '이 기기에 등록된 생체 정보가 변경되어 생체 인증 잠금 해제를 껐어요. 마스터 비밀번호로 잠금을 해제한 다음 설정에서 다시 켜세요';
+
+  @override
+  String get syncDesktopClipWaylandHint =>
+      '이 컴퓨터에서 복사한 텍스트는 Keystow로 돌아와야 전송돼요. 받은 텍스트는 클립보드에 자동으로 들어가요';
+
+  @override
+  String get settingsImportUntitled => '제목 없음';
+
+  @override
+  String get settingsBannerBackupDirLost =>
+      '⚠ 백업 폴더를 열 수 없어 최근 변경 사항이 백업되지 않고 있어요. 외장 드라이브에 있다면 드라이브를 연결하세요. 아니면 백업 폴더를 다시 선택하세요.';
+
+  @override
+  String syncSendOffHere(String name, String toggle) {
+    return '보내지 못했어요. 이 기기에서 $name 기기를 선택하고 ‘$toggle’를 켜세요. 상대 기기에서도 켜야 해요.';
+  }
+
+  @override
+  String syncSendOffThere(String name, String toggle) {
+    return '보내지 못했어요. $name 기기에서 ‘$toggle’가 꺼져 있거나 화면이 잠겨 있어요. $name 기기의 Keystow에서 이 기기를 선택하고 ‘$toggle’를 켜세요.';
+  }
+
+  @override
+  String syncSendPeerLocked(String name) {
+    return '보내지 못했어요. $name 기기가 잠겨 있어요. 잠금을 해제한 뒤 다시 보내세요.';
+  }
+
+  @override
+  String syncSendPartly(String names, String toggle) {
+    return '다음 기기에는 보내지 못했어요: $names. 온라인 상태인지, ‘$toggle’가 켜져 있는지 확인하세요.';
+  }
+
+  @override
+  String get syncMergeDiffOther => '다른 내용이 다름';
+
+  @override
+  String get syncConflictChanged => '이 항목이 방금 다시 변경되었어요. 새 내용을 확인한 뒤 선택하세요.';
 }

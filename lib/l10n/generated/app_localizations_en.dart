@@ -3313,4 +3313,50 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get syncTroubleFirewallBody =>
       'This computer’s firewall may be blocking connections';
+
+  @override
+  String get vaultErrorAlreadyExists =>
+      'There’s already a vault on this device. Enter its master password';
+
+  @override
+  String get vaultErrorBiometricsChanged =>
+      'The fingerprints or faces enrolled on this device have changed, so biometric unlock was turned off. Unlock with your master password, then turn it back on in Settings';
+
+  @override
+  String get syncDesktopClipWaylandHint =>
+      'Text copied on this computer is sent only after you switch back to Keystow. Received text goes to the clipboard automatically.';
+
+  @override
+  String get settingsImportUntitled => 'Untitled';
+
+  @override
+  String get settingsBannerBackupDirLost =>
+      '⚠ Can\'t open the backup folder, so recent changes aren\'t being backed up. If it\'s on an external drive, connect the drive. Otherwise, choose the backup folder again.';
+
+  @override
+  String syncSendOffHere(String name, String toggle) {
+    return 'Not sent. Select $name on this device and turn on “$toggle”. It must be on there too.';
+  }
+
+  @override
+  String syncSendOffThere(String name, String toggle) {
+    return 'Not sent. “$toggle” is off on $name, or its screen is locked. In Keystow on $name, select this device and turn on “$toggle”.';
+  }
+
+  @override
+  String syncSendPeerLocked(String name) {
+    return 'Not sent. $name is locked. Unlock it and send again.';
+  }
+
+  @override
+  String syncSendPartly(String names, String toggle) {
+    return 'Not sent to $names. Check that they’re online and “$toggle” is on.';
+  }
+
+  @override
+  String get syncMergeDiffOther => 'other details differ';
+
+  @override
+  String get syncConflictChanged =>
+      'This item just changed again. Check the new content, then choose.';
 }

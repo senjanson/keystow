@@ -12,8 +12,8 @@ private const val TAG = "PV_TrustedBrowsers"
  * 受信浏览器白名单：包名加签名证书的 SHA-256 摘要。
  *
  * 自动填充请求里的 webDomain 是请求方 App 自己填的，任何 App 都能声称自己在显示某个网站。
- * 只有这里列出、而且签名对得上的浏览器，才按 webDomain 匹配网站条目；其余请求方一律只按
- * `androidapp://包名` 匹配（见 [UrlMatcher]）。
+ * 只有这里列出、而且签名对得上的浏览器，才按 webDomain 匹配网站条目；其余 App 的网页不给建议，
+ * 自己的界面按 `androidapp://包名` 匹配（见 [UrlMatcher]）。
  *
  * 摘要取自 Google 密码管理器的特权应用列表（Bitwarden Android 仓库
  * app/src/main/assets/fido2_privileged_google.json 收录的同一份），只收 release 签名。

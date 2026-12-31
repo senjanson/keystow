@@ -3354,4 +3354,50 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get syncTroubleFirewallBody =>
       'Il firewall di questo computer potrebbe bloccare le connessioni';
+
+  @override
+  String get vaultErrorAlreadyExists =>
+      'Su questo dispositivo c’è già una cassaforte. Inserisci la sua password principale';
+
+  @override
+  String get vaultErrorBiometricsChanged =>
+      'Le impronte o i volti registrati su questo dispositivo sono cambiati, quindi lo sblocco biometrico è stato disattivato. Sblocca con la password principale, poi riattivalo nelle impostazioni';
+
+  @override
+  String get syncDesktopClipWaylandHint =>
+      'Il testo copiato su questo computer viene inviato solo quando torni a Keystow. Il testo ricevuto viene inserito automaticamente negli appunti.';
+
+  @override
+  String get settingsImportUntitled => 'Senza titolo';
+
+  @override
+  String get settingsBannerBackupDirLost =>
+      '⚠ Impossibile aprire la cartella di backup: le modifiche recenti non vengono salvate nel backup. Se si trova su un disco esterno, collegalo. Altrimenti scegli di nuovo la cartella di backup.';
+
+  @override
+  String syncSendOffHere(String name, String toggle) {
+    return 'Non inviato. Su questo dispositivo scegli $name e attiva “$toggle”. Deve essere attivo anche sull’altro.';
+  }
+
+  @override
+  String syncSendOffThere(String name, String toggle) {
+    return 'Non inviato. “$toggle” è disattivato su $name oppure lo schermo è bloccato. In Keystow su $name, scegli questo dispositivo e attiva “$toggle”.';
+  }
+
+  @override
+  String syncSendPeerLocked(String name) {
+    return 'Non inviato, $name è bloccato. Sbloccalo e invia di nuovo.';
+  }
+
+  @override
+  String syncSendPartly(String names, String toggle) {
+    return 'Non inviato a: $names. Controlla che siano online e che “$toggle” sia attivo.';
+  }
+
+  @override
+  String get syncMergeDiffOther => 'altri dettagli diversi';
+
+  @override
+  String get syncConflictChanged =>
+      'Questo elemento è appena cambiato di nuovo. Controlla il nuovo contenuto, poi scegli.';
 }

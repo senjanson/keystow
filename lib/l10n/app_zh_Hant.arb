@@ -954,5 +954,17 @@
   "syncErrKeyringBody": "配對用的金鑰儲存在系統金鑰環中（GNOME 金鑰環或 KWallet）。請解鎖金鑰環後再試；如果系統沒有金鑰環，請先安裝。你的密碼庫沒有更動。",
 
   "syncTroubleFirewall": "允許 Keystow 連接網路",
-  "syncTroubleFirewallBody": "這台電腦的網路安全設定可能不讓 Keystow 連接"
+  "syncTroubleFirewallBody": "這台電腦的網路安全設定可能不讓 Keystow 連接",
+
+  "vaultErrorAlreadyExists": "這部裝置上已經有密碼庫了，請輸入它的主密碼",
+  "vaultErrorBiometricsChanged": "這部裝置登錄的生物辨識有變動，生物辨識解鎖已關閉。請用主密碼解鎖，再到設定裡重新開啟",
+  "syncDesktopClipWaylandHint": "在這台電腦上拷貝後，切回 Keystow 才會傳送；收到的文字會自動寫入剪貼板",
+  "settingsImportUntitled": "無標題",
+  "settingsBannerBackupDirLost": "⚠ 無法開啟備份資料夾，最近的變更沒有備份。如果它在外接硬碟上，請先接上硬碟；如果不是，請重新選擇備份資料夾。",
+  "syncSendOffHere": "未送出。請先在這部裝置上選擇 {name}，開啟「{toggle}」，對方也要開啟。",
+  "syncSendOffThere": "未送出，{name} 沒有開啟「{toggle}」，或螢幕已鎖定。請在 {name} 上的 Keystow 裡選擇這部裝置，開啟「{toggle}」。",
+  "syncSendPeerLocked": "未送出，{name} 已鎖定。請解鎖後再傳送一次。",
+  "syncSendPartly": "未傳送到 {names}。請確認是否在線上，以及有沒有開啟「{toggle}」。",
+  "syncMergeDiffOther": "其他內容不同",
+  "syncConflictChanged": "這個項目剛才有新的修改，請看過新內容再選擇。"
 }

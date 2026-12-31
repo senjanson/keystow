@@ -178,6 +178,78 @@ void main() {
     expect(details.single.loginData!.urls, ['https://a.com', 'https://b.com']);
   });
 
+  test('网址里的逗号不拆开，只在新网址前面拆', () async {
+    Future<List<String>> urlsOf(String uris) async {
+      final batch = (BwImporter.openText(
+        '$_header\n,0,login,A,,,0,"$uris",me,pw,',
+      ) as ReadyImportFile)
+          .batch;
+      return batch.entryAt(0)!.login!.urls;
+    }
+
+    expect(await urlsOf('https://a.example/x,evil.example/y'),
+        ['https://a.example/x,evil.example/y']);
+    expect(await urlsOf('https://a.example/?q=1,2, https://b.example/p,3'),
+        ['https://a.example/?q=1,2', 'https://b.example/p,3']);
+    // 只填了域名的
+    expect(await urlsOf('a.example,b.example:8443'),
+        ['a.example', 'b.example:8443']);
+    expect(await urlsOf('https://a.example,androidapp://com.a'),
+        ['https://a.example', 'androidapp://com.a']);
+  });
+
+  test('没有标题但有内容的照样导入，用给定的标题；再导一次算重复', () async {
+    const csv = '$_header\n'
+        ',0,login,,,,0,,,only-pw,\n'
+        ',0,note,,secret body,,0,,,,\n'
+        ',0,login,,,,0,,,,\n'
+        ',0,note,,,,0,,,,\n';
+    final batch = (BwImporter.openText(csv) as ReadyImportFile).batch;
+
+    final result =
+        await BwImporter.importBatch(batch, repo, untitled: '未命名');
+    expect(result.imported, 2);
+    expect(result.skipped, 2);
+    final details = await repo.getAllDetails();
+    expect(details.map((d) => d.item.title).toSet(), {'未命名'});
+    expect(
+      details.map((d) => d.loginData?.password ?? d.secureNoteData?.notes),
+      unorderedEquals(['only-pw', 'secret body']),
+    );
+
+    final again = await BwImporter.importBatch(batch, repo, untitled: '未命名');
+    expect(again.imported, 0);
+    expect(again.skipped, 4);
+  });
+
+  test('库里本来就有没标题的条目时，重新导入算重复', () async {
+    const csv = '$_header\n,0,login,,,,0,,,only-pw,\n';
+    final batch = (BwImporter.openText(csv) as ReadyImportFile).batch;
+    await BwImporter.importBatch(batch, repo);
+    expect((await repo.getAll()).single.title, '');
+
+    final again = await BwImporter.importBatch(batch, repo, untitled: '未命名');
+    expect(again.imported, 0);
+    expect(again.skipped, 1);
+  });
+
+  test('列数和表头对不上的行算失败，不导入残缺的密码', () async {
+    final result = await BwImporter.importCsv(
+      'name,url,username,password,note\n'
+      'Good,https://a.example,me,pw,\n'
+      'Comma,https://b.example,me,pa,ss,\n'
+      'Short,https://c.example,me,pw\n'
+      'Cut,https://d.example,me',
+      repo,
+    );
+
+    expect((await repo.getAll()).map((m) => m.title).toSet(),
+        {'Good', 'Short'}, reason: 'Excel 会省掉行尾的空列');
+    expect(result.errors, hasLength(2));
+    // 提示里不能带出这一行的内容
+    expect(result.errors.join(), isNot(contains('pa')));
+  });
+
   test('跳过的行也更新进度', () async {
     final progress = <int>[];
 

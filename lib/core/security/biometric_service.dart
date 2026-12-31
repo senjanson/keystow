@@ -2,6 +2,7 @@ import 'package:local_auth/local_auth.dart';
 import 'package:local_auth_android/local_auth_android.dart';
 import 'package:local_auth_darwin/local_auth_darwin.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../l10n/line_break.dart';
@@ -42,8 +43,27 @@ class BiometricService {
     );
   }
 
-  /// 插件不支持 Linux，那里只能用主密码
-  static bool get isSupported => defaultTargetPlatform != TargetPlatform.linux;
+  /// Linux 没有插件可用；Windows Hello 不能只认指纹和面容（总能改用 PIN），插件收到
+  /// biometricOnly 会直接报错。这两个平台只能用主密码
+  static bool get isSupported =>
+      defaultTargetPlatform != TargetPlatform.linux &&
+      defaultTargetPlatform != TargetPlatform.windows;
+
+  static const enrollmentChannel =
+      MethodChannel('com.sen.password_vault/biometric_enrollment');
+
+  /// 系统里录入的指纹、面容的标识：新录一个就会变，内容没有别的意义。
+  ///
+  /// 取不到时返回 null（没录入、暂时被锁定、只有安全等级低的人脸识别等），不代表变过。
+  static Future<String?> enrollmentState() async {
+    if (!isSupported) return null;
+    try {
+      return await enrollmentChannel.invokeMethod<String>('state');
+    } catch (e) {
+      debugPrint('Read biometric enrollment failed: ${e.runtimeType}');
+      return null;
+    }
+  }
 
   /// 检查设备是否支持生物识别
   static Future<bool> isAvailable() async {

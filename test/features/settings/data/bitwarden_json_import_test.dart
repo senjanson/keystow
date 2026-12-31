@@ -229,6 +229,25 @@ void main() {
     });
   });
 
+  test('没有名字但有密码的登录也导入', () async {
+    final batch = (BwImporter.openText(jsonEncode({
+      'encrypted': false,
+      'items': [
+        {
+          'type': 1,
+          'name': null,
+          'login': {'password': 'only-pw'},
+        },
+      ],
+    })) as ReadyImportFile)
+        .batch;
+
+    final result = await BwImporter.importBatch(batch, repo, untitled: '未命名');
+
+    expect(result.imported, 1);
+    expect((await byTitle('未命名')).loginData!.password, 'only-pw');
+  });
+
   test('SSH 密钥存成安全备注，私钥隐藏', () async {
     await BwImporter.importFile(_export, repo);
 

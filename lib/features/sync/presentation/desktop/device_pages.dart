@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/layout/book_tile.dart';
+import '../../../../core/platform/clipboard_bridge_provider.dart';
 import '../../../../core/theme/glass.dart';
 import '../../../../core/theme/glass_dialog.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -235,9 +236,11 @@ class _PeerPageState extends ConsumerState<PeerPage> {
                 label: loc.syncClipboardSwitch,
                 subtitle: _peer.syncClipboard && !clipboardOn
                     ? loc.syncDesktopClipNeedsMain
-                    : _peer.platform.isDesktop
-                        ? loc.syncDesktopClipHintComputer
-                        : loc.syncDesktopClipHintPhone,
+                    : !_peer.platform.isDesktop
+                        ? loc.syncDesktopClipHintPhone
+                        : ref.watch(clipboardNeedsFocusProvider)
+                            ? loc.syncDesktopClipWaylandHint
+                            : loc.syncDesktopClipHintComputer,
                 inset: kDesktopCardInset,
                 switchValue: _peer.syncClipboard,
                 onSwitch: (v) => guardSync(

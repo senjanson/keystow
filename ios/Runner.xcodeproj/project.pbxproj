@@ -49,6 +49,7 @@
 		A1B2C3D4E5F60718293A4B5C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5D /* PrivacyInfo.xcprivacy */; };
 		A1B2C3D4E5F60718293A4B5E /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5F /* SceneDelegate.swift */; };
 		A4291798AB53A1B3D907C79E /* totp_vectors.json in Resources */ = {isa = PBXBuildFile; fileRef = 48D308E63703648E9528A4D5 /* totp_vectors.json */; };
+		B7E2C05D41F84A6793D1E8A2 /* host_vectors.json in Resources */ = {isa = PBXBuildFile; fileRef = 5F0A9C3B72D64E18A6B4C7D9 /* host_vectors.json */; };
 		A6FBAE3B7F57509C3D6EBB41 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 5F6161685992B9834569B17F /* InfoPlist.strings */; };
 		B1ECE4C85074E3A67AA26A48 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 653BC86CE641FAF182B95616 /* Pods_Runner.framework */; };
 		B36FC396F7AD519F84C8FC52 /* UnlockViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30E4C2F0A3C409B5516DA8FE /* UnlockViewController.swift */; };
@@ -152,6 +153,7 @@
 		440633EF037E13A491A63B3E /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
 		448B3F98585CB32D651C1AB7 /* AutofillTestSupport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillTestSupport.swift; sourceTree = "<group>"; };
 		48D308E63703648E9528A4D5 /* totp_vectors.json */ = {isa = PBXFileReference; includeInIndex = 1; name = totp_vectors.json; path = ../../test/fixtures/autofill/totp_vectors.json; sourceTree = "<group>"; };
+		5F0A9C3B72D64E18A6B4C7D9 /* host_vectors.json */ = {isa = PBXFileReference; includeInIndex = 1; name = host_vectors.json; path = ../../test/fixtures/autofill/host_vectors.json; sourceTree = "<group>"; };
 		5409EEB0460D8BF5D981B081 /* Pods-RunnerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.release.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.release.xcconfig"; sourceTree = "<group>"; };
 		55DE9F972AA69AF645D15A4A /* Pods-AutofillExtension.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-AutofillExtension.debug.xcconfig"; path = "Target Support Files/Pods-AutofillExtension/Pods-AutofillExtension.debug.xcconfig"; sourceTree = "<group>"; };
 		5650D2510D1E4081119AB0BE /* CredentialIdentitySync.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CredentialIdentitySync.swift; sourceTree = "<group>"; };
@@ -327,6 +329,7 @@
 				12C31363806142A61E13C684 /* AutofillListScreenTests.swift */,
 				40E9F33A554595D8E28342E7 /* AutofillTotpTests.swift */,
 				48D308E63703648E9528A4D5 /* totp_vectors.json */,
+				5F0A9C3B72D64E18A6B4C7D9 /* host_vectors.json */,
 				C56CF00526463831225A6BA4 /* AutofillKeyArtTests.swift */,
 				31411047FB6327BF218DC740 /* AutofillShotTests.swift */,
 				D8D314D130414D8C7EAE4FBC /* key_vectors.json */,
@@ -544,6 +547,7 @@
 			files = (
 				623C265054FEA45D14E405A1 /* crypto_vectors.json in Resources */,
 				A4291798AB53A1B3D907C79E /* totp_vectors.json in Resources */,
+				B7E2C05D41F84A6793D1E8A2 /* host_vectors.json in Resources */,
 				4527947533679E6D83FAAD15 /* key_vectors.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

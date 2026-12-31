@@ -109,6 +109,7 @@ class _SendSheetState extends ConsumerState<_SendSheet> {
         await ref
             .read(syncServiceProvider)
             .sendText(value(), peerId: peer.id, sensitive: true),
+        peer.name,
       );
     } catch (e, st) {
       error = userErrorMessage(loc, e, st, 'send field');

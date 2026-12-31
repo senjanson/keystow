@@ -546,7 +546,11 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
     // 所选分类（或收藏）已没有条目时筛选栏不再显示它，甚至整栏隐藏，用户无法
     // 取消筛选，会误以为密码库空了。筛选是持久化的，重启后读回来的也可能已经空了。
     var filterCategoryId = ref.watch(vaultCategoryFilterProvider);
-    final listAsync = ref.watch(vaultListProvider);
+    var listAsync = ref.watch(vaultListProvider);
+    // 解锁后还没读完时带着锁定时的空列表，不能当成密码库是空的
+    if (listAsync.isLoading && (listAsync.valueOrNull?.isEmpty ?? false)) {
+      listAsync = const AsyncValue.loading();
+    }
     final items = listAsync.valueOrNull;
     if (filterCategoryId != null &&
         items != null &&
@@ -1874,12 +1878,27 @@ class _ItemSliver extends StatelessWidget {
 }
 
 // ── 搜索结果 ───────────────────────────────────────────────────────────
-class _SearchBody extends ConsumerWidget {
+class _SearchBody extends ConsumerStatefulWidget {
   final TextEditingController ctrl;
   const _SearchBody({required this.ctrl});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_SearchBody> createState() => _SearchBodyState();
+}
+
+class _SearchBodyState extends ConsumerState<_SearchBody> {
+  @override
+  void initState() {
+    super.initState();
+    // 从别的页签回来：搜索词和结果还在，离开期间条目可能变过，重新查一次
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(searchNotifierProvider.notifier).refresh();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ctrl = widget.ctrl;
     final loc = AppLocalizations.of(context);
     final skin = context.skin;
     final state = ref.watch(searchNotifierProvider);

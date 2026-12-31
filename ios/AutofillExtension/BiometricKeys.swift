@@ -93,9 +93,14 @@ struct BiometricKeyStore {
 
   let keychain: KeychainStringReading
 
-  /// 用户在主 App 里开过面容解锁。只看字段密钥，和主 App 的 `hasBiometricKey` 一致。
+  /// 用户在主 App 里开过面容解锁。两把都要有，和主 App 的 `hasBiometricKey` 一致。
   func hasKeys() -> Bool {
-    (try? keychain.contains(account: Self.fieldAccount)) ?? false
+    do {
+      return try keychain.contains(account: Self.fieldAccount)
+        && keychain.contains(account: Self.dbAccount)
+    } catch {
+      return false
+    }
   }
 
   /// 读出两把密钥。缺一把或格式不对时返回 nil（按没开面容处理，回到主密码）；
@@ -139,6 +144,28 @@ struct BiometricKeyStore {
   }
 }
 
+// MARK: - 录入有没有变过
+
+/// 知道锁屏密码的人可以在系统设置里新录一个自己的指纹或面容，不能让它解锁密码库。
+///
+/// 系统没保证扩展取到的录入状态和主 App 的一样，不能和主 App 记在钥匙串里的比，所以扩展
+/// 自己记一份：第一次用时记下，主 App 重新开启面容解锁时会删掉这个文件，跟着重新记。
+/// 变了只是不给用面容，回到主密码；密钥由主 App 下次打开时删，扩展不动钥匙串。
+struct BiometricEnrollmentCheck {
+  let fileURL: URL
+
+  /// `current` 是扩展现在取到的录入状态，取不到（nil）时按没变处理。
+  func hasChanged(current: String?) -> Bool {
+    guard let current = current else { return false }
+    if let saved = try? String(contentsOf: fileURL, encoding: .utf8) {
+      return saved != current
+    }
+    // 写不进去也不拦，下次再记
+    try? current.write(to: fileURL, atomically: true, encoding: .utf8)
+    return false
+  }
+}
+
 // MARK: - 面容 / 指纹
 
 enum BiometricAuthResult: Equatable {
@@ -156,6 +183,8 @@ protocol BiometricAuthenticating {
   func isAvailable() -> Bool
   /// 当前设备的生物识别类型，用来决定按钮上写“面容 ID”还是“触控 ID”。
   var biometryType: LABiometryType { get }
+  /// 录入的指纹、面容变了，这个值就会变；取不到时返回 nil。
+  func enrollmentState() -> String?
   func authenticate(reason: String, fallbackTitle: String) async -> BiometricAuthResult
 }
 
@@ -171,6 +200,12 @@ final class LocalBiometricAuthenticator: BiometricAuthenticating {
     let context = LAContext()
     _ = context.canEvaluatePolicy(policy, error: nil)
     return context.biometryType
+  }
+
+  func enrollmentState() -> String? {
+    let context = LAContext()
+    guard context.canEvaluatePolicy(policy, error: nil) else { return nil }
+    return context.evaluatedPolicyDomainState?.base64EncodedString()
   }
 
   func authenticate(reason: String, fallbackTitle: String) async -> BiometricAuthResult {

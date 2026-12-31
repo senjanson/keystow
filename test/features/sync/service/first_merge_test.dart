@@ -1,5 +1,9 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:password_vault/core/crypto/field_encryptor.dart';
 import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/features/sync/domain/sync_models.dart';
 import 'package:password_vault/features/vault/domain/vault_item_model.dart';
@@ -72,9 +76,105 @@ void main() {
     await two(w);
     await mac.add('A', notes: '一');
     await ios.add('A', notes: '二');
-    expect((await preview(w)).same, 0);
+    final p = await preview(w);
+    expect(p.same, 0);
+    expect(p.similar.single.diff, SimilarDiff.other);
     await merge(w);
     expect(await mac.titles(), ['A', 'A']);
+  });
+
+  /// Mac 和手机有一条还没选的冲突（'LOSER' 没被采用），再配第三台
+  Future<(String, Machine)> unresolvedThenThird(World w) async {
+    await two(w);
+    final id = await mac.add('A', password: '原来');
+    await w.pairByScan(ios, mac);
+    await w.clash(
+      mac,
+      ios,
+      id,
+      onA: {'password': 'LOSER'},
+      onB: {'password': 'X'},
+    );
+    return (id, await w.machine('第三台'));
+  }
+
+  Future<void> pairMacWith(World w, Machine third) async {
+    await mac.service.pairWithCode(await w.showCode(third));
+    await w.confirmScan(mac, third);
+    await mac.reaches<PairingPreview>();
+    await mac.service.confirmMerge();
+    await w.finish(mac, third);
+  }
+
+  Future<List<String>> unchosen(Machine m) async => [
+        for (final c in await m.service.conflicts())
+          c.other.fields.firstWhere((f) => f.key == 'password').value,
+      ];
+
+  for (final (name, createdAt) in [('较早', 1000), ('较晚', 9000000000000)]) {
+    lanTest('还有冲突没选的条目不和重复的合，另一个密码留着（对方那条$name建）', (w) async {
+      final (id, third) = await unresolvedThenThird(w);
+      final same = await third.add('A', password: 'X');
+      await third.patch(
+        same,
+        VaultItemsCompanion(createdAt: Value(createdAt)),
+      );
+      await pairMacWith(w, third);
+      for (final m in [mac, ios, third]) {
+        await until(() async => (await m.titles()).length == 2, '两条都在');
+        await until(() => m.service.state.value.conflicts == 1, '冲突还在');
+        expect(await unchosen(m), ['LOSER']);
+        expect(await m.row(id), isNotNull);
+      }
+      expect(await mac.titles(), ['A', 'A']);
+    });
+  }
+
+  lanTest('解除后对方把条目彻底删了，再配对时条目和没选的那份一起回来', (w) async {
+    await two(w);
+    final id = await mac.add('A', password: '原来');
+    await w.pairByScan(ios, mac);
+    await w.clash(
+      mac,
+      ios,
+      id,
+      onA: {'password': 'LOSER'},
+      onB: {'password': 'X'},
+    );
+    await mac.service.removePeer(ios.id);
+    await until(() => !ios.knows(mac), '手机也解除');
+    await ios.items.delete(id);
+    await ios.items.deletePermanently(id);
+    await w.pairByScan(ios, mac);
+    for (final m in [mac, ios]) {
+      expect((await m.plain(id))['password'], 'X');
+      await until(() => m.service.state.value.conflicts == 1, '冲突还在');
+      expect(await unchosen(m), ['LOSER']);
+    }
+  });
+
+  lanTest('解除后在一台上选过的冲突，再配对不会又冒出来', (w) async {
+    await two(w);
+    final id = await mac.add('A', password: '原来');
+    await w.pairByScan(ios, mac);
+    await w.clash(
+      mac,
+      ios,
+      id,
+      onA: {'password': 'LOSER'},
+      onB: {'password': 'X'},
+    );
+    await mac.service.removePeer(ios.id);
+    await until(() => !ios.knows(mac), '手机也解除');
+    await ios.service.resolveConflict(
+      (await ios.service.conflicts()).single,
+      ConflictChoice.keepCurrent,
+    );
+    await w.pairByScan(ios, mac);
+    for (final m in [mac, ios]) {
+      await until(() => m.service.state.value.conflicts == 0, '没有冲突');
+      expect('${(await m.plain(id))['passwordHistory']}', contains('LOSER'));
+    }
   });
 
   lanTest('自己就有两条一样的，不会都并进对方那一条', (w) async {
@@ -145,6 +245,7 @@ void main() {
 
       final added = await ios.add('合并后新增');
       await ios.edit(theirsEdited, change: {'password': '新'});
+      await ios.items.delete(deleted);
       await ios.items.deletePermanently(deleted);
       // 对方改了我原来的：撤销后回到合并前
       await mac.edit(own, change: {'password': '对方改的'});
@@ -211,6 +312,88 @@ void main() {
           v.fields.firstWhere((f) => f.key == 'password').value,
       };
       expect(passwords, {'电脑改的', '手机改的'});
+    });
+
+    lanTest('合并前就有的冲突还在；中间改过主密码也一样', (w) async {
+      final (id, third) = await unresolvedThenThird(w);
+      await pairMacWith(w, third);
+      // 合并后又被对方改了：撤销时条目回到合并前，冲突也要对得上
+      await third.edit(id, change: {'password': '第三台改的'});
+      await until(
+        () async => (await mac.plain(id))['password'] == '第三台改的',
+        '到电脑',
+      );
+      await mac.vault.changeKey(
+        Uint8List.fromList(List.filled(32, 7)),
+        (old, key) async {
+          Future<String> again(String data) async => FieldEncryptor.encrypt(
+                await FieldEncryptor.decrypt(data, old),
+                key,
+              );
+          final db = mac.db;
+          for (final i in await db.getAllVaultItemsIncludingTrash()) {
+            await db.reEncryptVaultItem(i.id, await again(i.encryptedData));
+          }
+          await db.reEncryptSyncData(
+            conflicts: {
+              for (final c in await db.select(db.syncConflicts).get())
+                c.id: await again(c.encryptedData),
+            },
+            snapshots: {
+              for (final s in await db.select(db.syncSnapshots).get())
+                s.id: await again(s.encryptedData),
+            },
+          );
+        },
+      );
+      await until(() => mac.service.state.value.undoUntil != null, '还能撤销');
+      await mac.service.undoFirstMerge();
+      expect((await mac.plain(id))['password'], 'X');
+      expect(await unchosen(mac), ['LOSER']);
+      expect(mac.service.state.value.conflicts, 1);
+    });
+
+    lanTest('合并后条目被彻底删掉：撤销时冲突跟着条目回来', (w) async {
+      final (id, third) = await unresolvedThenThird(w);
+      await pairMacWith(w, third);
+      await mac.items.delete(id);
+      await mac.items.deletePermanently(id);
+      await mac.service.undoFirstMerge();
+      expect((await mac.row(id))!.deletedAt, isNotNull);
+      expect(await unchosen(mac), ['LOSER']);
+    });
+
+    lanTest('合并后在这台选过的冲突，撤销后不再出现', (w) async {
+      final (id, third) = await unresolvedThenThird(w);
+      await pairMacWith(w, third);
+      await mac.service.resolveConflict(
+        (await mac.service.conflicts()).single,
+        ConflictChoice.useOther,
+      );
+      await mac.service.undoFirstMerge();
+      expect(await unchosen(mac), isEmpty);
+      expect((await mac.plain(id))['password'], 'LOSER');
+      expect('${(await mac.plain(id))['passwordHistory']}', contains('X'));
+    });
+
+    lanTest('旧版本存的快照里没有冲突，也能撤销', (w) async {
+      final (id, third) = await unresolvedThenThird(w);
+      await pairMacWith(w, third);
+      final key = mac.vault.fieldKey!;
+      final row = (await mac.db.select(mac.db.syncSnapshots).get()).single;
+      final json = jsonDecode(
+        await FieldEncryptor.decrypt(row.encryptedData, key),
+      ) as Map<String, dynamic>;
+      expect(json.remove('conflicts'), hasLength(1));
+      await mac.db.reEncryptSyncData(
+        conflicts: const {},
+        snapshots: {
+          row.id: await FieldEncryptor.encrypt(jsonEncode(json), key),
+        },
+      );
+      await mac.service.undoFirstMerge();
+      expect((await mac.plain(id))['password'], 'X');
+      expect(mac.service.state.value.undoUntil, isNull);
     });
 
     lanTest('过了 7 天就不能撤销，快照删掉', (w) async {

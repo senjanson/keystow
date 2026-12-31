@@ -101,15 +101,23 @@ MergePlan planFirstMerge(
     if (own[(s.kind, s.id)]?.deleted ?? true) remoteOnly.add(s);
   }
 
+  // 还有冲突没处理的不合：被合掉的那条会连同冲突里的另一个密码一起删掉
+  final unresolved = {
+    for (final s in [...local, ...remote])
+      if (s.kind == SyncKinds.conflict && !s.deleted)
+        s.content!['itemId']! as String,
+  };
   // 一对一：本机自己就有两条一样的，只和对方的一条合
   final duplicates = <(String, String)>[];
   final byIdentity = <String, List<SyncRecordState>>{};
   for (final s in remoteOnly) {
+    if (unresolved.contains(s.id)) continue;
     (byIdentity[_identity(s)] ??= []).add(s);
   }
   final restLocal = <SyncRecordState>[];
   for (final s in localOnly) {
-    final candidates = byIdentity[_identity(s)];
+    final candidates =
+        unresolved.contains(s.id) ? null : byIdentity[_identity(s)];
     final match = candidates?.where((c) => _lossless(s, c)).firstOrNull;
     if (match == null) {
       restLocal.add(s);
@@ -145,7 +153,7 @@ MergePlan planFirstMerge(
   );
 }
 
-/// 标题相同，网址、用户名、密码里只有一项不同
+/// 标题相同，网址、用户名、密码里最多一项不同
 List<SimilarItem> _similar(
   List<SyncRecordState> local,
   List<SyncRecordState> remote,
@@ -158,6 +166,8 @@ List<SimilarItem> _similar(
     final user = _text(plain['username']);
     final password = _text(plain['password']);
     return {
+      // 四项都相同的要最先比，不然会算成密码不同
+      SimilarDiff.other: jsonEncode([title, urls, user, password]),
       SimilarDiff.password: jsonEncode([title, urls, user]),
       SimilarDiff.website: jsonEncode([title, user, password]),
       SimilarDiff.username: jsonEncode([title, urls, password]),
@@ -212,13 +222,23 @@ Future<ApplyResult> applyFirstMerge({
   final plan = planFirstMerge(local, remote);
   final own = {for (final s in local) (s.kind, s.id): s};
 
+  final others = {for (final s in remote) (s.kind, s.id): s};
+  // 冲突一边还在、一边没了，多半是在那边选过了，不用再选。但那边如果是把条目彻底删了，
+  // 条目会恢复，里面还没选的那份也要跟着回来
+  bool resolved(SyncRecordState mine, SyncRecordState theirs) {
+    if (theirs.kind != SyncKinds.conflict) return false;
+    final (live, goneSide) = mine.deleted ? (theirs, own) : (mine, others);
+    final item = goneSide[(SyncKinds.item, live.content!['itemId'])];
+    return !(item?.deleted ?? false);
+  }
+
   final revived = ApplyResult();
   final normal = <SyncRecordState>[];
   for (final theirs in remote) {
     final mine = own[(theirs.kind, theirs.id)];
     if (mine == null ||
-        theirs.kind == SyncKinds.conflict ||
-        mine.deleted == theirs.deleted) {
+        mine.deleted == theirs.deleted ||
+        resolved(mine, theirs)) {
       normal.add(theirs);
     } else if (mine.deleted) {
       await store.revive(theirs, mine, revived);

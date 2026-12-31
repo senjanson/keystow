@@ -20,23 +20,19 @@ final class AutofillMatchingTests: XCTestCase {
     XCTAssertNil(LoginMatcher.normalizeHost(""))
   }
 
-  func testSavedHost() {
-    XCTAssertEqual(LoginMatcher.savedHost("https://www.Example.COM./login"), "example.com")
-    XCTAssertEqual(LoginMatcher.savedHost("example.com"), "example.com", "没写 scheme 按 https 补")
-    XCTAssertEqual(LoginMatcher.savedHost("  example.com/path  "), "example.com")
-    XCTAssertEqual(
-      LoginMatcher.savedHost("https://user:pw@Login.Example.com:8443/a/b?q=1#frag"),
-      "login.example.com")
-    XCTAssertEqual(LoginMatcher.savedHost("example.com:8080"), "example.com")
-    XCTAssertEqual(LoginMatcher.savedHost("http://example.com?x=1"), "example.com")
-    XCTAssertEqual(LoginMatcher.savedHost("https://中文.example.com/"), "中文.example.com")
-    XCTAssertNil(LoginMatcher.savedHost("androidapp://com.example.app"))
-    XCTAssertNil(LoginMatcher.savedHost("AndroidApp://com.example.app"))
-    XCTAssertNil(LoginMatcher.savedHost("com"))
-    XCTAssertNil(LoginMatcher.savedHost("https://localhost:3000"))
-    XCTAssertNil(LoginMatcher.savedHost("https://[::1]:8080/"))
-    XCTAssertNil(LoginMatcher.savedHost(""))
-    XCTAssertNil(LoginMatcher.savedHost("   "))
+  /// 样例和 Dart、Kotlin 共用：test/fixtures/autofill/host_vectors.json。
+  func testSavedHost() throws {
+    let url = try XCTUnwrap(
+      Bundle(for: AutofillTestCase.self).url(forResource: "host_vectors", withExtension: "json"),
+      "host_vectors.json 没有打进 RunnerTests")
+    let json = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    let hosts = try XCTUnwrap(json["hosts"] as? [[String: Any]])
+    XCTAssertFalse(hosts.isEmpty)
+    for vector in hosts {
+      let saved = try XCTUnwrap(vector["url"] as? String)
+      XCTAssertEqual(LoginMatcher.savedHost(saved), vector["host"] as? String, saved)
+    }
   }
 
   func testSameDomainAndSubdomainMatch() {

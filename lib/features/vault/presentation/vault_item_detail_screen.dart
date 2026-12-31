@@ -341,6 +341,15 @@ class _VaultItemPaneState extends ConsumerState<VaultItemPane>
   /// 右页默认显示的条目被收藏或编辑后可能挪位置，先定住它，右页不会换成别的
   void _pin() => ref.read(openedVaultItemProvider.notifier).set(widget.item.id);
 
+  /// 默认显示的那条没点过，不算使用；从里面复制了就算，和列表里的快速复制一样
+  void _recordCopy() {
+    if (!mounted) return;
+    ref
+        .read(vaultRepositoryProvider)
+        ?.recordUsage(widget.item.id)
+        .catchError((_) {});
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
@@ -1578,8 +1587,11 @@ class _TotpBlockState extends State<_TotpBlock> {
       text: _formatCode(_code),
       textSize: DuoLayout.of(context).isDuo ? 32 : 38,
       letterSpacing: 1,
-      // 复制的是点下那一刻的验证码，不是密钥
-      onTap: () => _copy(context, _code, label),
+      // 复制的是点下那一刻的验证码，不是密钥。界面每秒才刷新一次，要重新算
+      onTap: () {
+        setState(_refresh);
+        _copy(context, _code, label);
+      },
       trailing: Padding(
         padding: const EdgeInsetsDirectional.only(start: 12, end: 12),
         child: SizedBox.square(
@@ -2053,7 +2065,10 @@ Future<void> _openUrl(BuildContext context, String value) async {
 
 Future<void> _copy(BuildContext context, String value, String label) async {
   final loc = AppLocalizations.of(context);
+  // 单独的详情页打开时已经记过
+  final pane = context.findAncestorStateOfType<_VaultItemPaneState>();
   final copied = await ClipboardService.copyWithAutoClear(value);
+  if (copied) pane?._recordCopy();
   if (context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(

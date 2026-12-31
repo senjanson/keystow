@@ -954,5 +954,17 @@
   "syncErrKeyringBody": "Keystow guarda la clave de enlace en el llavero del sistema (GNOME Keyring o KWallet). Desbloquéalo, o instala uno si tu sistema no lo tiene, e inténtalo de nuevo. Tu caja fuerte no ha cambiado.",
 
   "syncTroubleFirewall": "Permite Keystow en el firewall",
-  "syncTroubleFirewallBody": "Puede que el firewall de este ordenador esté bloqueando las conexiones"
+  "syncTroubleFirewallBody": "Puede que el firewall de este ordenador esté bloqueando las conexiones",
+
+  "vaultErrorAlreadyExists": "Ya hay una caja fuerte en este dispositivo. Introduce su contraseña maestra",
+  "vaultErrorBiometricsChanged": "Las huellas o los rostros registrados en este dispositivo han cambiado, así que se ha desactivado el desbloqueo biométrico. Desbloquea con tu contraseña maestra y vuelve a activarlo en Ajustes",
+  "syncDesktopClipWaylandHint": "El texto copiado en este ordenador solo se envía cuando vuelves a Keystow. El texto recibido pasa automáticamente al portapapeles.",
+  "settingsImportUntitled": "Sin título",
+  "settingsBannerBackupDirLost": "⚠ No se puede abrir la carpeta de copias, así que los cambios recientes no se están guardando en ninguna copia. Si está en un disco externo, conéctalo. Si no, vuelve a elegir la carpeta de copias.",
+  "syncSendOffHere": "No se ha enviado. Elige {name} en este dispositivo y activa “{toggle}”. También debe estar activado en el otro.",
+  "syncSendOffThere": "No se ha enviado. “{toggle}” está desactivado en {name} o su pantalla está bloqueada. En Keystow en {name}, elige este dispositivo y activa “{toggle}”.",
+  "syncSendPeerLocked": "No se ha enviado, {name} está bloqueado. Desbloquéalo y vuelve a enviar.",
+  "syncSendPartly": "No se ha enviado a: {names}. Comprueba que estén en línea y que “{toggle}” esté activado.",
+  "syncMergeDiffOther": "otros datos distintos",
+  "syncConflictChanged": "Este elemento acaba de cambiar otra vez. Revisa el contenido nuevo y elige."
 }

@@ -8,6 +8,8 @@ final class CredentialListViewController: UIViewController, UITableViewDataSourc
 {
   var onSelect: ((LoginEntry) -> Void)?
   var onCancel: (() -> Void)?
+  /// 在搜索框里打字。键盘上的触摸不经过扩展的界面，要单独报。
+  var onActivity: (() -> Void)?
 
   private let list: LoginList
   private let domains: [String]
@@ -47,7 +49,10 @@ final class CredentialListViewController: UIViewController, UITableViewDataSourc
 
     view.backgroundColor = KeywallColors.bg
     header.titleLabel.text = title
-    header.onSearch = { [weak self] query in self?.applySearch(query) }
+    header.onSearch = { [weak self] query in
+      self?.onActivity?()
+      self?.applySearch(query)
+    }
     tableView.dataSource = self
     tableView.delegate = self
     header.translatesAutoresizingMaskIntoConstraints = false

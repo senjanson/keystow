@@ -855,6 +855,7 @@ class _PreviewBody extends StatelessWidget {
       SimilarDiff.password => loc.syncMergeDiffPassword,
       SimilarDiff.website => loc.syncMergeDiffWebsite,
       SimilarDiff.username => loc.syncMergeDiffUsername,
+      SimilarDiff.other => loc.syncMergeDiffOther,
     };
     final name = item.subtitle;
     return name == null || name.isEmpty ? diff : loc.syncJoin(name, diff);

@@ -17,6 +17,7 @@ import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/platform/autofill_status_service.dart';
 import 'package:password_vault/core/platform/screen_security_service.dart';
 import 'package:password_vault/core/router/main_shell.dart';
+import 'package:password_vault/core/security/post_unlock_notice.dart';
 import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/core/theme/app_theme.dart';
 import 'package:password_vault/core/theme/glass.dart';
@@ -45,6 +46,7 @@ class _UnlockedManager extends SessionManager {
   final Uint8List key = Uint8List.fromList(List<int>.filled(32, 5));
   Completer<void>? changePassword;
   bool biometricKey = false;
+  bool locked = false;
   int disableBiometricsCalls = 0;
 
   _UnlockedManager(this.db);
@@ -62,7 +64,7 @@ class _UnlockedManager extends SessionManager {
   VaultStatus get status => VaultStatus.unlocked;
 
   @override
-  AppDatabase? get database => db;
+  AppDatabase? get database => locked ? null : db;
 
   @override
   Uint8List? get fieldKey => key;
@@ -101,6 +103,23 @@ class _FakeFilePicker extends FilePicker {
     return FilePickerResult([
       PlatformFile(name: 'export.csv', size: bytes.length, bytes: bytes),
     ]);
+  }
+
+  String? saveTo;
+  void Function()? onSave;
+
+  @override
+  Future<String?> saveFile({
+    String? dialogTitle,
+    String? fileName,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Uint8List? bytes,
+    bool lockParentWindow = false,
+  }) async {
+    onSave?.call();
+    return saveTo;
   }
 
   @override
@@ -214,6 +233,30 @@ void main() {
     expect(find.text(loc.settingsChangePwdSuccessOldBackups), findsOneWidget);
     // 改完密码会排一次自动备份，这里不需要它
     AutoBackupService.cancelPendingBackup();
+  });
+
+  testWidgets('修改主密码时输错太多次：弹窗里说明还要等多久', (tester) async {
+    await pumpSettings(tester);
+    manager.changePassword = Completer<void>();
+
+    await tester.tap(find.text(loc.settingsChangeMasterPassword));
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'wrong');
+    await tester.enterText(fields.at(1), 'new-password');
+    await tester.enterText(fields.at(2), 'new-password');
+    await tester.pump();
+    await tester.tap(find.text(loc.commonConfirm));
+    await tester.pump();
+    manager.changePassword!.completeError(
+      const UnlockThrottledException(Duration(milliseconds: 29500)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(loc.authLockThrottled(loc.authLockWaitSeconds(30))),
+      findsOneWidget,
+    );
   });
 
   testWidgets('还没提交时系统返回键可以关掉修改主密码对话框', (tester) async {
@@ -346,6 +389,123 @@ void main() {
     expect(files, hasLength(1));
     await tester.pumpAndSettle(const Duration(seconds: 4));
   });
+
+  testWidgets('备份正在跑时打开 iCloud，排在后面再备份一次', (tester) async {
+    const channel = MethodChannel('com.sen.password_vault/backup_storage');
+    SharedPreferences.setMockInitialValues({
+      'app_locale': 'zh',
+      'vault_salt': 'MDEyMzQ1Njc4OWFiY2RlZg==',
+    });
+    final written = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'iosICloudWriteBackup') {
+        written.add((call.arguments as Map)['fileName'] as String);
+        return true;
+      }
+      return null;
+    });
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('icloud_storage'),
+      (_) async => [],
+    );
+    CloudBackupService.debugNativeICloudOverride = true;
+    CloudBackupService.debugICloudUsableOverride = () async => true;
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(channel, null);
+      messenger.setMockMethodCallHandler(
+          const MethodChannel('icloud_storage'), null);
+      CloudBackupService.debugNativeICloudOverride = null;
+      CloudBackupService.debugICloudUsableOverride = null;
+    });
+    await pumpSettings(tester);
+
+    // 第一次备份卡在取缓存目录这一步时，打开 iCloud
+    final gate = Completer<void>();
+    messenger.setMockMethodCallHandler(_pathProvider, (_) async {
+      await gate.future;
+      return tmp.path;
+    });
+    await tester.tap(find.text(loc.settingsBackupNow));
+    await tester.pump();
+    expect(find.text(loc.settingsBackupInProgress), findsOneWidget);
+    final row = find.ancestor(
+      of: find.text(loc.settingsICloudBackup),
+      matching: find.byType(SettingsRow),
+    );
+    await tester
+        .tap(find.descendant(of: row, matching: find.byType(GlassSwitch)));
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    gate.complete();
+    for (var i = 0; i < 100 && written.isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+
+    expect(written, hasLength(1));
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    expect(find.text(loc.settingsBackupNow), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 4));
+  });
+
+  testWidgets('Mac 上打不开备份文件夹时提示重新选', (tester) async {
+    const channel = MethodChannel('com.sen.password_vault/backup_storage');
+    SharedPreferences.setMockInitialValues({
+      'app_locale': 'zh',
+      'auto_backup_directory': '/Volumes/Gone',
+      'auto_backup_last_failed': true,
+    });
+    AutoBackupService.debugIsMacOverride = true;
+    messenger.setMockMethodCallHandler(channel, (_) async => null);
+    addTearDown(() {
+      AutoBackupService.debugIsMacOverride = null;
+      messenger.setMockMethodCallHandler(channel, null);
+    });
+
+    await pumpSettings(tester);
+
+    expect(find.text(loc.settingsBannerBackupDirLost), findsOneWidget);
+    expect(find.textContaining('最近一次备份失败'), findsNothing);
+  });
+
+  testWidgets('电脑上保存窗口开着时密码库锁定了，不写出明文，解锁后说明', (tester) async {
+    final target = File('${tmp.path}/out.csv');
+    final picker = _FakeFilePicker(Uint8List(0))
+      ..saveTo = target.path
+      ..onSave = () => manager.locked = true;
+    FilePicker.platform = picker;
+    await pumpSettings(tester);
+    await openDataTransfer(tester);
+
+    await tester.tap(find.text(loc.settingsExportCsv));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(loc.settingsExportCsvConfirm));
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(SettingsScreen, skipOffstage: false)),
+    );
+    String? message() => container.read(postUnlockNoticeProvider)?.call(loc);
+    for (var i = 0; i < 50 && message() == null; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+
+    expect(target.existsSync(), isFalse);
+    expect(message(), loc.settingsExportFailed(loc.shellLocked));
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('Google 登录已失效时不再显示“已连接”', (tester) async {
     SharedPreferences.setMockInitialValues({

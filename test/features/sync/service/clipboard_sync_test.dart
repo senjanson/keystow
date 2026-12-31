@@ -62,6 +62,20 @@ void main() {
     expect(recent(ios), isEmpty);
   });
 
+  lanTest('对方写不进剪贴板：不回“已收到”，发送方知道没成', (w) async {
+    await macAndPhone(w);
+    mac.clipboard.broken = true;
+    expect(
+      await ios.service.sendText('密码', sensitive: true, peerId: mac.id),
+      SendResult.offline,
+    );
+    mac.clipboard.broken = false;
+    expect(
+      await ios.service.sendText('密码', sensitive: true, peerId: mac.id),
+      SendResult.sent,
+    );
+  });
+
   lanTest('空的、太长的、没人在线', (w) async {
     await macAndPhone(w);
     expect(await ios.service.sendText(''), SendResult.empty);
@@ -72,6 +86,28 @@ void main() {
     await until(() => ios.sees(mac, PeerLink.offline), '离线');
     expect(await ios.service.sendText('x'), SendResult.offline);
     expect(await ios.service.sendText('x', peerId: '没有'), SendResult.offline);
+  });
+
+  lanTest('连着却发不了：说清是哪边没开，不说不在线', (w) async {
+    mac = await w.machine('Mac');
+    ios = await w.machine('手机', platform: DevicePlatform.ios);
+    await w.pairByScan(ios, mac);
+    Future<SendResult> send(Machine from, Machine to) =>
+        from.service.sendText('x', peerId: to.id, sensitive: true);
+    expect(await send(ios, mac), SendResult.clipboardOffHere);
+    await on(ios, mac);
+    expect(await send(ios, mac), SendResult.clipboardOffThere);
+    await on(mac, ios);
+    await until(
+      () async => await send(ios, mac) == SendResult.sent,
+      '两边都开了',
+    );
+    ios.vault.lock();
+    await until(() => mac.sees(ios, PeerLink.peerLocked), '手机锁了');
+    expect(await send(mac, ios), SendResult.peerLocked);
+    ios.service.setForeground(false);
+    await until(() => mac.sees(ios, PeerLink.offline), '离线');
+    expect(await send(mac, ios), SendResult.offline);
   });
 
   lanTest('只有一边打开时不收也不发，也不看剪贴板', (w) async {

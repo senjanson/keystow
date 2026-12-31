@@ -239,9 +239,7 @@ extension _DesktopEditor on _VaultItemEditScreenState {
               hint: loc.vaultEditHintSecureNote,
               minLines: 8,
               maxLines: 16,
-              validator: (v) => (v?.trim().isEmpty ?? true)
-                  ? loc.vaultEditNoteRequired
-                  : null,
+              validator: (_) => _noteError(loc),
             ),
           ],
       },
@@ -523,34 +521,38 @@ class _BoxField extends StatelessWidget {
               Expanded(
                 child: Semantics(
                   label: label,
-                  child: TextFormField(
-                    controller: controller,
-                    focusNode: focusNode,
-                    inputFormatters: inputFormatters,
-                    validator: validator,
-                    obscureText: obscure,
-                    minLines: minLines,
-                    maxLines: maxLines,
-                    autocorrect: !literal,
-                    enableSuggestions: !literal,
-                    textDirection: literal ? TextDirection.ltr : null,
-                    textAlign: literal && direction == TextDirection.rtl
-                        ? TextAlign.right
-                        : TextAlign.start,
-                    style: style,
-                    decoration: InputDecoration(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
-                      ),
-                      hintText: hint,
-                      hintTextDirection: direction,
-                      hintMaxLines: 1,
-                      hintStyle: style.copyWith(
-                        // 提示是普通句子，等宽字体又宽又难读
-                        fontFamily: context.uiFamily,
-                        fontWeight: FontWeight.w500,
-                        color: skin.textTertiary,
+                  child: SecretCopy(
+                    enabled: mono,
+                    child: TextFormField(
+                      contextMenuBuilder: SecretCopy.menu,
+                      controller: controller,
+                      focusNode: focusNode,
+                      inputFormatters: inputFormatters,
+                      validator: validator,
+                      obscureText: obscure,
+                      minLines: minLines,
+                      maxLines: maxLines,
+                      autocorrect: !literal,
+                      enableSuggestions: !literal,
+                      textDirection: literal ? TextDirection.ltr : null,
+                      textAlign: literal && direction == TextDirection.rtl
+                          ? TextAlign.right
+                          : TextAlign.start,
+                      style: style,
+                      decoration: InputDecoration(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
+                        hintText: hint,
+                        hintTextDirection: direction,
+                        hintMaxLines: 1,
+                        hintStyle: style.copyWith(
+                          // 提示是普通句子，等宽字体又宽又难读
+                          fontFamily: context.uiFamily,
+                          fontWeight: FontWeight.w500,
+                          color: skin.textTertiary,
+                        ),
                       ),
                     ),
                   ),

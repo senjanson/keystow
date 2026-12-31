@@ -45,9 +45,13 @@ class _GatedRepository extends VaultRepository {
   }
 
   @override
-  Future<void> update(VaultItemModel item, String plainJson) async {
+  Future<VaultItemModel> update(
+    VaultItemModel item,
+    String plainJson, {
+    VaultItemDetail? base,
+  }) async {
     await gate.future;
-    return super.update(item, plainJson);
+    return super.update(item, plainJson, base: base);
   }
 }
 
@@ -560,6 +564,88 @@ void main() {
     await tester.pump();
     expect(editable().obscureText, isTrue);
 
+    await disposeAll(tester);
+    await tester.runAsync(db.close);
+  });
+
+  testWidgets('编辑页开着时条目被同步改过，只写用户改的地方', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final repo = newRepo(db);
+    late VaultItemDetail opened;
+    await tester.runAsync(() async {
+      await repo.create(
+        model(VaultItemType.login),
+        '{"username":"me","password":"old"}',
+      );
+      opened = (await repo.getDetail('a'))!;
+    });
+    await pumpEdit(tester, db, repo, existing: opened);
+    await tester.runAsync(
+      () => repo.update(
+        opened.item,
+        '{"username":"me","password":"NEW"}',
+      ),
+    );
+
+    await enterTitle(tester, 'renamed');
+    await tester.tap(find.text(loc.vaultEditNavSave));
+    await settle(tester);
+
+    await tester.runAsync(() async {
+      final after = (await repo.getDetail('a'))!;
+      expect(after.item.title, 'renamed');
+      expect(after.loginData!.password, 'NEW');
+    });
+    await disposeAll(tester);
+    await tester.runAsync(db.close);
+  });
+
+  for (final (name, fields) in [
+    ('内容在自定义字段里', [const CustomField(name: 'key', value: 'v')]),
+    ('导入时就是空的', const <CustomField>[]),
+  ]) {
+    testWidgets('安全备注没有正文、$name：能改标题', (tester) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      final repo = newRepo(db);
+      final original = VaultItemDetail(
+        item: model(VaultItemType.secureNote),
+        secureNoteData: SecureNoteData(notes: '', customFields: fields),
+      );
+      await tester.runAsync(
+        () => repo.create(original.item, original.toEncryptedJson()),
+      );
+      await pumpEdit(tester, db, repo, existing: original);
+
+      await enterTitle(tester, 'renamed');
+      await tester.tap(find.text(loc.vaultEditNavSave));
+      await settle(tester);
+
+      await tester.runAsync(() async {
+        expect((await repo.getDetail('a'))!.item.title, 'renamed');
+      });
+      await disposeAll(tester);
+      await tester.runAsync(db.close);
+    });
+  }
+
+  testWidgets('有正文的安全备注清空后不能保存', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final repo = newRepo(db);
+    final original = VaultItemDetail(
+      item: model(VaultItemType.secureNote),
+      secureNoteData: const SecureNoteData(notes: 'text'),
+    );
+    await tester.runAsync(
+      () => repo.create(original.item, original.toEncryptedJson()),
+    );
+    await pumpEdit(tester, db, repo, existing: original);
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'text'), ' ');
+    await tester.tap(find.text(loc.vaultEditNavSave));
+    await settle(tester);
+
+    expect(find.byType(VaultItemEditScreen), findsOneWidget);
+    expect(find.text(loc.vaultEditNoteRequired), findsWidgets);
     await disposeAll(tester);
     await tester.runAsync(db.close);
   });

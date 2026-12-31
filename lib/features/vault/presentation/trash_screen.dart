@@ -516,8 +516,8 @@ class _TrashItem extends ConsumerWidget {
     );
     if (!confirmed) return;
     final repo = ref.read(vaultRepositoryProvider);
-    await repo?.deletePermanently(item.id);
-    if (context.mounted) {
+    final deleted = await repo?.deletePermanently(item.id) ?? false;
+    if (deleted && context.mounted) {
       final loc2 = AppLocalizations.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(loc2.vaultTrashDeletedSnack(item.title))),

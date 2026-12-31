@@ -12,6 +12,15 @@
 
 namespace {
 
+// 别的程序可能正开着剪贴板，等一小会儿
+bool OpenClipboardSoon(HWND window) {
+  for (int i = 0; !OpenClipboard(window); i++) {
+    if (i == 10) return false;
+    Sleep(10);
+  }
+  return true;
+}
+
 // 剪贴板打开着时才能调用。成功后内存归系统
 bool PutOnClipboard(UINT format, const void* data, size_t size) {
   HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, size);
@@ -34,11 +43,7 @@ bool SetSensitiveText(HWND window, const std::string& text) {
   MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()),
                       wide.data(), length);
 
-  // 别的程序可能正开着剪贴板，等一小会儿
-  for (int i = 0; !OpenClipboard(window); i++) {
-    if (i == 10) return false;
-    Sleep(10);
-  }
+  if (!OpenClipboardSoon(window)) return false;
   EmptyClipboard();
   // 标记先写，标记没写上就不能放密码
   const DWORD no = 0;
@@ -53,6 +58,68 @@ bool SetSensitiveText(HWND window, const std::string& text) {
   CloseClipboard();
   SecureZeroMemory(wide.data(), wide.size() * sizeof(wchar_t));
   return ok;
+}
+
+// 剪贴板里还是 SetSensitiveText 写的内容就清空。只有它用本窗口清空过剪贴板
+// （Flutter 用的是自己的窗口），所有者还是本窗口就说明没有别人写过
+void ClearSensitiveText(HWND window) {
+  if (GetClipboardOwner() != window || !OpenClipboardSoon(window)) return;
+  if (GetClipboardOwner() == window) EmptyClipboard();
+  CloseClipboard();
+}
+
+// 剪贴板里的内容是不是本程序写的
+bool OwnsClipboard() {
+  const HWND owner = GetClipboardOwner();
+  if (owner == nullptr) return false;
+  DWORD process = 0;
+  GetWindowThreadProcessId(owner, &process);
+  return process == GetCurrentProcessId();
+}
+
+// 值是 0 表示不允许；有这个格式但读不出来也按不允许算
+bool IsForbidden(const wchar_t* name) {
+  const UINT format = RegisterClipboardFormatW(name);
+  if (!IsClipboardFormatAvailable(format)) return false;
+  const HANDLE memory = GetClipboardData(format);
+  if (memory == nullptr || GlobalSize(memory) < sizeof(DWORD)) return true;
+  const void* data = GlobalLock(memory);
+  if (data == nullptr) return true;
+  DWORD allowed = 0;
+  memcpy(&allowed, data, sizeof(allowed));
+  GlobalUnlock(memory);
+  return allowed == 0;
+}
+
+// 别的密码管理器标记为隐藏的内容。剪贴板打开着时才能调用
+bool IsConcealed() {
+  for (const wchar_t* name : {L"ExcludeClipboardContentFromMonitorProcessing",
+                              L"Clipboard Viewer Ignore"}) {
+    if (IsClipboardFormatAvailable(RegisterClipboardFormatW(name))) return true;
+  }
+  return IsForbidden(L"CanIncludeInClipboardHistory") ||
+         IsForbidden(L"CanUploadToCloudClipboard");
+}
+
+// 剪贴板里的文字，没有时是空的。剪贴板打开着时才能调用
+std::string ClipboardText() {
+  const HANDLE memory = GetClipboardData(CF_UNICODETEXT);
+  if (memory == nullptr) return std::string();
+  const auto* text = static_cast<const wchar_t*>(GlobalLock(memory));
+  if (text == nullptr) return std::string();
+  const int length =
+      static_cast<int>(wcsnlen(text, GlobalSize(memory) / sizeof(wchar_t)));
+  std::string utf8(length == 0 ? 0
+                               : WideCharToMultiByte(CP_UTF8, 0, text, length,
+                                                     nullptr, 0, nullptr,
+                                                     nullptr),
+                   '\0');
+  if (!utf8.empty()) {
+    WideCharToMultiByte(CP_UTF8, 0, text, length, utf8.data(),
+                        static_cast<int>(utf8.size()), nullptr, nullptr);
+  }
+  GlobalUnlock(memory);
+  return utf8;
 }
 
 }  // namespace
@@ -86,23 +153,7 @@ bool FlutterWindow::OnCreate() {
   clipboard_channel_->SetMethodCallHandler(
       [this](const flutter::MethodCall<flutter::EncodableValue>& call,
              std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
-                 result) {
-        if (call.method_name() != "setSensitiveText") {
-          result->NotImplemented();
-          return;
-        }
-        const auto* arguments =
-            std::get_if<flutter::EncodableMap>(call.arguments());
-        const std::string* text = nullptr;
-        if (arguments != nullptr) {
-          auto it = arguments->find(flutter::EncodableValue("text"));
-          if (it != arguments->end()) {
-            text = std::get_if<std::string>(&it->second);
-          }
-        }
-        result->Success(flutter::EncodableValue(
-            text != nullptr && SetSensitiveText(GetHandle(), *text)));
-      });
+                 result) { HandleClipboardCall(call, std::move(result)); });
   system_lock_channel_ =
       std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
           flutter_controller_->engine()->messenger(),
@@ -138,6 +189,66 @@ void FlutterWindow::OnDestroy() {
   }
 
   Win32Window::OnDestroy();
+}
+
+void FlutterWindow::HandleClipboardCall(
+    const flutter::MethodCall<flutter::EncodableValue>& call,
+    std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
+  const std::string& method = call.method_name();
+  if (method == "setSensitiveText") {
+    const auto* arguments =
+        std::get_if<flutter::EncodableMap>(call.arguments());
+    const std::string* text = nullptr;
+    if (arguments != nullptr) {
+      auto it = arguments->find(flutter::EncodableValue("text"));
+      if (it != arguments->end()) {
+        text = std::get_if<std::string>(&it->second);
+      }
+    }
+    result->Success(flutter::EncodableValue(
+        text != nullptr && SetSensitiveText(GetHandle(), *text)));
+  } else if (method == "start") {
+    if (!watching_clipboard_) {
+      // 打开之前复制的不算
+      clipboard_seen_ = GetClipboardSequenceNumber();
+      watching_clipboard_ = AddClipboardFormatListener(GetHandle()) != FALSE;
+    }
+    if (watching_clipboard_) {
+      // Windows 不会拦着不让读
+      result->Success(flutter::EncodableValue(false));
+    } else {
+      result->Error("watch_failed", "Cannot watch the clipboard");
+    }
+  } else if (method == "stop") {
+    if (watching_clipboard_) RemoveClipboardFormatListener(GetHandle());
+    watching_clipboard_ = false;
+    result->Success();
+  } else {
+    result->NotImplemented();
+  }
+}
+
+void FlutterWindow::OnClipboardUpdate(HWND window) {
+  // 停下之前排着队的通知可能还会到；连着变几次时，后几次通知看到的是同一份内容
+  if (!watching_clipboard_ || !clipboard_channel_ ||
+      GetClipboardSequenceNumber() == clipboard_seen_ ||
+      !OpenClipboardSoon(window)) {
+    return;
+  }
+  // 打开着的时候别人改不了，所有者、标记和文字是同一次复制的
+  const bool own = OwnsClipboard();
+  const bool concealed = !own && IsConcealed();
+  const std::string text = own ? std::string() : ClipboardText();
+  clipboard_seen_ = GetClipboardSequenceNumber();
+  CloseClipboard();
+  if (text.empty()) return;
+  clipboard_channel_->InvokeMethod(
+      "copied",
+      std::make_unique<flutter::EncodableValue>(flutter::EncodableMap{
+          {flutter::EncodableValue("text"), flutter::EncodableValue(text)},
+          {flutter::EncodableValue("concealed"),
+           flutter::EncodableValue(concealed)},
+      }));
 }
 
 void FlutterWindow::NotifySystemLock(const char* reason, bool away) {
@@ -190,8 +301,16 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
         NotifySystemLock("sleep", false);
       }
       break;
+    case WM_CLIPBOARDUPDATE:
+      OnClipboardUpdate(hwnd);
+      break;
     case WM_DESTROY:
       WTSUnRegisterSessionNotification(hwnd);
+      if (watching_clipboard_) RemoveClipboardFormatListener(hwnd);
+      watching_clipboard_ = false;
+      // Dart 端退出前会清（ClipboardService.clearBeforeExit），没清成时这里再清一次：
+      // 进程没了就没有计时器来清
+      ClearSensitiveText(hwnd);
       break;
   }
 

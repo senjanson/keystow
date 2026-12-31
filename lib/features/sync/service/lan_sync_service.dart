@@ -337,6 +337,7 @@ class LanSyncService implements SyncService {
 
   bool _paused = false;
   int _conflictCount = 0;
+  String _conflictsRevision = '';
   DateTime? _undoUntil;
   StreamSubscription<void>? _vaultWatch;
   Timer? _pushTimer;
@@ -387,14 +388,18 @@ class LanSyncService implements SyncService {
         final wasPaused = _paused;
         await _vault((v) async {
           var paused = await isSyncPaused(v.db);
-          // 没有配对过的设备，恢复备份不用停什么
+          // 没有配对的设备，不用停下来问。但恢复出来的旧内容不能算成最新的改动，否则
+          // 以后再配对，会把对方后来改的盖掉
           if (paused && _peers.isEmpty) {
-            await clearSyncPause(v.db);
+            await _restoredOnlyHere(v);
             paused = false;
           }
           _paused = paused;
           _undoUntil = await v.snapshots.undoUntil(_now());
-          _conflictCount = (await v.conflicts.list(_device)).length;
+          final conflicts = await v.conflicts.list(_device);
+          _conflictCount = conflicts.length;
+          _conflictsRevision =
+              conflicts.map((c) => '${c.id}:${c.revision}').join(' ');
         });
         if (_paused != wasPaused) _broadcast();
       }
@@ -474,6 +479,7 @@ class LanSyncService implements SyncService {
       nearby: _nearby(),
       problem: _problem,
       conflicts: _unlocked ? _conflictCount : 0,
+      conflictsRevision: _unlocked ? _conflictsRevision : '',
       undoUntil: _unlocked ? _undoUntil : null,
       paused: _paused && _peers.isNotEmpty,
     );
@@ -1164,20 +1170,31 @@ class LanSyncService implements SyncService {
   Future<void> setSyncVault(String peerId, bool value) async {
     final p = _peers[peerId];
     if (p == null) return;
+    final old = p.record.syncVault;
     p.record.syncVault = value;
-    await _saveProfile();
-    p.session?.sendState();
-    _emit();
+    await _saveSwitch(() => p.record.syncVault = old);
   }
 
   @override
   Future<void> setSyncClipboard(String peerId, bool value) async {
     final p = _peers[peerId];
     if (p == null) return;
+    final old = p.record.syncClipboard;
     p.record.syncClipboard = value;
-    await _saveProfile();
-    p.session?.sendState();
-    _emit();
+    await _saveSwitch(() => p.record.syncClipboard = old);
+  }
+
+  /// 开关改完后存盘。存不下来就改回去，不能显示已关、实际上还在传。
+  Future<void> _saveSwitch(void Function() revert) async {
+    try {
+      await _saveProfile();
+    } catch (_) {
+      revert();
+      rethrow;
+    } finally {
+      _broadcast();
+      _emit();
+    }
   }
 
   // ── 撤销合并、恢复备份之后 ────────────────────────────────────
@@ -1206,16 +1223,19 @@ class LanSyncService implements SyncService {
     if (!_vaultReady) return;
     if (!pushToOthers) await _forget(_peers.values.toList());
     await _vault(
-      (v) => v.db.transaction(() async {
-        if (!pushToOthers) {
-          await v.snapshots.clear();
-          await v.store.resetHistory();
-          _replicaSuffix = _newSuffix();
-        }
-        await clearSyncPause(v.db);
-      }),
+      (v) => pushToOthers ? clearSyncPause(v.db) : _restoredOnlyHere(v),
     );
     await _refreshVaultState();
+  }
+
+  /// 恢复的内容只用在这台：忘掉版本，和以前的设备再配对时不一样的两份都留
+  Future<void> _restoredOnlyHere(_Vault v) async {
+    await v.db.transaction(() async {
+      await v.snapshots.clear();
+      await v.store.resetHistory();
+      await clearSyncPause(v.db);
+    });
+    _replicaSuffix = _newSuffix();
   }
 
   // ── 两边都改过 ────────────────────────────────────────────────
@@ -1230,10 +1250,17 @@ class LanSyncService implements SyncService {
   }
 
   @override
-  Future<void> resolveConflict(String conflictId, ConflictChoice choice) async {
-    await _vault((v) => v.conflicts.resolve(conflictId, choice, _now()));
-    _onVaultChanged?.call();
+  Future<bool> resolveConflict(
+    ItemConflict conflict,
+    ConflictChoice choice,
+  ) async {
+    final done = await _vault(
+      (v) => v.conflicts
+          .resolve(conflict.id, conflict.revision, choice, _now()),
+    );
+    if (done) _onVaultChanged?.call();
     await _refreshVaultState();
+    return done;
   }
 
   // ── 配对（lan_sync_pairing.dart） ─────────────────────────────

@@ -49,7 +49,7 @@ final class AutofillShotTests: AutofillTestCase {
   private func unlockScreen(biometrics: Bool, message: String? = nil) -> UIViewController {
     let keychain = FakeKeychain()
     if biometrics {
-      keychain.items[BiometricKeyStore.fieldAccount] = Data(count: 32).base64EncodedString()
+      keychain.storeBiometricKeys()
     }
     let authenticator = FakeAuthenticator()
     authenticator.result = .cancelled

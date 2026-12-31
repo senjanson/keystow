@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/auth/presentation/away_clear.dart';
 import '../../features/auth/providers/auth_provider.dart';
 import '../../features/sync/domain/sync_models.dart';
 import '../../features/sync/presentation/sync_strings.dart';
@@ -28,6 +29,7 @@ import '../locale/user_error.dart';
 import '../locale/vault_error_translator.dart';
 import '../platform/clipboard_bridge_provider.dart';
 import '../router/app_router.dart';
+import '../router/main_shell.dart';
 import '../security/biometric_service.dart';
 import '../security/clipboard_service.dart';
 import '../security/privacy_shield.dart' show lockGround;
@@ -127,6 +129,7 @@ class MacDesktopHost with WidgetsBindingObserver {
     switch (call.method) {
       case 'systemLocked':
         _setScreenLocked(true);
+        AwayClear.systemLocks.value++;
         // 睡眠、系统锁屏时一定锁，和自动锁定的设置无关
         if (_unlocked) await _lock(auto: true);
       case 'systemUnlocked':
@@ -136,7 +139,7 @@ class MacDesktopHost with WidgetsBindingObserver {
       case 'windowShown':
         await _uncover();
       case 'menu':
-        _onMenu(call.arguments as String);
+        await _onMenu(call.arguments as String);
       case 'edit':
         _onEdit(call.arguments as String);
       case 'panelOpened':
@@ -174,10 +177,8 @@ class MacDesktopHost with WidgetsBindingObserver {
     if (!_unlocked || !edits.hasUnsaved) return true;
     // 窗口藏着时看不到弹窗
     await _shell.showMainWindow();
-    if (!await edits.confirmLeave()) return false;
-    // 选了放弃：窗口只是藏起来，不关掉编辑页的话重开还在
-    _container.read(vaultEditingProvider.notifier).close();
-    return true;
+    // 选了放弃会关掉编辑页：窗口只是藏起来，不关掉的话重开还在
+    return leaveDesktopEditor(_container);
   }
 
   /// 窗口藏着时锁定的，露面时盖着一层底色，等锁屏画出来再撤掉
@@ -189,19 +190,20 @@ class MacDesktopHost with WidgetsBindingObserver {
     await MacDesktopShell.channel.invokeMethod<void>('uncover');
   }
 
-  void _onMenu(String id) {
+  /// 和左边的导航走同一套流程：编辑页有没保存的内容时先问
+  Future<void> _onMenu(String id) async {
     if (!_unlocked) return;
     final router = _container.read(routerProvider);
+    final shell = _container.read(shellNavigatorKeyProvider);
     switch (id) {
       case 'newItem':
-        router.push('/vault/edit');
+        await openDesktopEditor(_container, router);
       case 'find':
-        router.go('/vault');
-        _container.read(searchActivateProvider.notifier).state++;
+        await startDesktopSearch(_container, router, shell);
       case 'settings':
-        router.go('/settings');
+        await goDesktopTab(_container, router, shell, '/settings');
       case 'lock':
-        unawaited(_lock());
+        await _lock();
     }
   }
 
@@ -293,6 +295,10 @@ class MacDesktopHost with WidgetsBindingObserver {
     } catch (e, st) {
       logUserError(e, st, 'panel biometric unlock');
       _showMessage(localizeVaultError(_loc, e), error: true);
+      if (e is VaultOperationException &&
+          e.kind == VaultErrorKind.biometricsChanged) {
+        await _refreshUnlockOptions();
+      }
     } finally {
       _push({'busy': false});
       await _authenticating(false);
@@ -593,7 +599,13 @@ class MacDesktopHost with WidgetsBindingObserver {
   Future<void> _openItem(String id) async {
     await _shell.showMainWindow();
     if (!_unlocked) return;
-    _container.read(routerProvider).go('/vault');
+    final went = await goDesktopTab(
+      _container,
+      _container.read(routerProvider),
+      _container.read(shellNavigatorKeyProvider),
+      '/vault',
+    );
+    if (!went || !_unlocked) return;
     _container.read(openedVaultItemProvider.notifier).set(id);
   }
 
@@ -614,7 +626,12 @@ class MacDesktopHost with WidgetsBindingObserver {
   Future<void> _copyClip(int index) async {
     final clips = _clips;
     if (index >= clips.length) return;
-    await _container.read(clipboardBridgeProvider).write(clips[index].text);
+    try {
+      await _container.read(clipboardBridgeProvider).write(clips[index].text);
+    } catch (e, st) {
+      logUserError(e.runtimeType, st, 'panel copy clip');
+      return _showMessage(_loc.commonErrorGeneric, error: true);
+    }
     await _copied(_loc.syncClipCopied);
   }
 

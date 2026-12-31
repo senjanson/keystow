@@ -37,15 +37,17 @@ Iterable<String> _triggers(
 ) sync* {
   final contentChanged = _differs(content);
   final metaChanged = meta.isEmpty ? '0' : _differs(meta);
-  yield 'CREATE TRIGGER sync_${table}_insert AFTER INSERT ON $table BEGIN '
+  yield 'CREATE TRIGGER IF NOT EXISTS sync_${table}_insert '
+      'AFTER INSERT ON $table BEGIN '
       "${_mark(kind, 'NEW', '3', 0)} END;";
   // 条目彻底删除后，它的冲突副本也没用了，留着就是删不干净的密码
   final cleanup = table == 'vault_items'
       ? 'DELETE FROM sync_conflicts WHERE item_id = OLD.id; '
       : '';
-  yield 'CREATE TRIGGER sync_${table}_delete AFTER DELETE ON $table BEGIN '
+  yield 'CREATE TRIGGER IF NOT EXISTS sync_${table}_delete '
+      'AFTER DELETE ON $table BEGIN '
       "$cleanup${_mark(kind, 'OLD', '3', 1)} END;";
-  yield 'CREATE TRIGGER sync_${table}_update '
+  yield 'CREATE TRIGGER IF NOT EXISTS sync_${table}_update '
       'AFTER UPDATE OF ${[...content, ...meta].join(', ')} ON $table '
       'WHEN $contentChanged OR $metaChanged BEGIN '
       "${_mark(kind, 'NEW', '(CASE WHEN $contentChanged THEN 1 ELSE 0 END) | '

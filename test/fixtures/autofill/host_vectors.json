@@ -1,0 +1,27 @@
+{
+  "note": "保存的网址里给自动填充用的主机名。Dart、Swift、Kotlin 三边都用这份样例，null 表示不参与匹配。",
+  "hosts": [
+    {"url": "https://www.Example.COM/login?x=1", "host": "example.com"},
+    {"url": "example.com", "host": "example.com"},
+    {"url": "login.example.com:8443/path", "host": "login.example.com"},
+    {"url": "https://user:pw@accounts.example.org/#a", "host": "accounts.example.org"},
+    {"url": "https://example.com./", "host": "example.com"},
+    {"url": "  https://app.localhost  ", "host": "app.localhost"},
+    {"url": "accounts.example.com/login?next=https://other.example.org/", "host": "accounts.example.com"},
+    {"url": "https://accounts.example.com/login?next=https://other.example.org/", "host": "accounts.example.com"},
+    {"url": "accounts.example.com?next=https://other.example.org/", "host": "accounts.example.com"},
+    {"url": "accounts.example.com:8443/#https://other.example.org", "host": "accounts.example.com"},
+    {"url": "accounts.example.com/https://other.example.org", "host": "accounts.example.com"},
+    {"url": "HTTP://Example.com", "host": "example.com"},
+    {"url": "https://中文.example.com/", "host": "中文.example.com"},
+    {"url": "androidapp://com.example.app", "host": null},
+    {"url": "AndroidApp://com.example.app", "host": null},
+    {"url": "https://localhost/", "host": null},
+    {"url": "https://[::1]:8080/", "host": null},
+    {"url": "com", "host": null},
+    {"url": "://other.example.org", "host": null},
+    {"url": "https://", "host": null},
+    {"url": "", "host": null},
+    {"url": "   ", "host": null}
+  ]
+}

@@ -35,13 +35,19 @@ PasswordOptions pinOptions(int length) => PasswordOptions(
 
 /// 生成器历史记录（最近 10 条，持久化到 AppSettings）
 ///
-/// watch 会话状态：锁定时丢弃内存里的明文历史，解锁后重新从数据库加载。
+/// 会话状态变了就重建：锁定时丢弃内存里的明文历史，解锁后重新从数据库加载。
 final generatorHistoryProvider =
     StateNotifierProvider<GeneratorHistoryNotifier, List<String>>((ref) {
   ref.watch(vaultStatusProvider);
   ref.watch(sessionRevisionProvider);
   final manager = ref.watch(sessionManagerProvider);
-  return GeneratorHistoryNotifier(manager);
+  final notifier = GeneratorHistoryNotifier(manager);
+  // 没有页面在看时，重建要等到下次有人读（只在编辑页的弹窗里用过生成器就是这样），
+  // 所以锁定时先主动清空
+  ref.listen(vaultStatusProvider, (_, status) {
+    if (status != VaultStatus.unlocked) notifier.forget();
+  });
+  return notifier;
 });
 
 class GeneratorHistoryNotifier extends StateNotifier<List<String>> {
@@ -55,6 +61,9 @@ class GeneratorHistoryNotifier extends StateNotifier<List<String>> {
   GeneratorHistoryNotifier(this._manager) : super([]) {
     _loaded = _load();
   }
+
+  /// 只丢掉内存里的，不动保存的
+  void forget() => state = [];
 
   Future<void> _load() async {
     final db = _manager.database;

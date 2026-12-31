@@ -968,6 +968,7 @@ class _PreviewView extends ConsumerWidget {
       SimilarDiff.password => loc.syncMergeDiffPassword,
       SimilarDiff.website => loc.syncMergeDiffWebsite,
       SimilarDiff.username => loc.syncMergeDiffUsername,
+      SimilarDiff.other => loc.syncMergeDiffOther,
     };
     final subtitle = s.subtitle ?? '';
     return SyncRow(

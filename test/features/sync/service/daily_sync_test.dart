@@ -232,6 +232,38 @@ void main() {
     await until(() async => await mac.row(id) != null, '补上');
   });
 
+  lanTest('关掉同步时存不下来：开关还是开着，和实际一致', (w) async {
+    await paired(w);
+    final id = await mac.add('x', password: '1');
+    await until(() async => await ios.row(id) != null, '到手机');
+    await mac.service.setClipboardEnabled(true);
+    await mac.service.setSyncClipboard(ios.id, true);
+    mac.secrets.broken = true;
+    await expectLater(
+      mac.service.setSyncVault(ios.id, false),
+      throwsException,
+    );
+    await expectLater(
+      mac.service.setSyncClipboard(ios.id, false),
+      throwsException,
+    );
+    await expectLater(mac.service.setClipboardEnabled(false), throwsException);
+    await expectLater(mac.service.setSkipConcealed(false), throwsException);
+    expect(mac.peer(ios).syncVault, isTrue);
+    expect(mac.peer(ios).syncClipboard, isTrue);
+    expect(mac.service.clipboard.value.enabled, isTrue);
+    expect(mac.service.clipboard.value.skipConcealed, isTrue);
+    await mac.edit(id, change: {'password': '2'});
+    await until(
+      () async => (await ios.plain(id))['password'] == '2',
+      '还在同步',
+    );
+
+    mac.secrets.broken = false;
+    await mac.service.setSyncVault(ios.id, false);
+    expect(mac.peer(ios).syncVault, isFalse);
+  });
+
   lanTest('移除设备：两边都去掉，公钥删掉，再也连不上', (w) async {
     await paired(w);
     await mac.service.removePeer(ios.id);
@@ -354,7 +386,7 @@ void main() {
       final c = (await pad.service.conflicts()).single;
       expect(c.current.fields.map((f) => f.key), ['password']);
       // 一台选完，其他设备也消失
-      await pad.service.resolveConflict(c.id, ConflictChoice.keepCurrent);
+      await pad.service.resolveConflict(c, ConflictChoice.keepCurrent);
       for (final m in [mac, ios, pad]) {
         await until(() => m.service.state.value.conflicts == 0, '${m.name} 没了');
       }
@@ -380,6 +412,7 @@ void main() {
       await until(() async => await pad.row(id) != null, '平板有');
       pad.service.setForeground(false);
       await until(() => mac.sees(pad, PeerLink.offline), '离线');
+      await ios.items.delete(id);
       await ios.items.deletePermanently(id);
       await until(() async => await mac.row(id) == null, '电脑删了');
       pad.service.setForeground(true);
@@ -412,7 +445,7 @@ void main() {
       expect({c.current.isSelf, c.other.isSelf}, {true, false});
       final other = password(c.other);
       final current = password(c.current);
-      await ios.service.resolveConflict(c.id, ConflictChoice.useOther);
+      await ios.service.resolveConflict(c, ConflictChoice.useOther);
       await w.settled(mac, ios);
       final plain = await mac.plain(id);
       expect(plain['password'], other);
@@ -420,9 +453,46 @@ void main() {
       expect(mac.service.state.value.conflicts, 0);
     });
 
+    lanTest('看着对比时对方又改了：状态跟着变，按旧的选不生效', (w) async {
+      final (id, c) = await clash(w);
+      final before = mac.service.state.value.conflictsRevision;
+      final shown = (await mac.service.conflicts()).single;
+      await ios.edit(id, change: {'totp': 'JBSWY3DPEHPK3PXP'});
+      await until(
+        () async => (await mac.plain(id))['totp'] != null,
+        '验证码密钥到电脑',
+      );
+      await until(
+        () => mac.service.state.value.conflictsRevision != before,
+        '界面知道要重新读',
+      );
+      expect(mac.service.state.value.conflicts, 1);
+
+      for (final choice in [
+        ConflictChoice.useOther,
+        ConflictChoice.keepCurrent,
+      ]) {
+        expect(await mac.service.resolveConflict(shown, choice), isFalse);
+      }
+      expect((await mac.plain(id))['totp'], 'JBSWY3DPEHPK3PXP');
+      expect(mac.service.state.value.conflicts, 1);
+
+      // 看过新的再选
+      final fresh = (await mac.service.conflicts()).single;
+      expect(fresh.id, c.id);
+      expect(fresh.current.fields.map((f) => f.key), contains('totp'));
+      expect(
+        await mac.service.resolveConflict(fresh, ConflictChoice.keepCurrent),
+        isTrue,
+      );
+      await w.settled(mac, ios);
+      expect((await ios.plain(id))['totp'], 'JBSWY3DPEHPK3PXP');
+      expect(mac.service.state.value.conflicts, 0);
+    });
+
     lanTest('两份都要：多出一条', (w) async {
       final (_, c) = await clash(w);
-      await ios.service.resolveConflict(c.id, ConflictChoice.keepBoth);
+      await ios.service.resolveConflict(c, ConflictChoice.keepBoth);
       await w.settled(mac, ios);
       final titles = await mac.titles();
       expect(titles.where((t) => t == '争用'), hasLength(2));
@@ -431,8 +501,8 @@ void main() {
     lanTest('两台各点了一次“两份都要”，还是只多一条', (w) async {
       final (_, c) = await clash(w);
       await Future.wait([
-        ios.service.resolveConflict(c.id, ConflictChoice.keepBoth),
-        mac.service.resolveConflict(c.id, ConflictChoice.keepBoth),
+        ios.service.resolveConflict(c, ConflictChoice.keepBoth),
+        mac.service.resolveConflict(c, ConflictChoice.keepBoth),
       ]);
       await w.settled(mac, ios);
       await until(
@@ -443,7 +513,7 @@ void main() {
       );
       expect((await mac.titles()).where((t) => t == '争用'), hasLength(2));
       // 已经选过的再选一次不出错
-      await mac.service.resolveConflict(c.id, ConflictChoice.useOther);
+      await mac.service.resolveConflict(c, ConflictChoice.useOther);
       expect((await mac.titles()).where((t) => t == '争用'), hasLength(2));
     });
   });
@@ -496,6 +566,61 @@ void main() {
       expect((await mac.plain(id))['password'], '备份里的');
     });
 
+    /// 两份密码都还在：一份在条目里，一份等用户选
+    Future<void> bothKept(Machine m, Set<String> passwords) async {
+      await until(() => m.service.state.value.conflicts == 1, '进冲突列表');
+      final c = (await m.service.conflicts()).single;
+      expect(
+        {
+          for (final v in [c.current, c.other])
+            v.fields.firstWhere((f) => f.key == 'password').value,
+        },
+        passwords,
+      );
+    }
+
+    lanTest('没配对时恢复旧备份，再配对不会盖掉对方的新密码', (w) async {
+      await paired(w);
+      final id = await mac.add('条目', password: '旧');
+      await until(() async => await ios.row(id) != null, '到手机');
+      await ios.edit(id, change: {'password': '新'});
+      await until(
+        () async => (await mac.plain(id))['password'] == '新',
+        '新密码到电脑',
+      );
+      await mac.service.removePeer(ios.id);
+      await until(() => !ios.knows(mac), '手机也解除');
+      await restore(mac, id, '旧');
+      await until(() async => !await isSyncPaused(mac.db), '不用问用户');
+      expect(mac.service.state.value.paused, isFalse);
+      expect((await mac.plain(id))['password'], '旧');
+
+      await w.pairByScan(ios, mac);
+      for (final m in [mac, ios]) {
+        await bothKept(m, {'旧', '新'});
+      }
+    });
+
+    lanTest('暂停时移除最后一台设备，马上再配对也一样', (w) async {
+      await paired(w);
+      final id = await mac.add('条目', password: '旧');
+      await until(() async => await ios.row(id) != null, '到手机');
+      await ios.edit(id, change: {'password': '新'});
+      await until(
+        () async => (await mac.plain(id))['password'] == '新',
+        '新密码到电脑',
+      );
+      await restore(mac, id, '旧');
+      await until(() => mac.service.state.value.paused, '暂停');
+      await mac.service.removePeer(ios.id);
+      await until(() => !ios.knows(mac), '手机也解除');
+
+      await w.pairByScan(ios, mac);
+      for (final m in [mac, ios]) {
+        await bothKept(m, {'旧', '新'});
+      }
+    });
+
     lanTest('重启后还是暂停的', (w) async {
       await paired(w);
       await pauseSyncAfterRestore(mac.db);
@@ -526,6 +651,7 @@ void main() {
     await ios.reboot();
     await w.settled(mac, ios);
     expect(ios.icons.files[name], own);
+    await mac.items.delete(id);
     await mac.items.deletePermanently(id);
     await until(() => ios.icons.files.isEmpty, '手机上的图标删掉');
   });

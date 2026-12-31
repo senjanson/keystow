@@ -330,6 +330,24 @@ void main() {
     await leaveSync(tester);
   });
 
+  testDesktop('Wayland 上说清楚要切回来才会发', (tester) async {
+    await setDesktopWindow(tester, kDesktopWindow);
+    await pumpSync(
+      tester,
+      FakeSyncService(
+        state: FakeSync.twoPeers(),
+        clipboard: FakeSync.clips(),
+      ),
+      const DevicesScreen(),
+      overrides: [clipboardNeedsFocusProvider.overrideWithValue(true)],
+    );
+    await tester.tap(find.text(zh.syncClipSwitch));
+    await settle(tester);
+    expect(find.text(zh.syncDesktopClipWaylandHint), findsOneWidget);
+    expect(find.text(zh.syncDesktopClipMainHint), findsNothing);
+    await leaveSync(tester);
+  }, platform: TargetPlatform.linux);
+
   testDesktop('剪贴板记录可以再复制一次', (tester) async {
     await setDesktopWindow(tester, kDesktopWindow);
     final bridge = FakeBridge();
@@ -485,6 +503,44 @@ void main() {
         await setDesktopWindow(tester, size);
         await pumpSync(tester, make(), const DevicesScreen(), dark: dark);
         await act?.call(tester);
+        await settle(tester);
+        expect(tester.takeException(), isNull);
+        await saveShot(tester, 'sync_$tag');
+        await leaveSync(tester);
+      });
+    }
+  }
+
+  for (final (locale, size, dark) in [
+    (const Locale('zh'), kDesktopWindow, false),
+    (const Locale('zh'), kDesktopWindow, true),
+    (const Locale('de'), kDesktopMinWindow, false),
+    (const Locale('ar'), kDesktopMinWindow, false),
+  ]) {
+    for (final page in ['剪贴板', '设备']) {
+      final tag = 'Wayland_${page}_$locale${dark ? '_深' : ''}';
+      testDesktop('出图 $tag', (tester) async {
+        await setDesktopWindow(tester, size);
+        final s = FakeSyncService(
+          state: FakeSync.twoPeers(),
+          clipboard: FakeSync.clips(),
+        );
+        await pumpSync(
+          tester,
+          s,
+          const DevicesScreen(),
+          dark: dark,
+          locale: locale,
+          overrides: [clipboardNeedsFocusProvider.overrideWithValue(true)],
+        );
+        final loc = lookupAppLocalizations(locale);
+        final computer =
+            s.state.value.peers.firstWhere((p) => p.platform.isDesktop);
+        await tester.tap(
+          page == '设备'
+              ? find.byKey(ValueKey('peer-${computer.id}'))
+              : find.text(loc.syncClipSwitch).first,
+        );
         await settle(tester);
         expect(tester.takeException(), isNull);
         await saveShot(tester, 'sync_$tag');

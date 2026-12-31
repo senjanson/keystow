@@ -3386,4 +3386,50 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get syncTroubleFirewallBody =>
       'Брандмауэр этого компьютера может блокировать подключения';
+
+  @override
+  String get vaultErrorAlreadyExists =>
+      'На этом устройстве уже есть хранилище. Введите его мастер-пароль';
+
+  @override
+  String get vaultErrorBiometricsChanged =>
+      'Отпечатки или лица, добавленные на этом устройстве, изменились, поэтому биометрическая разблокировка выключена. Разблокируйте мастер-паролем и снова включите её в настройках';
+
+  @override
+  String get syncDesktopClipWaylandHint =>
+      'Текст, скопированный на этом компьютере, отправляется только после возврата в Keystow. Полученный текст автоматически попадает в буфер обмена.';
+
+  @override
+  String get settingsImportUntitled => 'Без названия';
+
+  @override
+  String get settingsBannerBackupDirLost =>
+      '⚠ Не удаётся открыть папку резервных копий, поэтому последние изменения не сохраняются в копию. Если папка на внешнем диске, подключите его. Если нет, выберите папку резервных копий заново.';
+
+  @override
+  String syncSendOffHere(String name, String toggle) {
+    return 'Не отправлено. Выберите $name на этом устройстве и включите параметр «$toggle». На другом устройстве он тоже должен быть включён.';
+  }
+
+  @override
+  String syncSendOffThere(String name, String toggle) {
+    return 'Не отправлено. На $name выключен параметр «$toggle» или заблокирован экран. В Keystow на $name выберите это устройство и включите параметр «$toggle».';
+  }
+
+  @override
+  String syncSendPeerLocked(String name) {
+    return 'Не отправлено. $name: заблокировано. Разблокируйте устройство и отправьте ещё раз.';
+  }
+
+  @override
+  String syncSendPartly(String names, String toggle) {
+    return 'Не отправлено на: $names. Проверьте, что устройства в сети и параметр «$toggle» включён.';
+  }
+
+  @override
+  String get syncMergeDiffOther => 'другие данные отличаются';
+
+  @override
+  String get syncConflictChanged =>
+      'Эта запись только что снова изменилась. Проверьте новое содержимое и сделайте выбор.';
 }

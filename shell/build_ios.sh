@@ -165,7 +165,10 @@ if [ "$EXPORT_DESTINATION" = "upload" ]; then
   exit 0
 fi
 if [ -n "${EXPORT_STATUS:-}" ]; then
+  echo "❌ 导出 IPA 失败"
   show_failure "$EXPORT_LOG"
+  echo "Archive 已生成，可在 Xcode → Organizer 中手动导出：$ARCHIVE_PATH"
+  exit 1
 fi
 
 IPA_FILE=$(find "$EXPORT_PATH" -name "*.ipa" | head -1)
@@ -185,4 +188,5 @@ else
   echo "   可手动在 Xcode → Organizer 中导出"
   echo "=============================="
   if [ -z "${NO_OPEN:-}" ]; then open "$(dirname "$ARCHIVE_PATH")"; fi
+  exit 1
 fi

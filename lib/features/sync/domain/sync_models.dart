@@ -99,6 +99,7 @@ class SyncState {
     this.nearby = const [],
     this.problem,
     this.conflicts = 0,
+    this.conflictsRevision = '',
     this.undoUntil,
     this.paused = false,
   });
@@ -113,6 +114,9 @@ class SyncState {
 
   /// 两边都改过、还没选的条目数
   final int conflicts;
+
+  /// 冲突的内容变了它就变，条数没变时靠它知道要重新读
+  final String conflictsRevision;
 
   /// 第一次合并可以撤销到什么时候；没有可撤销的是 null
   final DateTime? undoUntil;
@@ -242,11 +246,18 @@ class MergePreview {
   final int same;
   final int mergedTotal;
 
-  /// 只有部分相同，两条都会留下
+  /// 不完全相同，两条都会留下
   final List<SimilarItem> similar;
 }
 
-enum SimilarDiff { password, website, username }
+enum SimilarDiff {
+  password,
+  website,
+  username,
+
+  /// 这几项都相同，备注、验证码密钥之类的不同
+  other,
+}
 
 @immutable
 class SimilarItem {
@@ -300,10 +311,14 @@ class ItemConflict {
     required this.title,
     required this.current,
     required this.other,
+    required this.revision,
   });
   final String id;
   final String itemId;
   final String title;
+
+  /// 条目现在内容的指纹。选的时候内容又变了就对不上
+  final String revision;
 
   /// 现在用的
   final ConflictVersion current;
@@ -356,7 +371,21 @@ class ClipboardSyncState {
   final bool blockedBySystem;
 }
 
-enum SendResult { sent, tooLong, empty, offline }
+enum SendResult {
+  sent,
+  tooLong,
+  empty,
+  offline,
+
+  /// 这台设备没开和对方的剪贴板同步
+  clipboardOffHere,
+
+  /// 对方没开，或者电脑锁着屏幕
+  clipboardOffThere,
+
+  /// 对方是手机，密码库锁着
+  peerLocked,
+}
 
 // ── 服务 ─────────────────────────────────────────────────────────
 
@@ -402,7 +431,9 @@ abstract interface class SyncService {
   Future<void> resumeAfterRestore({required bool pushToOthers});
 
   Future<List<ItemConflict>> conflicts();
-  Future<void> resolveConflict(String conflictId, ConflictChoice choice);
+
+  /// 返回 false 表示条目在 [conflict] 读出来之后又变了，什么都没改，要让用户重新选
+  Future<bool> resolveConflict(ItemConflict conflict, ConflictChoice choice);
 
   Future<void> setClipboardEnabled(bool value);
   Future<void> setSkipConcealed(bool value);

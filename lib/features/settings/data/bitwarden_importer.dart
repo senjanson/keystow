@@ -175,11 +175,13 @@ class BwImporter {
     return ImportBatch.concat(batches);
   }
 
-  /// 把读出来的条目写进密码库，参数的含义和 [importCsv] 一样。
+  /// 把读出来的条目写进密码库。没有标题的条目用 [untitled] 当标题，其余参数的含义和
+  /// [importCsv] 一样。
   static Future<ImportResult> importBatch(
     ImportBatch batch,
     VaultRepository repo, {
     CategoryRepository? categoryRepo,
+    String untitled = '',
     void Function(int current, int total)? onProgress,
     bool Function()? shouldStop,
   }) =>
@@ -188,6 +190,7 @@ class BwImporter {
         batch.entryAt,
         repo,
         categoryRepo: categoryRepo,
+        untitled: untitled,
         onProgress: onProgress,
         shouldStop: shouldStop,
       );
@@ -257,14 +260,23 @@ class BwImporter {
     final backslash = format == CsvImportFormat.keePass;
     if (backslash) lines = _splitCsvRows(content, backslashEscapes: true);
 
-    return ImportBatch.build(
-      lines.length - 1,
-      (i) => csvRowToEntry(
-        format,
-        headers,
-        _parseCsvLine(lines[i + 1], backslashEscapes: backslash),
-      ),
-    );
+    final truncated = !content.endsWith('\n') && !content.endsWith('\r');
+    return ImportBatch.build(lines.length - 1, (i) {
+      final fields = _parseCsvLine(lines[i + 1], backslashEscapes: backslash);
+      // 照样导入的话密码会少一截：
+      // - 比表头多：密码里的逗号没加引号。RoboForm 除外，它最后一列起每个单元格是
+      //   一个自定义字段
+      // - 最后一行比表头少，后面又没有换行：文件被截断了。别的行少几列是正常的，
+      //   Excel 存 CSV 时会省掉行尾的空列
+      if ((fields.length > headers.length &&
+              format != CsvImportFormat.roboForm) ||
+          (fields.length < headers.length &&
+              truncated &&
+              i == lines.length - 2)) {
+        throw const FormatException('Column count does not match the header');
+      }
+      return csvRowToEntry(format, headers, fields);
+    });
   }
 
   /// 导入 Bitwarden 的未加密 JSON 导出，登录、安全备注、银行卡、身份都导入。
@@ -341,12 +353,14 @@ class BwImporter {
     ImportEntry? Function(int index) entryAt,
     VaultRepository repo, {
     CategoryRepository? categoryRepo,
+    String untitled = '',
     void Function(int current, int total)? onProgress,
     bool Function()? shouldStop,
   }) async {
     // 现有条目的去重 key：标题、用户名加上全部内容。只丢完全相同的条目，同名同
     // 用户名但密码或网址不同的是两条数据（比如同一网站的两个环境）。
     // 重新导入同一个文件时内容完全相同，照样跳过，被打断的导入可以靠重导补齐。
+    String titleOr(String title) => title.trim().isEmpty ? untitled : title;
     final existingKeys = <String>{};
     for (final d in await _existingDetails(repo)) {
       final content = switch (d.item.type) {
@@ -358,7 +372,7 @@ class BwImporter {
       if (content == null) continue;
       existingKeys.add(_dupKey(
         d.item.type,
-        d.item.title,
+        titleOr(d.item.title),
         d.item.type == VaultItemType.login ? d.item.subtitle : null,
         jsonEncode(content),
       ));
@@ -406,14 +420,15 @@ class BwImporter {
         }
         try {
           final entry = entryAt(i);
-          if (entry == null) {
+          if (entry == null || (entry.title.trim().isEmpty && entry.isEmpty)) {
             skipped++;
             continue;
           }
+          final title = titleOr(entry.title);
           final plainJson = entry.plainJson;
           final dupKey = _dupKey(
             entry.type,
-            entry.title,
+            title,
             entry.type == VaultItemType.login ? entry.subtitle : null,
             plainJson,
           );
@@ -427,7 +442,7 @@ class BwImporter {
             id: _uuid.v4(),
             categoryId: await categoryIdFor(entry.folder),
             type: entry.type,
-            title: entry.title,
+            title: title,
             subtitle: entry.subtitle,
             isFavorite: entry.favorite,
             createdAt: now,

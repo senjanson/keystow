@@ -313,6 +313,37 @@ void main() {
       await disposeAll(tester);
     });
 
+    testWidgets('搜索后去了别的页，条目在这期间改名、删除，回来看到新结果', (tester) async {
+      await create(tester, 'a', 'Bank one');
+      await create(tester, 'b', 'Bank two');
+      final router = await pumpList(tester);
+      await tester.tap(find.bySemanticsLabel('Search'));
+      await settle(tester);
+      await tester.enterText(find.byType(TextField), 'bank');
+      await tester.pump(const Duration(milliseconds: 300));
+      await settle(tester);
+      expect(find.text('Bank one'), findsOneWidget);
+
+      router.go('/other');
+      await settle(tester);
+      await tester.runAsync(() async {
+        final item = (await repo.getDetail('a'))!;
+        await repo.update(item.item.copyWith(title: 'Bank renamed'), '{}');
+      });
+      // 列表的重查跑在假时钟里，不先走完，下一次写入会一直等它
+      await settle(tester);
+      await tester.runAsync(() => repo.delete('b'));
+      await settle(tester);
+      router.go('/vault');
+      await settle(tester);
+
+      expect(find.text('Bank renamed'), findsOneWidget);
+      expect(find.text('Bank one'), findsNothing);
+      expect(find.text('Bank two'), findsNothing);
+
+      await disposeAll(tester);
+    });
+
     testWidgets('条目很多时只构建屏幕附近的行', (tester) async {
       for (var i = 0; i < 200; i++) {
         await create(tester, 'i$i', 'Item ${i.toString().padLeft(3, '0')}');

@@ -15,6 +15,7 @@ import 'backup_rotation.dart';
 import 'backup_service.dart';
 import 'backup_status.dart';
 import 'cloud_backup_service.dart';
+import 'export_file.dart';
 
 const _backupDirKey = 'auto_backup_directory';
 
@@ -152,10 +153,17 @@ class AutoBackupService {
     }
   }
 
+  @visibleForTesting
+  static bool? debugIsMacOverride;
+
+  static bool get _isMac => debugIsMacOverride ?? Platform.isMacOS;
+
   /// 获取已配置的备份目录路径（null 表示未配置，用户未主动开启自动备份）
   ///
   /// iOS 上返回的是 security-scoped bookmark 指向目录的显示名，仅供 UI 展示；
   /// 真正的读写必须走 [_backupChannel] 的原生通道。
+  ///
+  /// macOS 上重开 App 后要先恢复沙盒授权才能读写，所以用到目录的地方都要从这里取。
   static Future<String?> getBackupDirectory() async {
     if (Platform.isIOS) {
       try {
@@ -166,7 +174,37 @@ class AutoBackupService {
       return null;
     }
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_backupDirKey);
+    final dir = prefs.getString(_backupDirKey);
+    if (dir == null || !_isMac) return dir;
+    final opened = await _openMacBackupDir(dir);
+    if (opened == null || opened == dir) return dir;
+    // 用户给文件夹改了名或挪了位置，授权跟着文件夹走
+    await prefs.setString(_backupDirKey, opened);
+    return opened;
+  }
+
+  /// 恢复 macOS 沙盒对所选文件夹的授权，返回它现在的位置；恢复不了时返回 null。
+  static Future<String?> _openMacBackupDir(String dir) async {
+    try {
+      return await _backupChannel.invokeMethod<String>(
+        'macOpenBackupDirectory',
+        {'path': dir},
+      );
+    } on MissingPluginException {
+      return dir;
+    } catch (e) {
+      debugPrint('[AutoBackup] 恢复文件夹授权失败: ${e.runtimeType}');
+      return null;
+    }
+  }
+
+  /// macOS 专用：选过文件夹，但现在打不开（授权失效、被删掉或移动硬盘没接上），要用户
+  /// 重新选。
+  static Future<bool> backupDirectoryLost() async {
+    if (!_isMac) return false;
+    final prefs = await SharedPreferences.getInstance();
+    final dir = prefs.getString(_backupDirKey);
+    return dir != null && await _openMacBackupDir(dir) == null;
   }
 
   /// iOS 专用：弹出系统目录选择器，创建并持久化 security-scoped bookmark
@@ -227,7 +265,23 @@ class AutoBackupService {
   ///
   /// iOS 上传 null 会同步清除原生侧持久化的 bookmark；非 null 路径仅在非 iOS
   /// 平台生效（iOS 的目录必须通过 [iosPickBackupDirectory] 走系统 Picker 选取）。
-  static Future<void> setBackupDirectory(String? path) async {
+  ///
+  /// macOS 上存不下这个文件夹的授权时返回 false，原有配置不变：重开 App 后就写不进去了。
+  static Future<bool> setBackupDirectory(String? path) async {
+    if (_isMac) {
+      try {
+        final ok = await _backupChannel.invokeMethod<bool>(
+          'macSaveBackupDirectory',
+          {'path': path},
+        );
+        if (ok != true) return false;
+      } on MissingPluginException {
+        // 测试环境没有原生侧
+      } catch (e) {
+        debugPrint('[AutoBackup] 保存文件夹授权失败: ${e.runtimeType}');
+        return false;
+      }
+    }
     // 换了目录，新目录里还没有当前内容的备份，下次不能因为内容没变就跳过
     await BackupStatusStore.invalidate(BackupTarget.local);
     if (Platform.isIOS) {
@@ -238,7 +292,7 @@ class AutoBackupService {
           debugPrint('[AutoBackup] iOS 清除 bookmark 失败: $e\n$st');
         }
       }
-      return;
+      return true;
     }
     final prefs = await SharedPreferences.getInstance();
     if (path == null) {
@@ -246,6 +300,7 @@ class AutoBackupService {
     } else {
       await prefs.setString(_backupDirKey, path);
     }
+    return true;
   }
 
   /// 选完自定义目录后当场试写（B12）：写一个临时文件、读回来、删掉。
@@ -323,6 +378,15 @@ class AutoBackupService {
       debugPrint('[AutoBackup] 核对备份文件失败: ${e.runtimeType}');
       return false;
     }
+  }
+
+  /// 开了某个云备份，但那里还没成功备份过（首次备份失败，或 App 中途被杀）。解锁
+  /// 后据此补传。
+  static Future<bool> cloudNeverBackedUp() async {
+    for (final target in await CloudBackupService.enabledTargets()) {
+      if (await BackupStatusStore.fingerprint(target) == null) return true;
+    }
+    return false;
   }
 
   static Future<void> _setUnbackedChanges(bool value) async {
@@ -444,7 +508,7 @@ class AutoBackupService {
   /// 立即执行一次备份（设置页手动触发用）
   ///
   /// 若当前已有备份在途，会先等待其完成再执行新的一次。内容和上次成功写入的
-  /// 一样时不再写，结果是 [BackupRunResult.upToDate]。
+  /// 一样、备份也都还在时不再写，结果是 [BackupRunResult.upToDate]。
   static Future<BackupRunResult> backupNow(
     VaultRepository repo,
     CategoryRepository categoryRepo,
@@ -454,6 +518,10 @@ class AutoBackupService {
       debugPrint('[AutoBackup] 当前平台未完成安全配置，拒绝立即备份');
       return BackupRunResult.notConfigured;
     }
+    // 先当作没备份，这一次成功才清掉：失败、被锁定或被杀掉时，解锁后会补做。在途的
+    // 那次开始得早，不知道刚开的新位置，它成功了也不能清
+    _changeSeq++;
+    await _setUnbackedChanges(true);
     cancelPendingBackup();
     // 连点时多个调用都在等同一个备份，它结束后不能一起启动：先结束的那个会把
     // _currentBackup 清空，waitForIdle 就看不到还在跑的另一个了。
@@ -464,7 +532,7 @@ class AutoBackupService {
         await inFlight;
       } catch (_) {}
     }
-    return _startBackup(repo, categoryRepo, fieldKey);
+    return _startBackup(repo, categoryRepo, fieldKey, checkDrive: true);
   }
 
   // ── 内部 ──────────────────────────────────────────────────────────
@@ -473,10 +541,11 @@ class AutoBackupService {
   static Future<BackupRunResult> _startBackup(
     VaultRepository repo,
     CategoryRepository categoryRepo,
-    Uint8List fieldKey,
-  ) {
+    Uint8List fieldKey, {
+    bool checkDrive = false,
+  }) {
     final seqAtStart = _changeSeq;
-    final future = _performBackup(repo, categoryRepo, fieldKey);
+    final future = _performBackup(repo, categoryRepo, fieldKey, checkDrive);
     _currentBackup = future;
     future.then((result) {
       // 备份途中又有改动的话，那次改动还没备份，标记留着。云端一直失败时也留着：
@@ -501,6 +570,7 @@ class AutoBackupService {
     VaultRepository repo,
     CategoryRepository categoryRepo,
     Uint8List fieldKey,
+    bool checkDrive,
   ) async {
     try {
       if (!await isAutoBackupConfigured()) {
@@ -530,7 +600,11 @@ class AutoBackupService {
               // iCloud 里的备份用户能在“文件”App 里看到，也就可能删掉
               (target == BackupTarget.iCloud &&
                   await CloudBackupService.iCloudUploadState() ==
-                      ICloudUploadState.missing))
+                      ICloudUploadState.missing) ||
+              // 查 Google Drive 要联网，用户自己点“立即备份”时才查
+              (checkDrive &&
+                  target == BackupTarget.googleDrive &&
+                  await CloudBackupService.isGDriveBackupMissing()))
             target,
       };
       // 先都当作不用写，下面写了哪个再改哪个
@@ -675,9 +749,11 @@ class AutoBackupService {
 
   /// 清理备份目录下残留的临时文件（.tmp）
   ///
-  /// 供启动时调用，避免上次进程被 kill 时遗留的 .tmp 积累。
+  /// 供启动时调用，避免上次进程被 kill 时遗留的 .tmp 积累。导入时被杀的话，文件选择器
+  /// 留下的副本可能是明文，也一起清掉。
   /// 同时清理用户已配置目录与默认目录（可能都用过）。
   static Future<void> cleanupStaleTempFiles() async {
+    await clearPickerCache();
     await _cleanupCacheResidue();
     if (Platform.isIOS) {
       if (await _iosHasBookmark()) {

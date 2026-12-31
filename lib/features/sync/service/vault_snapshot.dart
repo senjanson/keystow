@@ -87,6 +87,14 @@ class VaultSnapshots {
       'categories': [
         for (final c in await _db.select(_db.categories).get()) c.toJson(),
       ],
+      'conflicts': [
+        for (final c in await _db.select(_db.syncConflicts).get())
+          {
+            ...c.toJson(),
+            'encryptedData':
+                await FieldEncryptor.decrypt(c.encryptedData, _fieldKey),
+          },
+      ],
       'versions': await _versions(),
       'icons': icons,
     });
@@ -126,7 +134,8 @@ class VaultSnapshots {
   ///
   /// - 合并带进来的条目删掉，合并前就有的恢复成当时的内容；
   /// - 合并之后在**这台设备上**新增或改过的，留着现在的样子；
-  /// - 合并之后在这台设备上彻底删掉的，放回废纸篓。
+  /// - 合并之后在这台设备上彻底删掉的，放回废纸篓；
+  /// - 还没选的冲突跟着条目走：恢复的条目配合并前的冲突，在这台设备上选过的不再出现。
   ///
   /// 最后清掉版本记录（见 [SyncStore.resetHistory]）。以后再配对时，和对方不一样的
   /// 条目会当成两边都改过，两份都留，不会用旧内容盖掉对方的，也不会把对方的删掉。
@@ -170,6 +179,12 @@ class VaultSnapshots {
           for (final c in json['categories'] as List)
             (c as Map)['id'] as String:
                 Category.fromJson(c.cast<String, dynamic>()),
+        };
+        final savedConflicts = {
+          // 旧格式的快照里没有
+          for (final c in json['conflicts'] as List? ?? const [])
+            (c as Map)['id'] as String:
+                SyncConflict.fromJson(c.cast<String, dynamic>()),
         };
         final icons = (json['icons'] as Map).cast<String, String>();
         final orphans = <String>{};
@@ -274,11 +289,36 @@ class VaultSnapshots {
           await _db.into(_db.categories).insert(saved);
         }
 
-        // 恢复成合并前内容的条目，没选的那一份也不用留了
+        // 恢复成合并前内容的条目，合并后才有的冲突不用留了
+        final nowConflicts = <String>{};
         for (final c in await _db.select(_db.syncConflicts).get()) {
-          if (keptContent.contains(c.itemId)) continue;
+          nowConflicts.add(c.id);
+          if (keptContent.contains(c.itemId) ||
+              savedConflicts.containsKey(c.id)) {
+            continue;
+          }
           await (_db.delete(_db.syncConflicts)..where((t) => t.id.equals(c.id)))
               .go();
+        }
+        for (final saved in savedConflicts.values) {
+          if (nowConflicts.contains(saved.id) ||
+              keptContent.contains(saved.itemId) ||
+              !savedItems.containsKey(saved.itemId)) {
+            continue;
+          }
+          // 条目被彻底删掉时冲突是跟着没的，不是用户选过了
+          if (nowItems.containsKey(saved.itemId) &&
+              touched(SyncKinds.conflict, saved.id, 0)) {
+            continue;
+          }
+          await _db.into(_db.syncConflicts).insert(
+                saved.copyWith(
+                  encryptedData: await FieldEncryptor.encrypt(
+                    saved.encryptedData,
+                    _fieldKey,
+                  ),
+                ),
+              );
         }
 
         for (final e in icons.entries) {

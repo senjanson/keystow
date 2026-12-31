@@ -80,6 +80,38 @@ void main() {
     expect(find.byKey(const ValueKey('lock-message')), findsNothing);
   });
 
+  testWidgets('等待时间在后台过完了，回来就能输，不用再等一遍', (tester) async {
+    manager.wait = const Duration(minutes: 15);
+    await pumpLockScreen(tester);
+    final minutes = loc.authLockThrottled(loc.authLockWaitMinutes(15));
+    expect(find.text(minutes), findsOneWidget);
+
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    // App 被挂起，计时器不走
+    manager.wait = null;
+    for (final state in [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('lock-message')), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'secret');
+    await tester.tap(find.byTooltip(loc.authLockUnlockButton));
+    await tester.pump();
+    expect(manager.attempts, ['secret']);
+  });
+
   testWidgets('倒计时期间提交主密码不去解锁', (tester) async {
     manager.wait = const Duration(seconds: 30);
     await pumpLockScreen(tester);

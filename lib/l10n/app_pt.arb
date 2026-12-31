@@ -954,5 +954,17 @@
   "syncErrKeyringBody": "O Keystow guarda a chave de emparelhamento no chaveiro do sistema (GNOME Keyring ou KWallet). Desbloqueie o chaveiro, ou instale um se o sistema não tiver, e tente novamente. Seu cofre não foi alterado.",
 
   "syncTroubleFirewall": "Permita o Keystow no firewall",
-  "syncTroubleFirewallBody": "O firewall deste computador pode estar bloqueando as conexões"
+  "syncTroubleFirewallBody": "O firewall deste computador pode estar bloqueando as conexões",
+
+  "vaultErrorAlreadyExists": "Já existe um cofre neste dispositivo. Digite a senha mestra dele",
+  "vaultErrorBiometricsChanged": "As digitais ou os rostos cadastrados neste dispositivo mudaram, então o desbloqueio biométrico foi desativado. Desbloqueie com sua senha mestra e ative-o de novo nos ajustes",
+  "syncDesktopClipWaylandHint": "O texto copiado neste computador só é enviado quando você volta ao Keystow. O texto recebido vai automaticamente para a Área de Transferência.",
+  "settingsImportUntitled": "Sem título",
+  "settingsBannerBackupDirLost": "⚠ Não é possível abrir a pasta de backup, então as alterações recentes não estão sendo salvas no backup. Se ela estiver em um disco externo, conecte-o. Caso contrário, escolha a pasta de backup novamente.",
+  "syncSendOffHere": "Não enviado. Neste dispositivo, escolha {name} e ative “{toggle}”. Também precisa estar ativado no outro.",
+  "syncSendOffThere": "Não enviado. “{toggle}” está desativado em {name} ou a tela está bloqueada. No Keystow em {name}, escolha este dispositivo e ative “{toggle}”.",
+  "syncSendPeerLocked": "Não enviado, {name} está bloqueado. Desbloqueie e envie de novo.",
+  "syncSendPartly": "Não enviado para: {names}. Verifique se estão online e se “{toggle}” está ativado.",
+  "syncMergeDiffOther": "outros dados diferentes",
+  "syncConflictChanged": "Este item acabou de mudar de novo. Confira o novo conteúdo e escolha."
 }

@@ -954,5 +954,17 @@
   "syncErrKeyringBody": "Keystow conserve la clé de jumelage dans le trousseau du système (Trousseau GNOME ou KWallet). Déverrouillez-le, ou installez-en un si votre système n’en a pas, puis réessayez. Votre coffre-fort n’a pas été modifié.",
 
   "syncTroubleFirewall": "Autorisez Keystow dans le pare-feu",
-  "syncTroubleFirewallBody": "Le pare-feu de cet ordinateur bloque peut-être les connexions"
+  "syncTroubleFirewallBody": "Le pare-feu de cet ordinateur bloque peut-être les connexions",
+
+  "vaultErrorAlreadyExists": "Il y a déjà un coffre-fort sur cet appareil. Saisissez son mot de passe principal",
+  "vaultErrorBiometricsChanged": "Les empreintes ou visages enregistrés sur cet appareil ont changé : le déverrouillage biométrique a été désactivé. Déverrouillez avec votre mot de passe principal, puis réactivez-le dans les réglages",
+  "syncDesktopClipWaylandHint": "Le texte copié sur cet ordinateur n’est envoyé que lorsque vous revenez dans Keystow. Le texte reçu est placé automatiquement dans le presse-papiers.",
+  "settingsImportUntitled": "Sans titre",
+  "settingsBannerBackupDirLost": "⚠ Impossible d’ouvrir le dossier de sauvegarde : les modifications récentes ne sont pas sauvegardées. S’il se trouve sur un disque externe, connectez-le. Sinon, choisissez à nouveau le dossier de sauvegarde.",
+  "syncSendOffHere": "Non envoyé. Sur cet appareil, choisissez {name} et activez « {toggle} ». L’option doit aussi être activée sur l’autre appareil.",
+  "syncSendOffThere": "Non envoyé. « {toggle} » est désactivé sur {name}, ou son écran est verrouillé. Dans Keystow sur {name}, choisissez cet appareil et activez « {toggle} ».",
+  "syncSendPeerLocked": "Non envoyé, {name} est verrouillé. Déverrouillez l’appareil, puis renvoyez.",
+  "syncSendPartly": "Non envoyé à : {names}. Vérifiez que ces appareils sont en ligne et que « {toggle} » est activé.",
+  "syncMergeDiffOther": "autres détails différents",
+  "syncConflictChanged": "Cet élément vient d’être modifié à nouveau. Vérifiez le nouveau contenu, puis choisissez."
 }

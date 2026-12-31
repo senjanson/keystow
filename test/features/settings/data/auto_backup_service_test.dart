@@ -4,9 +4,12 @@ import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:drift/native.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:password_vault/core/database/app_database.dart';
@@ -42,6 +45,54 @@ class _CountingRepository extends VaultRepository {
     await Future<void>.delayed(const Duration(milliseconds: 20));
     active--;
     return super.getAllDetails(includeTrash: includeTrash);
+  }
+}
+
+class _FakeDriveApi extends Fake implements drive.DriveApi {
+  _FakeDriveApi(this.files);
+
+  @override
+  final _FakeFiles files;
+}
+
+class _FakeFiles implements drive.FilesResource {
+  int uploads = 0;
+  bool trashed = false;
+  Object? getError;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    switch (invocation.memberName) {
+      case #get:
+        // 出问题的只是备份文件，文件夹一直在
+        final id = invocation.positionalArguments.first as String;
+        if (id != 'folder' && getError != null) {
+          return Future<Object>.error(getError!);
+        }
+        return Future<Object>.value(
+          drive.File()
+            ..id = id
+            ..mimeType = 'application/vnd.google-apps.folder'
+            ..trashed = id != 'folder' && trashed,
+        );
+      case #list:
+        return Future.value(drive.FileList()..files = []);
+      case #create:
+        final upload = invocation.namedArguments[#uploadMedia] != null;
+        if (upload) uploads++;
+        return Future.value(drive.File()..id = upload ? 'backup' : 'folder');
+    }
+    return super.noSuchMethod(invocation);
+  }
+}
+
+class _ClearOnlyPicker extends FilePicker {
+  int cleared = 0;
+
+  @override
+  Future<bool?> clearTemporaryFiles() async {
+    cleared++;
+    return true;
   }
 }
 
@@ -253,6 +304,169 @@ void main() {
     expect(await AutoBackupService.hasUnbackedChanges(), isFalse);
   });
 
+  test('立即备份失败后也留着标记，解锁后补做；成功后清掉', () async {
+    await AutoBackupService.setBackupDirectory('${root.path}/gone');
+    await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(await AutoBackupService.hasUnbackedChanges(), isTrue);
+
+    await AutoBackupService.setBackupDirectory(backupDir.path);
+    await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(await AutoBackupService.hasUnbackedChanges(), isFalse);
+  });
+
+  test('备份途中又点立即备份：先结束的那次成功了也不清标记', () async {
+    final first = AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    final second = AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
+    expect((await first).ok, isTrue);
+    // 第二次读数据要 20 毫秒，这时还没完
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    expect(await AutoBackupService.hasUnbackedChanges(), isTrue);
+
+    await second;
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(await AutoBackupService.hasUnbackedChanges(), isFalse);
+  });
+
+  test('开了云备份但那里还没成功过，解锁后要补传；没开的不算', () async {
+    expect(await AutoBackupService.cloudNeverBackedUp(), isFalse);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('cloud_gdrive_enabled', true);
+    expect(await AutoBackupService.cloudNeverBackedUp(), isTrue);
+    await BackupStatusStore.record(
+      BackupTarget.googleDrive,
+      BackupTargetOutcome.success,
+      fingerprint: 'x',
+    );
+    expect(await AutoBackupService.cloudNeverBackedUp(), isFalse);
+  });
+
+  test('开了云备份但那里还没成功过时，解锁后自动补传', () async {
+    final prefs = await SharedPreferences.getInstance();
+    final container = ProviderContainer(
+      overrides: [
+        sessionManagerProvider
+            .overrideWithValue(_FakeSessionManager(db, fieldKey)),
+      ],
+    );
+    addTearDown(container.dispose);
+    addTearDown(AutoBackupService.cancelPendingBackup);
+
+    container.read(vaultRepositoryProvider);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(await AutoBackupService.hasUnbackedChanges(), isFalse);
+
+    await prefs.setBool('cloud_gdrive_enabled', true);
+    container.invalidate(vaultRepositoryProvider);
+    container.read(vaultRepositoryProvider);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    // 排了一次备份
+    expect(await AutoBackupService.hasUnbackedChanges(), isTrue);
+  });
+
+  test('Drive 上的备份被删后，点立即备份会重新上传；没网时不当成被删', () async {
+    final files = _FakeFiles();
+    CloudBackupService.debugDriveApiOverride = _FakeDriveApi(files);
+    CloudBackupService.uploadTimeout = const Duration(seconds: 5);
+    messenger.setMockMethodCallHandler(
+      _googleSignIn,
+      (call) async => switch (call.method) {
+        'signInSilently' => {'email': 'a@example.com', 'id': '1'},
+        'getTokens' => {'accessToken': 't'},
+        _ => null,
+      },
+    );
+    CloudBackupService.debugResetGoogleSignIn();
+    addTearDown(() {
+      CloudBackupService.debugDriveApiOverride = null;
+      CloudBackupService.debugResetGoogleSignIn();
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('cloud_gdrive_enabled', true);
+    Future<BackupTargetOutcome> backup() async =>
+        (await AutoBackupService.backupNow(repo, categoryRepo, fieldKey))
+            .googleDrive;
+
+    expect(await backup(), BackupTargetOutcome.success);
+    expect(await backup(), BackupTargetOutcome.upToDate);
+
+    files.getError = const SocketException('x');
+    expect(await backup(), BackupTargetOutcome.upToDate);
+    expect(files.uploads, 1);
+
+    files.getError = null;
+    files.trashed = true;
+    expect(await backup(), BackupTargetOutcome.success);
+    expect(files.uploads, 2);
+  });
+
+  group('Mac 上选的文件夹', () {
+    const channel = MethodChannel('com.sen.password_vault/backup_storage');
+    late List<MethodCall> calls;
+    late bool saves;
+    String? opened;
+
+    setUp(() {
+      calls = [];
+      saves = true;
+      opened = backupDir.path;
+      AutoBackupService.debugIsMacOverride = true;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        return switch (call.method) {
+          'macSaveBackupDirectory' => saves,
+          'macOpenBackupDirectory' => opened,
+          _ => null,
+        };
+      });
+    });
+
+    tearDown(() {
+      AutoBackupService.debugIsMacOverride = null;
+      messenger.setMockMethodCallHandler(channel, null);
+    });
+
+    test('备份前先恢复授权', () async {
+      final result =
+          await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
+      expect(result.local, BackupTargetOutcome.success);
+      expect(calls.first.method, 'macOpenBackupDirectory');
+      expect(calls.first.arguments, {'path': backupDir.path});
+    });
+
+    test('文件夹改名后跟着走', () async {
+      final renamed = await backupDir.rename('${root.path}/renamed');
+      opened = renamed.path;
+      expect(await AutoBackupService.getBackupDirectory(), renamed.path);
+      await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
+      expect(renamed.listSync(), hasLength(1));
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('auto_backup_directory'), renamed.path);
+    });
+
+    test('授权恢复不了时说明要重新选，配置留着', () async {
+      expect(await AutoBackupService.backupDirectoryLost(), isFalse);
+      opened = null;
+      expect(await AutoBackupService.backupDirectoryLost(), isTrue);
+      expect(await AutoBackupService.getBackupDirectory(), backupDir.path);
+    });
+
+    test('存不下授权时不改原来的目录；清掉时也清授权', () async {
+      saves = false;
+      expect(await AutoBackupService.setBackupDirectory('/x'), isFalse);
+      expect(await AutoBackupService.getBackupDirectory(), backupDir.path);
+
+      saves = true;
+      expect(await AutoBackupService.setBackupDirectory(null), isTrue);
+      expect(calls.last.method, 'macSaveBackupDirectory');
+      expect(calls.last.arguments, {'path': null});
+      expect(await AutoBackupService.getBackupDirectory(), isNull);
+      expect(await AutoBackupService.backupDirectoryLost(), isFalse);
+    });
+  });
+
   test('备份失败后留下记录，再次成功后清除', () async {
     expect(await AutoBackupService.lastBackupFailed(), isFalse);
 
@@ -447,6 +661,17 @@ void main() {
     for (final file in unrelated) {
       expect(await file.exists(), isTrue, reason: file.path);
     }
+  });
+
+  test('启动时清掉文件选择器留下的副本', () async {
+    final picker = _ClearOnlyPicker();
+    FilePicker.platform = picker;
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    await AutoBackupService.cleanupStaleTempFiles();
+
+    expect(picker.cleared, 1);
   });
 
   test('启动清理在拿不到缓存目录时不抛异常', () async {

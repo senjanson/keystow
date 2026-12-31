@@ -49,19 +49,18 @@ extension _ClipboardSync on LanSyncService {
   Future<void> _setClipboardEnabled(bool value) async {
     final p = _profile;
     if (p == null) return;
+    final old = p.clipboard;
     p.clipboard = value;
+    await _saveSwitch(() => p.clipboard = old);
     if (!value) _clearRecent();
-    await _saveProfile();
-    _broadcast();
-    _emit();
   }
 
   Future<void> _setSkipConcealed(bool value) async {
     final p = _profile;
     if (p == null) return;
+    final old = p.skipConcealed;
     p.skipConcealed = value;
-    await _saveProfile();
-    _emit();
+    await _saveSwitch(() => p.skipConcealed = old);
   }
 
   void _clearRecent() {
@@ -119,7 +118,7 @@ extension _ClipboardSync on LanSyncService {
       for (final s in _clipTargets)
         if (peerId == null || s.peer.record.id == peerId) s,
     ];
-    if (targets.isEmpty) return SendResult.offline;
+    if (targets.isEmpty) return _whyNotSent(peerId);
     if (!sensitive) _lastShared = text;
     final results = await Future.wait([
       for (final s in targets) s.sendClip(text, sensitive: sensitive),
@@ -127,6 +126,17 @@ extension _ClipboardSync on LanSyncService {
     if (!results.contains(true)) return SendResult.offline;
     if (!sensitive) _remember(text, from: null);
     return SendResult.sent;
+  }
+
+  /// 连着却发不了，是有一边没开剪贴板同步，不能说成不在线
+  SendResult _whyNotSent(String? peerId) {
+    final p = _peers[peerId];
+    final s = p?.session;
+    if (p == null || s == null || !s.heardState) return SendResult.offline;
+    if (!_clipReady(p)) return SendResult.clipboardOffHere;
+    return !p.record.platform.isDesktop && !s.remoteUnlocked
+        ? SendResult.peerLocked
+        : SendResult.clipboardOffThere;
   }
 
   void _onRemoteClip(_PeerSession s, Message m) {

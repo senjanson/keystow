@@ -81,7 +81,7 @@ Keystow 把登录、银行卡、身份信息和安全笔记存在你设备上的
 | iPhone（iOS 15.5 及以上） | 已在 [App Store](https://apps.apple.com/app/id6848472509) 上架 | 有 | 面容 ID、触控 ID | iCloud 云盘、Google Drive | 有 |
 | Android 10 及以上 | 能用，还没有上架任何商店 | 有 | 有 | Google Drive | 有 |
 | macOS 12 及以上 | 能用，还没有发布 | 没有 | 触控 ID | 没有 | 有 |
-| Windows | 开发中 | 没有 | 没有验证过 | 没有 | 有 |
+| Windows | 开发中 | 没有 | 没有 | 没有 | 有 |
 | Linux | 开发中 | 没有 | 没有 | 没有 | 有 |
 
 - macOS 版还有菜单栏小窗和全局快捷键，Mac 睡眠时自动锁定。

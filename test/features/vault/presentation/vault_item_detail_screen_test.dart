@@ -230,6 +230,28 @@ void main() {
       await dispose();
     });
 
+    testWidgets('显示的验证码刚过期时点复制，复制的是新的', (tester) async {
+      const uri = 'otpauth://totp/a?secret=JBSWY3DPEHPK3PXP&period=1';
+      final dispose = await pumpLogin(tester, const LoginData(totp: uri));
+
+      // 真实时间走过几个周期，但界面的计时器没机会刷新
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 2100)),
+      );
+      final before = DateTime.now().millisecondsSinceEpoch;
+      await tester.tap(find.text(loc.vaultListQuickCopyLabelTotpCode));
+      final after = DateTime.now().millisecondsSinceEpoch;
+      await settle(tester);
+
+      final config = TotpConfig.tryParse(uri)!;
+      expect(
+        [for (var t = before; t <= after + 1000; t += 1000) config.generate(t)],
+        contains(clipboard),
+      );
+
+      await dispose();
+    });
+
     testWidgets('主按钮复制完整密码，长密码显示时每个字都在', (tester) async {
       const password = 'correct-Horse7battery!Staple-2048-Zebra#Quilt';
       final dispose = await pumpLogin(

@@ -70,6 +70,113 @@ void main() {
     expect((record.kind, record.id, record.deleted), (SyncKinds.category, 'c', 1));
     await upgraded.close();
   });
+
+  test('第 3 版的库升级时在任何一步被杀，再打开都能接着升完，数据不丢', () async {
+    final file = File('${dir.path}/vault.db');
+    _createV3(file);
+    final killed = <Directory>[];
+    // 每执行一步之前把库文件和回滚日志原样拷走，就是这时被杀掉后留在磁盘上的样子
+    final db = _WatchedDatabase(NativeDatabase(file), () {
+      final at = Directory('${dir.path}/killed${killed.length}')..createSync();
+      for (final suffix in ['', '-journal']) {
+        final f = File('${file.path}$suffix');
+        if (f.existsSync()) f.copySync('${at.path}/vault.db$suffix');
+      }
+      killed.add(at);
+    });
+    await _expectUpgraded(db);
+
+    // 9 个触发器、2 句补记录、写版本号，最后一份是事务提交后、drift 写版本号之前
+    expect(killed.length, greaterThanOrEqualTo(12));
+    for (final at in killed) {
+      await _expectUpgraded(
+        AppDatabase(NativeDatabase(File('${at.path}/vault.db'))),
+      );
+      final check = sqlite3.open('${at.path}/vault.db');
+      expect(check.userVersion, 4);
+      check.dispose();
+    }
+  });
+
+  for (final version in [1, 2, 3]) {
+    test('结构已经是最新、版本号停在 $version 的库也能打开', () async {
+      final file = File('${dir.path}/vault.db');
+      _createV3(file);
+      await _expectUpgraded(AppDatabase(NativeDatabase(file)));
+      sqlite3.open(file.path)
+        ..execute('PRAGMA user_version = $version')
+        ..dispose();
+
+      await _expectUpgraded(AppDatabase(NativeDatabase(file)));
+      final check = sqlite3.open(file.path);
+      expect(check.userVersion, 4);
+      check.dispose();
+    });
+  }
+
+  test('建库建到一半被杀，再打开能接着建完', () async {
+    final file = File('${dir.path}/vault.db');
+    final current = AppDatabase(NativeDatabase(file));
+    await current.setSetting('a', 'b');
+    await current.close();
+    sqlite3.open(file.path)
+      ..execute('PRAGMA user_version = 0')
+      ..dispose();
+
+    final again = AppDatabase(NativeDatabase(file));
+    expect(await again.getSetting('a'), 'b');
+    await again.close();
+  });
+}
+
+/// 已发布的 1.2.0 建出来的库：建表语句是用那一版的代码建库后，从 sqlite_master 里抄的
+void _createV3(File file) {
+  sqlite3.open(file.path)
+    ..execute('''
+CREATE TABLE "categories" ("id" TEXT NOT NULL, "name" TEXT NOT NULL, "icon" TEXT NULL, "color_value" INTEGER NULL, "sort_order" INTEGER NOT NULL DEFAULT 0, "parent_id" TEXT NULL REFERENCES categories (id), "created_at" INTEGER NOT NULL, "updated_at" INTEGER NOT NULL, PRIMARY KEY ("id"));
+CREATE TABLE "vault_items" ("id" TEXT NOT NULL, "category_id" TEXT NULL REFERENCES categories (id), "type" INTEGER NOT NULL DEFAULT 0, "title" TEXT NOT NULL, "subtitle" TEXT NULL, "is_favorite" INTEGER NOT NULL DEFAULT 0, "encrypted_data" TEXT NOT NULL, "created_at" INTEGER NOT NULL, "updated_at" INTEGER NOT NULL, "last_used_at" INTEGER NULL, "use_count" INTEGER NOT NULL DEFAULT 0, "sort_order" INTEGER NOT NULL DEFAULT 0, "deleted_at" INTEGER NULL, "icon_type" INTEGER NOT NULL DEFAULT 0, "icon_value" TEXT NULL, PRIMARY KEY ("id"));
+CREATE TABLE "app_settings" ("key" TEXT NOT NULL, "value" TEXT NOT NULL, PRIMARY KEY ("key"));
+INSERT INTO categories (id, name, created_at, updated_at) VALUES ('c', '工作', 1, 1);
+INSERT INTO vault_items (id, category_id, title, encrypted_data, created_at, updated_at, icon_type, icon_value) VALUES ('a', 'c', 'GitHub', 'x', 1, 1, 1, 'github');
+INSERT INTO vault_items (id, title, encrypted_data, created_at, updated_at, deleted_at) VALUES ('b', '旧的', 'y', 1, 1, 9);
+INSERT INTO app_settings VALUES ('lockTimeout', '60');
+PRAGMA user_version = 3;
+''')
+    ..dispose();
+}
+
+/// 数据都在，同步记录补齐，触发器能用。会关掉 [db]
+Future<void> _expectUpgraded(AppDatabase db) async {
+  final items = await db.getAllVaultItemsIncludingTrash();
+  expect({for (final i in items) (i.id, i.title, i.iconValue, i.deletedAt)}, {
+    ('a', 'GitHub', 'github', null),
+    ('b', '旧的', null, 9),
+  });
+  expect((await db.getAllCategories()).single.name, '工作');
+  expect(await db.getSetting('lockTimeout'), '60');
+  final records = await db.select(db.syncRecords).get();
+  expect({for (final r in records) (r.kind, r.id, r.dirty)}, {
+    (SyncKinds.item, 'a', 3),
+    (SyncKinds.item, 'b', 3),
+    (SyncKinds.category, 'c', 3),
+  });
+  final triggers = await db
+      .customSelect("SELECT name FROM sqlite_master WHERE type = 'trigger'")
+      .get();
+  expect(triggers, hasLength(9));
+  await db.close();
+}
+
+/// 升级的每一步之前、升级事务提交之后，都调一下 [onStep]
+class _WatchedDatabase extends AppDatabase {
+  _WatchedDatabase(super.e, this.onStep);
+  final void Function() onStep;
+
+  @override
+  Future<void> customStatement(String statement, [List<dynamic>? args]) {
+    onStep();
+    return super.customStatement(statement, args);
+  }
 }
 
 /// 退回第 3 版：去掉同步的触发器和表

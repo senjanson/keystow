@@ -261,7 +261,8 @@ class EnpassJsonExport {
 
   static List<CustomField> _rest(List<_Field> fields) => [
         for (final f in fields)
-          if (f.value.trim().isNotEmpty) f.toCustom(),
+          if (f.hidden ? f.value.isNotEmpty : f.value.trim().isNotEmpty)
+            f.toCustom(),
       ];
 }
 
@@ -281,14 +282,18 @@ class _Field {
         uid = f['uid'] is num ? (f['uid'] as num).toInt() : null,
         history = _history(f['history']);
 
+  /// PIN、交易密码、身份模板里的社保号（uid 212）在 Enpass 里不一定标了 sensitive
+  bool get hidden =>
+      sensitive ||
+      uid == 212 ||
+      const {'password', 'pin', 'ccCvc', 'ccPin', 'ccTxnpassword', 'totp'}
+          .contains(type);
+
   CustomField toCustom() => CustomField(
         name: label.isEmpty ? type : label,
-        value: type == 'multiline' ? value : value.trim(),
-        // PIN、交易密码、身份模板里的社保号（uid 212）在 Enpass 里不一定标了 sensitive
-        hidden: sensitive ||
-            uid == 212 ||
-            const {'password', 'pin', 'ccCvc', 'ccPin', 'ccTxnpassword', 'totp'}
-                .contains(type),
+        // 密码、PIN 首尾的空格也是值的一部分
+        value: type == 'multiline' || hidden ? value : value.trim(),
+        hidden: hidden,
       );
 
   static List<PasswordHistoryEntry> _history(Object? raw) {

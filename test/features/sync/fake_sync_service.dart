@@ -43,6 +43,9 @@ class FakeSyncService implements SyncService {
   bool connectResult = true;
   SendResult sendResult = SendResult.sent;
 
+  /// 发给某一台时的结果，没写的用 [sendResult]
+  final Map<String, SendResult> sendResults = {};
+
   /// 调用 [startPairing] 后显示的状态；null 时不变
   PairingState? onStartPairing;
 
@@ -162,10 +165,16 @@ class FakeSyncService implements SyncService {
   Future<List<ItemConflict>> conflicts() async => [...conflictList];
 
   @override
-  Future<void> resolveConflict(String conflictId, ConflictChoice choice) async {
-    _log('resolveConflict', [conflictId, choice.name]);
-    conflictList.removeWhere((c) => c.id == conflictId);
+  Future<bool> resolveConflict(
+    ItemConflict conflict,
+    ConflictChoice choice,
+  ) async {
+    _log('resolveConflict', [conflict.id, choice.name]);
+    final now = conflictList.where((c) => c.id == conflict.id).firstOrNull;
+    if (now != null && now.revision != conflict.revision) return false;
+    conflictList.removeWhere((c) => c.id == conflict.id);
     state.value = state.value.copyWith(conflicts: conflictList.length);
+    return true;
   }
 
   @override
@@ -193,7 +202,7 @@ class FakeSyncService implements SyncService {
     bool sensitive = false,
   }) async {
     _log('sendText', [text, peerId, sensitive]);
-    return sendResult;
+    return sendResults[peerId] ?? sendResult;
   }
 }
 
@@ -349,6 +358,12 @@ abstract final class FakeSync {
               subtitle: 'family@example.com',
               diff: SimilarDiff.website,
             ),
+            SimilarItem(
+              localId: 'st',
+              title: 'Steam',
+              subtitle: 'asen',
+              diff: SimilarDiff.other,
+            ),
           ],
         ),
       );
@@ -358,6 +373,7 @@ abstract final class FakeSync {
   static List<ItemConflict> conflicts({DateTime? now}) => [
         ItemConflict(
           id: 'c1',
+          revision: 'r1',
           itemId: 'gh',
           title: 'GitHub',
           current: ConflictVersion(
@@ -383,6 +399,7 @@ abstract final class FakeSync {
         ),
         ItemConflict(
           id: 'c2',
+          revision: 'r1',
           itemId: 'wifi',
           title: '家里的 Wi-Fi',
           current: ConflictVersion(
@@ -449,6 +466,7 @@ extension FakeSyncStateCopy on SyncState {
     List<NearbyDevice>? nearby,
     SyncProblem? problem,
     int? conflicts,
+    String? conflictsRevision,
     bool clearUndo = false,
     bool? paused,
   }) =>
@@ -460,6 +478,7 @@ extension FakeSyncStateCopy on SyncState {
         nearby: nearby ?? this.nearby,
         problem: problem ?? this.problem,
         conflicts: conflicts ?? this.conflicts,
+        conflictsRevision: conflictsRevision ?? this.conflictsRevision,
         undoUntil: clearUndo ? null : undoUntil,
         paused: paused ?? this.paused,
       );

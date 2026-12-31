@@ -22,8 +22,7 @@ final _deepSteps = <(String, Future<void> Function())>[
   ('导入到一半断电', _crashDuringImport),
   ('改主密码时断电', _crashDuringMasterChange),
   ('备份文件夹被删了', _backupFolderGone),
-  ('同时开两个', _twoWindows),
-  ('开着两个时改主密码', _twoWindowsMaster),
+  ('再开一个', _launchAgain),
   ('密码库文件损坏', _damaged),
   ('设置文件损坏', _damagedSettings),
   ('剪贴板同步', _clipboardFromPeer),
@@ -247,101 +246,30 @@ Future<void> _backupFolderGone() async {
   );
 }
 
-/// 换成操作另一个窗口，做完换回来
-Future<void> _with(Ui other, Future<void> Function() body) async {
-  final mine = ui;
-  other.step = mine.step;
-  ui = other;
-  try {
-    await other.front();
-    await body();
-  } finally {
-    ui = mine;
-    await mine.front();
-  }
-}
-
-Ui _secondUi() => Ui(ui.exe, ui.out, ui.input, port: 47613, log: 'app2.log')
-  ..env.addAll(ui.env);
-
-/// 再开一个。如果应用不许开第二个，返回 null
-Future<Ui?> _openSecond() async {
-  final second = _secondUi()..step = ui.step;
-  try {
-    await second.launch();
-    return second;
-  } on Failure catch (e) {
-    stdout.writeln('  第二个没开起来：$e');
-    check(!second.running, '第二个没有窗口，进程却还在');
-    await ui.front();
-    await ui.see({'type': 'VaultListScreen'});
-    return null;
-  }
-}
-
-Future<void> _twoWindows() async {
-  final second = await _openSecond();
-  if (second == null) return;
-  await ui.shot('第二个');
-  await _with(second, () async {
-    await _unlock();
-    await _newItem(null, 'From second');
-    await _save('From second');
-  });
-  await _newItem(null, 'From first');
-  await _save('From first');
-  await _with(second, () async {
-    await _go(3);
-    await ui.pause(1000);
-    await ui.shot('第二个的设备页');
-    await ui.quit();
-  });
-  await ui.quit();
-  await _relaunch();
-  await _intact();
-  await _open('From second');
-  await _open('From first');
-}
-
-/// 第二个窗口记着旧的盐和验证块，它一存设置就可能把新的盖掉
-Future<void> _twoWindowsMaster() async {
-  final second = await _openSecond();
-  if (second == null) return;
-  await _with(second, _unlock);
-  await _settings('settingsSectionSecurity');
-  await ui.tap(text(t('settingsChangeMasterPassword')));
-  const next = 'Changed-While-Two!';
-  await ui.fill(field(t('settingsChangePwdCurrentLabel')), _master);
-  await ui.fill(field(t('settingsChangePwdNewLabel')), next);
-  await ui.fill(field(t('settingsChangePwdConfirmLabel')), next);
-  await ui.tap(text(t('commonConfirm')));
-  await ui.see(
-    text(t('settingsChangePwdSuccessOldBackups')),
-    seconds: 90,
+/// 只许开一个：设置文件在每个实例里各有一份缓存，两个一起写会互相盖掉。再启动一次，
+/// 新的自己退出，原来的窗口从最小化恢复到前面
+Future<void> _launchAgain() async {
+  await ui.input.minimize();
+  await ui.pause(1000);
+  final second = await Process.start(
+    ui.exe,
+    [],
+    environment: {...ui.env, 'KEYSTOW_UI_PORT': '47613'},
   );
-  final old = _master;
-  _master = next;
-  await _with(second, () async {
-    try {
-      await _theme('themeModeDark');
-      await _theme('themeModeLight');
-    } on Failure {
-      // 换了密钥以后它读不到自动锁定时间，按默认的 30 秒算，可能已经锁上了
-      if (!await _locked()) rethrow;
-      stdout.writeln('  第二个窗口已经自动锁定，没能改它的设置');
-    }
-    await ui.quit();
+  second.stdout.drain<void>().ignore();
+  second.stderr.drain<void>().ignore();
+  final code = await second.exitCode.timeout(
+    const Duration(seconds: 15),
+    onTimeout: () {
+      second.kill(ProcessSignal.sigkill);
+      throw Failure('第二个没有自己退出');
+    },
+  );
+  check(code == 0, '第二个的退出代码是 $code');
+  await ui.until('原来的窗口回到前面', () async {
+    return (await ui.ask('info'))['lifecycle'] == 'resumed';
   });
-  await ui.quit();
-  await ui.launch();
-  try {
-    await _unlock();
-  } on Failure {
-    await ui.shot('新密码打不开');
-    final wrong = await _shows(t('authLockWrongPassword'));
-    _master = old;
-    check(false, '改完主密码，新密码打不开了（提示密码错误：$wrong）');
-  }
+  await ui.shot('原来的窗口');
   await _open('GitHub');
 }
 

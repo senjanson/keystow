@@ -3378,4 +3378,50 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get syncTroubleFirewallBody =>
       'Le pare-feu de cet ordinateur bloque peut-être les connexions';
+
+  @override
+  String get vaultErrorAlreadyExists =>
+      'Il y a déjà un coffre-fort sur cet appareil. Saisissez son mot de passe principal';
+
+  @override
+  String get vaultErrorBiometricsChanged =>
+      'Les empreintes ou visages enregistrés sur cet appareil ont changé : le déverrouillage biométrique a été désactivé. Déverrouillez avec votre mot de passe principal, puis réactivez-le dans les réglages';
+
+  @override
+  String get syncDesktopClipWaylandHint =>
+      'Le texte copié sur cet ordinateur n’est envoyé que lorsque vous revenez dans Keystow. Le texte reçu est placé automatiquement dans le presse-papiers.';
+
+  @override
+  String get settingsImportUntitled => 'Sans titre';
+
+  @override
+  String get settingsBannerBackupDirLost =>
+      '⚠ Impossible d’ouvrir le dossier de sauvegarde : les modifications récentes ne sont pas sauvegardées. S’il se trouve sur un disque externe, connectez-le. Sinon, choisissez à nouveau le dossier de sauvegarde.';
+
+  @override
+  String syncSendOffHere(String name, String toggle) {
+    return 'Non envoyé. Sur cet appareil, choisissez $name et activez « $toggle ». L’option doit aussi être activée sur l’autre appareil.';
+  }
+
+  @override
+  String syncSendOffThere(String name, String toggle) {
+    return 'Non envoyé. « $toggle » est désactivé sur $name, ou son écran est verrouillé. Dans Keystow sur $name, choisissez cet appareil et activez « $toggle ».';
+  }
+
+  @override
+  String syncSendPeerLocked(String name) {
+    return 'Non envoyé, $name est verrouillé. Déverrouillez l’appareil, puis renvoyez.';
+  }
+
+  @override
+  String syncSendPartly(String names, String toggle) {
+    return 'Non envoyé à : $names. Vérifiez que ces appareils sont en ligne et que « $toggle » est activé.';
+  }
+
+  @override
+  String get syncMergeDiffOther => 'autres détails différents';
+
+  @override
+  String get syncConflictChanged =>
+      'Cet élément vient d’être modifié à nouveau. Vérifiez le nouveau contenu, puis choisissez.';
 }

@@ -95,6 +95,17 @@ void main() {
       await ios.reaches<PairingConfirmScan>();
     });
 
+    lanTest('换新码时不经过空闲，配对页不会以为已经结束', (w) async {
+      final ios = await w.machine('A', platform: phone);
+      final old = await w.showCode(ios);
+      final seen = <PairingState>[];
+      ios.service.pairing.addListener(() => seen.add(ios.pairing));
+      expect(await w.showCode(ios), isNot(old));
+      expect(seen.whereType<PairingIdle>(), isEmpty);
+      await ios.service.cancelPairing();
+      expect(ios.pairing, isA<PairingIdle>());
+    });
+
     lanTest('一个码只能用一次', (w) async {
       final mac = await w.machine('A');
       final ios = await w.machine('B', platform: phone);

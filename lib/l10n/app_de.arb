@@ -954,5 +954,17 @@
   "syncErrKeyringBody": "Keystow speichert den Kopplungsschlüssel im Schlüsselbund des Systems (GNOME-Schlüsselbund oder KWallet). Entsperre ihn oder installiere einen, falls dein System keinen hat, und versuche es erneut. Dein Tresor wurde nicht verändert.",
 
   "syncTroubleFirewall": "Keystow in der Firewall zulassen",
-  "syncTroubleFirewallBody": "Die Firewall dieses Computers blockiert möglicherweise Verbindungen"
+  "syncTroubleFirewallBody": "Die Firewall dieses Computers blockiert möglicherweise Verbindungen",
+
+  "vaultErrorAlreadyExists": "Auf diesem Gerät gibt es schon einen Tresor. Gib sein Master-Passwort ein",
+  "vaultErrorBiometricsChanged": "Die auf diesem Gerät registrierten Fingerabdrücke oder Gesichter haben sich geändert. Das biometrische Entsperren wurde deshalb ausgeschaltet. Entsperre mit deinem Master-Passwort und schalte es in den Einstellungen wieder ein",
+  "syncDesktopClipWaylandHint": "Auf diesem Computer kopierter Text wird erst gesendet, wenn du zu Keystow zurückwechselst. Empfangener Text landet automatisch in der Zwischenablage.",
+  "settingsImportUntitled": "Ohne Titel",
+  "settingsBannerBackupDirLost": "⚠ Der Backup-Ordner lässt sich nicht öffnen, neue Änderungen werden nicht gesichert. Liegt er auf einer externen Festplatte, schließe sie an. Wähle andernfalls den Backup-Ordner erneut aus.",
+  "syncSendOffHere": "Nicht gesendet. Wähle auf diesem Gerät {name} und schalte „{toggle}“ ein. Es muss auch dort eingeschaltet sein.",
+  "syncSendOffThere": "Nicht gesendet. „{toggle}“ ist auf {name} ausgeschaltet oder der Bildschirm ist gesperrt. Wähle in Keystow auf {name} dieses Gerät und schalte „{toggle}“ ein.",
+  "syncSendPeerLocked": "Nicht gesendet, {name} ist gesperrt. Entsperre das Gerät und sende erneut.",
+  "syncSendPartly": "Nicht gesendet an: {names}. Prüfe, ob die Geräte online sind und „{toggle}“ eingeschaltet ist.",
+  "syncMergeDiffOther": "andere Angaben unterschiedlich",
+  "syncConflictChanged": "Dieser Eintrag wurde gerade erneut geändert. Sieh dir den neuen Inhalt an und wähle dann."
 }

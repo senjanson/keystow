@@ -89,7 +89,29 @@ enum VaultDatabase {
   /// `VaultIconType.preset`）；其他类型里是自定义图片的文件名，用不上。
   private static let presetIconType: Int64 = 1
 
+  /// 主 App 的自动锁定设置（秒，取值约定见 lock_timeout.dart）。读不到返回 nil。
+  static func readLockTimeout(from vault: UnlockedVault) -> Int64? {
+    try? withDatabase(of: vault) { db in
+      var statement: OpaquePointer?
+      defer { sqlite3_finalize(statement) }
+      let sql = "SELECT value FROM app_settings WHERE key = 'lockTimeout'"
+      guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK,
+        sqlite3_step(statement) == SQLITE_ROW
+      else {
+        return nil
+      }
+      return text(statement, 0).flatMap { Int64($0) }
+    }
+  }
+
   static func readRows(from vault: UnlockedVault) throws -> [Row] {
+    try withDatabase(of: vault, readRows)
+  }
+
+  /// 只读打开库，用完就关。
+  private static func withDatabase<T>(
+    of vault: UnlockedVault, _ body: (OpaquePointer) throws -> T
+  ) throws -> T {
     let path = vault.databaseURL.path
     guard FileManager.default.fileExists(atPath: path) else {
       throw VaultReadError.databaseMissing
@@ -121,6 +143,10 @@ enum VaultDatabase {
       }
     }
 
+    return try body(db)
+  }
+
+  private static func readRows(_ db: OpaquePointer) throws -> [Row] {
     var statement: OpaquePointer?
     defer { sqlite3_finalize(statement) }
     // 密钥不对时在这里第一次读页，报 SQLITE_NOTADB

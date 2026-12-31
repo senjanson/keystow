@@ -19,6 +19,10 @@ import 'unlock_throttle_store.dart';
 const _saltKey = 'vault_salt';
 const _verifyKey = 'vault_verify';
 const _bioKeyAlias = 'vault_master_key';
+
+/// 保存生物识别密钥时系统里录入的指纹、面容（见 [BiometricService.enrollmentState]）。
+/// Android 的 DbHelper.kt 也读它；iOS 扩展另记一份，见 [deleteAutofillEnrollment]
+const _bioEnrollmentKey = '$_bioKeyAlias.enrollment';
 const _knownPlaintext = 'vault_ok';
 
 /// 前几次输错不限制，之后每次失败要等的时间逐级加长。次数和截止时间存盘，杀掉 App
@@ -41,8 +45,14 @@ const _lockBackupGrace = Duration(seconds: 10);
 /// （见 `localizeVaultError` helper）。
 enum VaultErrorKind {
   setupFailed,
+
+  /// 要新建密码库时发现已经有一个了（另一个窗口刚建好）
+  vaultAlreadyExists,
   unlockUnknown,
   biometricFailed,
+
+  /// 指纹或面容的录入变过，保存的密钥已经删掉
+  biometricsChanged,
 
   /// 旧版明文库要先用主密码解锁一次，完成加密迁移
   biometricNeedsPassword,
@@ -122,7 +132,7 @@ class _SessionChanges extends ChangeNotifier {
 /// 负责：主密码设置/验证、会话 key 生命周期、锁定策略
 class SessionManager implements VaultSession {
   static final _storage = BiometricKeyStorage(
-    keys: ['$_bioKeyAlias.field', '$_bioKeyAlias.db'],
+    keys: ['$_bioKeyAlias.field', '$_bioKeyAlias.db', _bioEnrollmentKey],
   );
 
   /// 测试专用：在修改主密码的各阶段注入失败或挂起，模拟出错和进程被杀。
@@ -146,6 +156,16 @@ class SessionManager implements VaultSession {
     final lost = _databaseLost;
     _databaseLost = false;
     return lost;
+  }
+
+  bool _biometricsChanged = false;
+
+  /// 指纹或面容的录入变过，保存的生物识别密钥因此被删掉了。只报一次，锁屏据此说明
+  /// 为什么这次不能用生物识别。
+  bool takeBiometricsChanged() {
+    final changed = _biometricsChanged;
+    _biometricsChanged = false;
+    return changed;
   }
 
   /// 每次解锁加一。锁定时等备份超时后据此判断期间有没有解锁过：只看当前状态的话，
@@ -223,23 +243,20 @@ class SessionManager implements VaultSession {
   ///
   /// 派生密钥、创建加密数据库、写入验证块
   Future<void> setupMasterPassword(String password) async {
-    // 下面会删除数据库文件，已有密码库时绝不能走到这里
-    if (await isInitialized()) {
-      throw const VaultOperationException(VaultErrorKind.setupFailed);
-    }
+    final prefs = await SharedPreferences.getInstance();
+    await _makeRoomForNewVault(prefs);
     final salt = KeyDerivationService.generateSalt();
     final keys = await KeyDerivationService.deriveKeysInBackground(
       password: password,
       saltBase64: salt,
     );
-    final prefs = await SharedPreferences.getInstance();
     final encryptedVerify = await FieldEncryptor.encrypt(
       _knownPlaintext,
       keys.fieldKey,
     );
 
     try {
-      // salt 已不存在，遗留的数据库文件不可能再被解开，而且会让新密钥打不开它
+      // 遗留的附属文件会让新密钥打不开数据库
       await deleteEncryptedDatabaseFile();
       await _activateSession(keys, requireCipher: true);
       // 先写密钥记录：它返回时已落盘，SharedPreferences 没落盘也能靠它补回来
@@ -274,6 +291,36 @@ class SessionManager implements VaultSession {
     }
     await _ensureVaultIdQuietly();
     _changes.fire();
+  }
+
+  /// 建库会删除数据库文件，删之前以磁盘上的为准再看一次有没有密码库。
+  ///
+  /// 本进程里的设置是启动时读的，这之后另一个窗口可能已经建好了库。那样就转到锁定
+  /// 状态，让用户用那个库的主密码解锁。
+  Future<void> _makeRoomForNewVault(SharedPreferences prefs) async {
+    try {
+      await prefs.reload();
+      await _recoverInterruptedPasswordChange(prefs);
+    } on FormatException catch (e) {
+      debugPrint('Key record is unusable: $e');
+    } catch (e, st) {
+      // 看不清磁盘上有什么，不能往下删
+      debugPrint('Checking for an existing vault failed: $e\n$st');
+      throw const VaultOperationException(VaultErrorKind.setupFailed);
+    }
+    if (await isInitialized()) {
+      if (_status == VaultStatus.uninitialized) {
+        _status = VaultStatus.locked;
+        _changes.fire();
+      }
+      throw const VaultOperationException(VaultErrorKind.vaultAlreadyExists);
+    }
+    try {
+      await setAsideBrokenVault();
+    } catch (e, st) {
+      debugPrint('Setting aside the old vault failed: $e\n$st');
+      throw const VaultOperationException(VaultErrorKind.setupFailed);
+    }
   }
 
   /// 建库和每次解锁成功后确保这个库有 ID（A3：备份轮转只删同一个库的文件）。
@@ -468,6 +515,11 @@ class SessionManager implements VaultSession {
 
       // ② 认证通过后才读取密钥。正在修改主密码时，要等它结束再读，否则读到的是旧密钥
       await _passwordChangeWrite?.future;
+      // 锁屏开着的时候也可能去系统设置里新录了指纹
+      if (!await hasBiometricKey()) {
+        if (!takeBiometricsChanged()) return false;
+        throw const VaultOperationException(VaultErrorKind.biometricsChanged);
+      }
       // 启动时的恢复或当场回滚可能失败过。不恢复的话，旧密钥能通过校验，
       // 打开的却是写了一半的数据库。
       final prefs = await SharedPreferences.getInstance();
@@ -529,10 +581,56 @@ class SessionManager implements VaultSession {
   }
 
   /// 检查是否已有生物识别密钥（即用户在设置里启用过生物识别）
+  ///
+  /// 密钥缺一把（存到一半出错或被杀），或者录入的指纹、面容变过，都解不了锁，
+  /// 清掉后返回 false。
   Future<bool> hasBiometricKey() async {
     if (!BiometricService.isSupported) return false;
-    final savedFieldKey = await _storage.read('$_bioKeyAlias.field');
-    return savedFieldKey != null;
+    return _serialBiometricKeys(() async {
+      final savedFieldKey = await _storage.read('$_bioKeyAlias.field');
+      final savedDbKeyHex = await _storage.read('$_bioKeyAlias.db');
+      if (savedFieldKey == null && savedDbKeyHex == null) return false;
+      final changed = await _biometricEnrollmentChanged();
+      if (savedFieldKey != null && savedDbKeyHex != null && !changed) {
+        return true;
+      }
+      if (changed) _biometricsChanged = true;
+      await _removeBiometricKeys();
+      return false;
+    });
+  }
+
+  /// 知道锁屏密码的人可以在系统设置里新录一个自己的指纹，不能让它打开密码库。
+  ///
+  /// 取不到现在的录入状态时按没变处理。没有记录的是旧版本开启的，记下现在的状态。
+  Future<bool> _biometricEnrollmentChanged() async {
+    final current = await BiometricService.enrollmentState();
+    if (current == null) return false;
+    final saved = await _storage.read(_bioEnrollmentKey);
+    if (saved != null) return saved != current;
+    try {
+      await _storage.write(_bioEnrollmentKey, current);
+    } catch (e) {
+      debugPrint('Saving biometric enrollment failed: ${e.runtimeType}');
+    }
+    return false;
+  }
+
+  /// 两把密钥分两次读写，读写和删除要排队，不然会把正在写的当成缺了一把。
+  /// 没有排队的时为 null。
+  Future<void>? _biometricKeyQueue;
+
+  Future<T> _serialBiometricKeys<T>(Future<T> Function() body) async {
+    final previous = _biometricKeyQueue;
+    final done = Completer<void>();
+    _biometricKeyQueue = done.future;
+    try {
+      if (previous != null) await previous;
+      return await body();
+    } finally {
+      if (identical(_biometricKeyQueue, done.future)) _biometricKeyQueue = null;
+      done.complete();
+    }
   }
 
   /// 关闭生物识别：删除保存的密钥。之后只能用主密码解锁。
@@ -540,13 +638,32 @@ class SessionManager implements VaultSession {
 
   /// 将当前 session key 保存到 Keychain（供生物识别使用）
   Future<void> saveMasterKeyForBiometrics() async {
-    if (_fieldKey == null || _dbKeyHex == null) return;
-    await _writeBiometricKeys(_fieldKey!, _dbKeyHex!);
+    final current = _fieldKey;
+    final dbKeyHex = _dbKeyHex;
+    if (current == null || dbKeyHex == null) return;
+    // 复制一份：下面等待时可能正好锁定，锁定会把会话里的那份清零
+    final fieldKey = Uint8List.fromList(current);
+    _biometricsChanged = false;
+    final enrollment = await BiometricService.enrollmentState();
+    await _serialBiometricKeys(() async {
+      if (enrollment == null) {
+        await _storage.delete(_bioEnrollmentKey);
+      } else {
+        await _storage.write(_bioEnrollmentKey, enrollment);
+      }
+      await deleteAutofillEnrollment();
+    });
+    final writing = _writeBiometricKeys(fieldKey, dbKeyHex);
+    fieldKey.fillRange(0, fieldKey.length, 0);
+    await writing;
   }
 
-  Future<void> _writeBiometricKeys(Uint8List fieldKey, String dbKeyHex) async {
-    await _storage.write('$_bioKeyAlias.field', base64Encode(fieldKey));
-    await _storage.write('$_bioKeyAlias.db', dbKeyHex);
+  Future<void> _writeBiometricKeys(Uint8List fieldKey, String dbKeyHex) {
+    final fieldKeyBase64 = base64Encode(fieldKey);
+    return _serialBiometricKeys(() async {
+      await _storage.write('$_bioKeyAlias.field', fieldKeyBase64);
+      await _storage.write('$_bioKeyAlias.db', dbKeyHex);
+    });
   }
 
   // ── 锁定 ─────────────────────────────────────────────────────
@@ -635,13 +752,21 @@ class SessionManager implements VaultSession {
 
     // 这里只校验旧密码。解锁状态下不能再走 unlockWithPassword 那种打开新连接的
     // 路径，否则 _database 被替换，旧连接既不关闭也还被各 provider 持有。
-    final oldKeys = await KeyDerivationService.deriveKeysInBackground(
-      password: oldPassword,
-      saltBase64: oldSalt,
-    );
-    if (!await _fieldKeyMatches(oldVerify, oldKeys.fieldKey)) {
-      throw const VaultOperationException(VaultErrorKind.oldPasswordWrong);
-    }
+    // 输错次数和解锁共用，否则拿到已解锁的 App 就能在这里一直猜主密码。
+    final oldKeys = await _serialUnlock(() async {
+      final wait = await unlockWaitRemaining();
+      if (wait != null) throw UnlockThrottledException(wait);
+      final keys = await KeyDerivationService.deriveKeysInBackground(
+        password: oldPassword,
+        saltBase64: oldSalt,
+      );
+      final ok = await _fieldKeyMatches(oldVerify, keys.fieldKey);
+      await _recordUnlockAttempt(ok);
+      if (!ok) {
+        throw const VaultOperationException(VaultErrorKind.oldPasswordWrong);
+      }
+      return keys;
+    });
 
     // 排空自动备份：它拿着旧 key，却会在写文件时读到新 salt，生成无法恢复的备份
     await AutoBackupService.waitForIdle();
@@ -861,7 +986,27 @@ class SessionManager implements VaultSession {
   }) =>
       jsonEncode({'pending': pending, 'salt': salt, 'verify': verify});
 
+  /// 内容坏了返回 null。
+  static ({bool pending, String salt, String verify})? _decodeChangeRecord(
+    String raw,
+  ) {
+    try {
+      final json = jsonDecode(raw);
+      if (json
+          case {'salt': final String salt, 'verify': final String verify}) {
+        return (pending: json['pending'] == true, salt: salt, verify: verify);
+      }
+    } on FormatException {
+      // 下面返回 null
+    }
+    return null;
+  }
+
   /// 按恢复记录把数据库、salt、验证块恢复到配套的状态。可重复执行。
+  ///
+  /// 记录坏了时用 SharedPreferences 里的重写一份，不能因为它让完好的库打不开。还留着
+  /// 快照说明修改主密码没收尾，分不清数据库是哪一份密钥，SharedPreferences 里没有时
+  /// 也没得补，这两种情况抛 [FormatException]。
   ///
   /// 没有记录说明这个库是旧版本建的、还没改过主密码，或者修改还没开始写新数据，
   /// SharedPreferences 就是准的，残留的快照已无用；这时顺手把记录补上
@@ -888,14 +1033,22 @@ class SessionManager implements VaultSession {
       await _writeKeyRecordIfMissing(prefs);
       return;
     }
-    final record = jsonDecode(raw) as Map<String, dynamic>;
-    final salt = record['salt'] as String;
-    final verify = record['verify'] as String;
-    if (record['pending'] == true) {
-      await _restorePasswordChangeSnapshot(prefs, salt, verify);
+    final record = _decodeChangeRecord(raw);
+    if (record == null) {
+      if (!prefs.containsKey(_saltKey) ||
+          !prefs.containsKey(_verifyKey) ||
+          await encryptedDatabaseSnapshotExists()) {
+        throw const FormatException('Key record is damaged');
+      }
+      await setAsideBrokenKeyRecord();
+      await _writeKeyRecordIfMissing(prefs);
+      return;
+    }
+    if (record.pending) {
+      await _restorePasswordChangeSnapshot(prefs, record.salt, record.verify);
     } else {
       await _deleteSnapshotQuietly();
-      await _saveKeyInfo(prefs, salt, verify);
+      await _saveKeyInfo(prefs, record.salt, record.verify);
     }
   }
 
@@ -970,10 +1123,17 @@ class SessionManager implements VaultSession {
   }
 
   Future<void> _deleteBiometricKeys() async {
+    _biometricsChanged = false;
     // 没存过。钥匙环锁着时一访问，系统就会弹窗要密码
     if (!BiometricService.isSupported) return;
+    await _serialBiometricKeys(_removeBiometricKeys);
+  }
+
+  Future<void> _removeBiometricKeys() async {
     await _storage.delete('$_bioKeyAlias.field');
     await _storage.delete('$_bioKeyAlias.db');
+    // 最后删：中途被杀时密钥还在、记录没了的话，会把现在的录入当成开启时的
+    await _storage.delete(_bioEnrollmentKey);
   }
 
   /// 用验证块判断 [fieldKey] 是否属于当前密码库。
@@ -1025,7 +1185,8 @@ class SessionManager implements VaultSession {
     final lost = !requireCipher && await encryptedDatabaseLost();
     final database = await openEncryptedDatabase(
       dbKeyHex,
-      requireCipher: requireCipher,
+      // 文件丢了会新建一个库，和建库一样不能建出没加密的
+      requireCipher: requireCipher || lost,
       migratePlain: migratePlain,
     );
     try {

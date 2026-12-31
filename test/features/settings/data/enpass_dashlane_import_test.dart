@@ -268,6 +268,29 @@ void main() {
       expect(custom['Password']!.hidden, isTrue);
     });
 
+    test('附加密码首尾的空格原样保留，其他字段照旧去掉', () {
+      final login = _entries(BwImporter.openText(jsonEncode({
+        'folders': <Object>[],
+        'items': [
+          _item('Spaces', 'login', 'login.default', [
+            _f(1, 'password', 'Password', ' main ', sensitive: 1),
+            _f(2, 'password', 'Second', ' second ', sensitive: 1),
+            _f(3, 'pin', 'Blank PIN', '  '),
+            _f(4, 'text', 'Plain', ' text '),
+            _f(5, 'text', 'Blank', '  '),
+          ]),
+        ],
+      })))['Spaces']!
+          .login!;
+
+      expect(login.password, ' main ');
+      final custom = _custom(login.customFields);
+      expect(custom['Second']!.value, ' second ');
+      expect(custom['Blank PIN']!.value, '  ');
+      expect(custom['Plain']!.value, 'text');
+      expect(custom.containsKey('Blank'), isFalse);
+    });
+
     test('备注、带密码的其他类别、没有密码的其他类别', () {
       expect(entries['Note']!.note!.notes, 'just a note');
       // 有密码的 Wi-Fi 按登录导入

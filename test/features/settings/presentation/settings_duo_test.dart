@@ -19,6 +19,7 @@ import 'package:password_vault/core/router/main_shell.dart';
 import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/core/theme/glass.dart';
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
+import 'package:password_vault/features/settings/data/auto_backup_service.dart';
 import 'package:password_vault/features/settings/data/cloud_backup_service.dart';
 import 'package:password_vault/features/settings/data/vault_id.dart';
 import 'package:password_vault/features/settings/presentation/appearance_screen.dart';
@@ -101,6 +102,7 @@ void main() {
   late AppDatabase db;
 
   setUp(() async {
+    AutoBackupService.debugIsMacOverride = false;
     tmp = Directory.systemTemp.createTempSync('settings_duo');
     final backups = Directory('${tmp.path}/PasswordVault Backups')
       ..createSync();
@@ -145,6 +147,7 @@ void main() {
   });
 
   tearDown(() async {
+    AutoBackupService.debugIsMacOverride = null;
     for (final c in [pathProvider, packageInfo, localAuth]) {
       messenger.setMockMethodCallHandler(c, null);
     }

@@ -51,8 +51,12 @@ class VaultStatusNotifier extends StateNotifier<VaultStatus> {
 
   /// 设置主密码（首次使用）
   Future<void> setup(String password) async {
-    await _manager.setupMasterPassword(password);
-    state = _manager.status;
+    try {
+      await _manager.setupMasterPassword(password);
+    } finally {
+      // 发现已经有密码库时会转到锁定状态
+      state = _manager.status;
+    }
   }
 
   /// 主密码解锁
@@ -109,6 +113,9 @@ class VaultStatusNotifier extends StateNotifier<VaultStatus> {
 
   /// 检查是否已有生物识别密钥（用户是否在设置里启用过）
   Future<bool> hasBiometricKey() => _manager.hasBiometricKey();
+
+  /// 刚才因为指纹或面容的录入变过，关掉了生物识别。只报一次
+  bool takeBiometricsChanged() => _manager.takeBiometricsChanged();
 
   /// 输错太多次后还要等多久才能再试，不用等时返回 null（锁屏倒计时用）
   Future<Duration?> unlockWaitRemaining() => _manager.unlockWaitRemaining();

@@ -85,6 +85,12 @@ final class FakeKeychain: KeychainStringReading {
   var error: KeychainError?
   private(set) var readCount = 0
 
+  /// 主 App 开过面容解锁：两把密钥都在。值只求存在，打不开测试库。
+  func storeBiometricKeys() {
+    items[BiometricKeyStore.fieldAccount] = Data(count: 32).base64EncodedString()
+    items[BiometricKeyStore.dbAccount] = String(repeating: "0", count: 64)
+  }
+
   func contains(account: String) throws -> Bool {
     if let error = error { throw error }
     return items[account] != nil
@@ -101,9 +107,12 @@ final class FakeAuthenticator: BiometricAuthenticating {
   var available = true
   var result: BiometricAuthResult = .success
   var biometryType: LABiometryType = .faceID
+  var enrollment: String?
   private(set) var prompts = 0
 
   func isAvailable() -> Bool { available }
+
+  func enrollmentState() -> String? { enrollment }
 
   func authenticate(reason: String, fallbackTitle: String) async -> BiometricAuthResult {
     prompts += 1

@@ -63,6 +63,30 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('给了取消回调才有“取消”按钮，点了关掉并只通知一次', (tester) async {
+    await pumpApp(tester);
+    final loc = AppLocalizations.of(pageContext);
+    showImportProgressDialog(pageContext, loc)();
+    await tester.pumpAndSettle();
+    var canceled = 0;
+
+    final close =
+        showImportProgressDialog(pageContext, loc, onCancel: () => canceled++);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text(loc.commonCancel));
+    await tester.pumpAndSettle();
+    close();
+
+    expect(canceled, 1);
+    expect(progressBar, findsNothing);
+    expect(find.text('settings-page'), findsOneWidget);
+
+    showImportProgressDialog(pageContext, loc);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(progressBar, findsOneWidget);
+    expect(find.text(loc.commonCancel), findsNothing);
+  });
+
   testWidgets('导入途中被锁定离开设置页后，关闭不影响锁屏页', (tester) async {
     await pumpApp(tester);
 

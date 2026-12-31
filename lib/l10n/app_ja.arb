@@ -954,5 +954,17 @@
   "syncErrKeyringBody": "Keystow はペアリング用のキーをシステムのキーリング（GNOME キーリングまたは KWallet）に保存します。キーリングのロックを解除するか、システムにない場合はインストールしてから、もう一度お試しください。保管庫は変更されていません。",
 
   "syncTroubleFirewall": "ファイアウォールで Keystow を許可",
-  "syncTroubleFirewallBody": "このコンピュータのファイアウォールが接続をブロックしている可能性があります"
+  "syncTroubleFirewallBody": "このコンピュータのファイアウォールが接続をブロックしている可能性があります",
+
+  "vaultErrorAlreadyExists": "このデバイスにはすでに保管庫があります。その保管庫のマスターパスワードを入力してください",
+  "vaultErrorBiometricsChanged": "このデバイスの生体認証の登録内容が変更されたため、生体認証でのロック解除をオフにしました。マスターパスワードでロックを解除し、設定でもう一度オンにしてください",
+  "syncDesktopClipWaylandHint": "このコンピュータでコピーしたテキストは、Keystow に戻ったときに送信されます。受け取ったテキストは自動でクリップボードに入ります",
+  "settingsImportUntitled": "無題",
+  "settingsBannerBackupDirLost": "⚠ バックアップフォルダを開けないため、最近の変更がバックアップされていません。外付けドライブにある場合は、ドライブを接続してください。それ以外の場合は、バックアップフォルダを選択し直してください。",
+  "syncSendOffHere": "送信できませんでした。このデバイスで{name}を選び、「{toggle}」をオンにしてください。相手側でもオンにする必要があります。",
+  "syncSendOffThere": "送信できませんでした。{name}で「{toggle}」がオフになっているか、画面がロックされています。{name}の Keystow でこのデバイスを選び、「{toggle}」をオンにしてください。",
+  "syncSendPeerLocked": "送信できませんでした。{name}はロックされています。ロックを解除してからもう一度送信してください。",
+  "syncSendPartly": "{names}には送信できませんでした。オンラインか、「{toggle}」がオンになっているか確認してください。",
+  "syncMergeDiffOther": "その他の内容が異なる",
+  "syncConflictChanged": "この項目はたった今また変更されました。新しい内容を確認してから選んでください。"
 }

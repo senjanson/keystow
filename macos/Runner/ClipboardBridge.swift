@@ -134,14 +134,20 @@ final class ClipboardBridge {
     guard timer != nil, count != seen else { return }
     seen = count
     guard !suspended, force || !NSApp.isActive else { return }
-    let hidden = !Self.hiddenTypes.isDisjoint(with: board.types ?? [])
-    read { [weak self] text in
-      guard let self else { return }
-      guard let text, !text.isEmpty else {
-        self.channel.invokeMethod("blocked", arguments: self.blocked)
-        return
+    // 读取排在后台队列里，轮到时剪贴板可能已经换成密码。标记和文字一起读，
+    // 读完计数变了就不要：新内容会再触发一次，自己写的本来就不发
+    reading.async { [weak self, board] in
+      let hidden = !Self.hiddenTypes.isDisjoint(with: board.types ?? [])
+      let text = board.string(forType: .string)
+      guard board.changeCount == count else { return }
+      DispatchQueue.main.async {
+        guard let self else { return }
+        guard let text, !text.isEmpty else {
+          self.channel.invokeMethod("blocked", arguments: self.blocked)
+          return
+        }
+        self.channel.invokeMethod("copied", arguments: ["text": text, "concealed": hidden])
       }
-      self.channel.invokeMethod("copied", arguments: ["text": text, "concealed": hidden])
     }
   }
 

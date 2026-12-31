@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -177,6 +178,16 @@ void main() {
       await app.close();
     });
 
+    testDesktop('只看默认显示的那条不算使用，从右页复制了才算', (tester) async {
+      final app = await pumpDesktopApp(tester);
+      final before = (await app.detail('github')).item.useCount;
+      await tester.tap(find.text('复制密码').last);
+      await app.settle();
+      expect(desktopClipboard, desktopDemoPassword);
+      expect((await app.detail('github')).item.useCount, before + 1);
+      await app.close();
+    });
+
     testDesktop('⌘C 复制当前条目的密码', (tester) async {
       final app = await pumpDesktopApp(tester);
       await app.press(LogicalKeyboardKey.keyC, meta: true);
@@ -237,6 +248,24 @@ void main() {
         'new@example.com',
       );
       expect(app.container.read(unsavedEditsProvider).hasUnsaved, isFalse);
+      await app.close();
+    });
+
+    testDesktop('在右页里改的时候另一台设备换了密码，保存不会盖掉', (tester) async {
+      final app = await pumpDesktopApp(tester);
+      await edit(app);
+      await tester.runAsync(() async {
+        final now = (await app.repo.getDetail('github'))!;
+        await app.repo.update(
+          now.item,
+          jsonEncode({...now.loginData!.toJson(), 'password': 'NEW'}),
+        );
+      });
+      await tester.enterText(field('linyi@example.com'), 'new@example.com');
+      await app.press(LogicalKeyboardKey.keyS, meta: true);
+      expect(editor, findsNothing);
+      final login = (await app.detail('github')).loginData!;
+      expect((login.username, login.password), ('new@example.com', 'NEW'));
       await app.close();
     });
 
@@ -508,6 +537,12 @@ void main() {
               await app.settle();
             }
             await app.settle();
+            // 先写临时文件再改名，出现了就是写完了
+            for (var i = 0;
+                i < 100 && path != null && !File(path).existsSync();
+                i++) {
+              await app.settle();
+            }
             return picker;
           }
 

@@ -138,12 +138,17 @@ String? peerHintText(AppLocalizations loc, PeerDevice peer) =>
 }
 
 /// 发送失败的说明；发出去了是 null，由界面自己写发给了谁。
-String? sendErrorText(AppLocalizations loc, SendResult result) =>
+String? sendErrorText(AppLocalizations loc, SendResult result, String name) =>
     switch (result) {
       SendResult.sent => null,
       SendResult.tooLong => loc.syncSendTooLong,
       SendResult.empty => loc.syncSendEmpty,
       SendResult.offline => loc.syncSendOffline,
+      SendResult.clipboardOffHere =>
+        loc.syncSendOffHere(name, loc.syncClipboardSwitch),
+      SendResult.clipboardOffThere =>
+        loc.syncSendOffThere(name, loc.syncClipboardSwitch),
+      SendResult.peerLocked => loc.syncSendPeerLocked(name),
     };
 
 /// 几个设备名连成一句：“MacBook、办公室 PC”。

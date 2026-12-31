@@ -55,7 +55,8 @@ final class AutofillFlowTests: AutofillTestCase {
   }
 
   private func makeFlow(
-    deriveKeys: @escaping VaultUnlocker.KeyDerivation = VaultKeyDerivation.deriveKeys
+    deriveKeys: @escaping VaultUnlocker.KeyDerivation = VaultKeyDerivation.deriveKeys,
+    idleLimit: TimeInterval? = nil
   ) -> AutofillFlowController {
     let flow = AutofillFlowController(
       navigation: navigation, files: files, cipherAvailable: true,
@@ -64,6 +65,7 @@ final class AutofillFlowTests: AutofillTestCase {
           files: files, keychain: self.keychain, authenticator: self.authenticator,
           deriveKeys: deriveKeys)
       },
+      readIdleLimit: { _ in idleLimit },
       copyCode: { [unowned self] in copied.append($0) })
     flow.handler = handler
     flow.serviceIdentifiers = [
@@ -134,6 +136,9 @@ final class AutofillFlowTests: AutofillTestCase {
   func testSuggestionFillsRequestedRecordDirectly() throws {
     let flow = makeFlow()
     flow.requestedRecordId = "other"
+    flow.serviceIdentifiers = [
+      ASCredentialServiceIdentifier(identifier: "bank.com", type: .domain)
+    ]
     flow.start()
     let vault = try vectors.unlockedVault(at: files.database)
     flow.didUnlock(vault)
@@ -141,6 +146,17 @@ final class AutofillFlowTests: AutofillTestCase {
     XCTAssertEqual(handler.completed, [LoginCredential(username: "alice", password: "bank-pw")])
     XCTAssertFalse(navigation.viewControllers.contains { $0 is CredentialListViewController })
     XCTAssertTrue(vault.isLocked)
+  }
+
+  /// 建议登记之后条目的网址改过：不能把别的网站的密码直接填进去。
+  func testSuggestionForAnotherSiteFallsBackToList() throws {
+    let flow = makeFlow()
+    flow.requestedRecordId = "other"
+    flow.start()
+    flow.didUnlock(try vectors.unlockedVault(at: files.database))
+    let list = try waitForList()
+    XCTAssertEqual(list.shown.suggested.map(\.id), ["match"])
+    XCTAssertTrue(handler.completed.isEmpty)
   }
 
   func testSuggestionForMissingRecordFallsBackToList() throws {
@@ -332,6 +348,56 @@ final class AutofillFlowTests: AutofillTestCase {
     XCTAssertTrue(handler.completed.isEmpty)
   }
 
+  // MARK: - 没有操作时锁定
+
+  func testIdleListLocksAndWipesKeys() throws {
+    let flow = makeFlow(idleLimit: 0.4)
+    flow.kind = .oneTimeCode
+    flow.start()
+    let vault = try vectors.unlockedVault(at: files.database)
+    flow.didUnlock(vault)
+    let list = try waitForList()
+    XCTAssertTrue(spinUntil { self.top is UnlockViewController }, "超时回到解锁页")
+    XCTAssertTrue(vault.isLocked)
+    XCTAssertNil(flow.vault)
+    XCTAssertEqual(
+      list.shown.suggested[0].totp?.code(atMilliseconds: 59_000),
+      TotpConfig("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")?.code(atMilliseconds: 59_000), "密钥已清零")
+    flow.select(list.shown.suggested[0])
+    XCTAssertTrue(handler.codes.isEmpty, "锁定后选旧列表不返回")
+    XCTAssertTrue(handler.cancelled.isEmpty)
+  }
+
+  func testActivityPostponesIdleLock() throws {
+    let flow = makeFlow(idleLimit: 1)
+    flow.start()
+    flow.didUnlock(try vectors.unlockedVault(at: files.database))
+    let list = try waitForList()
+    list.loadViewIfNeeded()  // 搜索框在这时才接上
+    for _ in 0..<4 {
+      spin(0.4)
+      list.header.onSearch?("bank")
+    }
+    XCTAssertTrue(top is CredentialListViewController)
+    XCTAssertNotNil(flow.vault)
+    XCTAssertTrue(spinUntil { self.top is UnlockViewController })
+  }
+
+  func testIdleLimitFollowsAppSetting() throws {
+    XCTAssertEqual(AutofillIdleLimit.limit(forSetting: nil), 30)
+    XCTAssertEqual(AutofillIdleLimit.limit(forSetting: -1), 30)
+    XCTAssertEqual(AutofillIdleLimit.limit(forSetting: 10), 30)
+    XCTAssertEqual(AutofillIdleLimit.limit(forSetting: 300), 300)
+    XCTAssertNil(AutofillIdleLimit.limit(forSetting: 0))
+
+    let vault = try vectors.unlockedVault(at: files.database)
+    XCTAssertNil(VaultDatabase.readLockTimeout(from: vault), "没存过")
+    let db = try TestVaultDatabase.open(files.database, keyHex: vectors.dbKeyHex)
+    defer { sqlite3_close_v2(db) }
+    try TestVaultDatabase.exec(db, "INSERT INTO app_settings VALUES ('lockTimeout', '300');")
+    XCTAssertEqual(VaultDatabase.readLockTimeout(from: vault), 300)
+  }
+
   // MARK: - 派生途中取消
 
   func testCancelDuringDerivationNeverShowsList() throws {
@@ -382,7 +448,7 @@ final class AutofillFlowTests: AutofillTestCase {
   // MARK: - 出错
 
   func testBiometricKeyThatCannotOpenDatabaseFallsBackToPassword() throws {
-    keychain.items[BiometricKeyStore.fieldAccount] = "x"
+    keychain.storeBiometricKeys()
     let flow = makeFlow()
     flow.start()
     let vault = try vectors.unlockedVault(

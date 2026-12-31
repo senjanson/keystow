@@ -194,6 +194,29 @@ void main() {
     });
   });
 
+  test('锁定后列表和废纸篓不再留着条目', () async {
+    await repo.create(_model('a', 'Alpha'), login());
+    await repo.create(_model('b', 'Beta'), login());
+    await repo.delete('b');
+    final live = StateProvider<VaultRepository?>((_) => repo);
+    final c = ProviderContainer(
+      overrides: [
+        vaultRepositoryProvider.overrideWith((ref) => ref.watch(live)),
+      ],
+    );
+    addTearDown(c.dispose);
+    for (final provider in [vaultListProvider, trashListProvider]) {
+      c.listen(provider, (_, __) {});
+      expect(await c.read(provider.future), hasLength(1));
+    }
+
+    c.read(live.notifier).state = null;
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    expect(c.read(vaultListProvider).valueOrNull, isEmpty);
+    expect(c.read(trashListProvider).valueOrNull, isEmpty);
+  });
+
   group('列表设置持久化', () {
     test('排序和分类筛选写进 app_settings，新的会话读回来', () async {
       final first = ProviderContainer(

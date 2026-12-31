@@ -211,6 +211,11 @@ final class QuickPanelModel: ObservableObject {
       status = v
       password = ""
       openCount += 1
+      // 小窗关着时 Dart 不推送条目和剪贴板，锁定后要自己清掉
+      if !unlocked {
+        items = []
+        clips = []
+      }
     }
     if let v = args["colors"] as? [String: Int], v != colors { colors = v }
     if let v = args["strings"] as? [String: String] { strings.merge(v) { $1 } }

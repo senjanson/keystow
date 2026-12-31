@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/platform/clipboard_bridge_provider.dart';
+import '../../../../core/security/clipboard_service.dart';
 import '../../../../core/theme/glass.dart';
 import '../../../../core/theme/keys/key_art.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -156,24 +157,48 @@ class _SendCardState extends ConsumerState<_SendCard> {
     final loc = AppLocalizations.of(context);
     final toAll = _toAll;
     final target = _target;
-    final names = toAll ? deviceNames(loc, _online) : target.name;
+    final targets = toAll ? _online : [target];
     setState(() => _busy = true);
-    var result = SendResult.empty;
+    var results = [SendResult.empty];
     final ran = await guardSync(context, 'paste and send', () async {
       final text = await ref.read(clipboardBridgeProvider).read();
       if (text == null || text.trim().isEmpty) return;
-      result = await ref
-          .read(syncServiceProvider)
-          .sendText(text, peerId: toAll ? null : target.id);
+      final service = ref.read(syncServiceProvider);
+      // 刚从条目里复制的密码，和直接从条目发送一样当敏感内容
+      final sensitive = ClipboardService.owns(text);
+      results = await Future.wait([
+        for (final p in targets)
+          service.sendText(text, peerId: p.id, sensitive: sensitive),
+      ]);
     });
     if (!mounted) return;
     setState(() => _busy = false);
     if (ran) {
-      showSyncSnack(
-        context,
-        sendErrorText(loc, result) ?? loc.syncClipSent(names),
-      );
+      showSyncSnack(context, _resultText(loc, targets, results));
     }
+  }
+
+  static String _resultText(
+    AppLocalizations loc,
+    List<PeerDevice> targets,
+    List<SendResult> results,
+  ) {
+    final failed = [
+      for (final (i, r) in results.indexed)
+        if (r != SendResult.sent) targets[i],
+    ];
+    if (failed.isEmpty) return loc.syncClipSent(deviceNames(loc, targets));
+    final first = results.firstWhere((r) => r != SendResult.sent);
+    // 空的、太长的和设备无关
+    if (targets.length == 1 ||
+        first == SendResult.empty ||
+        first == SendResult.tooLong) {
+      return sendErrorText(loc, first, failed.first.name)!;
+    }
+    return loc.syncSendPartly(
+      deviceNames(loc, failed),
+      loc.syncClipboardSwitch,
+    );
   }
 
   void _pick() {

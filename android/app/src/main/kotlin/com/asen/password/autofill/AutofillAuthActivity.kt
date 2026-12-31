@@ -142,7 +142,9 @@ class AutofillAuthActivity : FragmentActivity() {
                 Log.w(TAG, "loadCredential failed: ${e.javaClass.simpleName}")
                 null
             }
-            val copyCode = kind == FillKind.PASSWORD && AutofillOptions.read(filesDir).copyOneTimeCode
+            // 分两步登录的第一页只填用户名，这时不复制，免得盖掉剪贴板里的内容
+            val copyCode = kind == FillKind.PASSWORD && passwordId != null &&
+                AutofillOptions.read(filesDir).copyOneTimeCode
             runOnUiThread {
                 if (credential == null) {
                     Toast.makeText(this, R.string.autofill_load_failed, Toast.LENGTH_SHORT).show()

@@ -136,6 +136,7 @@ void main() {
       categories,
       manager.fieldKey!,
     );
+    await repo().delete('a');
     await repo().deletePermanently('a');
     expect(await repo().getDetail('a'), isNull);
 

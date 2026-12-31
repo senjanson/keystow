@@ -5745,6 +5745,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This computer’s firewall may be blocking connections'**
   String get syncTroubleFirewallBody;
+
+  /// No description provided for @vaultErrorAlreadyExists.
+  ///
+  /// In en, this message translates to:
+  /// **'There’s already a vault on this device. Enter its master password'**
+  String get vaultErrorAlreadyExists;
+
+  /// No description provided for @vaultErrorBiometricsChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The fingerprints or faces enrolled on this device have changed, so biometric unlock was turned off. Unlock with your master password, then turn it back on in Settings'**
+  String get vaultErrorBiometricsChanged;
+
+  /// No description provided for @syncDesktopClipWaylandHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Text copied on this computer is sent only after you switch back to Keystow. Received text goes to the clipboard automatically.'**
+  String get syncDesktopClipWaylandHint;
+
+  /// No description provided for @settingsImportUntitled.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled'**
+  String get settingsImportUntitled;
+
+  /// No description provided for @settingsBannerBackupDirLost.
+  ///
+  /// In en, this message translates to:
+  /// **'⚠ Can\'t open the backup folder, so recent changes aren\'t being backed up. If it\'s on an external drive, connect the drive. Otherwise, choose the backup folder again.'**
+  String get settingsBannerBackupDirLost;
+
+  /// No description provided for @syncSendOffHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent. Select {name} on this device and turn on “{toggle}”. It must be on there too.'**
+  String syncSendOffHere(String name, String toggle);
+
+  /// No description provided for @syncSendOffThere.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent. “{toggle}” is off on {name}, or its screen is locked. In Keystow on {name}, select this device and turn on “{toggle}”.'**
+  String syncSendOffThere(String name, String toggle);
+
+  /// No description provided for @syncSendPeerLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent. {name} is locked. Unlock it and send again.'**
+  String syncSendPeerLocked(String name);
+
+  /// No description provided for @syncSendPartly.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent to {names}. Check that they’re online and “{toggle}” is on.'**
+  String syncSendPartly(String names, String toggle);
+
+  /// No description provided for @syncMergeDiffOther.
+  ///
+  /// In en, this message translates to:
+  /// **'other details differ'**
+  String get syncMergeDiffOther;
+
+  /// No description provided for @syncConflictChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'This item just changed again. Check the new content, then choose.'**
+  String get syncConflictChanged;
 }
 
 class _AppLocalizationsDelegate

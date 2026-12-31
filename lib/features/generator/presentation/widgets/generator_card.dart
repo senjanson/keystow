@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/crypto/password_generator.dart';
 import '../../../../core/layout/desktop_keys.dart';
 import '../../../../core/layout/duo_layout.dart';
+import '../../../../core/security/secret_copy.dart';
 import '../../../../core/theme/glass.dart';
 import '../../../../core/theme/keys/key_art.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -530,21 +531,24 @@ class _PasswordText extends StatelessWidget {
         child: Align(
           alignment: AlignmentDirectional.bottomStart,
           heightFactor: 1,
-          child: SelectableText.rich(
-            TextSpan(
-              style: style,
-              children: plain
-                  ? [TextSpan(text: text)]
-                  : [
-                      for (final ch in text.split(''))
-                        TextSpan(text: ch, style: _colorOf(ch)),
-                    ],
+          child: SecretCopy(
+            child: SelectableText.rich(
+              TextSpan(
+                style: style,
+                children: plain
+                    ? [TextSpan(text: text)]
+                    : [
+                        for (final ch in text.split(''))
+                          TextSpan(text: ch, style: _colorOf(ch)),
+                      ],
+              ),
+              contextMenuBuilder: SecretCopy.menu,
+              // 密码不跟着界面方向翻，只是整块靠行首
+              textDirection: TextDirection.ltr,
+              textAlign: Directionality.of(context) == TextDirection.rtl
+                  ? TextAlign.right
+                  : TextAlign.left,
             ),
-            // 密码不跟着界面方向翻，只是整块靠行首
-            textDirection: TextDirection.ltr,
-            textAlign: Directionality.of(context) == TextDirection.rtl
-                ? TextAlign.right
-                : TextAlign.left,
           ),
         ),
       );

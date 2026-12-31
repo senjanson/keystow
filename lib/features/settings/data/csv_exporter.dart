@@ -55,8 +55,7 @@ class CsvExporter {
             'login',
             model.title,
             d.notes ?? '',
-            // Bitwarden 格式：每行一个 name: value
-            d.customFields.map((f) => '${f.name}: ${f.value}').join('\n'),
+            _fields(d.customFields),
             '0',
             // Bitwarden 格式：多个网址用逗号拼在一列
             d.urls.join(','),
@@ -72,7 +71,7 @@ class CsvExporter {
             'note',
             model.title,
             d?.notes ?? '',
-            '',
+            _fields(d?.customFields ?? const []),
             '0',
             '',
             '',
@@ -87,6 +86,10 @@ class CsvExporter {
 
     return buf.toString();
   }
+
+  /// Bitwarden 格式：每行一个 name: value
+  static String _fields(List<CustomField> fields) =>
+      fields.map((f) => '${f.name}: ${f.value}').join('\n');
 
   /// 将字段列表拼成一行 CSV（RFC 4180 转义）
   static String _row(List<String> fields) => fields.map(_escape).join(',');

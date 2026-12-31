@@ -22,6 +22,7 @@ import 'package:password_vault/features/auth/presentation/setup_master_password_
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
 import 'package:password_vault/features/categories/data/category_repository.dart';
 import 'package:password_vault/features/categories/providers/category_provider.dart';
+import 'package:password_vault/features/settings/data/auto_backup_service.dart';
 import 'package:password_vault/features/settings/data/vault_id.dart';
 import 'package:password_vault/features/settings/presentation/backup_restore_flow.dart';
 import 'package:password_vault/features/settings/presentation/import_progress_dialog.dart';
@@ -262,6 +263,7 @@ void main() {
     late Directory tmp;
 
     setUp(() {
+      AutoBackupService.debugIsMacOverride = false;
       tmp = Directory.systemTemp.createTempSync('skin_batch2_restore');
       final backups = Directory('${tmp.path}/backups')..createSync();
       File('${backups.path}/'
@@ -274,6 +276,7 @@ void main() {
     });
 
     tearDown(() {
+      AutoBackupService.debugIsMacOverride = null;
       messenger.setMockMethodCallHandler(pathProvider, null);
       tmp.deleteSync(recursive: true);
     });

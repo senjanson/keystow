@@ -1,5 +1,6 @@
 import AuthenticationServices
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 
 /// 把结果交还给系统。扩展里由 `CredentialProviderViewController` 转给 `extensionContext`，
 /// 测试里换成假的。
@@ -16,6 +17,7 @@ protocol AutofillRequestHandling: AnyObject {
 /// （比如派生途中点了取消）直接清零，不再进列表。
 final class AutofillFlowController {
   typealias LoginReader = (UnlockedVault, CredentialKind) throws -> [LoginEntry]
+  typealias IdleLimitReader = (UnlockedVault) -> TimeInterval?
 
   let navigation: UINavigationController
   weak var handler: AutofillRequestHandling?
@@ -31,7 +33,14 @@ final class AutofillFlowController {
   private let cipherAvailable: Bool
   private let makeUnlocker: (VaultFiles) -> VaultUnlocker
   private let readLogins: LoginReader
+  private let readIdleLimit: IdleLimitReader
   private let copyCode: (String) -> Void
+
+  /// 解锁后多久没有操作就锁定，nil 表示不自动锁定。读到主 App 的设置之前用最短的。
+  private var idleLimit: TimeInterval? = AutofillIdleLimit.shortest
+  private var idleSince: UInt64 = 0
+  private var idleTimer: Timer?
+  private var foregroundObserver: NSObjectProtocol?
 
   private(set) var vault: UnlockedVault?
   private(set) var isFinished = false
@@ -42,6 +51,9 @@ final class AutofillFlowController {
     cipherAvailable: Bool,
     makeUnlocker: @escaping (VaultFiles) -> VaultUnlocker = { VaultUnlocker(files: $0) },
     readLogins: @escaping LoginReader = { try VaultDatabase.readLogins(from: $0, kind: $1) },
+    readIdleLimit: @escaping IdleLimitReader = {
+      AutofillIdleLimit.limit(forSetting: VaultDatabase.readLockTimeout(from: $0))
+    },
     copyCode: @escaping (String) -> Void = OneTimeCodeClipboard.copy
   ) {
     self.navigation = navigation
@@ -49,10 +61,24 @@ final class AutofillFlowController {
     self.cipherAvailable = cipherAvailable
     self.makeUnlocker = makeUnlocker
     self.readLogins = readLogins
+    self.readIdleLimit = readIdleLimit
     self.copyCode = copyCode
   }
 
+  deinit {
+    idleTimer?.invalidate()
+    foregroundObserver.map(NotificationCenter.default.removeObserver)
+  }
+
   func start() {
+    navigation.view.addGestureRecognizer(
+      TouchObserver { [weak self] in self?.noteActivity() })
+    // 设备休眠时计时器不走，回到前台补查一次
+    foregroundObserver = NotificationCenter.default.addObserver(
+      forName: .NSExtensionHostWillEnterForeground, object: nil, queue: .main
+    ) { [weak self] _ in
+      _ = self?.lockIfIdle()
+    }
     navigation.setViewControllers([makeUnlockScreen()], animated: false)
   }
 
@@ -112,14 +138,53 @@ final class AutofillFlowController {
     guard !isFinished else { return vault.lock() }
     lockVault()
     self.vault = vault
+    idleLimit = AutofillIdleLimit.shortest
+    noteActivity()
     loadLogins()
   }
 
-  /// 回到解锁页。面容的 dbKey 打不开库时用，不自动弹面容，免得反复弹。
-  private func relock(message: String) {
+  /// 回到解锁页。面容的 dbKey 打不开库、太久没操作时用，不自动弹面容，免得反复弹。
+  private func relock(message: String?) {
     lockVault()
     navigation.setViewControllers(
       [makeUnlockScreen(message: message, allowsAutomaticBiometrics: false)], animated: true)
+  }
+
+  // MARK: - 没有操作时锁定
+
+  /// 有操作：从现在起重新计时。
+  func noteActivity() {
+    guard vault != nil, !lockIfIdle() else { return }
+    idleSince = AutofillIdleLimit.now()
+    scheduleIdleTimer()
+  }
+
+  private func scheduleIdleTimer() {
+    idleTimer?.invalidate()
+    idleTimer = nil
+    guard vault != nil, let limit = idleLimit else { return }
+    let remaining = max(0, limit - AutofillIdleLimit.seconds(since: idleSince))
+    let timer = Timer(timeInterval: remaining, repeats: false) { [weak self] _ in
+      guard let self = self, !self.lockIfIdle() else { return }
+      self.scheduleIdleTimer()
+    }
+    // 滚动时也要走
+    RunLoop.main.add(timer, forMode: .common)
+    idleTimer = timer
+  }
+
+  /// 已经超时就清零密钥、回到解锁页，返回 true。
+  private func lockIfIdle() -> Bool {
+    guard vault != nil, idleSince != 0, let limit = idleLimit,
+      AutofillIdleLimit.seconds(since: idleSince) >= limit
+    else {
+      return false
+    }
+    (navigation.topViewController?.presentedViewController as? UIAlertController)?
+      .dismiss(animated: false)
+    (navigation.topViewController as? CredentialListViewController)?.stop()
+    relock(message: nil)
+    return true
   }
 
   // MARK: - 读库
@@ -131,18 +196,28 @@ final class AutofillFlowController {
       animated: true)
 
     let read = readLogins
+    let readIdleLimit = self.readIdleLimit
     let kind = self.kind
     Task { @MainActor [weak self] in
-      let result = await Task.detached(priority: .userInitiated) {
-        Result { try read(vault, kind) }
+      let (result, idleLimit) = await Task.detached(priority: .userInitiated) {
+        () -> (Result<[LoginEntry], Error>, TimeInterval?) in
+        let result = Result { try read(vault, kind) }
+        // 没读成的不再开一次库：主 App 正在写时又要等到超时
+        guard case .success = result else { return (result, AutofillIdleLimit.shortest) }
+        return (result, readIdleLimit(vault))
       }.value
       // 等待期间取消了、扩展消失了，或者已经换了一把密钥
       guard let self = self, !self.isFinished, self.vault === vault else { return }
+      self.idleLimit = idleLimit
+      self.scheduleIdleTimer()
       switch result {
       case .success(let entries):
         if let id = self.requestedRecordId {
           self.requestedRecordId = nil
+          // 建议是以前登记的，条目的网址后来可能改了：和这次的网站对不上就让用户自己选
+          let domains = LoginMatcher.requestedDomains(self.serviceIdentifiers)
           if let entry = entries.first(where: { $0.id == id }),
+            LoginMatcher.matches(urls: entry.urls, domains: domains),
             entry.totp != nil || (try? vault.credential(for: entry)) != nil
           {
             self.select(entry)
@@ -195,11 +270,12 @@ final class AutofillFlowController {
       list: LoginList(entries: entries, domains: domains), domains: domains, kind: kind)
     list.onSelect = { [weak self] entry in self?.select(entry) }
     list.onCancel = { [weak self] in self?.cancel() }
+    list.onActivity = { [weak self] in self?.noteActivity() }
     navigation.setViewControllers([list], animated: true)
   }
 
   func select(_ entry: LoginEntry) {
-    guard !isFinished, let vault = vault else { return }
+    guard !isFinished, !lockIfIdle(), let vault = vault else { return }
     if kind == .oneTimeCode, let totp = entry.totp {
       // 点下这一刻重新算，不用列表上显示的
       let code = totp.code(atMilliseconds: Date.nowMilliseconds)
@@ -233,6 +309,44 @@ final class AutofillFlowController {
   private func lockVault() {
     vault?.lock()
     vault = nil
+    idleSince = 0
+    idleTimer?.invalidate()
+    idleTimer = nil
+  }
+}
+
+/// 扩展里没有操作多久锁定，和主 App 前台的规则一致（lock_timeout.dart 的
+/// `foregroundIdleLimit`）：0 是不自动锁定，其他值最短 30 秒，读不到按 30 秒。
+enum AutofillIdleLimit {
+  static let shortest: TimeInterval = 30
+
+  static func limit(forSetting seconds: Int64?) -> TimeInterval? {
+    guard let seconds = seconds else { return shortest }
+    return seconds == 0 ? nil : max(shortest, TimeInterval(seconds))
+  }
+
+  /// 单调时钟，改系统时间不影响，设备休眠时也走。
+  static func now() -> UInt64 { clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) }
+
+  static func seconds(since start: UInt64) -> TimeInterval {
+    TimeInterval(now() - start) / 1_000_000_000
+  }
+}
+
+/// 只看有没有触摸，不拦下面的按钮和滚动。
+private final class TouchObserver: UIGestureRecognizer {
+  private let onTouch: () -> Void
+
+  init(onTouch: @escaping () -> Void) {
+    self.onTouch = onTouch
+    super.init(target: nil, action: nil)
+    cancelsTouchesInView = false
+    delaysTouchesEnded = false
+  }
+
+  override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+    onTouch()
+    state = .failed
   }
 }
 

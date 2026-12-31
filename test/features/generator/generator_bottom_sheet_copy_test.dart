@@ -102,6 +102,79 @@ void main() {
 
     await tester.pump(const Duration(seconds: 31));
   });
+
+  group('点“使用”后历史还没写完', () {
+    final loc = lookupAppLocalizations(const Locale('zh'));
+
+    Future<(_SlowHistory, List<String?>)> pumpSheet(WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view
+        ..physicalSize = const Size(1200, 2700)
+        ..devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final history = _SlowHistory();
+      final results = <String?>[];
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [generatorHistoryProvider.overrideWith((_) => history)],
+          child: MaterialApp(
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Builder(
+              builder: (home) => TextButton(
+                onPressed: () => Navigator.of(home).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(title: const Text('编辑页')),
+                      body: Builder(
+                        builder: (context) => TextButton(
+                          onPressed: () async => results.add(
+                            await showModalBottomSheet<String>(
+                              context: context,
+                              isScrollControlled: true,
+                              builder: (_) => const GeneratorBottomSheet(),
+                            ),
+                          ),
+                          child: const Text('打开生成器'),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                child: const Text('打开编辑页'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('打开编辑页'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('打开生成器'));
+      await tester.pumpAndSettle();
+      return (history, results);
+    }
+
+    for (final (name, next) in [
+      ('刷新', find.byIcon(Icons.refresh_rounded)),
+      ('取消', find.text(loc.commonCancel)),
+      ('再点一次使用', find.text(loc.genUsePassword)),
+    ]) {
+      testWidgets('$name：表单拿到的还是历史里那个，编辑页还在', (tester) async {
+        final (history, results) = await pumpSheet(tester);
+        await tester.tap(find.text(loc.genUsePassword));
+        await tester.pump();
+        await tester.tap(next, warnIfMissed: false);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        history.gate.complete();
+        await tester.pumpAndSettle();
+        expect(history.added, hasLength(1));
+        expect(results, history.added);
+        expect(find.text('编辑页'), findsOneWidget);
+      });
+    }
+  });
 }
 
 class _NoSession implements SessionManager {
@@ -113,6 +186,16 @@ class _NoSession implements SessionManager {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _SlowHistory extends _RecordingHistory {
+  final gate = Completer<void>();
+
+  @override
+  Future<void> add(String password) {
+    added.add(password);
+    return gate.future;
+  }
 }
 
 class _RecordingHistory extends GeneratorHistoryNotifier {

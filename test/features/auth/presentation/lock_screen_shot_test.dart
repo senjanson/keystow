@@ -15,6 +15,7 @@ import '../../../support/shot.dart';
 
 class _FakeSessionManager extends SessionManager {
   bool hasKey = true;
+  bool biometricsChanged = false;
   Duration? wait;
   VaultStatus fixedStatus = VaultStatus.locked;
   Completer<bool>? pending;
@@ -27,6 +28,9 @@ class _FakeSessionManager extends SessionManager {
 
   @override
   Future<bool> hasBiometricKey() async => hasKey;
+
+  @override
+  bool takeBiometricsChanged() => biometricsChanged;
 
   @override
   Future<bool> needsPasswordUnlock() async => false;
@@ -153,6 +157,38 @@ void main() {
     await enterWrong(tester);
     expect(find.byKey(const ValueKey('lock-message')), findsOneWidget);
     await saveShot(tester, 'lock_error');
+  });
+
+  for (final dark in [false, true]) {
+    testWidgets('录入的指纹、面容变过，${dark ? '深色' : '浅色'}', (tester) async {
+      useDesignScreen(tester);
+      manager
+        ..hasKey = false
+        ..biometricsChanged = true;
+      await pumpLock(tester, dark: dark);
+      expect(find.byKey(const ValueKey('lock-message')), findsOneWidget);
+      await saveShot(
+          tester, 'lock_biometrics_changed_${dark ? 'dark' : 'light'}');
+    });
+  }
+
+  testWidgets('375×667 小屏弹起键盘，录入变过的说明在德语里最长', (tester) async {
+    useDesignScreen(tester, size: const Size(375, 667));
+    tester.view.padding = const FakeViewPadding(top: 20 * 2);
+    showKeyboard(tester);
+    manager
+      ..hasKey = false
+      ..biometricsChanged = true;
+    await pumpLock(tester, locale: const Locale('de'));
+    await saveShot(tester, 'lock_biometrics_changed_small');
+    // 说明太长时要滚动看，输入框必须一直露着
+    final bottom = (667 * 2 - tester.view.viewInsets.bottom) / 2;
+    for (final key in ['lock-password-field', 'lock-unlock-button']) {
+      expect(
+        tester.getRect(find.byKey(ValueKey(key))).bottom,
+        lessThanOrEqualTo(bottom),
+      );
+    }
   });
 
   testWidgets('正在验证主密码', (tester) async {

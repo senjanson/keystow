@@ -108,9 +108,23 @@ class MainActivity : FlutterFragmentActivity() {
     private val clipboardChannelName = "com.sen.password_vault/clipboard"
     private val screenSecurityChannelName = "com.sen.password_vault/screen_security"
     private val autofillStatusChannelName = "com.sen.password_vault/autofill_status"
+    private val biometricEnrollmentChannelName = "com.sen.password_vault/biometric_enrollment"
 
     private fun registerSecurityChannels(flutterEngine: FlutterEngine) {
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+
+        MethodChannel(messenger, biometricEnrollmentChannelName)
+            .setMethodCallHandler { call, result ->
+                if (call.method != "state") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                kotlin.concurrent.thread {
+                    val state = BiometricEnrollment.current()
+                    android.os.Handler(android.os.Looper.getMainLooper())
+                        .post { result.success(state) }
+                }
+            }
 
         MethodChannel(messenger, clipboardChannelName).setMethodCallHandler { call, result ->
             when (call.method) {
@@ -279,9 +293,8 @@ class MainActivity : FlutterFragmentActivity() {
             MediaStore.MediaColumns._ID,
             MediaStore.MediaColumns.DISPLAY_NAME,
         )
-        val selection =
-            "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?"
-        val selectionArgs = arrayOf("$PUBLIC_BACKUP_RELATIVE_PATH%", "pv_auto_%.pvbak")
+        val selection = "$IN_PUBLIC_BACKUP_DIR AND ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?"
+        val selectionArgs = arrayOf("$PUBLIC_BACKUP_RELATIVE_PATH/", "pv_auto_%.pvbak")
         val idsByName = mutableMapOf<String, MutableList<Long>>()
 
         resolver.query(
@@ -317,9 +330,8 @@ class MainActivity : FlutterFragmentActivity() {
             MediaStore.MediaColumns.SIZE,
             MediaStore.MediaColumns.DATE_MODIFIED,
         )
-        val selection =
-            "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?"
-        val selectionArgs = arrayOf("$PUBLIC_BACKUP_RELATIVE_PATH%", "%.pvbak")
+        val selection = "$IN_PUBLIC_BACKUP_DIR AND ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?"
+        val selectionArgs = arrayOf("$PUBLIC_BACKUP_RELATIVE_PATH/", "%.pvbak")
         applicationContext.contentResolver.query(
             MediaStore.Downloads.EXTERNAL_CONTENT_URI,
             projection,
@@ -392,5 +404,9 @@ class MainActivity : FlutterFragmentActivity() {
         const val PUBLIC_BACKUP_SUBDIR = "PasswordVault Backups"
         val PUBLIC_BACKUP_RELATIVE_PATH =
             "${Environment.DIRECTORY_DOWNLOADS}/$PUBLIC_BACKUP_SUBDIR"
+
+        // 系统存的 RELATIVE_PATH 以斜杠结尾。要整个相等：按开头匹配的话，用户挪进子文件夹
+        // 存档的备份也会被轮转删掉。LIKE 不带通配符就是不分大小写的相等
+        const val IN_PUBLIC_BACKUP_DIR = "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?"
     }
 }

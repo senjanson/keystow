@@ -41,7 +41,8 @@ KeyPalette vaultKeyPalette(VaultItemModel item) => KeyPalette.of(
     );
 
 // ── 备份连续失败的提示（B6） ──────────────────────────────────────────
-/// 本地或云端备份连续失败达到阈值时提示，点一下去设置页查看。
+/// 本地或云端备份连续失败达到阈值，或 iCloud 空间不足好几天时提示，点一下去设置页
+/// 查看。
 ///
 /// 作为 [VaultAlertCard] 里的一行使用；条件不满足时返回 `SizedBox.shrink()`。
 class BackupAlertBanner extends ConsumerWidget {
@@ -54,7 +55,9 @@ class BackupAlertBanner extends ConsumerWidget {
     final loc = AppLocalizations.of(context);
     return _AlertRow(
       icon: Icons.cloud_off_rounded,
-      text: loc.vaultListBackupFailingBanner(health.consecutiveFailures),
+      text: health.keepsFailing
+          ? loc.vaultListBackupFailingBanner(health.consecutiveFailures)
+          : loc.settingsICloudQuotaExceeded,
       onTap: () => context.push('/settings'),
     );
   }

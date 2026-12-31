@@ -49,6 +49,16 @@ void main() {
     expect(find.byType(InkWell), findsNothing);
   });
 
+  testWidgets('iCloud 空间不足好几天时说明原因', (tester) async {
+    await pump(
+      tester,
+      BackupHealth(
+        iCloudFullSince: DateTime.now().subtract(kICloudFullAlertAfter),
+      ),
+    );
+    expect(find.text(loc.settingsICloudQuotaExceeded), findsOneWidget);
+  });
+
   testWidgets('连续失败达到阈值时提示，点一下去设置页', (tester) async {
     await pump(
       tester,

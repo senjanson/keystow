@@ -1257,5 +1257,21 @@
   "syncErrKeyringBody": "Keystow keeps its pairing key in the system keyring (GNOME Keyring or KWallet). Unlock the keyring, or install one if your system doesn’t have it, then try again. Your vault wasn’t changed.",
 
   "syncTroubleFirewall": "Allow Keystow through the firewall",
-  "syncTroubleFirewallBody": "This computer’s firewall may be blocking connections"
+  "syncTroubleFirewallBody": "This computer’s firewall may be blocking connections",
+
+  "vaultErrorAlreadyExists": "There’s already a vault on this device. Enter its master password",
+  "vaultErrorBiometricsChanged": "The fingerprints or faces enrolled on this device have changed, so biometric unlock was turned off. Unlock with your master password, then turn it back on in Settings",
+  "syncDesktopClipWaylandHint": "Text copied on this computer is sent only after you switch back to Keystow. Received text goes to the clipboard automatically.",
+  "settingsImportUntitled": "Untitled",
+  "settingsBannerBackupDirLost": "⚠ Can't open the backup folder, so recent changes aren't being backed up. If it's on an external drive, connect the drive. Otherwise, choose the backup folder again.",
+  "syncSendOffHere": "Not sent. Select {name} on this device and turn on “{toggle}”. It must be on there too.",
+  "@syncSendOffHere": {"placeholders": {"name": {"type": "String"}, "toggle": {"type": "String"}}},
+  "syncSendOffThere": "Not sent. “{toggle}” is off on {name}, or its screen is locked. In Keystow on {name}, select this device and turn on “{toggle}”.",
+  "@syncSendOffThere": {"placeholders": {"name": {"type": "String"}, "toggle": {"type": "String"}}},
+  "syncSendPeerLocked": "Not sent. {name} is locked. Unlock it and send again.",
+  "@syncSendPeerLocked": {"placeholders": {"name": {"type": "String"}}},
+  "syncSendPartly": "Not sent to {names}. Check that they’re online and “{toggle}” is on.",
+  "@syncSendPartly": {"placeholders": {"names": {"type": "String"}, "toggle": {"type": "String"}}},
+  "syncMergeDiffOther": "other details differ",
+  "syncConflictChanged": "This item just changed again. Check the new content, then choose."
 }

@@ -954,5 +954,17 @@
   "syncErrKeyringBody": "Keystow lưu khóa ghép đôi trong chùm khóa hệ thống (GNOME Keyring hoặc KWallet). Hãy mở khóa chùm khóa, hoặc cài đặt nếu hệ thống chưa có, rồi thử lại. Kho mật khẩu của bạn không bị thay đổi.",
 
   "syncTroubleFirewall": "Cho phép Keystow qua tường lửa",
-  "syncTroubleFirewallBody": "Tường lửa của máy tính này có thể đang chặn kết nối"
+  "syncTroubleFirewallBody": "Tường lửa của máy tính này có thể đang chặn kết nối",
+
+  "vaultErrorAlreadyExists": "Thiết bị này đã có kho mật khẩu. Hãy nhập mật khẩu chính của kho đó",
+  "vaultErrorBiometricsChanged": "Vân tay hoặc khuôn mặt đã đăng ký trên thiết bị này đã thay đổi nên tính năng mở khóa bằng sinh trắc học đã bị tắt. Hãy mở khóa bằng mật khẩu chính, rồi bật lại trong Cài đặt",
+  "syncDesktopClipWaylandHint": "Văn bản sao chép trên máy tính này chỉ được gửi khi bạn quay lại Keystow. Văn bản nhận được sẽ tự động vào bảng nhớ tạm.",
+  "settingsImportUntitled": "Chưa có tên",
+  "settingsBannerBackupDirLost": "⚠ Không mở được thư mục sao lưu nên các thay đổi gần đây chưa được sao lưu. Nếu thư mục nằm trên ổ đĩa ngoài, hãy kết nối ổ đĩa. Nếu không, hãy chọn lại thư mục sao lưu.",
+  "syncSendOffHere": "Chưa gửi được. Trên thiết bị này, hãy chọn {name} và bật “{toggle}”. Thiết bị kia cũng phải bật.",
+  "syncSendOffThere": "Chưa gửi được. “{toggle}” đang tắt trên {name} hoặc màn hình đang khóa. Trong Keystow trên {name}, hãy chọn thiết bị này và bật “{toggle}”.",
+  "syncSendPeerLocked": "Chưa gửi được. {name} đang khóa. Hãy mở khóa rồi gửi lại.",
+  "syncSendPartly": "Chưa gửi được đến: {names}. Hãy kiểm tra xem thiết bị có trực tuyến và đã bật “{toggle}” chưa.",
+  "syncMergeDiffOther": "khác nội dung khác",
+  "syncConflictChanged": "Mục này vừa được sửa lần nữa. Hãy xem nội dung mới rồi chọn."
 }

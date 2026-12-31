@@ -73,6 +73,29 @@ void main() {
     expect(status.local.consecutiveFailures, 1);
   });
 
+  test('iCloud 空间不足持续几天才提示，传上去后不再提示', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    container.listen(backupHealthProvider, (_, __) {});
+    final now = DateTime.now();
+
+    await BackupStatusStore.markICloudFull(
+      now: now.subtract(kICloudFullAlertAfter - const Duration(hours: 1)),
+    );
+    expect((await readHealth(container)).needsAttention, isFalse);
+
+    await BackupStatusStore.clearICloudFull();
+    await BackupStatusStore.markICloudFull(
+      now: now.subtract(kICloudFullAlertAfter),
+    );
+    // 之后每次查到都还是满的，不会重新计时
+    await BackupStatusStore.markICloudFull();
+    expect((await readHealth(container)).needsAttention, isTrue);
+
+    await BackupStatusStore.clearICloudFull();
+    expect((await readHealth(container)).needsAttention, isFalse);
+  });
+
   test('升级前留下的“上次失败”布尔值也算失败', () async {
     SharedPreferences.setMockInitialValues({'auto_backup_last_failed': true});
 

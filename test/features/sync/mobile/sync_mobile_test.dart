@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:password_vault/core/crypto/totp.dart';
+import 'package:password_vault/core/security/clipboard_service.dart';
 import 'package:password_vault/core/theme/glass.dart';
 import 'package:password_vault/features/settings/presentation/settings_widgets.dart';
 import 'package:password_vault/features/sync/domain/sync_models.dart';
@@ -125,6 +127,21 @@ void main() {
       await tapText(tester, zh.commonCancel);
       expect(sync.calls, isEmpty);
 
+      await tapText(tester, zh.syncUndoTitle);
+      await tapText(tester, zh.syncUndoConfirm);
+      expect(sync.calls, ['undoFirstMerge']);
+    });
+
+    testWidgets('移除了最后一台设备，还没过期就还能撤销', (tester) async {
+      final sync = phoneSync(
+        state: SyncState(
+          selfName: 'iPhone',
+          selfPlatform: DevicePlatform.ios,
+          undoUntil: DateTime.now().add(const Duration(days: 3)),
+        ),
+      );
+      await open(tester, syncApp(sync, const SyncScreen()));
+      expect(find.text(zh.syncEmptyTitle), findsOneWidget);
       await tapText(tester, zh.syncUndoTitle);
       await tapText(tester, zh.syncUndoConfirm);
       expect(sync.calls, ['undoFirstMerge']);
@@ -590,8 +607,52 @@ void main() {
       await tapText(tester, zh.syncClipPasteSend);
       expect(
         sync.calls,
-        ['sendText(你好, pc, false)', 'sendText(你好, null, false)'],
+        [
+          'sendText(你好, pc, false)',
+          'sendText(你好, mac, false)',
+          'sendText(你好, pc, false)',
+        ],
       );
+      expect(find.text(zh.syncClipSent('MacBook、ThinkPad')), findsOneWidget);
+
+      // 只到了一台，不能说都发到了
+      sync.sendResults['pc'] = SendResult.clipboardOffThere;
+      await tapText(tester, zh.syncClipPasteSend);
+      expect(
+        find.text(zh.syncSendPartly('ThinkPad', zh.syncClipboardSwitch)),
+        findsOneWidget,
+      );
+      // 太长和设备无关
+      sync.sendResult = SendResult.tooLong;
+      sync.sendResults.clear();
+      await tapText(tester, zh.syncClipPasteSend);
+      expect(find.text(zh.syncSendTooLong), findsOneWidget);
+    });
+
+    testWidgets('粘贴的是刚从 Keystow 复制的密码：按敏感内容发', (tester) async {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (_) async => null,
+      );
+      final sync = phoneSync();
+      final bridge = FakeBridge()..text = 'test-password';
+      await open(
+        tester,
+        syncApp(sync, const ClipboardScreen(), bridge: bridge),
+      );
+      await tapText(tester, zh.syncClipPasteSend);
+      await ClipboardService.copyWithAutoClear(
+        'test-password',
+        clearAfterSeconds: 0,
+      );
+      await tapText(tester, zh.syncClipPasteSend);
+      bridge.text = '别的文字';
+      await tapText(tester, zh.syncClipPasteSend);
+      expect(sync.calls, [
+        'sendText(test-password, mac, false)',
+        'sendText(test-password, mac, true)',
+        'sendText(别的文字, mac, false)',
+      ]);
     });
 
     testWidgets('点最近的一条就复制；垃圾桶清空', (tester) async {
@@ -652,6 +713,21 @@ void main() {
       await tapText(tester, zh.syncSend);
       expect(find.text(zh.syncSendOffline), findsOneWidget);
       expect(find.text(zh.syncSendTitle), findsOneWidget);
+      for (final (result, text) in [
+        (
+          SendResult.clipboardOffHere,
+          zh.syncSendOffHere('MacBook', zh.syncClipboardSwitch),
+        ),
+        (
+          SendResult.clipboardOffThere,
+          zh.syncSendOffThere('MacBook', zh.syncClipboardSwitch),
+        ),
+        (SendResult.peerLocked, zh.syncSendPeerLocked('MacBook')),
+      ]) {
+        sync.sendResult = result;
+        await tapText(tester, zh.syncSend);
+        expect(find.text(text), findsOneWidget);
+      }
     });
   });
 

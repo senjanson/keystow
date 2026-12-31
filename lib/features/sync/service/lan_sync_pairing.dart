@@ -60,7 +60,8 @@ extension _PairingFlow on LanSyncService {
 
   Future<void> _startPairing() async {
     if (_attempt?.merging ?? false) return;
-    _reset();
+    // 换二维码时不经过空闲：配对页看到空闲会以为结束了，自己关掉
+    _reset(idle: false);
     final run = ++_pairingRun;
     _page = true;
     _strangers = 0;
@@ -113,6 +114,8 @@ extension _PairingFlow on LanSyncService {
     await _sessionWork;
     if (!_vaultReady) throw const _VaultClosed();
     await _profiles.unlock(setup: true);
+    // 恢复过备份、又刚移除最后一台设备的，先忘掉版本再配对
+    if (_profile != null) await _refreshVaultState();
     if (_profile?.keys == null) {
       // 上次可能没读系统安全存储，或者没读到，再试一次
       _setProfile(null);
@@ -660,15 +663,16 @@ extension _PairingFlow on LanSyncService {
     }
   }
 
-  /// 回到最开始，正在进行的作废
-  void _reset() {
+  /// 回到最开始，正在进行的作废。[idle]：为 false 时界面先停在原来那一步，由调用的
+  /// 一方接着给出新的状态
+  void _reset({bool idle = true}) {
     _pairingRun++;
     final a = _attempt;
     if (a != null) _discard(a);
     _attempt = null;
     _clearCode();
     _page = false;
-    _pairing.value = const PairingIdle();
+    if (idle) _pairing.value = const PairingIdle();
   }
 
   void _discard(_Pairing a) {

@@ -7,6 +7,7 @@ import '../../vault/domain/vault_item_model.dart';
 ///
 /// 各种来源（CSV、Bitwarden JSON）都先转成它，后面的去重、建分类、写入只有一套。
 class ImportEntry {
+  /// 来源里没有标题时是空的，写入时换成“未命名”。
   final String title;
 
   /// 来源里的文件夹 / 分组名，导入时变成分类。
@@ -64,6 +65,16 @@ class ImportEntry {
     if (identity != null) return VaultItemType.identity;
     return VaultItemType.secureNote;
   }
+
+  /// 除了标题什么都没有。
+  bool get isEmpty =>
+      plainJson ==
+      jsonEncode(switch (type) {
+        VaultItemType.login => const LoginData().toJson(),
+        VaultItemType.card => const CardData().toJson(),
+        VaultItemType.identity => const IdentityData().toJson(),
+        VaultItemType.secureNote => const SecureNoteData(notes: '').toJson(),
+      });
 
   /// 列表里显示的副标题，规则和编辑页保存时一致。
   String? get subtitle {

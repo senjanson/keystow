@@ -15,6 +15,7 @@ import '../../../core/layout/book_tile.dart';
 import '../../../core/layout/desktop_keys.dart';
 import '../../../core/layout/duo_layout.dart';
 import '../../../core/security/edit_draft_store.dart';
+import '../../../core/security/secret_copy.dart';
 import '../../../core/locale/user_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/field_tap_target.dart';
@@ -77,6 +78,9 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
     _dirty = value;
     if (value && _embedded) _unsaved.mark(this, _showDiscardDialog);
   }
+
+  /// 打开编辑页时的完整内容。编辑期间条目可能被同步改过，保存时靠它看出用户改了哪些。
+  late VaultItemDetail? _base = widget.existing;
 
   late final UnsavedEdits _unsaved;
   bool get _embedded => widget.onClose != null;
@@ -384,7 +388,31 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
         'address': _addressCtrl.text,
         'identityNotes': _identityNotesCtrl.text,
         'note': _noteCtrl.text,
+        // 锁定期间条目可能又变了，恢复时还要和当初打开的那份比
+        if (_base case final base?)
+          'base': {
+            'type': base.item.type.name,
+            'title': base.item.title,
+            'categoryId': base.item.categoryId,
+            'iconType': base.item.iconType.name,
+            'iconValue': base.item.iconValue,
+            'favorite': base.item.isFavorite,
+            'plain': base.toEncryptedJson(),
+          },
       };
+
+  VaultItemDetail _baseFromDraft(VaultItemModel item, Map<String, dynamic> m) =>
+      VaultItemDetail.fromDecryptedJson(
+        item.copyWith(
+          type: VaultItemType.values.byName(m['type'] as String),
+          title: m['title'] as String,
+          categoryId: m['categoryId'] as String?,
+          iconType: VaultIconType.values.byName(m['iconType'] as String),
+          iconValue: m['iconValue'] as String?,
+          isFavorite: m['favorite'] as bool,
+        ),
+        m['plain'] as String,
+      );
 
   Future<void> _restoreDraft() async {
     if (!mounted) return;
@@ -419,6 +447,9 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
     _iconType = VaultIconType.values.asNameMap()[f['iconType']] ?? _iconType;
     _iconValue = f['iconValue'] as String?;
     _favorite = f['favorite'] as bool? ?? _favorite;
+    if ((widget.existing?.item, f['base']) case (final item?, final Map m)) {
+      _base = _baseFromDraft(item, m.cast<String, dynamic>());
+    }
 
     for (final c in _urlCtrls) {
       c.dispose();
@@ -632,11 +663,31 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
   /// 校验会跳过它，所以这里按控制器内容再查一次。
   String? _missingRequiredField(AppLocalizations loc) {
     if (_titleCtrl.text.trim().isEmpty) return loc.vaultEditFieldTitleRequired;
-    if (_type == VaultItemType.secureNote && _noteCtrl.text.trim().isEmpty) {
-      return loc.vaultEditNoteRequired;
-    }
+    if (_type == VaultItemType.secureNote) return _noteError(loc);
     return null;
   }
+
+  /// 安全备注的正文必填。内容在自定义字段里的（比如导入的 SSH 密钥）、导入时正文就是
+  /// 空的可以不填，不能因此连标题都改不了。
+  String? _noteError(AppLocalizations loc) {
+    if (_noteCtrl.text.trim().isNotEmpty || _filledCustomFields.isNotEmpty) {
+      return null;
+    }
+    final old = widget.existing?.secureNoteData;
+    if (old != null && old.notes.trim().isEmpty) return null;
+    return loc.vaultEditNoteRequired;
+  }
+
+  List<CustomField> get _filledCustomFields => [
+        for (final f in _customFields)
+          // 值不能 trim：多行的值和首尾空格都是内容的一部分
+          if (f.name.text.trim().isNotEmpty || f.value.text.isNotEmpty)
+            CustomField(
+              name: f.name.text.trim(),
+              value: f.value.text,
+              hidden: f.hidden,
+            ),
+      ];
 
   /// 手动输入的 TOTP 密钥算不出验证码。不拦的话保存成功，到详情页才显示“无效密钥”。
   /// 没改过的旧值放行：导入的条目可能带着不支持的格式，不能因此连别的字段都改不了。
@@ -698,16 +749,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
       final ex = widget.existing;
       final now = DateTime.now().millisecondsSinceEpoch;
 
-      final customFields = [
-        for (final f in _customFields)
-          // 值不能 trim：多行的值和首尾空格都是内容的一部分
-          if (f.name.text.trim().isNotEmpty || f.value.text.isNotEmpty)
-            CustomField(
-              name: f.name.text.trim(),
-              value: f.value.text,
-              hidden: f.hidden,
-            ),
-      ];
+      final customFields = _filledCustomFields;
 
       String? subtitle;
       String plainJson;
@@ -718,8 +760,6 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
               : _usernameCtrl.text.trim();
           final newPassword =
               _passwordCtrl.text.isEmpty ? null : _passwordCtrl.text;
-          final oldLogin =
-              ex?.item.type == VaultItemType.login ? ex?.loginData : null;
           final loginData = LoginData(
             urls: _urlCtrls
                 .map((c) => c.text.trim())
@@ -734,13 +774,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                 ? null
                 : _loginNotesCtrl.text.trim(),
             customFields: customFields,
-            // 密码改了就把旧密码记进历史，改错了或者新密码在别处还没生效时能找回来
-            passwordHistory: pushPasswordHistory(
-              oldLogin?.passwordHistory ?? const [],
-              oldPassword: oldLogin?.password,
-              newPassword: newPassword,
-              now: now,
-            ),
+            // 密码历史在保存时按库里的内容更新，见 mergeVaultItemEdit
           );
           plainJson = VaultItemDetail(
             item: VaultItemModel(
@@ -845,7 +879,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
           ).toEncryptedJson();
       }
 
-      final model = VaultItemModel(
+      var model = VaultItemModel(
         id: ex?.item.id ?? _uuid.v4(),
         categoryId: _categoryId,
         type: _type,
@@ -863,7 +897,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
       if (ex == null) {
         await repo.create(model, plainJson);
       } else {
-        await repo.update(model, plainJson);
+        model = await repo.update(model, plainJson, base: _base);
       }
       // 要在用 ref 之前：页面已关闭时 ref 会抛异常，finally 会把刚存进条目的图标也删掉
       _unsavedIcons.remove(model.iconValue);
@@ -1570,9 +1604,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
             hint: loc.vaultEditHintSecureNote,
             minLines: 6,
             maxLines: 12,
-            validator: (v) => (v?.trim().isEmpty ?? true)
-                ? AppLocalizations.of(context).vaultEditNoteRequired
-                : null,
+            validator: (_) => _noteError(AppLocalizations.of(context)),
           ),
         ];
     }
@@ -2438,39 +2470,43 @@ class _LabeledFieldRow extends StatelessWidget {
               children: [
                 const SizedBox(height: 11),
                 _FieldLabel(label),
-                TextFormField(
-                  controller: controller,
-                  focusNode: focusNode,
-                  inputFormatters: inputFormatters,
-                  obscureText: obscure,
-                  keyboardType: keyboard,
-                  scrollPadding: _scrollPadding(context),
-                  autocorrect: !literal,
-                  enableSuggestions: !literal,
-                  textDirection: literal ? TextDirection.ltr : null,
-                  textAlign: literal && direction == TextDirection.rtl
-                      ? TextAlign.right
-                      : TextAlign.start,
-                  style: TextStyle(
-                    fontSize: 16,
-                    height: 22 / 16,
-                    fontWeight: FontWeight.w700,
-                    color: skin.textPrimary,
-                    fontFamily: mono ? kMonoFamily : null,
-                  ),
-                  decoration: InputDecoration(
-                    // 上下的留白也算输入框，好点中
-                    contentPadding: const EdgeInsets.only(top: 1, bottom: 11),
-                    hintText: hint,
-                    hintTextDirection: direction,
-                    hintMaxLines: 2,
-                    hintStyle: TextStyle(
-                      // 提示是普通句子，等宽字体又宽又难读
-                      fontFamily: context.uiFamily,
+                SecretCopy(
+                  enabled: mono,
+                  child: TextFormField(
+                    controller: controller,
+                    focusNode: focusNode,
+                    inputFormatters: inputFormatters,
+                    contextMenuBuilder: SecretCopy.menu,
+                    obscureText: obscure,
+                    keyboardType: keyboard,
+                    scrollPadding: _scrollPadding(context),
+                    autocorrect: !literal,
+                    enableSuggestions: !literal,
+                    textDirection: literal ? TextDirection.ltr : null,
+                    textAlign: literal && direction == TextDirection.rtl
+                        ? TextAlign.right
+                        : TextAlign.start,
+                    style: TextStyle(
                       fontSize: 16,
                       height: 22 / 16,
-                      fontWeight: FontWeight.w500,
-                      color: skin.textTertiary,
+                      fontWeight: FontWeight.w700,
+                      color: skin.textPrimary,
+                      fontFamily: mono ? kMonoFamily : null,
+                    ),
+                    decoration: InputDecoration(
+                      // 上下的留白也算输入框，好点中
+                      contentPadding: const EdgeInsets.only(top: 1, bottom: 11),
+                      hintText: hint,
+                      hintTextDirection: direction,
+                      hintMaxLines: 2,
+                      hintStyle: TextStyle(
+                        // 提示是普通句子，等宽字体又宽又难读
+                        fontFamily: context.uiFamily,
+                        fontSize: 16,
+                        height: 22 / 16,
+                        fontWeight: FontWeight.w500,
+                        color: skin.textTertiary,
+                      ),
                     ),
                   ),
                 ),
@@ -2728,30 +2764,34 @@ class _CustomFieldRowState extends State<_CustomFieldRow> {
                     ),
                   ),
                 ),
-                TextField(
-                  controller: field.value,
-                  focusNode: _valueFocus,
-                  obscureText: obscure,
-                  maxLines: obscure ? 1 : null,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  scrollPadding: _scrollPadding(context),
-                  style: TextStyle(
-                    fontSize: 16,
-                    height: 22 / 16,
-                    fontWeight: FontWeight.w700,
-                    color: skin.textPrimary,
-                    fontFamily: kMonoFamily,
-                  ),
-                  decoration: InputDecoration(
-                    contentPadding: const EdgeInsets.only(top: 3, bottom: 11),
-                    hintText: valueHint,
-                    hintStyle: TextStyle(
-                      fontFamily: context.uiFamily,
+                SecretCopy(
+                  enabled: field.hidden,
+                  child: TextField(
+                    controller: field.value,
+                    focusNode: _valueFocus,
+                    contextMenuBuilder: SecretCopy.menu,
+                    obscureText: obscure,
+                    maxLines: obscure ? 1 : null,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    scrollPadding: _scrollPadding(context),
+                    style: TextStyle(
                       fontSize: 16,
                       height: 22 / 16,
-                      fontWeight: FontWeight.w500,
-                      color: skin.textTertiary,
+                      fontWeight: FontWeight.w700,
+                      color: skin.textPrimary,
+                      fontFamily: kMonoFamily,
+                    ),
+                    decoration: InputDecoration(
+                      contentPadding: const EdgeInsets.only(top: 3, bottom: 11),
+                      hintText: valueHint,
+                      hintStyle: TextStyle(
+                        fontFamily: context.uiFamily,
+                        fontSize: 16,
+                        height: 22 / 16,
+                        fontWeight: FontWeight.w500,
+                        color: skin.textTertiary,
+                      ),
                     ),
                   ),
                 ),

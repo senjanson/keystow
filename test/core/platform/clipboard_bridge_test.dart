@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:password_vault/core/platform/clipboard_bridge_provider.dart';
@@ -71,5 +73,77 @@ void main() {
 
     expect(calls.map((c) => c.method), ['setText', 'setSensitiveText']);
     expect(calls.last.arguments, {'text': 'b', 'expireSeconds': 0});
+  });
+
+  group('Windows、Linux', () {
+    for (final platform in [TargetPlatform.windows, TargetPlatform.linux]) {
+      test('${platform.name}：开始、停止都告诉原生端，别处复制的带着标记发出来', () async {
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+        final bridge = container.read(clipboardBridgeProvider);
+        final got = <CopiedText>[];
+        bridge.copied.listen(got.add);
+
+        await bridge.startWatching();
+        expect(calls.map((c) => c.method), ['start']);
+        expect(bridge.blockedBySystem.value, isFalse);
+        await native('copied', {'text': '你好', 'concealed': false});
+        await native('copied', {'text': '密码', 'concealed': true});
+        await pumpEventQueue();
+        expect(
+          [for (final c in got) (c.text, c.concealed)],
+          [('你好', false), ('密码', true)],
+        );
+
+        await bridge.stopWatching();
+        expect(calls.last.method, 'stop');
+      });
+    }
+  });
+
+  group('写不进去要报错，不能当作写好了', () {
+    late bool ok;
+    setUp(() {
+      ok = false;
+      ClipboardService.debugUseNativeOverride = false;
+      addTearDown(() => ClipboardService.debugUseNativeOverride = null);
+      messenger.setMockMethodCallHandler(
+        channel,
+        (call) async => call.method == 'setText' ? ok : null,
+      );
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData' && !ok) {
+          throw PlatformException(code: 'busy');
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+    });
+
+    for (final platform in [
+      TargetPlatform.iOS,
+      TargetPlatform.macOS,
+      TargetPlatform.windows,
+    ]) {
+      for (final sensitive in [true, false]) {
+        test('${platform.name}${sensitive ? '：敏感内容' : ''}', () async {
+          debugDefaultTargetPlatformOverride = platform;
+          addTearDown(() => debugDefaultTargetPlatformOverride = null);
+          final container = ProviderContainer();
+          addTearDown(container.dispose);
+          Future<void> write() => container
+              .read(clipboardBridgeProvider)
+              .write('x', sensitive: sensitive, clearAfter: Duration.zero);
+
+          await expectLater(write(), throwsException);
+          ok = true;
+          await write();
+        });
+      }
+    }
   });
 }

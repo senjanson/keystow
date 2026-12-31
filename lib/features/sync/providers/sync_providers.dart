@@ -21,8 +21,10 @@ final clipboardSyncProvider = Provider.autoDispose<ClipboardSyncState>(
 );
 
 final conflictsProvider = FutureProvider.autoDispose<List<ItemConflict>>((ref) {
-  // 数量变了就重新读
-  ref.watch(syncStateProvider.select((s) => s.conflicts));
+  // 数量或内容变了就重新读
+  ref.watch(
+    syncStateProvider.select((s) => (s.conflicts, s.conflictsRevision)),
+  );
   return ref.watch(syncServiceProvider).conflicts();
 });
 

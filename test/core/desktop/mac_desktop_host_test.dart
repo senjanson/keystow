@@ -66,6 +66,7 @@ void main() {
   late MacDesktopShell shell;
   late List<MethodCall> calls;
   late String? clipboard;
+  late bool clipboardBusy;
 
   /// 小窗现在的样子：各次推送合在一起
   late Map<String, Object?> panel;
@@ -94,6 +95,7 @@ void main() {
     calls = [];
     panel = {};
     clipboard = null;
+    clipboardBusy = false;
     messenger.setMockMethodCallHandler(MacDesktopShell.channel, (call) async {
       calls.add(call);
       if (call.method == 'panel') {
@@ -103,6 +105,7 @@ void main() {
     });
     messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
       if (call.method == 'Clipboard.setData') {
+        if (clipboardBusy) throw PlatformException(code: 'busy');
         clipboard = (call.arguments as Map)['text'] as String;
       }
       return call.method == 'Clipboard.getData' ? {'text': clipboard} : null;
@@ -223,6 +226,18 @@ void main() {
     await native('activate', {'id': idOf('空条目'), 'secondary': false});
     expect(clipboard, isNull);
     expect(panel['error'], isTrue);
+  });
+
+  test('复制最近的剪贴板：写不进去时留着小窗报错，不当作复制好了', () async {
+    clipboardBusy = true;
+    await native('copyClip', 0);
+    expect(panel['error'], isTrue);
+    expect(calls.map((c) => c.method), isNot(contains('closePanel')));
+
+    clipboardBusy = false;
+    await native('copyClip', 0);
+    expect(clipboard, '第 0 条');
+    expect(calls.map((c) => c.method), contains('closePanel'));
   });
 
   test('备注在主窗口打开', () async {

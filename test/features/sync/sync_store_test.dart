@@ -11,6 +11,7 @@ import 'package:password_vault/features/categories/data/category_repository.dart
 import 'package:password_vault/features/categories/domain/category_model.dart';
 import 'package:password_vault/features/sync/data/sync_merge.dart';
 import 'package:password_vault/features/sync/data/sync_store.dart';
+import 'package:password_vault/features/sync/service/first_merge.dart';
 import 'package:password_vault/features/vault/data/vault_repository.dart';
 import 'package:password_vault/features/vault/domain/vault_item_model.dart';
 
@@ -26,7 +27,7 @@ class Device {
   final String name;
   final AppDatabase db;
   final Uint8List key;
-  late final SyncStore store;
+  late SyncStore store;
   late final VaultRepository items;
   late final CategoryRepository categories;
 
@@ -63,6 +64,31 @@ class Device {
 
   Future<List<SyncConflict>> conflicts() => db.select(db.syncConflicts).get();
 
+  /// 看得到的全部密码：条目里的、历史里的、还没选的
+  Future<Set<String>> visible() async {
+    final out = <String>{};
+    for (final i in await db.select(db.vaultItems).get()) {
+      final plain =
+          jsonDecode(await FieldEncryptor.decrypt(i.encryptedData, key)) as Map;
+      out.add(plain['password'] as String);
+      for (final h in plain['passwordHistory'] as List? ?? const []) {
+        out.add((h as Map)['password'] as String);
+      }
+    }
+    for (final c in await conflicts()) {
+      out.add(await conflictPassword(c));
+    }
+    return out;
+  }
+
+  int _resets = 0;
+
+  /// 解除配对后恢复了旧备份
+  Future<void> forgetVersions() async {
+    await store.resetHistory();
+    store = SyncStore(db: db, fieldKey: key, deviceId: '$name-${++_resets}');
+  }
+
   Future<String> conflictPassword(SyncConflict c) async {
     final saved = jsonDecode(await FieldEncryptor.decrypt(c.encryptedData, key)) as Map;
     return (jsonDecode(saved['plain'] as String) as Map)['password'] as String;
@@ -91,6 +117,20 @@ Future<ApplyResult> pull(Device to, Device from) async {
     for (final j in jsonDecode(wire) as List)
       SyncRecordState.fromJson(j as Map<String, dynamic>),
   ]);
+}
+
+/// 在 [a] 上和 [b] 第一次合并，再同步到一致
+Future<void> firstMerge(Device a, Device b) async {
+  final remote = await b.store.exportAll();
+  await a.db.transaction(
+    () => applyFirstMerge(
+      db: a.db,
+      store: a.store,
+      fieldKey: a.key,
+      remote: remote,
+    ),
+  );
+  await sync(a, b);
 }
 
 /// 双向同步到没有新数据为止
@@ -218,6 +258,7 @@ void main() {
     final b = await mac.add('B');
     await sync(mac, phone);
     await phone.edit(a, 'newer', at: 9000000000000);
+    await phone.items.delete(b);
     await phone.items.deletePermanently(b);
     await phone.store.resetHistory();
     final fresh = SyncStore(
@@ -362,8 +403,11 @@ void main() {
     final x = await mac.categories.create(const CategoryModel(id: 'x', name: 'x', sortOrder: 0));
     final y = await mac.categories.create(const CategoryModel(id: 'y', name: 'y', sortOrder: 0));
     await sync(mac, phone);
-    await mac.categories.update(x.copyWith(parentId: 'y'));
-    await phone.categories.update(y.copyWith(parentId: 'x'));
+    Future<void> move(Device d, String id, String parent) =>
+        (d.db.update(d.db.categories)..where((t) => t.id.equals(id)))
+            .write(CategoriesCompanion(parentId: Value(parent)));
+    await move(mac, x.id, y.id);
+    await move(phone, y.id, x.id);
     await sync(mac, phone);
     await expectSame([mac, phone]);
     final parents = [for (final c in await mac.categories.getAll()) c.parentId];
@@ -427,6 +471,87 @@ void main() {
       await expectSame(devices);
       final replaced = {for (final s in written.values) ...s, ...purged};
       expect(await visible(mac), containsAll(written.keys.toSet().difference(replaced)));
+    });
+  }
+
+  // 两台同步过、留着没选的冲突，解除后各改各的，其中一台还恢复了旧备份；再配对，然后
+  // 又和一台有同样条目的配对。每一步之前看得到的密码，之后都还看得到
+  for (var seed = 0; seed < 25; seed++) {
+    test('随机：解除、恢复旧备份、再配对 $seed', () async {
+      final r = Random(1000 + seed);
+      var n = 0;
+      Future<String?> pick(Device d) async {
+        final rows = await d.db.select(d.db.vaultItems).get();
+        return rows.isEmpty ? null : rows[r.nextInt(rows.length)].id;
+      }
+
+      Future<void> change(Device d) async {
+        final id = await pick(d);
+        switch (r.nextInt(7)) {
+          case 0:
+            await d.add('T', password: 'n${n++}');
+          case 1 when id != null:
+            await d.items.delete(id);
+          case 2 when id != null:
+            await d.items.deletePermanently(id);
+          default:
+            if (id != null) await d.edit(id, 'n${n++}', at: r.nextInt(1000));
+        }
+      }
+
+      for (var i = 0; i < 6; i++) {
+        await mac.add('T', password: 'n${n++}');
+      }
+      await sync(mac, phone);
+      final backup = {
+        for (final i in await mac.db.select(mac.db.vaultItems).get())
+          i.id: (await mac.password(i.id))!,
+      };
+      for (var step = 0; step < 12; step++) {
+        await change(r.nextBool() ? mac : phone);
+        if (r.nextInt(4) == 0) await sync(mac, phone);
+      }
+      await sync(mac, phone);
+      await expectSame([mac, phone]);
+
+      // 解除之后
+      for (final e in backup.entries) {
+        if (await mac.row(e.key) == null) continue;
+        await mac.edit(e.key, e.value, at: 5000 + r.nextInt(1000));
+      }
+      await mac.forgetVersions();
+      for (var step = 0; step < 6; step++) {
+        await change(r.nextBool() ? mac : phone);
+      }
+      final before = {...await mac.visible(), ...await phone.visible()};
+      final flip = r.nextBool();
+      await (flip ? firstMerge(mac, phone) : firstMerge(phone, mac));
+      await expectSame([mac, phone]);
+      expect(await mac.visible(), containsAll(before));
+
+      // 第三台有几条一样的，有的建得早、有的晚
+      for (final i in await mac.db.select(mac.db.vaultItems).get()) {
+        if (r.nextInt(3) == 0) continue;
+        final id = await pc.add('T', password: (await mac.password(i.id))!);
+        await pc.db.patchVaultItem(
+          id,
+          VaultItemsCompanion(
+            createdAt: Value(r.nextBool() ? 1 : 9000000000000),
+          ),
+        );
+      }
+      final all = {...await mac.visible(), ...await pc.visible()};
+      final unchosen = {
+        for (final c in await mac.conflicts()) await mac.conflictPassword(c),
+      };
+      await (flip ? firstMerge(pc, mac) : firstMerge(mac, pc));
+      await sync(mac, phone);
+      await expectSame([mac, phone, pc]);
+      expect(await phone.visible(), containsAll(all));
+      expect(
+        {for (final c in await phone.conflicts()) await phone.conflictPassword(c)},
+        unchosen,
+      );
     });
   }
 }

@@ -3320,4 +3320,50 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get syncTroubleFirewallBody =>
       'Bu bilgisayarın güvenlik duvarı bağlantıları engelliyor olabilir';
+
+  @override
+  String get vaultErrorAlreadyExists =>
+      'Bu aygıtta zaten bir kasa var. O kasanın ana parolasını girin';
+
+  @override
+  String get vaultErrorBiometricsChanged =>
+      'Bu aygıtta kayıtlı parmak izleri veya yüzler değiştiği için biyometrik kilit açma kapatıldı. Ana parolanızla kilidi açın, ardından Ayarlar’dan yeniden etkinleştirin';
+
+  @override
+  String get syncDesktopClipWaylandHint =>
+      'Bu bilgisayarda kopyalanan metin, ancak Keystow’a geri döndüğünüzde gönderilir. Alınan metin otomatik olarak panoya eklenir.';
+
+  @override
+  String get settingsImportUntitled => 'Adsız';
+
+  @override
+  String get settingsBannerBackupDirLost =>
+      '⚠ Yedekleme klasörü açılamıyor, bu yüzden son değişiklikler yedeklenmiyor. Klasör harici bir diskteyse diski bağlayın. Değilse yedekleme klasörünü yeniden seçin.';
+
+  @override
+  String syncSendOffHere(String name, String toggle) {
+    return 'Gönderilemedi. Bu aygıtta $name aygıtını seçip “$toggle” seçeneğini açın. Diğer aygıtta da açık olmalı.';
+  }
+
+  @override
+  String syncSendOffThere(String name, String toggle) {
+    return 'Gönderilemedi. $name aygıtında “$toggle” kapalı veya ekran kilitli. $name aygıtındaki Keystow’da bu aygıtı seçip “$toggle” seçeneğini açın.';
+  }
+
+  @override
+  String syncSendPeerLocked(String name) {
+    return 'Gönderilemedi. $name kilitli. Kilidini açıp yeniden gönderin.';
+  }
+
+  @override
+  String syncSendPartly(String names, String toggle) {
+    return 'Gönderilemeyen aygıtlar: $names. Çevrimiçi olduklarını ve “$toggle” seçeneğinin açık olduğunu denetleyin.';
+  }
+
+  @override
+  String get syncMergeDiffOther => 'diğer bilgiler farklı';
+
+  @override
+  String get syncConflictChanged =>
+      'Bu öğe az önce yeniden değişti. Yeni içeriğe bakıp seçin.';
 }

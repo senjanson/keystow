@@ -78,7 +78,9 @@ class ClipboardPage extends ConsumerWidget {
             children: [
               SettingsRow(
                 label: loc.syncClipboardSwitch,
-                subtitle: loc.syncDesktopClipMainHint,
+                subtitle: ref.watch(clipboardNeedsFocusProvider)
+                    ? loc.syncDesktopClipWaylandHint
+                    : loc.syncDesktopClipMainHint,
                 inset: kDesktopCardInset,
                 switchValue: clipboard.enabled,
                 onSwitch: (v) => guardSync(

@@ -12,6 +12,13 @@ struct _MyApplication {
   char** dart_entrypoint_arguments;
   FlMethodChannel* files_channel;
   FlMethodChannel* clipboard_channel;
+
+  // 盯着剪贴板时是信号的编号，没盯时是 0
+  gulong clipboard_watch;
+  // 剪贴板每变一次加一
+  guint clipboard_change;
+  // 上次看到的文字的哈希值。只有 Wayland 要用，见 clipboard_text_cb
+  guint clipboard_seen;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -93,36 +100,169 @@ static void clipboard_clear_cb(GtkClipboard* clipboard, gpointer user_data) {
 }
 
 // 写入密码，带上剪贴板工具（KDE 的 Klipper 等）认的标记，不进它们的历史
+static gboolean set_sensitive_text(const gchar* text) {
+  GtkTargetList* list = gtk_target_list_new(nullptr, 0);
+  gtk_target_list_add_text_targets(list, 0);
+  gtk_target_list_add(
+      list, gdk_atom_intern_static_string("x-kde-passwordManagerHint"), 0, 1);
+  gint count = 0;
+  GtkTargetEntry* targets = gtk_target_table_new_from_list(list, &count);
+  gchar* copy = g_strdup(text);
+  gboolean ok = gtk_clipboard_set_with_data(
+      gtk_clipboard_get(GDK_SELECTION_CLIPBOARD), targets, count,
+      clipboard_get_cb, clipboard_clear_cb, copy);
+  if (!ok) g_free(copy);
+  gtk_target_table_free(targets, count);
+  gtk_target_list_unref(list);
+  return ok;
+}
+
+// 看一次剪贴板：先看有没有密码标记，再取文字。两步都是异步的
+struct ClipboardPeek {
+  MyApplication* app;
+  guint change;
+  // 为假时只记下来，不告诉 Dart
+  gboolean announce;
+  gboolean concealed;
+};
+
+static void clipboard_peek_free(ClipboardPeek* peek) {
+  g_object_unref(peek->app);
+  g_free(peek);
+}
+
+// 期间剪贴板又变了，或者已经不盯了
+static gboolean clipboard_peek_stale(ClipboardPeek* peek) {
+  MyApplication* self = peek->app;
+  return self->clipboard_watch == 0 || self->clipboard_channel == nullptr ||
+         self->clipboard_change != peek->change;
+}
+
+static void clipboard_text_cb(GtkClipboard* clipboard, const gchar* text,
+                              gpointer user_data) {
+  ClipboardPeek* peek = static_cast<ClipboardPeek*>(user_data);
+  MyApplication* self = peek->app;
+  if (text != nullptr && text[0] != '\0' && !clipboard_peek_stale(peek)) {
+    // Wayland 上每次切回本窗口都会通知一次，剪贴板没变也一样，不能反复发
+    gboolean repeats = TRUE;
+#ifdef GDK_WINDOWING_X11
+    repeats = !GDK_IS_X11_DISPLAY(gdk_display_get_default());
+#endif
+    const guint hash = g_str_hash(text);
+    const gboolean seen = repeats && hash == self->clipboard_seen;
+    self->clipboard_seen = hash;
+    if (peek->announce && !seen) {
+      g_autoptr(FlValue) args = fl_value_new_map();
+      fl_value_set_string_take(args, "text", fl_value_new_string(text));
+      fl_value_set_string_take(args, "concealed",
+                               fl_value_new_bool(peek->concealed));
+      fl_method_channel_invoke_method(self->clipboard_channel, "copied", args,
+                                      nullptr, nullptr, nullptr);
+    }
+  }
+  clipboard_peek_free(peek);
+}
+
+static void clipboard_targets_cb(GtkClipboard* clipboard, GdkAtom* targets,
+                                 gint count, gpointer user_data) {
+  ClipboardPeek* peek = static_cast<ClipboardPeek*>(user_data);
+  // 问不出有哪些格式，就不知道是不是密码，不要
+  if (targets == nullptr || count <= 0 || clipboard_peek_stale(peek)) {
+    clipboard_peek_free(peek);
+    return;
+  }
+  const GdkAtom hint =
+      gdk_atom_intern_static_string("x-kde-passwordManagerHint");
+  for (gint i = 0; i < count; i++) {
+    if (targets[i] == hint) peek->concealed = TRUE;
+  }
+  gtk_clipboard_request_text(clipboard, clipboard_text_cb, peek);
+}
+
+static void clipboard_peek(MyApplication* self, GtkClipboard* clipboard,
+                           gboolean announce) {
+  ClipboardPeek* peek = g_new0(ClipboardPeek, 1);
+  peek->app = MY_APPLICATION(g_object_ref(self));
+  peek->change = self->clipboard_change;
+  peek->announce = announce;
+  gtk_clipboard_request_targets(clipboard, clipboard_targets_cb, peek);
+}
+
+// 剪贴板换了主人。Wayland 只告诉正在用的窗口，在别处复制的，切回来才收到
+static void clipboard_owner_change_cb(GtkClipboard* clipboard,
+                                      GdkEventOwnerChange* event,
+                                      gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  self->clipboard_change++;
+  // 主人是本程序的窗口，就是自己写的（包括在输入框里复制的）。别的程序的窗口是
+  // 空的或者 FOREIGN
+  GdkWindow* owner = gdk_selection_owner_get(GDK_SELECTION_CLIPBOARD);
+  if (owner != nullptr &&
+      gdk_window_get_window_type(owner) != GDK_WINDOW_FOREIGN) {
+    self->clipboard_seen = 0;
+    return;
+  }
+  if (event->reason == GDK_OWNER_CHANGE_NEW_OWNER) {
+    clipboard_peek(self, clipboard, TRUE);
+  }
+}
+
+static void clipboard_start(MyApplication* self) {
+  if (self->clipboard_watch != 0) return;
+  GtkClipboard* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
+  self->clipboard_watch =
+      g_signal_connect(clipboard, "owner-change",
+                       G_CALLBACK(clipboard_owner_change_cb), self);
+  // 打开之前复制的不算。Wayland 上切回来会再通知一次，要先记下
+  clipboard_peek(self, clipboard, FALSE);
+}
+
+static void clipboard_stop(MyApplication* self) {
+  if (self->clipboard_watch == 0) return;
+  g_signal_handler_disconnect(gtk_clipboard_get(GDK_SELECTION_CLIPBOARD),
+                              self->clipboard_watch);
+  self->clipboard_watch = 0;
+  self->clipboard_change++;
+}
+
+// 写密码；开着剪贴板同步时，别的程序复制了文字就告诉 Dart，
+// 见 lib/core/platform/clipboard_bridge_provider.dart
 static void clipboard_method_cb(FlMethodChannel* channel, FlMethodCall* call,
                                 gpointer user_data) {
-  if (g_strcmp0(fl_method_call_get_name(call), "setSensitiveText") != 0) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  const gchar* method = fl_method_call_get_name(call);
+  g_autoptr(FlValue) result = nullptr;
+  if (g_strcmp0(method, "setSensitiveText") == 0) {
+    const gchar* text = string_argument(call, "text");
+    result = fl_value_new_bool(text != nullptr && set_sensitive_text(text));
+  } else if (g_strcmp0(method, "start") == 0) {
+    clipboard_start(self);
+    // 系统不会拦着不让读
+    result = fl_value_new_bool(FALSE);
+  } else if (g_strcmp0(method, "stop") == 0) {
+    clipboard_stop(self);
+  } else {
     fl_method_call_respond_not_implemented(call, nullptr);
     return;
   }
-  const gchar* text = string_argument(call, "text");
-  gboolean ok = FALSE;
-  if (text != nullptr) {
-    GtkTargetList* list = gtk_target_list_new(nullptr, 0);
-    gtk_target_list_add_text_targets(list, 0);
-    gtk_target_list_add(
-        list, gdk_atom_intern_static_string("x-kde-passwordManagerHint"), 0, 1);
-    gint count = 0;
-    GtkTargetEntry* targets = gtk_target_table_new_from_list(list, &count);
-    gchar* copy = g_strdup(text);
-    ok = gtk_clipboard_set_with_data(
-        gtk_clipboard_get(GDK_SELECTION_CLIPBOARD), targets, count,
-        clipboard_get_cb, clipboard_clear_cb, copy);
-    if (!ok) g_free(copy);
-    gtk_target_table_free(targets, count);
-    gtk_target_list_unref(list);
-  }
-  g_autoptr(FlValue) result = fl_value_new_bool(ok);
   fl_method_call_respond_success(call, result, nullptr);
 }
 
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
+
+  // 再次启动时，系统转给已经在运行的这一个：切到前面就行，不再开窗口
+  GList* windows = gtk_application_get_windows(GTK_APPLICATION(application));
+  if (windows != nullptr) {
+    GtkWidget* existing = GTK_WIDGET(windows->data);
+    // 还没画出第一帧的先不管，画好了自己会显示
+    if (gtk_widget_get_visible(existing)) {
+      gtk_window_present(GTK_WINDOW(existing));
+    }
+    return;
+  }
+
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
 
@@ -190,7 +330,7 @@ static void my_application_activate(GApplication* application) {
       fl_engine_get_binary_messenger(fl_view_get_engine(view)),
       "com.sen.password_vault/clipboard", FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(
-      self->clipboard_channel, clipboard_method_cb, nullptr, nullptr);
+      self->clipboard_channel, clipboard_method_cb, self, nullptr);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
@@ -205,6 +345,13 @@ static gboolean my_application_local_command_line(GApplication* application,
 
   g_autoptr(GError) error = nullptr;
   if (!g_application_register(application, nullptr, &error)) {
+    // 会话总线有问题，查不了有没有别的实例。照常启动，不能因此打不开
+    g_warning("Failed to register as unique: %s", error->message);
+    g_clear_error(&error);
+    g_application_set_flags(application, G_APPLICATION_NON_UNIQUE);
+  }
+  if (!g_application_get_is_registered(application) &&
+      !g_application_register(application, nullptr, &error)) {
     g_warning("Failed to register: %s", error->message);
     *exit_status = 1;
     return TRUE;
@@ -238,6 +385,7 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+  clipboard_stop(self);
   g_clear_object(&self->files_channel);
   g_clear_object(&self->clipboard_channel);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
@@ -261,7 +409,19 @@ MyApplication* my_application_new() {
   // the application to be recognized beyond its binary name.
   g_set_prgname(APPLICATION_ID);
 
-  return MY_APPLICATION(g_object_new(my_application_get_type(),
-                                     "application-id", APPLICATION_ID, "flags",
-                                     G_APPLICATION_NON_UNIQUE, nullptr));
+  MyApplication* self = MY_APPLICATION(g_object_new(
+      my_application_get_type(), "application-id", APPLICATION_ID, nullptr));
+
+  // 同一个密码库只能由一个实例打开：设置文件在每个实例里各有一份缓存，后写的会盖掉
+  // 先写的。GApplication 默认就只开一个，这里只放开调试版，和界面测试里的“另一台
+  // 电脑”（tool/ui_test/peer.dart，同一个程序，密码库在内存里）
+#ifdef NDEBUG
+  const gboolean allow_many = g_getenv("KEYSTOW_UI_PEER") != nullptr;
+#else
+  const gboolean allow_many = TRUE;
+#endif
+  if (allow_many) {
+    g_application_set_flags(G_APPLICATION(self), G_APPLICATION_NON_UNIQUE);
+  }
+  return self;
 }

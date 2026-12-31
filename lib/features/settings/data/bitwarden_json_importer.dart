@@ -57,12 +57,12 @@ class BitwardenJsonExport {
     return BitwardenJsonExport._(items, names);
   }
 
-  /// 第 [index] 条。没有名字、已在回收站或没有内容的返回 null（跳过）。
+  /// 第 [index] 条。已在回收站或没有内容的返回 null（跳过）。
   ImportEntry? entryAt(int index) {
     final item = _items[index];
     if (item is! Map) return null;
     final name = _str(item['name']) ?? '';
-    if (name.isEmpty || item['deletedDate'] != null) return null;
+    if (item['deletedDate'] != null) return null;
 
     final folder = _folderOf(item);
     final favorite = item['favorite'] == true;

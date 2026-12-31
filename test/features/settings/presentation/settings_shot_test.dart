@@ -16,6 +16,7 @@ import 'package:password_vault/core/platform/screen_security_service.dart';
 import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
 import 'package:password_vault/features/categories/data/category_repository.dart';
+import 'package:password_vault/features/settings/data/auto_backup_service.dart';
 import 'package:password_vault/features/settings/data/backup_service.dart';
 import 'package:password_vault/features/settings/data/cloud_backup_service.dart';
 import 'package:password_vault/features/settings/data/vault_id.dart';
@@ -101,6 +102,7 @@ void main() {
   late AppDatabase db;
 
   setUp(() async {
+    AutoBackupService.debugIsMacOverride = false;
     tmp = Directory.systemTemp.createTempSync('settings_shot');
     final backups = Directory('${tmp.path}/PasswordVault Backups')
       ..createSync();
@@ -145,6 +147,7 @@ void main() {
   });
 
   tearDown(() async {
+    AutoBackupService.debugIsMacOverride = null;
     for (final c in [pathProvider, packageInfo, localAuth]) {
       messenger.setMockMethodCallHandler(c, null);
     }
@@ -332,6 +335,32 @@ void main() {
         await shot(tester, 'progress');
         close();
         await tester.pump(const Duration(milliseconds: 400));
+
+        final closeReading =
+            showImportProgressDialog(context, loc, onCancel: () {});
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await shot(tester, 'progress_cancel');
+        closeReading();
+        await tester.pump(const Duration(milliseconds: 400));
+      });
+
+      testWidgets('Mac 上备份文件夹打不开', (tester) async {
+        const channel = MethodChannel('com.sen.password_vault/backup_storage');
+        AutoBackupService.debugIsMacOverride = true;
+        messenger.setMockMethodCallHandler(channel, (_) async => null);
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+        await pump(tester, const SettingsScreen());
+        await settle(tester);
+        final banner = find.text(loc.settingsBannerBackupDirLost);
+        await tester.scrollUntilVisible(
+          banner,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await Scrollable.ensureVisible(tester.element(banner), alignment: .3);
+        await tester.pumpAndSettle();
+        await shot(tester, 'backup_dir_lost');
       });
 
       testWidgets('选择导入方式', (tester) async {

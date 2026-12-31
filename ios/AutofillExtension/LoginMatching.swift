@@ -32,12 +32,11 @@ enum LoginMatcher {
     }
   }
 
-  /// 保存的网址里的主机名（已规范化）。没写 scheme 的按 `https://` 补上。
+  /// 保存的网址里的主机名（已规范化）。scheme 可以不写。
   static func savedHost(_ url: String) -> String? {
     let trimmed = url.trimmingCharacters(in: .whitespacesAndNewlines)
     if trimmed.isEmpty || trimmed.lowercased().hasPrefix("androidapp://") { return nil }
-    let withScheme = trimmed.contains("://") ? trimmed : "https://" + trimmed
-    guard let host = authorityHost(withScheme) else { return nil }
+    guard let host = authorityHost(trimmed) else { return nil }
     return normalizeHost(host)
   }
 
@@ -48,11 +47,16 @@ enum LoginMatcher {
     return h.contains(".") ? h : nil
   }
 
-  /// 照 RFC 3986 拆出 authority 里的主机名：`scheme://[userinfo@]host[:port]/path?query#fragment`。
+  /// 照 RFC 3986 拆出 authority 里的主机名：`[scheme://][userinfo@]host[:port]/path?query#fragment`。
+  /// 只认开头的 scheme：查询参数里可能也有网址（`example.com/login?next=https://…`）。
   /// 不用 `URLComponents`：它遇到空格、中文域名等会整个返回 nil，Android 的 `Uri.parse` 更宽松。
   private static func authorityHost(_ url: String) -> String? {
-    guard let schemeEnd = url.range(of: "://") else { return nil }
-    var authority = url[schemeEnd.upperBound...]
+    var authority = url[...]
+    if let scheme = url.range(
+      of: "^[a-zA-Z][a-zA-Z0-9+.\\-]*://", options: .regularExpression)
+    {
+      authority = url[scheme.upperBound...]
+    }
     if let end = authority.firstIndex(where: { "/?#".contains($0) }) {
       authority = authority[..<end]
     }

@@ -240,6 +240,9 @@ class TestClipboard implements ClipboardBridge {
   final written = <(String, bool)>[];
   bool watching = false;
 
+  /// 系统剪贴板写不进去
+  bool broken = false;
+
   void copy(String text, {bool concealed = false}) =>
       _copied.add(CopiedText(text, concealed: concealed));
 
@@ -256,8 +259,11 @@ class TestClipboard implements ClipboardBridge {
     String text, {
     bool sensitive = false,
     Duration clearAfter = const Duration(seconds: 30),
-  }) async =>
-      written.add((text, sensitive));
+  }) async {
+    if (broken) throw Exception('clipboard');
+    written.add((text, sensitive));
+  }
+
   @override
   final ValueNotifier<bool> blockedBySystem = ValueNotifier(false);
 }
@@ -555,6 +561,28 @@ class World {
     await a.service.cancelPairing();
     await b.service.cancelPairing();
     await settled(a, b);
+  }
+
+  /// 断开期间两台都改了 [id]，重新连上后各有一条冲突。[b] 改得较晚，它的留着用
+  Future<void> clash(
+    Machine a,
+    Machine b,
+    String id, {
+    required Map<String, Object?> onA,
+    required Map<String, Object?> onB,
+  }) async {
+    await b.shutDown();
+    await a.edit(id, change: onA);
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await b.edit(id, change: onB);
+    await b.boot();
+    await settled(a, b);
+    await until(
+      () =>
+          a.service.state.value.conflicts == 1 &&
+          b.service.state.value.conflicts == 1,
+      '两边都有冲突',
+    );
   }
 
   /// 两台都空闲、内容一样

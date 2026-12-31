@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
@@ -41,41 +42,45 @@ class AppDatabase extends _$AppDatabase {
       // 写入验证块：用来验证主密码是否正确
       // 实际验证值由 SessionManager 在首次设置主密码时写入
     },
-    // 包在事务里：drift 在迁移全部跑完后才写 user_version。中途失败（比如加了
-    // icon_type 还没加 icon_value 时被杀）的话，下次会从头重跑，在已有的列上报
-    // “duplicate column”，库就再也打不开了。
+    // 结构和版本号在同一个事务里提交。drift 自己写 user_version 是在事务提交之后，
+    // 中间被杀的话，下次会拿新结构从旧版本号再升级一遍。
+    // 每一步都先看有没有再做：已经停在“结构是新的、版本号是旧的”的库也要能打开。
     onUpgrade: (m, from, to) => transaction(() async {
       if (from < 1) {
         await m.createAll();
       }
       if (from < 2) {
-        await m.addColumn(vaultItems, vaultItems.deletedAt);
+        await _addColumnIfMissing('deleted_at', 'INTEGER');
       }
       if (from < 3) {
-        await customStatement(
-          'ALTER TABLE vault_items ADD COLUMN icon_type INTEGER NOT NULL DEFAULT 0',
-        );
-        await customStatement(
-          'ALTER TABLE vault_items ADD COLUMN icon_value TEXT',
-        );
+        await _addColumnIfMissing(
+            'icon_type', 'INTEGER NOT NULL DEFAULT 0');
+        await _addColumnIfMissing('icon_value', 'TEXT');
       }
-      // from < 1 时上面的 createAll 已经建了全部表
       if (from < 4) {
-        if (from >= 1) {
-          await m.createTable(syncRecords);
-          await m.createTable(syncConflicts);
-          await m.createTable(syncSnapshots);
-        }
+        // createTable 自带 IF NOT EXISTS
+        await m.createTable(syncRecords);
+        await m.createTable(syncConflicts);
+        await m.createTable(syncSnapshots);
         await _createSyncTriggers();
         for (final sql in syncBackfillStatements) {
           await customStatement(sql);
         }
       }
+      await customStatement('PRAGMA user_version = $to');
     }),
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON;');
     },
   );
+
+  Future<void> _addColumnIfMissing(String column, String type) async {
+    final columns = await customSelect(
+      "SELECT name FROM pragma_table_info('vault_items')",
+    ).get();
+    if (columns.any((row) => row.data['name'] == column)) return;
+    await customStatement('ALTER TABLE vault_items ADD COLUMN $column $type');
+  }
 
   Future<void> _createSyncTriggers() async {
     for (final sql in syncTriggerStatements) {
@@ -346,6 +351,17 @@ Future<void> restoreEncryptedDatabaseSnapshot() async {
   await snapshot.rename(dbPath);
 }
 
+/// 删掉 iOS 自动填充扩展记的指纹、面容录入状态（ios/AutofillExtension/BiometricKeys.swift），
+/// 让它按现在的重新记。
+Future<void> deleteAutofillEnrollment() async {
+  final file = File('${await _encryptedDatabasePath()}.biometry');
+  if (await file.exists()) await file.delete();
+}
+
+/// 修改主密码时留的快照还在不在。
+Future<bool> encryptedDatabaseSnapshotExists() async =>
+    File('${await _encryptedDatabasePath()}.bak').exists();
+
 /// 删除数据库快照及其临时文件。
 Future<void> deleteEncryptedDatabaseSnapshot() async {
   final dbPath = await _encryptedDatabasePath();
@@ -376,9 +392,44 @@ Future<void> writePasswordChangeRecord(String contents) async {
 }
 
 /// 读取密钥记录，没有时返回 null（旧版本建的库在改主密码之前没有这个文件）。
+///
+/// 内容坏了也照样返回，由调用方判断；抛异常只表示文件读不了。
 Future<String?> readPasswordChangeRecord() async {
   final file = File('${await _encryptedDatabasePath()}.change');
-  return await file.exists() ? file.readAsString() : null;
+  if (!await file.exists()) return null;
+  return utf8.decode(await file.readAsBytes(), allowMalformed: true);
+}
+
+/// 把坏掉的密钥记录改名留底。
+Future<void> setAsideBrokenKeyRecord() async =>
+    _setAside('${await _encryptedDatabasePath()}.change');
+
+/// 有数据库却没有能用的 salt，打不开：改名留底，给新的密码库让位。
+Future<void> setAsideBrokenVault() async {
+  final dbPath = await _encryptedDatabasePath();
+  // 日志里可能有还没写回主文件的内容，跟着主文件一起改名
+  await _setAside(dbPath, attachments: ['-journal', '-wal']);
+  await setAsideBrokenKeyRecord();
+}
+
+Future<void> _setAside(String path,
+    {List<String> attachments = const []}) async {
+  final file = File(path);
+  if (!await file.exists()) return;
+  if (await file.length() == 0) {
+    await file.delete();
+    return;
+  }
+  // 不覆盖以前留的
+  var target = '$path.broken';
+  for (var i = 2; await File(target).exists(); i++) {
+    target = '$path.broken$i';
+  }
+  await file.rename(target);
+  for (final suffix in attachments) {
+    final attachment = File('$path$suffix');
+    if (await attachment.exists()) await attachment.rename('$target$suffix');
+  }
 }
 
 /// 测试专用：host 上的 sqlite3 没有 SQLCipher，放行后只记日志。

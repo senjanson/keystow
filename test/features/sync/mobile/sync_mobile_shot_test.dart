@@ -10,6 +10,7 @@ import 'package:password_vault/features/sync/presentation/mobile/pairing_flow_sc
 import 'package:password_vault/features/sync/presentation/mobile/send_sheet.dart';
 import 'package:password_vault/features/sync/presentation/mobile/sync_screen.dart';
 import 'package:password_vault/features/sync/presentation/mobile/sync_trouble_screen.dart';
+import 'package:password_vault/features/sync/presentation/mobile/sync_widgets.dart';
 import 'package:password_vault/features/vault/domain/vault_item_model.dart';
 
 import '../../../support/camera.dart';
@@ -93,6 +94,23 @@ final Map<String, _Shot Function()> _shots = {
         ),
         const SyncScreen(),
       ),
+  'p2_undo_unpaired': () => _shot(
+        phoneSync(
+          state: _state(
+            peers: const [],
+            undoUntil: DateTime.now().add(const Duration(days: 5)),
+          ),
+        ),
+        const SyncScreen(),
+        (tester) async {
+          await tester.scrollUntilVisible(
+            find.byIcon(Icons.history_rounded),
+            200,
+            scrollable: find.byType(Scrollable).last,
+          );
+          await settle(tester);
+        },
+      ),
   'p2_paused': () => _shot(
         phoneSync(state: _state(peers: [FakeSync.macbook()], paused: true)),
         const SyncScreen(),
@@ -153,6 +171,16 @@ final Map<String, _Shot Function()> _shots = {
         await tester.tap(find.text('打开'));
         await settle(tester);
       }),
+  'p6_send_off': () => _shot(
+        phoneSync()..sendResult = SendResult.clipboardOffThere,
+        const SendButton(),
+        (tester) async {
+          await tester.tap(find.text('打开'));
+          await settle(tester);
+          await tester.tap(find.byType(SyncSmallButton).last);
+          await settle(tester);
+        },
+      ),
   'p7_trouble': () => _shot(phoneSync(), const SyncTroubleScreen(peerId: 'pc')),
 };
 
@@ -221,16 +249,18 @@ void main() {
 
   // 电脑上从条目详情也用这个弹层
   for (final dark in [false, true]) {
-    testDesktop('p6_send 电脑 ${dark ? '深色' : '浅色'}', (tester) async {
-      final shot = _shots['p6_send']!();
-      await setDesktopWindow(tester, kDesktopMinWindow);
-      await _show(
-        tester,
-        'p6_send',
-        shot,
-        syncApp(shot.sync, shot.page, dark: dark),
-      );
-      await saveShot(tester, 'desktop_p6_send_${dark ? 'dark' : 'light'}');
-    });
+    for (final id in ['p6_send', 'p6_send_off']) {
+      testDesktop('$id 电脑 ${dark ? '深色' : '浅色'}', (tester) async {
+        final shot = _shots[id]!();
+        await setDesktopWindow(tester, kDesktopMinWindow);
+        await _show(
+          tester,
+          id,
+          shot,
+          syncApp(shot.sync, shot.page, dark: dark),
+        );
+        await saveShot(tester, 'desktop_${id}_${dark ? 'dark' : 'light'}');
+      });
+    }
   }
 }

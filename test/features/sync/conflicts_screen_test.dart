@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:password_vault/features/sync/domain/sync_models.dart';
 import 'package:password_vault/features/sync/presentation/conflict/conflicts_screen.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
 
@@ -85,6 +86,48 @@ void main() {
     await tester.tap(find.byIcon(Icons.visibility_outlined));
     await settle(tester);
     expect(showsPassword(tester), isTrue);
+    await leaveSync(tester);
+  });
+
+  testWidgets('选的时候条目又变了：提示、换成新内容，还能再选', (tester) async {
+    useDesignScreen(tester);
+    final s = service(n: 1);
+    await pumpSync(tester, s, const ConflictsScreen());
+    final old = s.conflictList.single;
+    s.conflictList[0] = ItemConflict(
+      id: old.id,
+      itemId: old.itemId,
+      title: old.title,
+      revision: 'r2',
+      current: ConflictVersion(
+        deviceName: old.current.deviceName,
+        isSelf: old.current.isSelf,
+        platform: old.current.platform,
+        updatedAt: old.current.updatedAt,
+        fields: const [ConflictField('username', '刚同步来的')],
+      ),
+      other: old.other,
+    );
+    await tester.tap(find.text(zh.syncDesktopConflictUse));
+    await settle(tester);
+    expect(find.text(zh.syncConflictChanged), findsOneWidget);
+    expect(find.text('刚同步来的'), findsOneWidget);
+    expect(s.conflictList, hasLength(1));
+
+    await tester.tap(find.text(zh.syncDesktopConflictUse));
+    await settle(tester);
+    expect(s.conflictList, isEmpty);
+    await leaveSync(tester);
+  });
+
+  testWidgets('条数没变、内容变了，页面跟着换', (tester) async {
+    useDesignScreen(tester);
+    final s = service(n: 1);
+    await pumpSync(tester, s, const ConflictsScreen());
+    s.conflictList[0] = FakeSync.conflicts()[1];
+    s.state.value = s.state.value.copyWith(conflictsRevision: 'x');
+    await settle(tester);
+    expect(find.text('home-5G'), findsOneWidget);
     await leaveSync(tester);
   });
 

@@ -17,6 +17,7 @@ import android.view.autofill.AutofillValue
 import android.widget.RemoteViews
 import androidx.annotation.RequiresApi
 import java.util.UUID
+import java.util.concurrent.Executors
 
 private const val TAG = "PV_AutofillService"
 
@@ -25,7 +26,8 @@ private const val TAG = "PV_AutofillService"
  *
  * 1. 用 StructureParser 识别用户名 / 密码输入框，或者用户点的验证码框
  * 2. 用 DbHelper 找出网址和请求方对得上的登录条目（不启动 Flutter Engine）。只有签名对得上的
- *    受信浏览器（[TrustedBrowsers]）上报的网页域名才算数，其他 App 只按 `androidapp://包名` 匹配
+ *    受信浏览器（[TrustedBrowsers]）上报的网页域名才算数；其他 App 自己的界面按
+ *    `androidapp://包名` 匹配，App 里打开的网页不给建议
  * 3. 下拉列表只显示标题和用户名；用户选中一条后，先在 [AutofillAuthActivity] 里过生物识别，
  *    通过了才解密密码或算出验证码并填入。验证码不在下拉列表里显示，否则等于不用认证就能看
  *
@@ -35,25 +37,43 @@ private const val TAG = "PV_AutofillService"
 @RequiresApi(Build.VERSION_CODES.O)
 class VaultAutofillService : AutofillService() {
 
+    /** 找条目要解密全部登录，不能占着主线程。一次只处理一个请求，每个请求自己开库、关库 */
+    private val executor = Executors.newSingleThreadExecutor()
+
+    override fun onDestroy() {
+        executor.shutdown()
+        super.onDestroy()
+    }
+
     override fun onFillRequest(
         request: FillRequest,
         cancellationSignal: CancellationSignal,
         callback: FillCallback,
     ) {
-        // 异常没接住的话，系统会把服务标记为不稳定、暂停调用，所以一律降级为不给建议
-        try {
-            callback.onSuccess(buildResponse(request))
-        } catch (e: Throwable) {
-            Log.e(TAG, "onFillRequest failed: ${e.javaClass.simpleName}")
+        executor.execute {
+            // 异常没接住的话，系统会把服务标记为不稳定、暂停调用，所以一律降级为不给建议
+            val response = try {
+                buildResponse(request, cancellationSignal)
+            } catch (e: Throwable) {
+                Log.e(TAG, "onFillRequest failed: ${e.javaClass.simpleName}")
+                null
+            }
+            // 取消了的请求系统不再等结果
+            if (cancellationSignal.isCanceled) return@execute
+            // 只能回调一次，失败了也不再补一次
             try {
-                callback.onSuccess(null)
-            } catch (inner: Throwable) {
-                Log.e(TAG, "Failed to report null fill response: ${inner.javaClass.simpleName}")
+                callback.onSuccess(response)
+            } catch (e: Throwable) {
+                Log.e(TAG, "Failed to report fill response: ${e.javaClass.simpleName}")
             }
         }
     }
 
-    private fun buildResponse(request: FillRequest): FillResponse? {
+    private fun buildResponse(
+        request: FillRequest,
+        cancellationSignal: CancellationSignal,
+    ): FillResponse? {
+        if (cancellationSignal.isCanceled) return null
         val context = request.fillContexts.lastOrNull() ?: return null
         // Android 10 起系统直接告诉我们用户点的是哪个框，比自己从结构里找聚焦节点可靠
         val focusedId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) context.focusedId else null
@@ -66,15 +86,21 @@ class VaultAutofillService : AutofillService() {
         // 自己的界面不填
         if (parsed.packageName == packageName) return null
 
-        // webDomain 是请求方自己填的，任何 App 都能声称在显示某个网站，只信白名单里的浏览器
-        val webDomain = parsed.webDomain?.takeIf {
-            TrustedBrowsers.isTrusted(applicationContext, parsed.packageName)
+        // webDomain 是请求方自己填的，任何 App 都能声称在显示某个网站，只信白名单里的浏览器。
+        // 其他 App 里的网页也不能按包名给：那是 App 自己的账号，会填进别人的网页
+        if (parsed.webDomain != null &&
+            !TrustedBrowsers.isTrusted(applicationContext, parsed.packageName)
+        ) {
+            return null
         }
-        val target = parsed.copy(webDomain = webDomain)
 
         val candidates = try {
-            DbHelper(applicationContext)
-                .findCandidates(target.packageName, target.webDomain, kind)
+            DbHelper(applicationContext).findCandidates(
+                parsed.packageName,
+                parsed.webDomain,
+                kind,
+                cancellationSignal::isCanceled,
+            )
         } catch (e: Throwable) {
             Log.w(TAG, "findCandidates failed: ${e.javaClass.simpleName}")
             emptyList()
@@ -85,7 +111,7 @@ class VaultAutofillService : AutofillService() {
         // 请求 id 只在一个会话里唯一，再加一个随机值，保证不同响应的 PendingIntent 不会撞上
         val responseKey = "${request.id}-${UUID.randomUUID()}"
         candidates.forEachIndexed { index, candidate ->
-            response.addDataset(buildLockedDataset(target, candidate, responseKey, index))
+            response.addDataset(buildLockedDataset(parsed, candidate, responseKey, index))
         }
         return response.build()
     }

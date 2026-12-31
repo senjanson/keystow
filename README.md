@@ -81,7 +81,7 @@ It is written in Flutter, with native code for autofill, the macOS quick panel a
 | iPhone (iOS 15.5+) | Released on the [App Store](https://apps.apple.com/app/id6848472509) | Yes | Face ID, Touch ID | iCloud Drive, Google Drive | Yes |
 | Android 10+ | Works; not in any store yet | Yes | Yes | Google Drive | Yes |
 | macOS 12+ | Works; not released yet | No | Touch ID | No | Yes |
-| Windows | In development | No | Not verified | No | Yes |
+| Windows | In development | No | No | No | Yes |
 | Linux | In development | No | No | No | Yes |
 
 - macOS also has a menu bar quick panel with a global shortcut, and locks when the Mac sleeps.

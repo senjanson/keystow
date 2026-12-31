@@ -75,7 +75,7 @@ final class AutofillUnlockScreenTests: AutofillTestCase {
   }
 
   func testNormalStateWithFaceID() throws {
-    keychain.items[BiometricKeyStore.fieldAccount] = Data(count: 32).base64EncodedString()
+    keychain.storeBiometricKeys()
     let unlock = try show()
     XCTAssertEqual(authenticator.prompts, 1, "开过面容时进来自动弹一次")
     let field = try XCTUnwrap(subviews(of: UITextField.self, in: unlock.view).first)
@@ -114,7 +114,7 @@ final class AutofillUnlockScreenTests: AutofillTestCase {
   }
 
   func testLargestTextStillFits() throws {
-    keychain.items[BiometricKeyStore.fieldAccount] = Data(count: 32).base64EncodedString()
+    keychain.storeBiometricKeys()
     let unlock = try show(style: .dark, size: .accessibilityExtraExtraExtraLarge)
     let scroll = try XCTUnwrap(subviews(of: UIScrollView.self, in: unlock.view).first)
     // 内容比屏幕高时可以滚动，宽度不超出

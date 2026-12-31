@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/auth/presentation/away_clear.dart';
 import '../../features/auth/providers/auth_provider.dart';
 import '../../features/sync/providers/sync_providers.dart';
 import '../../features/sync/service/lan_sync_service.dart';
@@ -58,6 +59,7 @@ class SystemLockHost {
   }
 
   void lockVault() {
+    AwayClear.systemLocks.value++;
     if (_container.read(vaultStatusProvider) != VaultStatus.unlocked) return;
     unawaited(
       _container.read(vaultStatusProvider.notifier).lock(auto: true),

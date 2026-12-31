@@ -28,6 +28,7 @@ import 'core/theme/skin_provider.dart';
 import 'core/theme/screen_adapter.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/settings/data/auto_backup_service.dart';
+import 'features/vault/providers/password_health_provider.dart';
 import 'features/vault/providers/vault_editor_provider.dart';
 import 'features/vault/providers/vault_providers.dart';
 import 'l10n/generated/app_localizations.dart';
@@ -143,9 +144,30 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
       _messengerKey.currentState
         ?..clearSnackBars()
         ..removeCurrentSnackBar();
+      unawaited(_forgetVaultContents());
       // 锁定和未解锁时一律禁止截屏
       unawaited(ScreenSecurityService.apply(false));
     }
+  }
+
+  /// 没有页面在用的 provider 不会自己重建，锁定后还留着解锁时的标题和用户名。
+  /// 读一次就换成空的；没用过的不用管。
+  Future<void> _forgetVaultContents() async {
+    // 这里在状态变化的回调里，其他 provider 还没收到通知，现在读到的仍是旧值
+    await Future<void>.value();
+    if (!mounted) return;
+    void read(ProviderBase<Object?> provider) {
+      if (ref.exists(provider)) ref.read(provider);
+    }
+
+    read(trashListProvider);
+    read(vaultSearchIndexProvider);
+    read(searchNotifierProvider);
+    read(passwordHealthReportProvider);
+    if (!ref.exists(vaultListProvider)) return;
+    await ref.read(vaultListProvider.future);
+    // 排序键是从列表算出来的，要等列表空了再算
+    if (mounted) read(vaultTitleSortKeysProvider);
   }
 
   /// 有操作：清零无操作时间，从现在起重新计。打开和关掉系统选择器也算：选择器
@@ -269,15 +291,16 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
   /// 用户，再锁定、关好数据库：留到进程收尾时才关，Windows 上会崩溃。
   @override
   Future<AppExitResponse> didRequestAppExit() async {
-    if (ref.read(vaultStatusProvider) != VaultStatus.unlocked) {
-      return AppExitResponse.exit;
+    if (ref.read(vaultStatusProvider) == VaultStatus.unlocked) {
+      final edits = ref.read(unsavedEditsProvider);
+      if (edits.hasUnsaved) {
+        if (!await edits.confirmLeave()) return AppExitResponse.cancel;
+        ref.read(vaultEditingProvider.notifier).close();
+      }
+      await ref.read(vaultStatusProvider.notifier).lock();
     }
-    final edits = ref.read(unsavedEditsProvider);
-    if (edits.hasUnsaved) {
-      if (!await edits.confirmLeave()) return AppExitResponse.cancel;
-      ref.read(vaultEditingProvider.notifier).close();
-    }
-    await ref.read(vaultStatusProvider.notifier).lock();
+    // 自动锁定不清剪贴板，所以已经锁着也要清
+    await ClipboardService.clearBeforeExit();
     return AppExitResponse.exit;
   }
 

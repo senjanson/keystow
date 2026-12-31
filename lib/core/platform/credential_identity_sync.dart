@@ -43,18 +43,19 @@ class CredentialIdentity {
   int get hashCode => Object.hash(domain, user, recordId, oneTimeCode);
 }
 
+final _schemePrefix = RegExp(r'^[a-zA-Z][a-zA-Z0-9+.\-]*://');
+
 /// 保存的网址里给自动填充用的主机名。规则和扩展的 `LoginMatcher.savedHost`
 /// （ios/AutofillExtension/LoginMatching.swift）一致：去首尾空白、小写、去结尾的点、
-/// 去开头的 `www.`，至少含一个点；`androidapp://` 忽略；没写 scheme 的按 https 补。
+/// 去开头的 `www.`，至少含一个点；`androidapp://` 忽略；scheme 可以不写。
 /// 不符合时返回 null。
 String? autofillHost(String url) {
   final trimmed = url.trim();
   if (trimmed.isEmpty || trimmed.toLowerCase().startsWith('androidapp://')) {
     return null;
   }
-  final withScheme = trimmed.contains('://') ? trimmed : 'https://$trimmed';
-  final schemeEnd = withScheme.indexOf('://');
-  var authority = withScheme.substring(schemeEnd + 3);
+  // 只认开头的 scheme：查询参数里可能也有网址（example.com/login?next=https://…）
+  var authority = trimmed.replaceFirst(_schemePrefix, '');
   final pathStart = authority.indexOf(RegExp(r'[/?#]'));
   if (pathStart >= 0) authority = authority.substring(0, pathStart);
   final at = authority.lastIndexOf('@');

@@ -262,6 +262,58 @@ void main() {
     expect(writes, hasLength(cleared));
   });
 
+  group('退出前', () {
+    /// 剪贴板的读写不走假时钟，重试的间隔走
+    Future<Duration> exit(WidgetTester tester) async {
+      final start = tester.binding.clock.now();
+      var done = false;
+      unawaited(ClipboardService.clearBeforeExit().then((_) => done = true));
+      while (!done) {
+        await tester.pump(const Duration(milliseconds: 50));
+        if (tester.binding.clock.now().difference(start).inSeconds > 5) break;
+      }
+      expect(done, isTrue, reason: '不能拦着退出');
+      return tester.binding.clock.now().difference(start);
+    }
+
+    testWidgets('等清完再走；没复制过、已经换成别人的内容都不动', (tester) async {
+      await exit(tester);
+      expect(reads, 0);
+      expect(writes, isEmpty);
+
+      await ClipboardService.copyWithAutoClear('secret');
+      await exit(tester);
+      expect(clipboard, '');
+
+      await ClipboardService.copyWithAutoClear('secret');
+      clipboard = 'from another app';
+      await exit(tester);
+      expect(clipboard, 'from another app');
+    });
+
+    testWidgets('剪贴板正被占用：过一会儿再试', (tester) async {
+      await ClipboardService.copyWithAutoClear('secret', clearAfterSeconds: 0);
+      failingWrites = {' '};
+      Timer(const Duration(milliseconds: 250), () => failingWrites = {});
+      await exit(tester);
+      expect(clipboard, '');
+    });
+
+    testWidgets('一直清不掉、或者系统没有回应：最多等 1 秒', (tester) async {
+      await ClipboardService.copyWithAutoClear('secret', clearAfterSeconds: 0);
+      failingWrites = {' '};
+      expect(await exit(tester), lessThan(const Duration(milliseconds: 1200)));
+      expect(clipboard, 'secret');
+
+      failingWrites = {};
+      readGate = Completer<void>();
+      expect(await exit(tester), lessThan(const Duration(milliseconds: 1200)));
+      readGate!.complete();
+      await tester.pump(const Duration(seconds: 1));
+      await ClipboardService.clear();
+    });
+  });
+
   testWidgets('切到后台不清除，否则无法粘贴到其他 App', (tester) async {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});

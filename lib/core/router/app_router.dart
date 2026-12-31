@@ -71,8 +71,8 @@ class _EditScreenLoader extends ConsumerWidget {
   }
 }
 
-/// 电脑上编辑在密码库的右页里进行。菜单、解锁后恢复草稿仍然打开编辑页的路径，
-/// 由它转过去，自己不显示内容。
+/// 电脑上编辑在密码库的右页里进行。解锁后恢复草稿仍然打开编辑页的路径，由它转过去，
+/// 自己不显示内容。
 class _DesktopEditOpener extends ConsumerStatefulWidget {
   /// 为空是新建
   final String? itemId;
@@ -184,9 +184,13 @@ List<RouteBase> _pages() => [
       ),
     ];
 
+/// 带导航的页面所在的导航器
+final shellNavigatorKeyProvider =
+    Provider((_) => GlobalKey<NavigatorState>());
+
 final routerProvider = Provider<GoRouter>((ref) {
   final refreshNotifier = _RouterRefreshNotifier(ref);
-  final shellKey = GlobalKey<NavigatorState>();
+  final shellKey = ref.watch(shellNavigatorKeyProvider);
 
   return GoRouter(
     initialLocation: '/',

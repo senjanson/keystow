@@ -954,5 +954,17 @@
   "syncErrKeyringBody": "Keystow, eşleme anahtarını sistem anahtarlığında (GNOME Keyring veya KWallet) saklar. Anahtarlığın kilidini açın veya sisteminizde yoksa bir tane yükleyin, sonra tekrar deneyin. Kasanız değiştirilmedi.",
 
   "syncTroubleFirewall": "Güvenlik duvarında Keystow'a izin verin",
-  "syncTroubleFirewallBody": "Bu bilgisayarın güvenlik duvarı bağlantıları engelliyor olabilir"
+  "syncTroubleFirewallBody": "Bu bilgisayarın güvenlik duvarı bağlantıları engelliyor olabilir",
+
+  "vaultErrorAlreadyExists": "Bu aygıtta zaten bir kasa var. O kasanın ana parolasını girin",
+  "vaultErrorBiometricsChanged": "Bu aygıtta kayıtlı parmak izleri veya yüzler değiştiği için biyometrik kilit açma kapatıldı. Ana parolanızla kilidi açın, ardından Ayarlar’dan yeniden etkinleştirin",
+  "syncDesktopClipWaylandHint": "Bu bilgisayarda kopyalanan metin, ancak Keystow’a geri döndüğünüzde gönderilir. Alınan metin otomatik olarak panoya eklenir.",
+  "settingsImportUntitled": "Adsız",
+  "settingsBannerBackupDirLost": "⚠ Yedekleme klasörü açılamıyor, bu yüzden son değişiklikler yedeklenmiyor. Klasör harici bir diskteyse diski bağlayın. Değilse yedekleme klasörünü yeniden seçin.",
+  "syncSendOffHere": "Gönderilemedi. Bu aygıtta {name} aygıtını seçip “{toggle}” seçeneğini açın. Diğer aygıtta da açık olmalı.",
+  "syncSendOffThere": "Gönderilemedi. {name} aygıtında “{toggle}” kapalı veya ekran kilitli. {name} aygıtındaki Keystow’da bu aygıtı seçip “{toggle}” seçeneğini açın.",
+  "syncSendPeerLocked": "Gönderilemedi. {name} kilitli. Kilidini açıp yeniden gönderin.",
+  "syncSendPartly": "Gönderilemeyen aygıtlar: {names}. Çevrimiçi olduklarını ve “{toggle}” seçeneğinin açık olduğunu denetleyin.",
+  "syncMergeDiffOther": "diğer bilgiler farklı",
+  "syncConflictChanged": "Bu öğe az önce yeniden değişti. Yeni içeriğe bakıp seçin."
 }

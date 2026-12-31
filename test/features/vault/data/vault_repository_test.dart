@@ -75,6 +75,19 @@ void main() {
     });
   });
 
+  test('确认框开着时条目被恢复了，永久删除不会删掉它', () async {
+    await repo.create(_model('a'), '{}');
+    await repo.delete('a');
+    await repo.restore('a');
+
+    expect(await repo.deletePermanently('a'), isFalse);
+    expect((await repo.getAll()).single.id, 'a');
+
+    await repo.delete('a');
+    expect(await repo.deletePermanently('a'), isTrue);
+    expect(await db.getAllVaultItemsIncludingTrash(), isEmpty);
+  });
+
   test('recordUsage 会通知列表 stream 刷新', () async {
     await repo.create(_model('a'), '{}');
     final counts = <int>[];
@@ -235,6 +248,7 @@ void main() {
     test('彻底删除时图标文件删不掉也要删掉条目', () async {
       await withIcon('a', '../unsafe.png');
 
+      await repo.delete('a');
       await repo.deletePermanently('a');
 
       expect(await db.getAllVaultItemsIncludingTrash(), isEmpty);
@@ -244,6 +258,7 @@ void main() {
       final icon = await iconFile('gone.png');
       await withIcon('a', 'gone.png');
 
+      await repo.delete('a');
       await repo.deletePermanently('a');
 
       expect(await icon.exists(), isFalse);
