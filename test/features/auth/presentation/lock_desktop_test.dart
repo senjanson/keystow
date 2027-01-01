@@ -11,6 +11,7 @@ import 'package:password_vault/features/auth/presentation/lock_screen.dart';
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
 
+import '../../../support/biometrics.dart';
 import '../../../support/desktop.dart';
 import '../../../support/duo.dart';
 import '../../../support/shot.dart';
@@ -47,6 +48,7 @@ void main() {
 
   Future<void> pumpLock(WidgetTester tester, {bool desktop = true}) async {
     manager = _FakeSessionManager();
+    mockAndroidBiometrics();
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       authChannel,
       (call) async => switch (call.method) {
