@@ -96,6 +96,10 @@ class _SyncTroubleScreenState extends ConsumerState<SyncTroubleScreen> {
       return const Scaffold(body: GlassBackground(child: SizedBox.expand()));
     }
     final computer = peer.platform.isDesktop;
+    // Android 没有“本地网络”这个权限
+    final permission = ref.watch(
+      syncStateProvider.select((s) => s.selfPlatform != DevicePlatform.android),
+    );
     return SyncPage(
       title: computer ? loc.syncTroubleComputer : loc.syncTroublePhone,
       look: DeviceLook.of(peer.platform),
@@ -139,7 +143,8 @@ class _SyncTroubleScreenState extends ConsumerState<SyncTroubleScreen> {
           computer
               ? (loc.syncTroubleOpenComputer, loc.syncTroubleOpenComputerBody)
               : (loc.syncTroubleOpenPhone, loc.syncTroubleOpenPhoneBody),
-          (loc.syncTroublePermission, loc.syncTroublePermissionBody),
+          if (permission)
+            (loc.syncTroublePermission, loc.syncTroublePermissionBody),
         ].indexed)
           SyncRow(
             leading: StepNumber(i + 1),

@@ -2157,6 +2157,14 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get syncErrNotMergedTitle => 'Birleştirilmedi';
+
+  @override
+  String syncErrNotMergedBody(String name) {
+    return '$name iptal etti veya bağlantı kesildi. Önizleme için gönderilen veriler kaydedilmedi ve iki kasa da değiştirilmedi.';
+  }
+
+  @override
   String get syncErrPeerTooOldTitle => 'Diğer aygıttaki sürüm çok eski';
 
   @override
@@ -2251,7 +2259,8 @@ class AppLocalizationsTr extends AppLocalizations {
   String get syncEmptyStep1 => 'Bilgisayarınıza Keystow\'u yükleyin';
 
   @override
-  String get syncEmptyStep1Body => 'Mac App Store\'da Keystow\'u arayın';
+  String get syncEmptyStep1Body =>
+      'Bilgisayar ve telefon aynı Wi-Fi ağında olmalıdır';
 
   @override
   String get syncEmptyStep2Body => 'Bilgisayarda bir QR kodu görünür';
@@ -2352,6 +2361,16 @@ class AppLocalizationsTr extends AppLocalizations {
   String get syncPairedAt => 'Eşleme tarihi';
 
   @override
+  String syncPairedOn(String date) {
+    return 'Eşleme: $date';
+  }
+
+  @override
+  String syncNamePaired(String name, String date) {
+    return '$name (eşleme: $date)';
+  }
+
+  @override
   String get syncPairedAtBody =>
       'Bağlantı şifrelidir ve aygıtın kimliği her seferinde kontrol edilir';
 
@@ -2429,7 +2448,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get syncPairMergeBody =>
-      'Sonrasında hangi tarafta değişiklik yapılırsa diğerine eşzamanlanır';
+      'Sonraki değişiklikler eşlenmiş tüm aygıtlara eşzamanlanır';
 
   @override
   String get syncPairMasterTitle => 'Her aygıt kendi ana parolasını kullanır';
@@ -2439,14 +2458,14 @@ class AppLocalizationsTr extends AppLocalizations {
       'Birinde ana parolayı değiştirmek diğerini etkilemez';
 
   @override
-  String get syncPairSecureTitleComputer => 'Şifreli, yalnızca bu bilgisayarla';
-
-  @override
-  String get syncPairSecureTitlePhone => 'Şifreli, yalnızca bu telefonla';
+  String get syncPairSecureTitle => 'Aktarım her zaman şifreli';
 
   @override
   String get syncPairSecureBody =>
       'Aynı Wi-Fi ağındaki diğer kişiler hiçbir şey göremez';
+
+  @override
+  String get syncPairSameCode => 'Diğer aygıtta da aynı sayı görünmelidir';
 
   @override
   String get syncPairConfirmFace => 'Face ID ile onayla';
@@ -2558,6 +2577,27 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get syncMergeRemoved => 'Bir aygıtta silinenler';
+
+  @override
+  String get syncMergeRemovedBody =>
+      'Sildiğiniz öğeler iki aygıtta da çöp kutusuna taşınır. 30 gün içinde geri yükleyebilirsiniz.';
+
+  @override
+  String get syncMergeRemovedPhone => 'Bu telefonda silindi';
+
+  @override
+  String get syncMergeRemovedComputer => 'Bu bilgisayarda silindi';
+
+  @override
+  String syncMergeRemovedPeer(String name) {
+    return '$name üzerinde silindi';
+  }
+
+  @override
+  String get syncMergeKeep => 'Tut';
+
+  @override
   String get syncMergeDiffPassword => 'parola farklı';
 
   @override
@@ -2586,11 +2626,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get syncClipToDevices => 'Diğer aygıtlara gönder';
 
   @override
-  String get syncClipToHint => 'Ardından o aygıtta yapıştırmanız yeterli';
+  String get syncClipToHint =>
+      'Ardından o aygıtta yapıştırın. 30 saniye sonra silinir';
 
   @override
   String get syncClipToComputerHint =>
-      'Ardından bilgisayarda yapıştırmanız yeterli';
+      'Ardından bilgisayarda yapıştırın. 30 saniye sonra silinir';
 
   @override
   String get syncClipAllDevices => 'Tüm çevrimiçi aygıtlar';
@@ -2602,18 +2643,13 @@ class AppLocalizationsTr extends AppLocalizations {
   String get syncClipPasteSend => 'Yapıştır ve gönder';
 
   @override
-  String syncClipSent(String name) {
-    return 'Gönderildi: $name';
-  }
-
-  @override
   String get syncClipRecent => 'Son metinler';
 
   @override
   String get syncClipRecentNote => 'Kilitlenince temizlenir';
 
   @override
-  String get syncClipRecentEmpty => 'Henüz gönderilen veya alınan metin yok';
+  String get syncClipRecentEmpty => 'Henüz kayıt yok';
 
   @override
   String get syncClipClear => 'Geçmişi temizle';
@@ -2908,7 +2944,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get syncDesktopClipSkipHint =>
-      'Diğer parola yöneticilerinden kopyalanan parolalar gönderilmez';
+      'Yalnızca gizli olarak işaretlenen içerik atlanır. Bazı parola yöneticileri içeriği işaretlemez; onlardan kopyalanan parolalar yine de gönderilir.';
 
   @override
   String get syncDesktopClipFooter =>

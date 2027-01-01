@@ -13,6 +13,7 @@ import '../../providers/sync_providers.dart';
 import '../confirm_identity.dart';
 import '../mobile/sync_widgets.dart';
 import '../pairing_qr.dart';
+import '../removed_items.dart';
 import '../sync_strings.dart';
 import 'desktop_sync_widgets.dart';
 
@@ -47,6 +48,9 @@ class PairingPageState extends ConsumerState<PairingPage> {
 
   /// 正在验证身份或等服务回应，按钮不能再点
   bool _busy = false;
+
+  /// 一边删过的条目里，用户选了删除的
+  final _delete = <String>{};
 
   @override
   void initState() {
@@ -141,7 +145,11 @@ class PairingPageState extends ConsumerState<PairingPage> {
   Future<void> _merge() async {
     if (_busy) return;
     setState(() => _busy = true);
-    await guardSync(context, 'confirm merge', _service.confirmMerge);
+    await guardSync(
+      context,
+      'confirm merge',
+      () => _service.confirmMerge(delete: {..._delete}),
+    );
     if (mounted) setState(() => _busy = false);
   }
 
@@ -150,6 +158,10 @@ class PairingPageState extends ConsumerState<PairingPage> {
     final loc = AppLocalizations.of(context);
     const look = DeviceLook.add;
     final state = ref.watch(pairingStateProvider);
+    // 换成另一次配对后，上次的选择不能带过去
+    ref.listen(pairingStateProvider, (_, next) {
+      if (next is! PairingPreview) _delete.clear();
+    });
 
     final expired =
         state is PairingFailed && state.error == PairingError.expired;
@@ -203,19 +215,24 @@ class PairingPageState extends ConsumerState<PairingPage> {
           peerName != null,
           _WaitBody(text: loc.syncPairKeepOpen, onCancel: _restart),
         ),
-      PairingWaiting(:final peerName) => (
+      PairingWaiting(:final peerName, :final code) => (
           loc.syncPairWaiting(peerName),
           '',
           true,
-          _WaitBody(text: loc.syncPairWaitingBody, onCancel: _restart),
+          _WaitBody(
+            text: loc.syncPairWaitingBody,
+            code: code,
+            onCancel: _restart,
+          ),
         ),
       // 电脑不扫码，到这里都是别的设备扫了这台的二维码
-      PairingConfirmScan(:final peerName) => (
+      PairingConfirmScan(:final peerName, :final code) => (
           loc.syncDesktopPairWith(peerName),
           loc.syncDesktopScannedSub,
           true,
           _ScannedBody(
             peerName: peerName,
+            code: code,
             busy: _busy,
             onConfirm: () => _confirm(state, peerName),
             onCancel: _restart,
@@ -228,6 +245,10 @@ class PairingPageState extends ConsumerState<PairingPage> {
           _PreviewBody(
             peerName: peerName,
             preview: preview,
+            delete: _delete,
+            onDelete: (id, {required delete}) => setState(
+              () => delete ? _delete.add(id) : _delete.remove(id),
+            ),
             busy: _busy,
             onMerge: _merge,
             onLater: () => _finish(null),
@@ -442,6 +463,68 @@ class _QrPlaceholder extends StatelessWidget {
   }
 }
 
+/// 6 位数字，两台设备对着看。
+class _Digits extends StatelessWidget {
+  final String code;
+  const _Digits(this.code);
+
+  @override
+  Widget build(BuildContext context) {
+    const look = DeviceLook.add;
+    Widget digit(String d) => Container(
+          width: 75,
+          height: 100,
+          margin: const EdgeInsets.symmetric(horizontal: 4.5),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: look.groundOf(context.skin),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Text(
+            d,
+            textScaler: TextScaler.noScaling,
+            style: context
+                .userTitle(52, color: look.palette.ink)
+                .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+          ),
+        );
+    return Semantics(
+      label: code.split('').join(' '),
+      excludeSemantics: true,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          // 数字在从右往左的语言里也从左往右念
+          textDirection: TextDirection.ltr,
+          children: [
+            for (final (i, d) in code.split('').indexed) ...[
+              if (i == code.length ~/ 2) const SizedBox(width: 18),
+              digit(d),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 数字下面的一句：另一台上的要一样。
+class _SameCode extends StatelessWidget {
+  const _SameCode();
+
+  @override
+  Widget build(BuildContext context) => Text(
+        AppLocalizations.of(context).syncPairSameCode,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: 16,
+          height: 1.5,
+          fontWeight: FontWeight.w700,
+          color: context.skin.textPrimary,
+        ),
+      );
+}
+
 /// 两台电脑核对 6 位数字。
 class _CodeBody extends ConsumerWidget {
   final PairingConfirmCode state;
@@ -459,7 +542,6 @@ class _CodeBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final loc = AppLocalizations.of(context);
     final skin = context.skin;
-    const look = DeviceLook.add;
     final waiting = state.waitingForPeer;
     final same = switch (ref.watch(confirmIdentityMethodProvider).valueOrNull) {
       IdentityMethod.touchId => loc.syncDesktopSameTouch,
@@ -467,47 +549,13 @@ class _CodeBody extends ConsumerWidget {
       _ => loc.syncPairCodeSame,
     };
 
-    Widget digit(String d) => Container(
-          width: 75,
-          height: 100,
-          margin: const EdgeInsets.symmetric(horizontal: 4.5),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: look.groundOf(skin),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Text(
-            d,
-            textScaler: TextScaler.noScaling,
-            style: context
-                .userTitle(52, color: look.palette.ink)
-                .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-          ),
-        );
-
     return Padding(
       padding: _inset,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 24),
-          Semantics(
-            label: state.code.split('').join(' '),
-            excludeSemantics: true,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(
-                // 数字在从右往左的语言里也从左往右念
-                textDirection: TextDirection.ltr,
-                children: [
-                  for (final (i, d) in state.code.split('').indexed) ...[
-                    if (i == state.code.length ~/ 2) const SizedBox(width: 18),
-                    digit(d),
-                  ],
-                ],
-              ),
-            ),
-          ),
+          _Digits(state.code),
           const SizedBox(height: 28),
           Center(
             child: ConstrainedBox(
@@ -555,11 +603,13 @@ class _CodeBody extends ConsumerWidget {
 /// 有设备扫了这台电脑的二维码，问是不是自己的。
 class _ScannedBody extends ConsumerWidget {
   final String peerName;
+  final String code;
   final bool busy;
   final VoidCallback onConfirm;
   final VoidCallback onCancel;
   const _ScannedBody({
     required this.peerName,
+    required this.code,
     required this.busy,
     required this.onConfirm,
     required this.onCancel,
@@ -574,7 +624,11 @@ class _ScannedBody extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(height: 48),
+          const SizedBox(height: 24),
+          _Digits(code),
+          const SizedBox(height: 14),
+          const _SameCode(),
+          const SizedBox(height: 18),
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
@@ -664,8 +718,9 @@ class _TwoButtons extends StatelessWidget {
 /// 转圈和一句话。不能取消的时候（正在合并）没有按钮。
 class _WaitBody extends StatelessWidget {
   final String text;
+  final String? code;
   final VoidCallback? onCancel;
-  const _WaitBody({required this.text, this.onCancel});
+  const _WaitBody({required this.text, this.code, this.onCancel});
 
   @override
   Widget build(BuildContext context) {
@@ -674,7 +729,14 @@ class _WaitBody extends StatelessWidget {
       padding: _inset,
       child: Column(
         children: [
-          const SizedBox(height: 60),
+          if (code case final code?) ...[
+            const SizedBox(height: 24),
+            _Digits(code),
+            const SizedBox(height: 14),
+            const _SameCode(),
+            const SizedBox(height: 28),
+          ] else
+            const SizedBox(height: 60),
           SizedBox.square(
             dimension: 46,
             child: CircularProgressIndicator(
@@ -715,12 +777,18 @@ class _WaitBody extends StatelessWidget {
 class _PreviewBody extends StatelessWidget {
   final String peerName;
   final MergePreview preview;
+
+  /// 一边删过的条目里，选了删除的
+  final Set<String> delete;
+  final void Function(String id, {required bool delete}) onDelete;
   final bool busy;
   final VoidCallback onMerge;
   final VoidCallback onLater;
   const _PreviewBody({
     required this.peerName,
     required this.preview,
+    required this.delete,
+    required this.onDelete,
     required this.busy,
     required this.onMerge,
     required this.onLater,
@@ -760,6 +828,7 @@ class _PreviewBody extends StatelessWidget {
             ),
           ),
         );
+    final counts = preview.counts(delete);
     final mine = DeviceLook.of(DevicePlatform.macos);
     final theirs = DeviceLook.of(DevicePlatform.ios);
 
@@ -773,7 +842,7 @@ class _PreviewBody extends StatelessWidget {
               preview.localTotal,
               peerName,
               preview.remoteTotal,
-              preview.mergedTotal,
+              counts.total,
             ),
             style: TextStyle(
               fontSize: 16,
@@ -787,16 +856,15 @@ class _PreviewBody extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // 对方独有的，合并后就是这台新增的
                 count(
-                  preview.onlyRemote,
+                  counts.gainLocal,
                   loc.syncDesktopMergeGainSelf,
                   mine.groundOf(skin),
                   mine.palette.ink,
                 ),
                 const SizedBox(width: 8),
                 count(
-                  preview.onlyLocal,
+                  counts.gainRemote,
                   loc.syncMergeGainPeer,
                   theirs.groundOf(skin),
                   theirs.palette.ink,
@@ -824,6 +892,20 @@ class _PreviewBody extends StatelessWidget {
             busy: busy,
             onStrong: onMerge,
           ),
+          if (preview.removed.isNotEmpty) ...[
+            DesktopSectionTitle(
+              loc.syncMergeRemoved,
+              note: loc.syncDesktopItems(preview.removed.length),
+              padding: const EdgeInsets.only(top: 22, bottom: 4),
+            ),
+            RemovedItems(
+              items: preview.removed,
+              peerName: peerName,
+              delete: delete,
+              onChanged: busy ? null : onDelete,
+              inset: 0,
+            ),
+          ],
           if (preview.similar.isNotEmpty) ...[
             DesktopSectionTitle(
               loc.syncMergeSimilar,

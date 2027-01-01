@@ -98,6 +98,7 @@ class _SendSheetState extends ConsumerState<_SendSheet> {
     final value = _values[_field];
     if (value == null || _sendingTo != null) return;
     final loc = AppLocalizations.of(context);
+    final name = peerLabel(context, peer, ref.read(syncStateProvider).peers);
     setState(() {
       _sendingTo = peer.id;
       _error = null;
@@ -109,14 +110,14 @@ class _SendSheetState extends ConsumerState<_SendSheet> {
         await ref
             .read(syncServiceProvider)
             .sendText(value(), peerId: peer.id, sensitive: true),
-        peer.name,
+        name,
       );
     } catch (e, st) {
       error = userErrorMessage(loc, e, st, 'send field');
     }
     if (!mounted) return;
     if (error == null) {
-      Navigator.of(context).pop(peer.name);
+      Navigator.of(context).pop(name);
       return;
     }
     setState(() {
@@ -200,7 +201,7 @@ class _SendSheetState extends ConsumerState<_SendSheet> {
                         ),
                       ),
                     ),
-                  for (final p in peers) _peerRow(loc, p),
+                  for (final p in peers) _peerRow(loc, p, peers),
                   if (_error != null)
                     Semantics(
                       liveRegion: true,
@@ -233,18 +234,18 @@ class _SendSheetState extends ConsumerState<_SendSheet> {
     );
   }
 
-  Widget _peerRow(AppLocalizations loc, PeerDevice p) {
+  Widget _peerRow(AppLocalizations loc, PeerDevice p, List<PeerDevice> all) {
     final skin = context.skin;
     final row = SyncRow(
       leading: DeviceChip(DeviceLook.of(p.platform)),
       title: p.name,
       maxTitleLines: 2,
-      subtitle: peerLinkText(loc, p.link),
+      subtitle: peerNote(context, p, all, peerLinkText(loc, p.link)),
       minHeight: 70,
       inset: 0,
       trailing: p.online
           ? Semantics(
-              label: loc.syncSendTo(p.name),
+              label: loc.syncSendTo(peerLabel(context, p, all)),
               child: SyncSmallButton(
                 label: loc.syncSend,
                 fill: skin.accent,

@@ -54,7 +54,7 @@ class SyncScreen extends ConsumerWidget {
         KeyButton(
           label: loc.syncScanToPair,
           leading: const Icon(Icons.qr_code_scanner_rounded),
-          onPressed: () => PairScanScreen.open(context),
+          onPressed: () => _scan(context, ref),
         ),
         if (!paired)
           SyncTextButton(
@@ -95,7 +95,12 @@ class SyncScreen extends ConsumerWidget {
                 leading: DeviceChip(DeviceLook.of(p.platform)),
                 title: p.name,
                 maxTitleLines: 2,
-                subtitle: peerStatusText(context, p),
+                subtitle: peerNote(
+                  context,
+                  p,
+                  state.peers,
+                  peerStatusText(context, p),
+                ),
                 divider: i > 0,
                 trailing: SyncRow.chevron(context),
                 onTap: () => openDevice(p),
@@ -105,7 +110,7 @@ class SyncScreen extends ConsumerWidget {
           SyncRow(
             leading: const DeviceChip(DeviceLook.clipboard),
             title: loc.syncClipboard,
-            subtitle: _clipboardText(loc, state, ref),
+            subtitle: _clipboardText(context, state, ref),
             trailing: SyncRow.chevron(context),
             onTap: () => context.push('/sync/clipboard'),
           ),
@@ -117,16 +122,34 @@ class SyncScreen extends ConsumerWidget {
     );
   }
 
+  /// 恢复备份后还没选其他设备要不要跟着改，这时配对一定失败：先选，选完接着扫码
+  static Future<void> _scan(BuildContext context, WidgetRef ref) async {
+    if (ref.read(syncStateProvider).paused) {
+      final done = await showModalBottomSheet<bool>(
+        context: context,
+        useRootNavigator: true,
+        backgroundColor: Colors.transparent,
+        barrierColor: context.skin.scrim,
+        elevation: 0,
+        isScrollControlled: true,
+        builder: (_) => const _PausedSheet(),
+      );
+      if (done != true || !context.mounted) return;
+    }
+    await PairScanScreen.open(context);
+  }
+
   static String _clipboardText(
-    AppLocalizations loc,
+    BuildContext context,
     SyncState state,
     WidgetRef ref,
   ) {
+    final loc = AppLocalizations.of(context);
     if (!ref.watch(clipboardSyncProvider).enabled) return loc.syncClipboardOff;
     final peers = state.peers.where((p) => p.syncClipboard);
     return peers.isEmpty
         ? loc.syncClipboardOnNone
-        : loc.syncClipboardOnWith(deviceNames(loc, peers));
+        : loc.syncClipboardOnWith(deviceNames(context, peers, state.peers));
   }
 
   static Future<void> _undo(BuildContext context, WidgetRef ref) async {
@@ -195,30 +218,6 @@ class _ProblemNotice extends StatelessWidget {
 class _PausedNotice extends ConsumerWidget {
   const _PausedNotice();
 
-  Future<void> _choose(
-    BuildContext context,
-    WidgetRef ref, {
-    required bool push,
-  }) async {
-    final loc = AppLocalizations.of(context);
-    final service = ref.read(syncServiceProvider);
-    final yes = await showGlassConfirm(
-      context: context,
-      title: push ? loc.syncPausedPush : loc.syncPausedOnlyHere,
-      content: push ? loc.syncPausedPushBody : loc.syncPausedOnlyHereBody,
-      cancelLabel: loc.commonCancel,
-      confirmLabel:
-          push ? loc.syncPausedPushConfirm : loc.syncPausedOnlyHereConfirm,
-      destructive: true,
-    );
-    if (!yes || !context.mounted) return;
-    await guardSync(
-      context,
-      'resume after restore',
-      () => service.resumeAfterRestore(pushToOthers: push),
-    );
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final loc = AppLocalizations.of(context);
@@ -231,16 +230,113 @@ class _PausedNotice extends ConsumerWidget {
         KeyButton(
           label: loc.syncPausedPush,
           minHeight: 48,
-          onPressed: () => _choose(context, ref, push: true),
+          onPressed: () => resumeAfterRestore(
+            context,
+            ref.read(syncServiceProvider),
+            push: true,
+          ),
         ),
         KeyButton(
           label: loc.syncPausedOnlyHere,
           minHeight: 48,
           fill: ink.withValues(alpha: .1),
           foreground: ink,
-          onPressed: () => _choose(context, ref, push: false),
+          onPressed: () => resumeAfterRestore(
+            context,
+            ref.read(syncServiceProvider),
+            push: false,
+          ),
         ),
       ],
+    );
+  }
+}
+
+/// 点了“扫码配对”但同步还暂停着：先选用哪边的内容。选好后关掉，返回 true。
+class _PausedSheet extends ConsumerStatefulWidget {
+  const _PausedSheet();
+
+  @override
+  ConsumerState<_PausedSheet> createState() => _PausedSheetState();
+}
+
+class _PausedSheetState extends ConsumerState<_PausedSheet> {
+  /// 从点下去到做完，两个选项都不能再点
+  bool _busy = false;
+
+  Future<void> _choose({required bool push}) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final ok = await resumeAfterRestore(
+      context,
+      ref.read(syncServiceProvider),
+      push: push,
+    );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    // 等的时候用户可能已经把弹层划掉了，不能把下面那页关掉
+    if (ok && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      Navigator.of(context).pop(true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final skin = context.skin;
+    return KeySheet(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: FitTitle(
+                      loc.syncPausedTitle,
+                      style: context.appTitle(
+                        23,
+                        color: skin.textPrimary,
+                        height: 1.3,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    loc.syncPausedBody,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      height: 1.5,
+                      fontWeight: FontWeight.w500,
+                      color: skin.textTertiary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          KeyButton(
+            label: loc.syncPausedPush,
+            onPressed: _busy ? null : () => _choose(push: true),
+          ),
+          const SizedBox(height: 8),
+          KeyButton(
+            label: loc.syncPausedOnlyHere,
+            style: KeyButtonStyle.quiet,
+            onPressed: _busy ? null : () => _choose(push: false),
+          ),
+          SyncTextButton(
+            label: loc.commonCancel,
+            onTap: () => Navigator.of(context).pop(),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lan_discovery/lan_discovery.dart';
 import 'package:password_vault/core/crypto/field_encryptor.dart';
 import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/features/sync/data/sync_pause.dart';
@@ -33,6 +34,24 @@ void main() {
     await ios.add('二');
     await w.pairByScan(ios, mac);
   }
+
+  lanTest('没有设备发现服务，靠上次的地址连上后，不再说不能同步（D25）', (w) async {
+    final mac = await w.machine('Mac');
+    final ios = await w.machine('手机', platform: DevicePlatform.ios);
+    await w.pairByScan(ios, mac);
+    w.lan.working = false;
+    ios.discovery.emit(const LanFailed(-1, browsing: true));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(ios.sees(mac), isTrue);
+    expect(ios.service.state.value.problem, isNull);
+
+    // 断开后问题还在，要接着说
+    await mac.shutDown();
+    await until(
+      () => ios.service.state.value.problem == SyncProblem.unavailable,
+      '断开后又提示',
+    );
+  });
 
   lanTest('一方锁定时停下，对方显示已锁定；解锁后补上', (w) async {
     await paired(w);

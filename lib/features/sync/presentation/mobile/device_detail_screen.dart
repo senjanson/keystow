@@ -61,7 +61,7 @@ class _DeviceDetailScreenState extends ConsumerState<DeviceDetailScreen> {
     final yes = await showGlassConfirm(
       context: context,
       title: loc.syncRemove,
-      subtitle: peer.name,
+      subtitle: peerLabel(context, peer, ref.read(syncStateProvider).peers),
       content: loc.syncRemoveNote,
       cancelLabel: loc.commonCancel,
       confirmLabel: loc.syncRemoveConfirm,

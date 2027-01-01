@@ -41,6 +41,7 @@ const fastTiming = SyncTiming(
   find: Duration(milliseconds: 500),
   pairDial: Duration(milliseconds: 700),
   background: Duration(milliseconds: 200),
+  echo: Duration(seconds: 1),
 );
 
 /// 等到条件成立，不靠固定的等待时间
@@ -243,8 +244,8 @@ class TestClipboard implements ClipboardBridge {
   /// 系统剪贴板写不进去
   bool broken = false;
 
-  void copy(String text, {bool concealed = false}) =>
-      _copied.add(CopiedText(text, concealed: concealed));
+  void copy(String text, {bool concealed = false, bool remote = false}) =>
+      _copied.add(CopiedText(text, concealed: concealed, remote: remote));
 
   @override
   Stream<CopiedText> get copied => _copied.stream;

@@ -52,7 +52,7 @@ void main() {
 
     final p = await preview(w);
     expect((p.localTotal, p.remoteTotal), (3, 3));
-    expect((p.onlyLocal, p.onlyRemote, p.same, p.mergedTotal), (2, 2, 1, 5));
+    expect((p.onlyLocal, p.onlyRemote, p.same, p.counts().total), (2, 2, 1, 5));
     expect(p.similar.single.title, 'Gmail');
     expect(p.similar.single.diff, SimilarDiff.password);
 
@@ -177,13 +177,226 @@ void main() {
     }
   });
 
+  group('重新配对，之前一边删过的（D44）', () {
+    /// 配过对、又解除了；两边都有同样的几条
+    Future<Map<String, String>> unpaired(World w, List<String> titles) async {
+      await two(w);
+      final ids = {
+        for (final t in titles)
+          t: await mac.add(t, username: '$t@a.com', url: 'https://$t.com'),
+      };
+      await w.pairByScan(ios, mac);
+      await ios.service.removePeer(mac.id);
+      await until(() => !mac.knows(ios), '电脑也解除');
+      return ids;
+    }
+
+    lanTest('预览列出一边删过、一边还在用的，说得出在哪边删的', (w) async {
+      final ids = await unpaired(w, ['手机扔', '电脑扔', '手机彻底删', '都扔', '没动']);
+      await ios.items.delete(ids['手机扔']!);
+      await mac.items.delete(ids['电脑扔']!);
+      await ios.items.delete(ids['手机彻底删']!);
+      await ios.items.deletePermanently(ids['手机彻底删']!);
+      await ios.items.delete(ids['都扔']!);
+      await mac.items.delete(ids['都扔']!);
+      await ios.add('新的', username: 'n');
+
+      final p = await preview(w);
+      expect(
+        {for (final r in p.removed) r.title: r.here},
+        {'手机扔': true, '电脑扔': false, '手机彻底删': true},
+      );
+      expect((p.localTotal, p.remoteTotal), (3, 3));
+      expect((p.same, p.onlyLocal, p.onlyRemote), (1, 1, 0));
+      expect(p.counts(), (gainLocal: 2, gainRemote: 2, total: 5));
+      expect(
+        p.counts({ids['手机扔']!, ids['电脑扔']!}),
+        (gainLocal: 1, gainRemote: 1, total: 3),
+      );
+      expect(p.similar, isEmpty);
+    });
+
+    lanTest('默认都保留，两边都在正常列表里', (w) async {
+      final ids = await unpaired(w, ['手机扔', '电脑扔', '手机彻底删', '电脑彻底删']);
+      await ios.items.delete(ids['手机扔']!);
+      await mac.items.delete(ids['电脑扔']!);
+      await ios.items.delete(ids['手机彻底删']!);
+      await ios.items.deletePermanently(ids['手机彻底删']!);
+      await mac.items.delete(ids['电脑彻底删']!);
+      await mac.items.deletePermanently(ids['电脑彻底删']!);
+      final p = await preview(w);
+      await merge(w);
+      for (final m in [mac, ios]) {
+        expect(await m.titles(), ids.keys.toList()..sort());
+        expect(await m.titles(), hasLength(p.counts().total));
+      }
+    });
+
+    lanTest('选了删除的，不管原来怎么删的，都放进两边的废纸篓', (w) async {
+      final ids = await unpaired(w, ['手机扔', '电脑扔', '手机彻底删', '电脑彻底删', '留']);
+      await ios.items.delete(ids['手机扔']!);
+      // 很久以前扔的，从现在起重新算 30 天
+      await ios.patch(
+        ids['手机扔']!,
+        const VaultItemsCompanion(deletedAt: Value(1000)),
+      );
+      await mac.items.delete(ids['电脑扔']!);
+      await ios.items.delete(ids['手机彻底删']!);
+      await ios.items.deletePermanently(ids['手机彻底删']!);
+      await mac.items.delete(ids['电脑彻底删']!);
+      await mac.items.deletePermanently(ids['电脑彻底删']!);
+      await ios.items.delete(ids['留']!);
+
+      final p = await preview(w);
+      final delete = {
+        for (final e in ids.entries)
+          if (e.key != '留') e.value,
+      };
+      expect(p.counts(delete).total, 1);
+      await ios.service.confirmMerge(delete: delete);
+      await w.finish(ios, mac);
+      for (final m in [mac, ios]) {
+        expect(await m.titles(), ['留']);
+        for (final id in delete) {
+          final at = (await m.row(id))!.deletedAt!;
+          expect(
+            DateTime.now().millisecondsSinceEpoch - at,
+            lessThan(60 * 1000),
+          );
+        }
+      }
+    });
+
+    lanTest('一边彻底删了、另一边在废纸篓里：两边都彻底删，不问', (w) async {
+      final ids = await unpaired(w, ['甲', '乙']);
+      await ios.items.delete(ids['甲']!);
+      await ios.items.deletePermanently(ids['甲']!);
+      await mac.items.delete(ids['甲']!);
+      await mac.items.delete(ids['乙']!);
+      await mac.items.deletePermanently(ids['乙']!);
+      await ios.items.delete(ids['乙']!);
+      final p = await preview(w);
+      expect(p.removed, isEmpty);
+      expect(p.counts().total, 0);
+      await merge(w);
+      for (final m in [mac, ios]) {
+        expect(await m.row(ids['甲']!), isNull);
+        expect(await m.row(ids['乙']!), isNull);
+      }
+      // 之后照常同步，不会又回来
+      await mac.add('后来的');
+      await until(() async => (await ios.titles()).length == 1, '后来的到手机');
+      expect(await ios.row(ids['甲']!), isNull);
+    });
+
+    lanTest('两边都彻底删时，里面还没选的那份密码也不留', (w) async {
+      await two(w);
+      final id = await mac.add('A', password: '原来');
+      await w.pairByScan(ios, mac);
+      await w.clash(
+        mac,
+        ios,
+        id,
+        onA: {'password': 'LOSER'},
+        onB: {'password': 'X'},
+      );
+      await ios.service.removePeer(mac.id);
+      await until(() => !mac.knows(ios), '电脑也解除');
+      await ios.items.delete(id);
+      await ios.items.deletePermanently(id);
+      await mac.items.delete(id);
+      await w.pairByScan(ios, mac);
+      for (final m in [mac, ios]) {
+        expect(await m.row(id), isNull);
+        expect(await m.db.select(m.db.syncConflicts).get(), isEmpty);
+      }
+    });
+
+    lanTest('删了又重新建了一样的：合成一条，不问', (w) async {
+      final ids = await unpaired(w, ['甲']);
+      await ios.items.delete(ids['甲']!);
+      await ios.add('甲', username: '甲@a.com', url: 'https://甲.com');
+      final p = await preview(w);
+      expect(p.removed, isEmpty);
+      expect((p.same, p.counts().total), (1, 1));
+      await merge(w);
+      for (final m in [mac, ios]) {
+        expect(await m.titles(), ['甲']);
+      }
+    });
+
+    lanTest('废纸篓里那份密码不一样时，不和新建的合，两个密码都在', (w) async {
+      await two(w);
+      final id = await mac.add('甲', password: '旧');
+      await w.pairByScan(ios, mac);
+      await ios.service.removePeer(mac.id);
+      await until(() => !mac.knows(ios), '电脑也解除');
+      await ios.edit(id, change: {'password': '新'});
+      await ios.items.delete(id);
+      final again = await ios.add('甲', password: '旧');
+      final p = await preview(w);
+      expect([for (final r in p.removed) r.id], [id]);
+      await merge(w);
+      for (final m in [mac, ios]) {
+        expect((await m.plain(id))['password'], '新');
+        expect((await m.plain(again))['password'], '旧');
+      }
+    });
+
+    lanTest('选了删除以后，这台又改过的留着', (w) async {
+      final ids = await unpaired(w, ['甲']);
+      await mac.items.delete(ids['甲']!);
+      await preview(w);
+      await ios.edit(ids['甲']!, change: {'password': '刚改的'});
+      await ios.service.confirmMerge(delete: {ids['甲']!});
+      await w.finish(ios, mac);
+      for (final m in [mac, ios]) {
+        expect(await m.titles(), ['甲']);
+        expect((await m.plain(ids['甲']!))['password'], '刚改的');
+      }
+    });
+
+    lanTest('对方彻底删过的，看着预览时才扔掉：留在废纸篓，不彻底删', (w) async {
+      final ids = await unpaired(w, ['甲']);
+      await mac.items.delete(ids['甲']!);
+      await mac.items.deletePermanently(ids['甲']!);
+      await preview(w);
+      await ios.items.delete(ids['甲']!);
+      await merge(w);
+      for (final m in [mac, ios]) {
+        expect((await m.row(ids['甲']!))!.deletedAt, isNotNull);
+      }
+    });
+
+    lanTest('只是从废纸篓放回来，也通知密码库变了', (w) async {
+      final ids = await unpaired(w, ['甲']);
+      await ios.items.delete(ids['甲']!);
+      await preview(w);
+      final before = ios.vaultChanges;
+      await merge(w);
+      expect(await ios.titles(), ['甲']);
+      expect(ios.vaultChanges, greaterThan(before));
+    });
+
+    lanTest('看着预览时又扔掉的，按扔掉算，不会被悄悄放回来', (w) async {
+      final ids = await unpaired(w, ['甲', '乙']);
+      await preview(w);
+      await ios.items.delete(ids['甲']!);
+      await merge(w);
+      for (final m in [mac, ios]) {
+        expect(await m.titles(), ['乙']);
+        expect((await m.row(ids['甲']!))!.deletedAt, isNotNull);
+      }
+    });
+  });
+
   lanTest('自己就有两条一样的，不会都并进对方那一条', (w) async {
     await two(w);
     await ios.add('A');
     await ios.add('A');
     await mac.add('A');
     final p = await preview(w);
-    expect((p.same, p.onlyLocal, p.mergedTotal), (1, 1, 2));
+    expect((p.same, p.onlyLocal, p.counts().total), (1, 1, 2));
     await merge(w);
     expect(await mac.titles(), ['A', 'A']);
   });

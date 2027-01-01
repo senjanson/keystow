@@ -112,7 +112,9 @@ class _PeerPageState extends ConsumerState<PeerPage> {
     final loc = AppLocalizations.of(context);
     final ok = await showGlassConfirm(
       context: context,
-      title: loc.syncRemoveTitle(_peer.name),
+      title: loc.syncRemoveTitle(
+        peerLabel(context, _peer, ref.read(syncStateProvider).peers),
+      ),
       content: loc.syncRemoveNote,
       cancelLabel: loc.commonCancel,
       confirmLabel: loc.syncRemoveConfirm,
@@ -481,26 +483,6 @@ class PausedPage extends ConsumerWidget {
       ref.watch(syncStateProvider.select((s) => s.selfPlatform)),
     );
 
-    Future<void> resume({required bool push}) async {
-      final ok = await showGlassConfirm(
-        context: context,
-        title: push ? loc.syncPausedPush : loc.syncPausedOnlyHere,
-        content: push ? loc.syncPausedPushBody : loc.syncPausedOnlyHereBody,
-        cancelLabel: loc.commonCancel,
-        confirmLabel:
-            push ? loc.syncPausedPushConfirm : loc.syncPausedOnlyHereConfirm,
-        destructive: true,
-      );
-      if (!ok || !context.mounted) return;
-      await guardSync(
-        context,
-        'resume after restore',
-        () => ref
-            .read(syncServiceProvider)
-            .resumeAfterRestore(pushToOthers: push),
-      );
-    }
-
     Widget option(String title, String body, {required bool push}) => Padding(
           padding: const EdgeInsets.fromLTRB(
             kDesktopCardInset,
@@ -515,7 +497,11 @@ class PausedPage extends ConsumerWidget {
                 label: title,
                 style: push ? KeyButtonStyle.strong : KeyButtonStyle.quiet,
                 minHeight: 52,
-                onPressed: () => resume(push: push),
+                onPressed: () => resumeAfterRestore(
+                  context,
+                  ref.read(syncServiceProvider),
+                  push: push,
+                ),
               ),
               const SizedBox(height: 7),
               Text(

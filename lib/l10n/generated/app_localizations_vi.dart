@@ -2155,6 +2155,14 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get syncErrNotMergedTitle => 'Chưa gộp';
+
+  @override
+  String syncErrNotMergedBody(String name) {
+    return '$name đã hủy hoặc kết nối bị ngắt. Dữ liệu gửi để xem trước không được lưu và cả hai kho mật khẩu đều không bị thay đổi.';
+  }
+
+  @override
   String get syncErrPeerTooOldTitle => 'Phiên bản trên thiết bị kia quá cũ';
 
   @override
@@ -2250,7 +2258,8 @@ class AppLocalizationsVi extends AppLocalizations {
   String get syncEmptyStep1 => 'Cài đặt Keystow trên máy tính';
 
   @override
-  String get syncEmptyStep1Body => 'Tìm Keystow trên Mac App Store';
+  String get syncEmptyStep1Body =>
+      'Máy tính và điện thoại phải dùng cùng mạng Wi-Fi';
 
   @override
   String get syncEmptyStep2Body => 'Máy tính sẽ hiển thị một mã QR';
@@ -2350,6 +2359,16 @@ class AppLocalizationsVi extends AppLocalizations {
   String get syncPairedAt => 'Ngày ghép đôi';
 
   @override
+  String syncPairedOn(String date) {
+    return 'Ghép đôi ngày $date';
+  }
+
+  @override
+  String syncNamePaired(String name, String date) {
+    return '$name (ghép đôi ngày $date)';
+  }
+
+  @override
   String get syncPairedAtBody =>
       'Kết nối được mã hóa, danh tính thiết bị được kiểm tra mỗi lần';
 
@@ -2427,7 +2446,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get syncPairMergeBody =>
-      'Sau đó, thay đổi ở bên nào cũng được đồng bộ sang bên kia';
+      'Sau đó, các thay đổi được đồng bộ sang mọi thiết bị đã ghép đôi';
 
   @override
   String get syncPairMasterTitle => 'Mỗi thiết bị giữ mật khẩu chính riêng';
@@ -2437,14 +2456,14 @@ class AppLocalizationsVi extends AppLocalizations {
       'Đổi mật khẩu chính trên một thiết bị không ảnh hưởng đến thiết bị kia';
 
   @override
-  String get syncPairSecureTitleComputer => 'Được mã hóa, chỉ với máy tính này';
-
-  @override
-  String get syncPairSecureTitlePhone => 'Được mã hóa, chỉ với điện thoại này';
+  String get syncPairSecureTitle => 'Luôn được mã hóa khi truyền';
 
   @override
   String get syncPairSecureBody =>
       'Người khác trên cùng mạng Wi-Fi không xem được gì';
+
+  @override
+  String get syncPairSameCode => 'Thiết bị kia phải hiển thị cùng dãy số';
 
   @override
   String get syncPairConfirmFace => 'Xác nhận bằng Face ID';
@@ -2556,6 +2575,27 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get syncMergeRemoved => 'Đã xóa trên một thiết bị';
+
+  @override
+  String get syncMergeRemovedBody =>
+      'Mục bạn xóa sẽ vào thùng rác trên cả hai thiết bị. Bạn có thể khôi phục trong 30 ngày.';
+
+  @override
+  String get syncMergeRemovedPhone => 'Đã xóa trên điện thoại này';
+
+  @override
+  String get syncMergeRemovedComputer => 'Đã xóa trên máy tính này';
+
+  @override
+  String syncMergeRemovedPeer(String name) {
+    return 'Đã xóa trên $name';
+  }
+
+  @override
+  String get syncMergeKeep => 'Giữ';
+
+  @override
   String get syncMergeDiffPassword => 'khác mật khẩu';
 
   @override
@@ -2584,10 +2624,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get syncClipToDevices => 'Gửi đến thiết bị khác';
 
   @override
-  String get syncClipToHint => 'Sau đó chỉ cần dán trên thiết bị kia';
+  String get syncClipToHint =>
+      'Sau đó dán trên thiết bị kia. Tự động xóa sau 30 giây';
 
   @override
-  String get syncClipToComputerHint => 'Sau đó chỉ cần dán trên máy tính';
+  String get syncClipToComputerHint =>
+      'Sau đó dán trên máy tính. Tự động xóa sau 30 giây';
 
   @override
   String get syncClipAllDevices => 'Tất cả thiết bị trực tuyến';
@@ -2599,18 +2641,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get syncClipPasteSend => 'Dán và gửi';
 
   @override
-  String syncClipSent(String name) {
-    return 'Đã gửi đến $name';
-  }
-
-  @override
   String get syncClipRecent => 'Gần đây';
 
   @override
   String get syncClipRecentNote => 'Bị xóa khi khóa';
 
   @override
-  String get syncClipRecentEmpty => 'Chưa gửi hoặc nhận văn bản nào';
+  String get syncClipRecentEmpty => 'Chưa có gì ở đây';
 
   @override
   String get syncClipClear => 'Xóa lịch sử';
@@ -2903,7 +2940,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get syncDesktopClipSkipHint =>
-      'Mật khẩu sao chép từ trình quản lý mật khẩu khác sẽ không được gửi đi';
+      'Chỉ bỏ qua nội dung được đánh dấu là ẩn. Một số trình quản lý mật khẩu không đánh dấu, nên mật khẩu sao chép từ đó vẫn được gửi đi.';
 
   @override
   String get syncDesktopClipFooter =>

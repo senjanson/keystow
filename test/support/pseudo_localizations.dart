@@ -1678,6 +1678,9 @@ class PseudoLocalizations extends AppLocalizationsEn {
   String get syncErrRejectedTitle =>
       _real(_long(super.syncErrRejectedTitle, original.syncErrRejectedTitle), (l) => l.syncErrRejectedTitle);
   @override
+  String get syncErrNotMergedTitle =>
+      _real(_long(super.syncErrNotMergedTitle, original.syncErrNotMergedTitle), (l) => l.syncErrNotMergedTitle);
+  @override
   String get syncErrPeerTooOldTitle =>
       _real(_long(super.syncErrPeerTooOldTitle, original.syncErrPeerTooOldTitle), (l) => l.syncErrPeerTooOldTitle);
   @override
@@ -1900,14 +1903,14 @@ class PseudoLocalizations extends AppLocalizationsEn {
   String get syncPairMasterBody =>
       _real(_long(super.syncPairMasterBody, original.syncPairMasterBody), (l) => l.syncPairMasterBody);
   @override
-  String get syncPairSecureTitleComputer =>
-      _real(_long(super.syncPairSecureTitleComputer, original.syncPairSecureTitleComputer), (l) => l.syncPairSecureTitleComputer);
-  @override
-  String get syncPairSecureTitlePhone =>
-      _real(_long(super.syncPairSecureTitlePhone, original.syncPairSecureTitlePhone), (l) => l.syncPairSecureTitlePhone);
+  String get syncPairSecureTitle =>
+      _real(_long(super.syncPairSecureTitle, original.syncPairSecureTitle), (l) => l.syncPairSecureTitle);
   @override
   String get syncPairSecureBody =>
       _real(_long(super.syncPairSecureBody, original.syncPairSecureBody), (l) => l.syncPairSecureBody);
+  @override
+  String get syncPairSameCode =>
+      _real(_long(super.syncPairSameCode, original.syncPairSameCode), (l) => l.syncPairSameCode);
   @override
   String get syncPairConfirmFace =>
       _real(_long(super.syncPairConfirmFace, original.syncPairConfirmFace), (l) => l.syncPairConfirmFace);
@@ -1974,6 +1977,21 @@ class PseudoLocalizations extends AppLocalizationsEn {
   @override
   String get syncMergeSimilar =>
       _real(_long(super.syncMergeSimilar, original.syncMergeSimilar), (l) => l.syncMergeSimilar);
+  @override
+  String get syncMergeRemoved =>
+      _real(_long(super.syncMergeRemoved, original.syncMergeRemoved), (l) => l.syncMergeRemoved);
+  @override
+  String get syncMergeRemovedBody =>
+      _real(_long(super.syncMergeRemovedBody, original.syncMergeRemovedBody), (l) => l.syncMergeRemovedBody);
+  @override
+  String get syncMergeRemovedPhone =>
+      _real(_long(super.syncMergeRemovedPhone, original.syncMergeRemovedPhone), (l) => l.syncMergeRemovedPhone);
+  @override
+  String get syncMergeRemovedComputer =>
+      _real(_long(super.syncMergeRemovedComputer, original.syncMergeRemovedComputer), (l) => l.syncMergeRemovedComputer);
+  @override
+  String get syncMergeKeep =>
+      _real(_long(super.syncMergeKeep, original.syncMergeKeep), (l) => l.syncMergeKeep);
   @override
   String get syncMergeDiffPassword =>
       _real(_long(super.syncMergeDiffPassword, original.syncMergeDiffPassword), (l) => l.syncMergeDiffPassword);
@@ -2828,6 +2846,10 @@ class PseudoLocalizations extends AppLocalizationsEn {
       _real(_long(super.syncErrRejectedBody(name), original.syncErrRejectedBody(name)),
           (l) => l.syncErrRejectedBody(name));
   @override
+  String syncErrNotMergedBody(String name) =>
+      _real(_long(super.syncErrNotMergedBody(name), original.syncErrNotMergedBody(name)),
+          (l) => l.syncErrNotMergedBody(name));
+  @override
   String syncClipboardOnWith(String names) =>
       _real(_long(super.syncClipboardOnWith(names), original.syncClipboardOnWith(names)),
           (l) => l.syncClipboardOnWith(names));
@@ -2839,6 +2861,14 @@ class PseudoLocalizations extends AppLocalizationsEn {
   String syncLastSyncCounts(int received, int sent) =>
       _real(_long(super.syncLastSyncCounts(received, sent), original.syncLastSyncCounts(received, sent)),
           (l) => l.syncLastSyncCounts(received, sent));
+  @override
+  String syncPairedOn(String date) =>
+      _real(_long(super.syncPairedOn(date), original.syncPairedOn(date)),
+          (l) => l.syncPairedOn(date));
+  @override
+  String syncNamePaired(String name, String date) =>
+      _real(_long(super.syncNamePaired(name, date), original.syncNamePaired(name, date)),
+          (l) => l.syncNamePaired(name, date));
   @override
   String syncRemoveTitle(String name) =>
       _real(_long(super.syncRemoveTitle(name), original.syncRemoveTitle(name)),
@@ -2888,9 +2918,9 @@ class PseudoLocalizations extends AppLocalizationsEn {
       _real(_long(super.syncMergeSimilarCount(n), original.syncMergeSimilarCount(n)),
           (l) => l.syncMergeSimilarCount(n));
   @override
-  String syncClipSent(String name) =>
-      _real(_long(super.syncClipSent(name), original.syncClipSent(name)),
-          (l) => l.syncClipSent(name));
+  String syncMergeRemovedPeer(String name) =>
+      _real(_long(super.syncMergeRemovedPeer(name), original.syncMergeRemovedPeer(name)),
+          (l) => l.syncMergeRemovedPeer(name));
   @override
   String syncSendTo(String name) =>
       _real(_long(super.syncSendTo(name), original.syncSendTo(name)),

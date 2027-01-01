@@ -64,10 +64,15 @@ class Device {
 
   Future<List<SyncConflict>> conflicts() => db.select(db.syncConflicts).get();
 
+  /// 彻底删过
+  Future<bool> purged(String id) async => (await store.exportAll())
+      .any((s) => s.kind == SyncKinds.item && s.id == id && s.deleted);
+
   /// 看得到的全部密码：条目里的、历史里的、还没选的
-  Future<Set<String>> visible() async {
+  Future<Set<String>> visible({Set<String> without = const {}}) async {
     final out = <String>{};
     for (final i in await db.select(db.vaultItems).get()) {
+      if (without.contains(i.id)) continue;
       final plain =
           jsonDecode(await FieldEncryptor.decrypt(i.encryptedData, key)) as Map;
       out.add(plain['password'] as String);
@@ -76,6 +81,7 @@ class Device {
       }
     }
     for (final c in await conflicts()) {
+      if (without.contains(c.itemId)) continue;
       out.add(await conflictPassword(c));
     }
     return out;
@@ -523,11 +529,23 @@ void main() {
       for (var step = 0; step < 6; step++) {
         await change(r.nextBool() ? mac : phone);
       }
-      final before = {...await mac.visible(), ...await phone.visible()};
+      // 一边彻底删了、另一边在废纸篓里的，两边都彻底删掉
+      final gone = {
+        for (final (a, b) in [(mac, phone), (phone, mac)])
+          for (final s in await a.store.exportAll())
+            if (s.meta?['deletedAt'] != null && await b.purged(s.id)) s.id,
+      };
+      final before = {
+        ...await mac.visible(without: gone),
+        ...await phone.visible(without: gone),
+      };
       final flip = r.nextBool();
       await (flip ? firstMerge(mac, phone) : firstMerge(phone, mac));
       await expectSame([mac, phone]);
       expect(await mac.visible(), containsAll(before));
+      for (final id in gone) {
+        expect(await mac.row(id), isNull);
+      }
 
       // 第三台有几条一样的，有的建得早、有的晚
       for (final i in await mac.db.select(mac.db.vaultItems).get()) {

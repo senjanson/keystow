@@ -3778,6 +3778,18 @@ abstract class AppLocalizations {
   /// **'{name} didn’t confirm, or the identity check failed. No data was sent.'**
   String syncErrRejectedBody(String name);
 
+  /// No description provided for @syncErrNotMergedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Not merged'**
+  String get syncErrNotMergedTitle;
+
+  /// No description provided for @syncErrNotMergedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} cancelled, or the connection dropped. Data sent for the preview wasn’t saved, and neither vault was changed.'**
+  String syncErrNotMergedBody(String name);
+
   /// No description provided for @syncErrPeerTooOldTitle.
   ///
   /// In en, this message translates to:
@@ -3943,7 +3955,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncEmptyStep1Body.
   ///
   /// In en, this message translates to:
-  /// **'Search for Keystow in the Mac App Store'**
+  /// **'The computer and phone must be on the same Wi-Fi'**
   String get syncEmptyStep1Body;
 
   /// No description provided for @syncEmptyStep2Body.
@@ -4120,6 +4132,18 @@ abstract class AppLocalizations {
   /// **'Paired on'**
   String get syncPairedAt;
 
+  /// No description provided for @syncPairedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired {date}'**
+  String syncPairedOn(String date);
+
+  /// No description provided for @syncNamePaired.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} (paired {date})'**
+  String syncNamePaired(String name, String date);
+
   /// No description provided for @syncPairedAtBody.
   ///
   /// In en, this message translates to:
@@ -4249,7 +4273,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncPairMergeBody.
   ///
   /// In en, this message translates to:
-  /// **'Changes on either side then sync to the other'**
+  /// **'Later changes sync to all your paired devices'**
   String get syncPairMergeBody;
 
   /// No description provided for @syncPairMasterTitle.
@@ -4264,23 +4288,23 @@ abstract class AppLocalizations {
   /// **'Changing it on one device doesn’t affect the other'**
   String get syncPairMasterBody;
 
-  /// No description provided for @syncPairSecureTitleComputer.
+  /// No description provided for @syncPairSecureTitle.
   ///
   /// In en, this message translates to:
-  /// **'Encrypted, only with this computer'**
-  String get syncPairSecureTitleComputer;
-
-  /// No description provided for @syncPairSecureTitlePhone.
-  ///
-  /// In en, this message translates to:
-  /// **'Encrypted, only with this phone'**
-  String get syncPairSecureTitlePhone;
+  /// **'Encrypted all the way'**
+  String get syncPairSecureTitle;
 
   /// No description provided for @syncPairSecureBody.
   ///
   /// In en, this message translates to:
   /// **'Others on the same Wi-Fi can’t see anything'**
   String get syncPairSecureBody;
+
+  /// No description provided for @syncPairSameCode.
+  ///
+  /// In en, this message translates to:
+  /// **'The other device must show the same number'**
+  String get syncPairSameCode;
 
   /// No description provided for @syncPairConfirmFace.
   ///
@@ -4462,6 +4486,42 @@ abstract class AppLocalizations {
   /// **'{n}, all kept'**
   String syncMergeSimilarCount(int n);
 
+  /// No description provided for @syncMergeRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted on one device'**
+  String get syncMergeRemoved;
+
+  /// No description provided for @syncMergeRemovedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Items you delete go to the trash on both devices. You can restore them for 30 days.'**
+  String get syncMergeRemovedBody;
+
+  /// No description provided for @syncMergeRemovedPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted on this phone'**
+  String get syncMergeRemovedPhone;
+
+  /// No description provided for @syncMergeRemovedComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted on this computer'**
+  String get syncMergeRemovedComputer;
+
+  /// No description provided for @syncMergeRemovedPeer.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted on {name}'**
+  String syncMergeRemovedPeer(String name);
+
+  /// No description provided for @syncMergeKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep'**
+  String get syncMergeKeep;
+
   /// No description provided for @syncMergeDiffPassword.
   ///
   /// In en, this message translates to:
@@ -4519,13 +4579,13 @@ abstract class AppLocalizations {
   /// No description provided for @syncClipToHint.
   ///
   /// In en, this message translates to:
-  /// **'Then just paste on that device'**
+  /// **'Then paste on that device within 30 seconds, before it clears'**
   String get syncClipToHint;
 
   /// No description provided for @syncClipToComputerHint.
   ///
   /// In en, this message translates to:
-  /// **'Then just paste on the computer'**
+  /// **'Then paste on the computer within 30 seconds, before it clears'**
   String get syncClipToComputerHint;
 
   /// No description provided for @syncClipAllDevices.
@@ -4546,12 +4606,6 @@ abstract class AppLocalizations {
   /// **'Paste and send'**
   String get syncClipPasteSend;
 
-  /// No description provided for @syncClipSent.
-  ///
-  /// In en, this message translates to:
-  /// **'Sent to {name}'**
-  String syncClipSent(String name);
-
   /// No description provided for @syncClipRecent.
   ///
   /// In en, this message translates to:
@@ -4567,7 +4621,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncClipRecentEmpty.
   ///
   /// In en, this message translates to:
-  /// **'Nothing sent or received yet'**
+  /// **'Nothing here yet'**
   String get syncClipRecentEmpty;
 
   /// No description provided for @syncClipClear.
@@ -5035,7 +5089,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncDesktopClipSkipHint.
   ///
   /// In en, this message translates to:
-  /// **'Passwords copied by other password managers are never sent'**
+  /// **'Only skips content marked as hidden. Some password managers don’t mark it, so passwords copied from them are still sent.'**
   String get syncDesktopClipSkipHint;
 
   /// No description provided for @syncDesktopClipFooter.

@@ -112,6 +112,8 @@ abstract class _WatchingClipboardBridge implements ClipboardBridge {
           CopiedText(
             args['text'] as String,
             concealed: args['concealed'] as bool,
+            // 只有 macOS 会带
+            remote: args['remote'] as bool? ?? false,
           ),
         );
       case 'blocked':

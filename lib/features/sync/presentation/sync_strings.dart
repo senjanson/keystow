@@ -114,6 +114,14 @@ String? peerHintText(AppLocalizations loc, PeerDevice peer) =>
         title: loc.syncErrRejectedTitle,
         body: loc.syncErrRejectedBody(name),
       ),
+    PairingError.notMerged => (
+        title: loc.syncErrNotMergedTitle,
+        body: loc.syncErrNotMergedBody(name),
+      ),
+    PairingError.paused => (
+        title: loc.syncPausedTitle,
+        body: loc.syncPausedBody,
+      ),
     PairingError.peerTooOld => (
         title: loc.syncErrPeerTooOldTitle,
         body: loc.syncHintPeerTooOld(name),
@@ -151,9 +159,70 @@ String? sendErrorText(AppLocalizations loc, SendResult result, String name) =>
       SendResult.peerLocked => loc.syncSendPeerLocked(name),
     };
 
+/// 和 [all] 里别的设备同名时，靠配对日期分清，同一天配的再加时间；不同名是 null。
+String? _pairedDate(
+  BuildContext context,
+  PeerDevice peer,
+  Iterable<PeerDevice> all,
+) {
+  final name = peer.name.trim().toLowerCase();
+  final at = peer.pairedAt.toLocal();
+  final same = [
+    for (final p in all)
+      if (p.id != peer.id && p.name.trim().toLowerCase() == name)
+        p.pairedAt.toLocal(),
+  ];
+  if (same.isEmpty) return null;
+  bool minute(DateTime d) =>
+      d.difference(at).inMinutes == 0 && d.minute == at.minute;
+  final sameDay = same.any(
+    (d) => d.year == at.year && d.month == at.month && d.day == at.day,
+  );
+  return sameDay
+      ? _format(
+          context,
+          at,
+          (tag) => same.any(minute)
+              ? DateFormat.yMMMd(tag).add_Hms()
+              : DateFormat.yMMMd(tag).add_Hm(),
+        )
+      : syncDateText(context, at);
+}
+
+/// 一句话里用的设备名：“iPhone”，有同名的是“iPhone（2027年3月2日配对）”。
+String peerLabel(
+  BuildContext context,
+  PeerDevice peer,
+  Iterable<PeerDevice> all,
+) {
+  final date = _pairedDate(context, peer, all);
+  return date == null
+      ? peer.name
+      : AppLocalizations.of(context).syncNamePaired(peer.name, date);
+}
+
+/// 设备名下面那行小字：有同名的先写哪天配对的，再写 [status]。
+String peerNote(
+  BuildContext context,
+  PeerDevice peer,
+  Iterable<PeerDevice> all,
+  String status,
+) {
+  final date = _pairedDate(context, peer, all);
+  if (date == null) return status;
+  final loc = AppLocalizations.of(context);
+  return loc.syncJoin(loc.syncPairedOn(date), status);
+}
+
 /// 几个设备名连成一句：“MacBook、办公室 PC”。
-String deviceNames(AppLocalizations loc, Iterable<PeerDevice> peers) =>
-    peers.map((p) => p.name).join(loc.syncNameSeparator);
+String deviceNames(
+  BuildContext context,
+  Iterable<PeerDevice> peers,
+  Iterable<PeerDevice> all,
+) =>
+    peers
+        .map((p) => peerLabel(context, p, all))
+        .join(AppLocalizations.of(context).syncNameSeparator);
 
 /// 手动输入的地址：`192.168.1.8` 或 `192.168.1.8:51234`。返回去掉空格、标点换成半角的
 /// 写法，格式不对时返回 null。

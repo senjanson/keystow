@@ -44,6 +44,13 @@ class _VaultClosed implements Exception {
   String toString() => 'vault closed';
 }
 
+/// 恢复备份后还没选其他设备要不要跟着改，先不能配对新的
+class _SyncPaused implements Exception {
+  const _SyncPaused();
+  @override
+  String toString() => 'sync paused';
+}
+
 /// 一次数据库操作里能用的东西，见 [LanSyncService._vault]
 class _Vault {
   _Vault(this.db, this.fieldKey, this.store, this.icons);
@@ -482,7 +489,11 @@ class LanSyncService implements SyncService {
           ),
       ]..sort((a, b) => a.pairedAt.compareTo(b.pairedAt)),
       nearby: _nearby(),
-      problem: _problem,
+      // 查找、广播出了错，但靠上次的地址已经连上了，就不说不能同步；断开后再说
+      problem: _problem == SyncProblem.unavailable &&
+              _peers.values.any((p) => p.session != null)
+          ? null
+          : _problem,
       conflicts: _unlocked ? _conflictCount : 0,
       conflictsRevision: _unlocked ? _conflictsRevision : '',
       undoUntil: _unlocked ? _undoUntil : null,
@@ -1287,7 +1298,8 @@ class LanSyncService implements SyncService {
   @override
   Future<void> confirmPairing() => _confirmPairing();
   @override
-  Future<void> confirmMerge() => _confirmMerge();
+  Future<void> confirmMerge({Set<String> delete = const {}}) =>
+      _confirmMerge(delete);
   @override
   Future<void> cancelPairing() => _cancelPairing();
 
@@ -1297,7 +1309,9 @@ class LanSyncService implements SyncService {
   final _recent = <ClipEntry>[];
   bool _watching = false;
   bool _screenLocked = false;
-  String? _lastShared;
+
+  /// 最近收发的那一段文字的长度和哈希，和当时的 [_uptime]。可能是密码，不留原文
+  (int, int, Duration)? _lastShared;
 
   @override
   Future<void> setClipboardEnabled(bool value) => _setClipboardEnabled(value);

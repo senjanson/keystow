@@ -1760,6 +1760,9 @@ class LineBreakAppLocalizations extends AppLocalizations {
   String get syncErrRejectedTitle => _f(base.syncErrRejectedTitle);
 
   @override
+  String get syncErrNotMergedTitle => _f(base.syncErrNotMergedTitle);
+
+  @override
   String get syncErrPeerTooOldTitle => _f(base.syncErrPeerTooOldTitle);
 
   @override
@@ -1982,14 +1985,13 @@ class LineBreakAppLocalizations extends AppLocalizations {
   String get syncPairMasterBody => _f(base.syncPairMasterBody);
 
   @override
-  String get syncPairSecureTitleComputer =>
-      _f(base.syncPairSecureTitleComputer);
-
-  @override
-  String get syncPairSecureTitlePhone => _f(base.syncPairSecureTitlePhone);
+  String get syncPairSecureTitle => _f(base.syncPairSecureTitle);
 
   @override
   String get syncPairSecureBody => _f(base.syncPairSecureBody);
+
+  @override
+  String get syncPairSameCode => _f(base.syncPairSameCode);
 
   @override
   String get syncPairConfirmFace => _f(base.syncPairConfirmFace);
@@ -2056,6 +2058,21 @@ class LineBreakAppLocalizations extends AppLocalizations {
 
   @override
   String get syncMergeSimilar => _f(base.syncMergeSimilar);
+
+  @override
+  String get syncMergeRemoved => _f(base.syncMergeRemoved);
+
+  @override
+  String get syncMergeRemovedBody => _f(base.syncMergeRemovedBody);
+
+  @override
+  String get syncMergeRemovedPhone => _f(base.syncMergeRemovedPhone);
+
+  @override
+  String get syncMergeRemovedComputer => _f(base.syncMergeRemovedComputer);
+
+  @override
+  String get syncMergeKeep => _f(base.syncMergeKeep);
 
   @override
   String get syncMergeDiffPassword => _f(base.syncMergeDiffPassword);
@@ -2913,6 +2930,10 @@ class LineBreakAppLocalizations extends AppLocalizations {
       _f.withArgs(base.syncErrRejectedBody(_a(0)), [name]);
 
   @override
+  String syncErrNotMergedBody(String name) =>
+      _f.withArgs(base.syncErrNotMergedBody(_a(0)), [name]);
+
+  @override
   String syncClipboardOnWith(String names) =>
       _f.withArgs(base.syncClipboardOnWith(_a(0)), [names]);
 
@@ -2922,6 +2943,14 @@ class LineBreakAppLocalizations extends AppLocalizations {
   @override
   String syncLastSyncCounts(int received, int sent) =>
       _f(base.syncLastSyncCounts(received, sent));
+
+  @override
+  String syncPairedOn(String date) =>
+      _f.withArgs(base.syncPairedOn(_a(0)), [date]);
+
+  @override
+  String syncNamePaired(String name, String date) =>
+      _f.withArgs(base.syncNamePaired(_a(0), _a(1)), [name, date]);
 
   @override
   String syncRemoveTitle(String name) =>
@@ -2969,8 +2998,8 @@ class LineBreakAppLocalizations extends AppLocalizations {
   String syncMergeSimilarCount(int n) => _f(base.syncMergeSimilarCount(n));
 
   @override
-  String syncClipSent(String name) =>
-      _f.withArgs(base.syncClipSent(_a(0)), [name]);
+  String syncMergeRemovedPeer(String name) =>
+      _f.withArgs(base.syncMergeRemovedPeer(_a(0)), [name]);
 
   @override
   String syncSendTo(String name) => _f.withArgs(base.syncSendTo(_a(0)), [name]);

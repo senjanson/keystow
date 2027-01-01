@@ -12,13 +12,13 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 import 'package:password_vault/core/crypto/key_derivation.dart';
 import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/security/session_manager.dart';
+import 'package:password_vault/core/storage/vault_data_directory.dart';
 import 'package:password_vault/features/categories/data/category_repository.dart';
 import 'package:password_vault/features/settings/data/backup_service.dart';
 import 'package:password_vault/features/vault/data/vault_repository.dart';
@@ -30,7 +30,7 @@ const _newPassword = 'Integration-Test-2!';
 const _plainHeader = 'SQLite format 3\u0000';
 
 Future<String> _dbPath() async =>
-    p.join((await getApplicationSupportDirectory()).path, 'vault.db');
+    p.join((await vaultDataDirectory()).path, vaultDatabaseFileName);
 
 Future<bool> _dbIsPlain() async {
   final bytes = await File(await _dbPath()).openRead(0, 16).first;

@@ -2104,6 +2104,14 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get syncErrNotMergedTitle => '병합되지 않았어요';
+
+  @override
+  String syncErrNotMergedBody(String name) {
+    return '$name에서 취소했거나 연결이 끊겼어요. 미리보기를 위해 전송된 데이터는 저장되지 않았고, 양쪽 보관함 모두 변경되지 않았어요.';
+  }
+
+  @override
   String get syncErrPeerTooOldTitle => '상대 기기의 버전이 너무 오래되었어요';
 
   @override
@@ -2197,7 +2205,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get syncEmptyStep1 => '컴퓨터에 Keystow 설치';
 
   @override
-  String get syncEmptyStep1Body => 'Mac App Store에서 Keystow를 검색하세요';
+  String get syncEmptyStep1Body => '컴퓨터와 휴대폰이 같은 Wi-Fi에 연결되어 있어야 해요';
 
   @override
   String get syncEmptyStep2Body => '컴퓨터에 QR 코드가 표시돼요';
@@ -2292,6 +2300,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get syncPairedAt => '페어링 날짜';
 
   @override
+  String syncPairedOn(String date) {
+    return '$date에 페어링';
+  }
+
+  @override
+  String syncNamePaired(String name, String date) {
+    return '$name($date에 페어링)';
+  }
+
+  @override
   String get syncPairedAtBody => '연결이 암호화되고 매번 기기의 신원을 확인해요';
 
   @override
@@ -2366,7 +2384,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get syncPairMergeTitle => '두 기기의 보관함이 병합돼요';
 
   @override
-  String get syncPairMergeBody => '이후에는 어느 쪽에서 변경해도 다른 쪽에 동기화돼요';
+  String get syncPairMergeBody => '이후의 변경 사항은 페어링된 모든 기기에 동기화돼요';
 
   @override
   String get syncPairMasterTitle => '마스터 비밀번호는 기기마다 따로 사용해요';
@@ -2375,13 +2393,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get syncPairMasterBody => '한 기기에서 변경해도 다른 기기에는 영향을 주지 않아요';
 
   @override
-  String get syncPairSecureTitleComputer => '이 컴퓨터하고만 암호화하여 전송';
-
-  @override
-  String get syncPairSecureTitlePhone => '이 휴대폰하고만 암호화하여 전송';
+  String get syncPairSecureTitle => '모든 전송을 암호화';
 
   @override
   String get syncPairSecureBody => '같은 Wi-Fi에 있는 다른 사람은 아무 내용도 볼 수 없어요';
+
+  @override
+  String get syncPairSameCode => '다른 기기에도 같은 숫자가 표시되어야 해요';
 
   @override
   String get syncPairConfirmFace => 'Face ID로 페어링 확인';
@@ -2492,6 +2510,27 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get syncMergeRemoved => '한쪽에서 삭제한 항목';
+
+  @override
+  String get syncMergeRemovedBody =>
+      '삭제를 선택한 항목은 양쪽 휴지통으로 이동해요. 30일 안에 복구할 수 있어요.';
+
+  @override
+  String get syncMergeRemovedPhone => '이 휴대폰에서 삭제함';
+
+  @override
+  String get syncMergeRemovedComputer => '이 컴퓨터에서 삭제함';
+
+  @override
+  String syncMergeRemovedPeer(String name) {
+    return '$name에서 삭제함';
+  }
+
+  @override
+  String get syncMergeKeep => '유지';
+
+  @override
   String get syncMergeDiffPassword => '비밀번호 다름';
 
   @override
@@ -2520,10 +2559,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get syncClipToDevices => '다른 기기로 보내기';
 
   @override
-  String get syncClipToHint => '보낸 다음 상대 기기에서 바로 붙여넣으세요';
+  String get syncClipToHint => '보낸 다음 상대 기기에서 바로 붙여넣으세요. 30초 후 지워져요';
 
   @override
-  String get syncClipToComputerHint => '보낸 다음 컴퓨터에서 바로 붙여넣으세요';
+  String get syncClipToComputerHint => '보낸 다음 컴퓨터에서 바로 붙여넣으세요. 30초 후 지워져요';
 
   @override
   String get syncClipAllDevices => '온라인 상태인 모든 기기';
@@ -2535,18 +2574,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get syncClipPasteSend => '붙여넣고 보내기';
 
   @override
-  String syncClipSent(String name) {
-    return '$name에 보냈어요';
-  }
-
-  @override
   String get syncClipRecent => '최근';
 
   @override
   String get syncClipRecentNote => '잠그면 지워져요';
 
   @override
-  String get syncClipRecentEmpty => '아직 주고받은 텍스트가 없어요';
+  String get syncClipRecentEmpty => '아직 기록이 없어요';
 
   @override
   String get syncClipClear => '기록 지우기';
@@ -2819,7 +2853,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get syncDesktopClipSkip => '가려진 내용 건너뛰기';
 
   @override
-  String get syncDesktopClipSkipHint => '다른 비밀번호 관리자에서 복사한 비밀번호는 보내지 않아요';
+  String get syncDesktopClipSkipHint =>
+      '가려진 것으로 표시된 내용만 건너뛰어요. 표시하지 않는 비밀번호 관리자도 있어서, 거기서 복사한 비밀번호는 그대로 전송돼요.';
 
   @override
   String get syncDesktopClipFooter => '텍스트만 동기화해요. 기록은 메모리에만 최대 20개까지 보관돼요.';

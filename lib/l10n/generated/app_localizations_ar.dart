@@ -2225,6 +2225,14 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get syncErrNotMergedTitle => 'لم يتم الدمج';
+
+  @override
+  String syncErrNotMergedBody(String name) {
+    return 'ألغى $name العملية، أو انقطع الاتصال. لم تُحفظ البيانات المُرسلة للمعاينة، ولم تتغيّر أي من الخزنتين.';
+  }
+
+  @override
   String get syncErrPeerTooOldTitle => 'الإصدار على الجهاز الآخر قديم جدًا';
 
   @override
@@ -2324,7 +2332,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get syncEmptyStep1 => 'ثبّت Keystow على الكمبيوتر';
 
   @override
-  String get syncEmptyStep1Body => 'ابحث عن Keystow في Mac App Store';
+  String get syncEmptyStep1Body =>
+      'يجب أن يكون الكمبيوتر والهاتف على شبكة Wi-Fi نفسها';
 
   @override
   String get syncEmptyStep2Body => 'يظهر رمز QR على الكمبيوتر';
@@ -2421,6 +2430,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get syncPairedAt => 'تاريخ الإقران';
 
   @override
+  String syncPairedOn(String date) {
+    return 'أُقرن في $date';
+  }
+
+  @override
+  String syncNamePaired(String name, String date) {
+    return '$name (أُقرن في $date)';
+  }
+
+  @override
   String get syncPairedAtBody =>
       'الاتصال مشفّر، ويتم التحقق من هوية الجهاز في كل مرة';
 
@@ -2498,7 +2517,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get syncPairMergeBody =>
-      'بعد ذلك، يُزامَن أي تغيير على أحد الجهازين مع الآخر';
+      'بعد ذلك، تُزامَن التغييرات مع كل الأجهزة المقترنة';
 
   @override
   String get syncPairMasterTitle => 'لكل جهاز كلمة مرور رئيسية خاصة به';
@@ -2507,14 +2526,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get syncPairMasterBody => 'تغييرها على أحد الجهازين لا يؤثر في الآخر';
 
   @override
-  String get syncPairSecureTitleComputer => 'نقل مشفّر مع هذا الكمبيوتر فقط';
-
-  @override
-  String get syncPairSecureTitlePhone => 'نقل مشفّر مع هذا الهاتف فقط';
+  String get syncPairSecureTitle => 'نقل مشفّر دائمًا';
 
   @override
   String get syncPairSecureBody =>
       'لا يمكن للآخرين على شبكة Wi-Fi نفسها رؤية أي محتوى';
+
+  @override
+  String get syncPairSameCode => 'يجب أن يعرض الجهاز الآخر الرقم نفسه';
 
   @override
   String get syncPairConfirmFace => 'التأكيد باستخدام Face ID';
@@ -2626,6 +2645,27 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get syncMergeRemoved => 'محذوفة من أحد الجهازين';
+
+  @override
+  String get syncMergeRemovedBody =>
+      'تنتقل العناصر التي تحذفها إلى سلة المهملات على الجهازين. يمكنك استعادتها خلال 30 يومًا.';
+
+  @override
+  String get syncMergeRemovedPhone => 'حُذف من هذا الهاتف';
+
+  @override
+  String get syncMergeRemovedComputer => 'حُذف من هذا الكمبيوتر';
+
+  @override
+  String syncMergeRemovedPeer(String name) {
+    return 'حُذف من $name';
+  }
+
+  @override
+  String get syncMergeKeep => 'إبقاء';
+
+  @override
   String get syncMergeDiffPassword => 'كلمة المرور مختلفة';
 
   @override
@@ -2654,10 +2694,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get syncClipToDevices => 'إرسال إلى أجهزة أخرى';
 
   @override
-  String get syncClipToHint => 'ثم الصق مباشرةً على ذلك الجهاز';
+  String get syncClipToHint =>
+      'ثم الصق مباشرةً على ذلك الجهاز. يُمسح بعد 30 ثانية';
 
   @override
-  String get syncClipToComputerHint => 'ثم الصق مباشرةً على الكمبيوتر';
+  String get syncClipToComputerHint =>
+      'ثم الصق مباشرةً على الكمبيوتر. يُمسح بعد 30 ثانية';
 
   @override
   String get syncClipAllDevices => 'كل الأجهزة المتصلة';
@@ -2669,18 +2711,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get syncClipPasteSend => 'لصق وإرسال';
 
   @override
-  String syncClipSent(String name) {
-    return 'تم الإرسال إلى $name';
-  }
-
-  @override
   String get syncClipRecent => 'الأخيرة';
 
   @override
   String get syncClipRecentNote => 'تُمسح عند القفل';
 
   @override
-  String get syncClipRecentEmpty => 'لم يُرسل أو يُستقبل أي نص بعد';
+  String get syncClipRecentEmpty => 'لا يوجد شيء هنا بعد';
 
   @override
   String get syncClipClear => 'مسح السجل';
@@ -2979,7 +3016,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get syncDesktopClipSkipHint =>
-      'لا تُرسل كلمات المرور المنسوخة من تطبيقات إدارة كلمات المرور الأخرى';
+      'يُتخطى فقط المحتوى الذي عليه علامة مخفي. بعض تطبيقات إدارة كلمات المرور لا تضع هذه العلامة، لذا تُرسل كلمات المرور المنسوخة منها رغم ذلك.';
 
   @override
   String get syncDesktopClipFooter =>

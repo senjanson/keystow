@@ -33,7 +33,7 @@ void main() {
       expect(mac.pairing, isA<PairingWaiting>());
       expect(preview.localTotal, 1);
       expect(preview.remoteTotal, 1);
-      expect(preview.mergedTotal, 2);
+      expect(preview.counts().total, 2);
       expect(await ios.titles(), ['手机上的']);
 
       await ios.service.confirmMerge();
@@ -152,7 +152,10 @@ void main() {
       await w.confirmScan(ios, mac);
       await ios.reaches<PairingPreview>();
       await ios.service.cancelPairing();
-      expect((await mac.reaches<PairingFailed>()).error, PairingError.rejected);
+      expect(
+        (await mac.reaches<PairingFailed>()).error,
+        PairingError.notMerged,
+      );
       expect((await mac.dump(), await ios.dump()), before);
       expect(mac.service.state.value.peers, isEmpty);
       expect(ios.service.state.value.peers, isEmpty);
@@ -236,7 +239,66 @@ void main() {
       await mac.db.setSetting('syncPausedAfterRestore', '1');
       await until(() => mac.service.state.value.paused, '暂停');
       await mac.service.startPairing();
-      expect((mac.pairing as PairingFailed).error, PairingError.failed);
+      expect((mac.pairing as PairingFailed).error, PairingError.paused);
+      // 扫别人的码也一样说得出原因（D29）
+      final third = await w.machine('C');
+      await mac.service.pairWithCode(await w.showCode(third));
+      expect((mac.pairing as PairingFailed).error, PairingError.paused);
+      await mac.service.cancelPairing();
+      await third.service.cancelPairing();
+
+      // 选过以后就能配了
+      await mac.service.resumeAfterRestore(pushToOthers: false);
+      await w.pairByScan(mac, third);
+      expect(mac.knows(third), isTrue);
+    });
+
+    lanTest('扫码后两边显示同一个数字，每次都不一样（D28）', (w) async {
+      final a = await w.machine('iPhone', platform: phone);
+      final b = await w.machine('iPhone', platform: phone);
+      final seen = <String>{};
+      for (var i = 0; i < 3; i++) {
+        await a.service.pairWithCode(await w.showCode(b));
+        final code = (await a.reaches<PairingConfirmScan>()).code;
+        expect(code, matches(RegExp(r'^\d{6}$')));
+        expect((await b.reaches<PairingConfirmScan>()).code, code);
+        seen.add(code);
+        // 先确认的一边接着显示，另一边确认时才有得对
+        await a.service.confirmPairing();
+        expect((a.pairing as PairingWaiting).code, code);
+        await a.service.cancelPairing();
+        await b.reaches<PairingFailed>();
+        await b.service.cancelPairing();
+      }
+      expect(seen.length, greaterThan(1));
+    });
+
+    lanTest('看过预览才取消的，说没有合并，不说没传数据（B15）', (w) async {
+      final mac = await w.machine('A');
+      final ios = await w.machine('B', platform: phone);
+      for (final (quits, told) in [(ios, mac), (mac, ios)]) {
+        await ios.service.pairWithCode(await w.showCode(mac));
+        await w.confirmScan(ios, mac);
+        await ios.reaches<PairingPreview>();
+        await mac.reaches<PairingWaiting>();
+        await quits.service.cancelPairing();
+        expect(
+          (await told.reaches<PairingFailed>()).error,
+          PairingError.notMerged,
+        );
+        expect(told.service.state.value.peers, isEmpty);
+        await told.service.cancelPairing();
+      }
+      // 还没都确认就取消的，确实没传过
+      await ios.service.pairWithCode(await w.showCode(mac));
+      await ios.reaches<PairingConfirmScan>();
+      await mac.reaches<PairingConfirmScan>();
+      await mac.service.confirmPairing();
+      await ios.service.cancelPairing();
+      expect(
+        (await mac.reaches<PairingFailed>()).error,
+        PairingError.rejected,
+      );
     });
   });
 

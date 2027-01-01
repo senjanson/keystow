@@ -149,10 +149,12 @@ void main() {
   lanTest('电脑系统锁屏时不收发', (w) async {
     await macAndPhone(w);
     mac.service.setScreenLocked(true);
-    await until(() async => await ios.service.sendText('x') == SendResult.offline, '停');
+    await until(
+        () async => await ios.service.sendText('x') == SendResult.offline, '停');
     expect(mac.clipboard.watching, isFalse);
     mac.service.setScreenLocked(false);
-    await until(() async => await ios.service.sendText('y') == SendResult.sent, '恢复');
+    await until(
+        () async => await ios.service.sendText('y') == SendResult.sent, '恢复');
   });
 
   lanTest('别的密码管理器的隐藏内容默认跳过', (w) async {
@@ -185,6 +187,62 @@ void main() {
     pc.clipboard.copy('乙');
     await until(() => mac.clipboard.written.isNotEmpty, '到 Mac');
     expect(mac.clipboard.written, [('乙', false)]);
+  });
+
+  lanTest('过了几秒再复制同一段，照样发（B18）', (w) async {
+    await macAndPhone(w);
+    mac.clipboard.copy('甲');
+    await until(() => recent(ios).isNotEmpty, '收到');
+    ios.vault.lock();
+    ios.vault.unlock();
+    await until(() => mac.clipboard.watching && mac.sees(ios), '又连着');
+    expect(recent(ios), isEmpty);
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    mac.clipboard.copy('甲');
+    await until(() => recent(ios).contains('甲'), '又收到');
+  });
+
+  lanTest('发出去的从系统的通用剪贴板又回来，过多久都不再发（B18）', (w) async {
+    await macAndPhone(w);
+    mac.clipboard.copy('甲');
+    await until(() => recent(ios).contains('甲'), '收到');
+    ios.service.clearClipboardHistory();
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    mac.clipboard.copy('甲', remote: true);
+    mac.clipboard.copy('乙', remote: true);
+    await until(() => recent(ios).contains('乙'), '别的照常发');
+    expect(recent(ios), ['乙']);
+  });
+
+  lanTest('收到密码后，剪贴板工具去掉标记又写一遍，不会再发出去（B9）', (w) async {
+    await macAndPhone(w);
+    await ios.service.sendText('密码', sensitive: true);
+    await until(() => mac.clipboard.written.isNotEmpty, '电脑收到');
+    mac.clipboard.copy('密码');
+    mac.clipboard.copy('别的');
+    await until(() => recent(ios).contains('别的'), '别的照常发');
+    expect(recent(ios), ['别的']);
+    expect(recent(mac), ['别的']);
+  });
+
+  lanTest('清空记录、锁定以后，马上复制同一段也照样发（B19）', (w) async {
+    await macAndPhone(w);
+    for (final reset in [
+      () => mac.service.clearClipboardHistory(),
+      () {
+        mac.vault.lock();
+        mac.vault.unlock();
+      },
+    ]) {
+      mac.clipboard.copy('甲');
+      await until(() => recent(ios).contains('甲'), '收到');
+      ios.service.clearClipboardHistory();
+      reset();
+      mac.clipboard.copy('甲');
+      await until(() => recent(ios).contains('甲'), '又收到');
+      ios.service.clearClipboardHistory();
+      mac.service.clearClipboardHistory();
+    }
   });
 
   lanTest('最近记录最多 20 条，重复的移到最前，可以清空', (w) async {

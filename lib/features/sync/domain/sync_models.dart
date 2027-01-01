@@ -158,9 +158,16 @@ class PairingConnecting extends PairingState {
 
 /// 扫码后确认，扫的一方和显示二维码的一方都要。确认前要重新验证身份
 class PairingConfirmScan extends PairingState {
-  const PairingConfirmScan({required this.peerName, required this.platform});
+  const PairingConfirmScan({
+    required this.peerName,
+    required this.platform,
+    required this.code,
+  });
   final String peerName;
   final DevicePlatform platform;
+
+  /// 两边显示的同一个 6 位数字，设备同名时用来认
+  final String code;
 }
 
 /// 电脑和电脑：核对数字
@@ -183,8 +190,11 @@ class PairingConfirmCode extends PairingState {
 
 /// 自己确认过了，等对方确认，或者等对方选要不要合并
 class PairingWaiting extends PairingState {
-  const PairingWaiting({required this.peerName});
+  const PairingWaiting({required this.peerName, this.code});
   final String peerName;
+
+  /// 扫码配对时接着显示，对方确认时要对着看；没有就是不用核对
+  final String? code;
 }
 
 /// 合并前的预览
@@ -215,8 +225,14 @@ enum PairingError {
   /// 连不上：不在同一个网络，或者路由器把设备隔开了
   unreachable,
 
-  /// 数字不一样、对方取消、身份验证没过
+  /// 数字不一样、对方取消、身份验证没过。这时还没传过数据
   rejected,
+
+  /// 两边都确认过，合并前对方取消或者断开了。数据传过去做了预览，没有保存
+  notMerged,
+
+  /// 恢复备份后还没选其他设备要不要跟着改
+  paused,
   peerTooOld,
   selfTooOld,
   noPermission,
@@ -240,21 +256,59 @@ class MergePreview {
     required this.onlyLocal,
     required this.onlyRemote,
     required this.same,
-    required this.mergedTotal,
     this.similar = const [],
+    this.removed = const [],
   });
 
   final int localTotal;
   final int remoteTotal;
+
+  /// 只有一边有的。不含 [removed]
   final int onlyLocal;
   final int onlyRemote;
 
   /// 标题、网址、用户名、密码全相同，合成一条
   final int same;
-  final int mergedTotal;
 
   /// 不完全相同，两条都会留下
   final List<SimilarItem> similar;
+
+  /// 一边删过、另一边还在用的，合并前让用户选
+  final List<RemovedItem> removed;
+
+  /// [delete] 是选了删除的那些，其余都保留
+  MergeCounts counts([Set<String> delete = const {}]) {
+    final kept = [
+      for (final r in removed)
+        if (!delete.contains(r.id)) r,
+    ];
+    final back = kept.where((r) => r.here).length;
+    return (
+      gainLocal: onlyRemote + back,
+      gainRemote: onlyLocal + kept.length - back,
+      total: same + onlyLocal + onlyRemote + kept.length,
+    );
+  }
+}
+
+/// 合并后这台、对方各新增几条，一共几条
+typedef MergeCounts = ({int gainLocal, int gainRemote, int total});
+
+/// 一边删过（移进废纸篓或者彻底删除）、另一边还在用的条目
+@immutable
+class RemovedItem {
+  const RemovedItem({
+    required this.id,
+    required this.title,
+    required this.subtitle,
+    required this.here,
+  });
+  final String id;
+  final String title;
+  final String? subtitle;
+
+  /// 在这台设备上删的；否则是在对方那边删的
+  final bool here;
 }
 
 enum SimilarDiff {
@@ -425,8 +479,9 @@ abstract interface class SyncService {
   /// 确认配对（扫码确认、数字一样）。调用前界面已经验证过主密码或指纹
   Future<void> confirmPairing();
 
-  /// 预览之后开始合并
-  Future<void> confirmMerge();
+  /// 预览之后开始合并。[delete] 是 [MergePreview.removed] 里选了删除的，放进两边的
+  /// 废纸篓；没选的都保留
+  Future<void> confirmMerge({Set<String> delete = const {}});
 
   /// 取消、数字不一样、关掉页面
   Future<void> cancelPairing();

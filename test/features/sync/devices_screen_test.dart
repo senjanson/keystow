@@ -188,6 +188,78 @@ void main() {
     expect(s.calls.where((c) => c.startsWith('cancelPairing')), isEmpty);
   });
 
+  testDesktop('暂停时点添加或附近的电脑：先选用哪边的内容，选完自动回到添加（D29）', (tester) async {
+    await setDesktopWindow(tester, kDesktopWindow);
+    final s = FakeSyncService(
+      state: FakeSync.twoPeers(nearby: true, paused: true),
+    );
+    s.onStartPairing = FakeSync.showCode();
+    await pumpSync(tester, s, const DevicesScreen(startPairing: true));
+    expect(s.calls, isEmpty);
+    expect(find.text(zh.syncPausedPush), findsOneWidget);
+    await tester.tap(find.text(FakeSync.nearbyMac.name));
+    await settle(tester);
+    expect(s.calls, isEmpty);
+
+    await tester.tap(find.text(zh.syncPausedPush));
+    await settle(tester);
+    await tester.tap(find.text(zh.syncPausedPushConfirm));
+    await settle(tester);
+    expect(s.calls, ['resumeAfterRestore(true)', 'startPairing']);
+    expect(find.byType(PairingQr), findsOneWidget);
+    await leaveSync(tester);
+  });
+
+  testDesktop('扫码后的确认页和等待页都显示核对数字（D28）', (tester) async {
+    await setDesktopWindow(tester, kDesktopWindow);
+    final s = FakeSyncService(state: FakeSync.unpaired());
+    s.onStartPairing = FakeSync.confirmScan;
+    await pumpSync(tester, s, const DevicesScreen());
+    final code = find.bySemanticsLabel('4 8 2 9 1 3');
+    expect(code, findsOneWidget);
+    expect(find.text(zh.syncPairSameCode), findsOneWidget);
+    s.pairing.value = FakeSync.waitingCode;
+    await settle(tester);
+    expect(code, findsOneWidget);
+    await leaveSync(tester);
+  });
+
+  testDesktop('一边删过的：选了删除的带过去（D44）', (tester) async {
+    await setDesktopWindow(tester, kDesktopWindow);
+    final s = FakeSyncService(state: FakeSync.unpaired());
+    s.onStartPairing = FakeSync.preview(removed: FakeSync.removed);
+    await pumpSync(tester, s, const DevicesScreen());
+    expect(find.text(zh.syncMergeRemovedComputer), findsOneWidget);
+    await tester.ensureVisible(find.text(zh.commonDelete).last);
+    await tester.tap(find.text(zh.commonDelete).last);
+    await settle(tester);
+    await tester.ensureVisible(find.text(zh.syncMergeStart));
+    await tester.tap(find.text(zh.syncMergeStart));
+    await settle(tester);
+    expect(s.calls.last, 'confirmMerge(forum)');
+    await leaveSync(tester);
+  });
+
+  testDesktop('同名的设备写哪天配对的（D28）', (tester) async {
+    await setDesktopWindow(tester, kDesktopWindow);
+    final s = FakeSyncService(
+      state: SyncState(
+        enabled: true,
+        selfName: 'MacBook',
+        selfPlatform: DevicePlatform.macos,
+        peers: [
+          FakeSync.phone().copyWith(pairedAt: DateTime(2026, 5, 2, 8)),
+          FakeSync.phone()
+              .copyWith(id: 'old', pairedAt: DateTime(2026, 3, 8, 9)),
+        ],
+      ),
+    );
+    await pumpSync(tester, s, const DevicesScreen());
+    expect(find.textContaining('2026年5月2日配对'), findsWidgets);
+    expect(find.textContaining('2026年3月8日配对'), findsOneWidget);
+    await leaveSync(tester);
+  });
+
   testDesktop('先不合并：没有设备时重新给二维码', (tester) async {
     await setDesktopWindow(tester, kDesktopWindow);
     final s = FakeSyncService(state: FakeSync.unpaired());
@@ -446,6 +518,48 @@ void main() {
         s.onStartPairing = FakeSync.preview();
         return s;
       },
+      null
+    ),
+    'D4_扫码后确认': (
+      () {
+        final s = FakeSyncService(state: FakeSync.unpaired());
+        s.onStartPairing = FakeSync.confirmScan;
+        return s;
+      },
+      null
+    ),
+    'D4_扫码后等对方': (
+      () {
+        final s = FakeSyncService(state: FakeSync.unpaired());
+        s.onStartPairing = FakeSync.waitingCode;
+        return s;
+      },
+      null
+    ),
+    'D4_一边删过': (
+      () {
+        final s = FakeSyncService(state: FakeSync.unpaired());
+        s.onStartPairing = FakeSync.preview(removed: FakeSync.removed);
+        return s;
+      },
+      null
+    ),
+    'D2_同名设备': (
+      () => FakeSyncService(
+            state: SyncState(
+              enabled: true,
+              selfName: 'MacBook',
+              selfPlatform: DevicePlatform.macos,
+              peers: [
+                FakeSync.phone(),
+                FakeSync.phone().copyWith(
+                  id: 'old',
+                  link: PeerLink.offline,
+                  pairedAt: DateTime(2026, 3, 8, 9, 30),
+                ),
+              ],
+            ),
+          ),
       null
     ),
     'D4_完成': (

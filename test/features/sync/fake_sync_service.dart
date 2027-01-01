@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -51,6 +53,9 @@ class FakeSyncService implements SyncService {
 
   /// 每次开始配对各显示什么，用完后按 [onStartPairing]
   final List<PairingState> startQueue = [];
+
+  /// 不为 null 时，[resumeAfterRestore] 等它完成
+  Completer<void>? resumeGate;
 
   /// 不为 null 时，下一次方法调用抛出它（只抛一次）
   Object? nextError;
@@ -138,7 +143,8 @@ class FakeSyncService implements SyncService {
   Future<void> confirmPairing() async => _log('confirmPairing');
 
   @override
-  Future<void> confirmMerge() async => _log('confirmMerge');
+  Future<void> confirmMerge({Set<String> delete = const {}}) async =>
+      _log('confirmMerge', [...delete]);
 
   @override
   Future<void> cancelPairing() async {
@@ -155,6 +161,7 @@ class FakeSyncService implements SyncService {
   @override
   Future<void> resumeAfterRestore({required bool pushToOthers}) async {
     _log('resumeAfterRestore', [pushToOthers]);
+    await resumeGate?.future;
     state.value = state.value.copyWith(
       paused: false,
       peers: pushToOthers ? null : const [],
@@ -320,6 +327,7 @@ abstract final class FakeSync {
   static const confirmScan = PairingConfirmScan(
     peerName: 'MacBook',
     platform: DevicePlatform.macos,
+    code: '482913',
   );
   static const confirmCode = PairingConfirmCode(
     peerName: 'Mac mini',
@@ -333,19 +341,35 @@ abstract final class FakeSync {
     waitingForPeer: true,
   );
   static const waiting = PairingWaiting(peerName: 'iPhone');
+  static const waitingCode = PairingWaiting(peerName: 'iPhone', code: '482913');
   static const merging = PairingMerging(peerName: 'iPhone');
   static const done = PairingDone(peerId: 'phone', peerName: 'iPhone');
 
-  static PairingPreview preview({String peerName = 'iPhone'}) => PairingPreview(
+  /// 一边删过、另一边还在用的：一条在这台删的，一条在对方那里删的
+  static const removed = [
+    RemovedItem(
+      id: 'bank',
+      title: '招商银行',
+      subtitle: 'asen@example.com',
+      here: false,
+    ),
+    RemovedItem(id: 'forum', title: 'Old Forum', subtitle: 'asen', here: true),
+  ];
+
+  static PairingPreview preview({
+    String peerName = 'iPhone',
+    List<RemovedItem> removed = const [],
+  }) =>
+      PairingPreview(
         peerName: peerName,
-        preview: const MergePreview(
+        preview: MergePreview(
+          removed: removed,
           localTotal: 86,
           remoteTotal: 112,
           onlyLocal: 14,
           onlyRemote: 40,
           same: 72,
-          mergedTotal: 126,
-          similar: [
+          similar: const [
             SimilarItem(
               localId: 'gh',
               title: 'GitHub',
@@ -486,7 +510,9 @@ extension FakeSyncStateCopy on SyncState {
 
 extension FakePeerCopy on PeerDevice {
   PeerDevice copyWith({
+    String? id,
     String? name,
+    DateTime? pairedAt,
     PeerLink? link,
     bool? syncing,
     bool? syncVault,
@@ -494,10 +520,10 @@ extension FakePeerCopy on PeerDevice {
     bool? syncClipboard,
   }) =>
       PeerDevice(
-        id: id,
+        id: id ?? this.id,
         name: name ?? this.name,
         platform: platform,
-        pairedAt: pairedAt,
+        pairedAt: pairedAt ?? this.pairedAt,
         link: link ?? this.link,
         syncing: syncing ?? this.syncing,
         lastSyncAt: lastSyncAt,

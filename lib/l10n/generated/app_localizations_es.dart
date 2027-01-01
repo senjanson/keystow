@@ -2189,6 +2189,14 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get syncErrNotMergedTitle => 'No se ha combinado';
+
+  @override
+  String syncErrNotMergedBody(String name) {
+    return '$name ha cancelado o se ha perdido la conexión. Los datos transmitidos para la vista previa no se han guardado y ninguna de las dos cajas fuertes ha cambiado.';
+  }
+
+  @override
   String get syncErrPeerTooOldTitle =>
       'Keystow no está actualizado en el otro dispositivo';
 
@@ -2287,7 +2295,8 @@ class AppLocalizationsEs extends AppLocalizations {
   String get syncEmptyStep1 => 'Instala Keystow en el ordenador';
 
   @override
-  String get syncEmptyStep1Body => 'Busca Keystow en el Mac App Store';
+  String get syncEmptyStep1Body =>
+      'El ordenador y el teléfono deben estar en la misma red Wi-Fi';
 
   @override
   String get syncEmptyStep2Body => 'Aparecerá un código QR en el ordenador';
@@ -2386,6 +2395,16 @@ class AppLocalizationsEs extends AppLocalizations {
   String get syncPairedAt => 'Enlazado';
 
   @override
+  String syncPairedOn(String date) {
+    return 'Enlazado el $date';
+  }
+
+  @override
+  String syncNamePaired(String name, String date) {
+    return '$name (enlazado el $date)';
+  }
+
+  @override
   String get syncPairedAtBody =>
       'Conexión cifrada; la identidad del dispositivo se comprueba cada vez';
 
@@ -2465,7 +2484,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get syncPairMergeBody =>
-      'Después, los cambios en uno se sincronizan con el otro';
+      'Después, los cambios se sincronizan con todos los dispositivos enlazados';
 
   @override
   String get syncPairMasterTitle => 'Cada uno conserva su contraseña maestra';
@@ -2475,14 +2494,15 @@ class AppLocalizationsEs extends AppLocalizations {
       'Cambiarla en un dispositivo no afecta al otro';
 
   @override
-  String get syncPairSecureTitleComputer => 'Cifrado y solo con este ordenador';
-
-  @override
-  String get syncPairSecureTitlePhone => 'Cifrado y solo con este teléfono';
+  String get syncPairSecureTitle => 'Transmisión siempre cifrada';
 
   @override
   String get syncPairSecureBody =>
       'Nadie más en la misma red Wi-Fi puede ver el contenido';
+
+  @override
+  String get syncPairSameCode =>
+      'El otro dispositivo debe mostrar el mismo número';
 
   @override
   String get syncPairConfirmFace => 'Confirmar con Face ID';
@@ -2594,6 +2614,27 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get syncMergeRemoved => 'Eliminados en un dispositivo';
+
+  @override
+  String get syncMergeRemovedBody =>
+      'Los elementos que elimines irán a la papelera de ambos dispositivos. Puedes restaurarlos durante 30 días.';
+
+  @override
+  String get syncMergeRemovedPhone => 'Eliminado en este teléfono';
+
+  @override
+  String get syncMergeRemovedComputer => 'Eliminado en este ordenador';
+
+  @override
+  String syncMergeRemovedPeer(String name) {
+    return 'Eliminado en $name';
+  }
+
+  @override
+  String get syncMergeKeep => 'Conservar';
+
+  @override
   String get syncMergeDiffPassword => 'contraseña distinta';
 
   @override
@@ -2623,11 +2664,11 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get syncClipToHint =>
-      'Después, pega directamente en el otro dispositivo';
+      'Después, pega directamente en el otro dispositivo. Se borra a los 30 segundos';
 
   @override
   String get syncClipToComputerHint =>
-      'Después, pega directamente en el ordenador';
+      'Después, pega directamente en el ordenador. Se borra a los 30 segundos';
 
   @override
   String get syncClipAllDevices => 'Todos los dispositivos en línea';
@@ -2639,18 +2680,13 @@ class AppLocalizationsEs extends AppLocalizations {
   String get syncClipPasteSend => 'Pegar y enviar';
 
   @override
-  String syncClipSent(String name) {
-    return 'Enviado a $name';
-  }
-
-  @override
   String get syncClipRecent => 'Recientes';
 
   @override
   String get syncClipRecentNote => 'Se borra al bloquear';
 
   @override
-  String get syncClipRecentEmpty => 'Aún no se ha enviado ni recibido nada';
+  String get syncClipRecentEmpty => 'Aún no hay nada aquí';
 
   @override
   String get syncClipClear => 'Borrar historial';
@@ -2948,7 +2984,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get syncDesktopClipSkipHint =>
-      'Las contraseñas copiadas por otros gestores de contraseñas nunca se envían';
+      'Solo omite el contenido marcado como oculto. Algunos gestores de contraseñas no lo marcan, así que las contraseñas copiadas de ellos sí se envían.';
 
   @override
   String get syncDesktopClipFooter =>

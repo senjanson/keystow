@@ -31,6 +31,7 @@ class SyncTiming {
     this.decide = const Duration(minutes: 10),
     this.pairDial = const Duration(seconds: 15),
     this.background = const Duration(minutes: 1),
+    this.echo = const Duration(seconds: 3),
   });
 
   /// 本机改动后多久同步
@@ -63,6 +64,9 @@ class SyncTiming {
 
   /// 手机在配对途中进了后台（比如输锁屏密码验证身份），等多久再断开
   final Duration background;
+
+  /// 刚传过的文字多久内又出现在剪贴板里，算剪贴板工具重写的，不算用户又复制了一次
+  final Duration echo;
 }
 
 /// 一条加密连接上的消息收发和心跳。

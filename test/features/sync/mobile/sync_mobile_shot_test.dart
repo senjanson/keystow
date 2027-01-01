@@ -77,6 +77,21 @@ SyncState _state({
       paused: paused,
     );
 
+/// 两部同名的手机，一部今天配的，一部早就配了
+SyncState _sameNames({DevicePlatform self = DevicePlatform.ios}) => SyncState(
+      enabled: true,
+      selfName: 'iPhone',
+      selfPlatform: self,
+      peers: [
+        FakeSync.phone(),
+        FakeSync.phone().copyWith(
+          id: 'old-phone',
+          link: PeerLink.offline,
+          pairedAt: DateTime(2026, 3, 8, 9, 30),
+        ),
+      ],
+    );
+
 final Map<String, _Shot Function()> _shots = {
   'p2_sync': () => _shot(phoneSync(), const SyncScreen()),
   'p2_empty': () => _shot(
@@ -138,10 +153,35 @@ final Map<String, _Shot Function()> _shots = {
         const PairingConfirmScan(
           peerName: longName,
           platform: DevicePlatform.macos,
+          code: '482913',
         ),
       ),
   'pair_code': () => _pairing(FakeSync.confirmCode),
   'pair_waiting': () => _pairing(FakeSync.waiting),
+  'pair_waiting_code': () => _pairing(FakeSync.waitingCode),
+  'pair_paused': () => _pairing(const PairingFailed(PairingError.paused)),
+  'pair_not_merged': () => _pairing(
+        const PairingFailed(PairingError.notMerged, peerName: 'MacBook'),
+      ),
+  'p4_removed': () => _shot(
+        phoneSync(pairing: FakeSync.confirmScan),
+        const PairingFlowScreen(),
+      ),
+  'p2_paused_scan': () => _shot(
+        phoneSync(state: _state(peers: [FakeSync.macbook()], paused: true)),
+        const SyncScreen(),
+        (tester) async {
+          final scan = find.byIcon(Icons.qr_code_scanner_rounded);
+          await tester.scrollUntilVisible(
+            scan,
+            200,
+            scrollable: find.byType(Scrollable).last,
+          );
+          await settle(tester);
+          await tester.tap(scan);
+          await settle(tester);
+        },
+      ),
   'p4_preview': () => _shot(
         phoneSync(pairing: FakeSync.confirmScan),
         const PairingFlowScreen(),
@@ -181,6 +221,20 @@ final Map<String, _Shot Function()> _shots = {
           await settle(tester);
         },
       ),
+  'p2_same_name': () =>
+      _shot(phoneSync(state: _sameNames()), const SyncScreen()),
+  'p6_same_name': () => _shot(
+        phoneSync(state: _sameNames()),
+        const SendButton(),
+        (tester) async {
+          await tester.tap(find.text('打开'));
+          await settle(tester);
+        },
+      ),
+  'p7_android': () => _shot(
+        phoneSync(state: FakeSync.twoPeers(self: DevicePlatform.android)),
+        const SyncTroubleScreen(peerId: 'pc'),
+      ),
   'p7_trouble': () => _shot(phoneSync(), const SyncTroubleScreen(peerId: 'pc')),
 };
 
@@ -203,6 +257,11 @@ Future<void> _show(
   // 对方是什么设备要从确认那一步带过来
   if (id == 'p4_preview') {
     shot.sync.pairing.value = FakeSync.preview(peerName: 'MacBook');
+    await settle(tester);
+  }
+  if (id == 'p4_removed') {
+    shot.sync.pairing.value =
+        FakeSync.preview(peerName: 'MacBook', removed: FakeSync.removed);
     await settle(tester);
   }
   await shot.then?.call(tester);

@@ -103,7 +103,12 @@ class _PeerCardState extends ConsumerState<PeerCard> {
                         style: context.userTitle(24, color: ink, height: 1.25),
                       ),
                       Text(
-                        hint ?? peerStatusText(context, peer),
+                        peerNote(
+                          context,
+                          peer,
+                          ref.watch(syncStateProvider.select((s) => s.peers)),
+                          hint ?? peerStatusText(context, peer),
+                        ),
                         style: TextStyle(
                           fontSize: 14,
                           height: 1.43,

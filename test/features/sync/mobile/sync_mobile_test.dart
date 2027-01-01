@@ -1,11 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:password_vault/core/crypto/totp.dart';
-import 'package:password_vault/core/security/clipboard_service.dart';
 import 'package:password_vault/core/theme/glass.dart';
 import 'package:password_vault/features/settings/presentation/settings_widgets.dart';
 import 'package:password_vault/features/sync/domain/sync_models.dart';
@@ -174,6 +172,91 @@ void main() {
         expect(sync.calls, ['resumeAfterRestore($push)']);
       });
     }
+
+    testWidgets('暂停时点扫码配对：先选用哪边的内容，选完才去扫码（D29）', (tester) async {
+      final sync = phoneSync(
+        state: FakeSync.twoPeers(self: DevicePlatform.ios, paused: true),
+      );
+      await open(tester, syncApp(sync, const SyncScreen()));
+      await tapText(tester, zh.syncScanToPair);
+      expect(find.byType(PairScanScreen), findsNothing);
+      expect(find.text(zh.syncPausedTitle), findsNWidgets(2));
+      // 取消就什么都不做
+      await tapText(tester, zh.commonCancel);
+      expect(find.byType(PairScanScreen), findsNothing);
+      expect(sync.calls, isEmpty);
+
+      await tapText(tester, zh.syncScanToPair);
+      await tapText(tester, zh.syncPausedPush);
+      await tapText(tester, zh.syncPausedPushConfirm);
+      expect(sync.calls, ['resumeAfterRestore(true)']);
+      expect(find.byType(PairScanScreen), findsOneWidget);
+    });
+
+    testWidgets('正在处理时不能再选另一个，也不会误关别的页（D29）', (tester) async {
+      final gate = Completer<void>();
+      final sync = phoneSync(
+        state: FakeSync.twoPeers(self: DevicePlatform.ios, paused: true),
+      )..resumeGate = gate;
+      await open(tester, syncApp(sync, const SyncScreen()));
+      await tapText(tester, zh.syncScanToPair);
+      await tapText(tester, zh.syncPausedPush);
+      await tapText(tester, zh.syncPausedPushConfirm);
+      await tester.tap(
+        find.text(zh.syncPausedOnlyHere).last,
+        warnIfMissed: false,
+      );
+      await settle(tester);
+      expect(find.text(zh.syncPausedOnlyHereConfirm), findsNothing);
+      // 等的时候关掉弹层，做完也不去扫码
+      await tapText(tester, zh.commonCancel);
+      gate.complete();
+      await settle(tester);
+      expect(sync.calls, ['resumeAfterRestore(true)']);
+      expect(find.byType(SyncScreen), findsOneWidget);
+      expect(find.byType(PairScanScreen), findsNothing);
+    });
+
+    testWidgets('两台设备同名：各写哪天配对的，不同名的不写（D28）', (tester) async {
+      final day = DateTime(2026, 3, 8, 9, 30);
+      final sync = phoneSync(
+        state: SyncState(
+          enabled: true,
+          selfName: 'Pixel',
+          selfPlatform: DevicePlatform.ios,
+          peers: [
+            FakeSync.phone().copyWith(pairedAt: DateTime(2026, 5, 2, 8)),
+            FakeSync.phone().copyWith(id: 'b', name: ' iphone', pairedAt: day),
+            FakeSync.macbook(),
+          ],
+        ),
+      );
+      await open(tester, syncApp(sync, const SyncScreen()));
+      expect(find.textContaining('2026年5月2日配对'), findsWidgets);
+      expect(find.textContaining('2026年3月8日配对'), findsWidgets);
+      final context = tester.element(find.byType(SyncScreen));
+      final all = sync.state.value.peers;
+      expect(peerLabel(context, all.last, all), 'MacBook');
+      expect(peerNote(context, all.last, all, '已连接'), '已连接');
+      // 同一天配的再加时间
+      final same = [
+        all[1],
+        FakeSync.phone().copyWith(
+          id: 'c',
+          name: 'iPhone',
+          pairedAt: DateTime(2026, 3, 8, 21, 5),
+        ),
+      ];
+      expect(peerLabel(context, same.first, same), contains('09:30'));
+      expect(peerLabel(context, same.last, same), contains('21:05'));
+      // 同一分钟配的写到秒
+      final close = [
+        same.first,
+        same.last.copyWith(pairedAt: DateTime(2026, 3, 8, 9, 30, 48)),
+      ];
+      expect(peerLabel(context, close.first, close), contains('09:30:00'));
+      expect(peerLabel(context, close.last, close), contains('09:30:48'));
+    });
 
     testWidgets('没有本地网络权限时说明用途，带“去打开”', (tester) async {
       final sync = phoneSync(
@@ -476,6 +559,93 @@ void main() {
       expect(sync.calls, ['confirmMerge']);
     });
 
+    testWidgets('一边删过的：默认保留，选了删除的数字跟着变并带过去（D44）', (tester) async {
+      final sync = phoneSync(pairing: FakeSync.confirmScan);
+      await open(tester, syncApp(sync, const PairingFlowScreen()));
+      sync.pairing.value =
+          FakeSync.preview(peerName: 'MacBook', removed: FakeSync.removed);
+      await settle(tester);
+      void gains(String phone, String computer) {
+        for (final (n, label) in [
+          (phone, zh.syncMergeGainPhone),
+          (computer, zh.syncMergeGainComputer),
+        ]) {
+          final box = find
+              .ancestor(of: find.text(label), matching: find.byType(Container))
+              .first;
+          expect(
+            find.descendant(of: box, matching: find.text(n)),
+            findsOneWidget,
+          );
+        }
+      }
+
+      expect(find.text(zh.syncMergeRemoved), findsOneWidget);
+      expect(find.text(zh.syncMergeRemovedPeer('MacBook')), findsOneWidget);
+      expect(find.text(zh.syncMergeRemovedPhone), findsOneWidget);
+      // 都保留：手机拿回自己删的那条，电脑拿回它删的那条
+      gains('41', '15');
+      await tap(tester, find.text(zh.commonDelete).first);
+      gains('41', '14');
+      await tap(tester, find.text(zh.commonDelete).last);
+      gains('40', '14');
+      await tap(tester, find.text(zh.syncMergeKeep).last);
+      gains('41', '14');
+      await tapText(tester, zh.syncMergeStart);
+      expect(sync.calls, ['confirmMerge(bank)']);
+    });
+
+    testWidgets('换成另一次配对，上次选的删除不带过去（D44）', (tester) async {
+      final sync = phoneSync(
+        pairing: FakeSync.preview(removed: FakeSync.removed),
+      );
+      await open(tester, syncApp(sync, const PairingFlowScreen()));
+      await tap(tester, find.text(zh.commonDelete).first);
+      sync.pairing.value = FakeSync.showCode();
+      await settle(tester);
+      sync.pairing.value = FakeSync.preview(removed: FakeSync.removed);
+      await settle(tester);
+      await tapText(tester, zh.syncMergeStart);
+      expect(sync.calls, ['confirmMerge']);
+    });
+
+    testWidgets('扫码后的确认页和等待页都显示核对数字（D28）', (tester) async {
+      final sync = phoneSync(pairing: FakeSync.confirmScan);
+      await open(tester, syncApp(sync, const PairingFlowScreen()));
+      expect(find.text('482 913'), findsOneWidget);
+      expect(find.text(zh.syncPairSameCode), findsOneWidget);
+      sync.pairing.value = FakeSync.waitingCode;
+      await settle(tester);
+      expect(find.text('482 913'), findsOneWidget);
+      expect(find.text(zh.syncPairSameCode), findsOneWidget);
+    });
+
+    testWidgets('看过预览才取消的，写没有合并，不说没传数据（B15）', (tester) async {
+      final sync = phoneSync(
+        pairing: const PairingFailed(
+          PairingError.notMerged,
+          peerName: 'MacBook',
+        ),
+      );
+      await open(tester, syncApp(sync, const PairingFlowScreen()));
+      expect(find.text(zh.syncErrNotMergedTitle), findsOneWidget);
+      expect(find.text(zh.syncErrNotMergedBody('MacBook')), findsOneWidget);
+      expect(find.text(zh.syncPairRescan), findsOneWidget);
+    });
+
+    testWidgets('暂停时配对失败：给两个选择，选完重新扫码（D29）', (tester) async {
+      final sync = phoneSync(
+        state: FakeSync.twoPeers(self: DevicePlatform.ios, paused: true),
+        pairing: const PairingFailed(PairingError.paused),
+      );
+      await open(tester, syncApp(sync, const PairingFlowScreen()));
+      expect(find.text(zh.syncPairRescan), findsNothing);
+      await tapText(tester, zh.syncPausedOnlyHere);
+      await tapText(tester, zh.syncPausedOnlyHereConfirm);
+      expect(sync.calls.first, 'resumeAfterRestore(false)');
+      expect(find.byType(PairScanScreen), findsOneWidget);
+    });
+
     testWidgets('先不合并：取消配对并离开', (tester) async {
       final sync = phoneSync(pairing: FakeSync.preview());
       await open(tester, syncApp(sync, const PairingFlowScreen()));
@@ -526,8 +696,8 @@ void main() {
         syncApp(sync, const ClipboardScreen(), bridge: bridge),
       );
       await tapText(tester, zh.syncClipPasteSend);
-      expect(sync.calls, ['sendText(你好, mac, false)']);
-      expect(find.text(zh.syncClipSent('MacBook')), findsOneWidget);
+      expect(sync.calls, ['sendText(你好, mac, true)']);
+      expect(find.text(zh.syncSendDone('MacBook')), findsOneWidget);
     });
 
     testWidgets('剪贴板是空的不发送；太长、离线有提示', (tester) async {
@@ -608,12 +778,12 @@ void main() {
       expect(
         sync.calls,
         [
-          'sendText(你好, pc, false)',
-          'sendText(你好, mac, false)',
-          'sendText(你好, pc, false)',
+          'sendText(你好, pc, true)',
+          'sendText(你好, mac, true)',
+          'sendText(你好, pc, true)',
         ],
       );
-      expect(find.text(zh.syncClipSent('MacBook、ThinkPad')), findsOneWidget);
+      expect(find.text(zh.syncSendDone('MacBook、ThinkPad')), findsOneWidget);
 
       // 只到了一台，不能说都发到了
       sync.sendResults['pc'] = SendResult.clipboardOffThere;
@@ -629,30 +799,11 @@ void main() {
       expect(find.text(zh.syncSendTooLong), findsOneWidget);
     });
 
-    testWidgets('粘贴的是刚从 Keystow 复制的密码：按敏感内容发', (tester) async {
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        (_) async => null,
-      );
-      final sync = phoneSync();
-      final bridge = FakeBridge()..text = 'test-password';
-      await open(
-        tester,
-        syncApp(sync, const ClipboardScreen(), bridge: bridge),
-      );
-      await tapText(tester, zh.syncClipPasteSend);
-      await ClipboardService.copyWithAutoClear(
-        'test-password',
-        clearAfterSeconds: 0,
-      );
-      await tapText(tester, zh.syncClipPasteSend);
-      bridge.text = '别的文字';
-      await tapText(tester, zh.syncClipPasteSend);
-      expect(sync.calls, [
-        'sendText(test-password, mac, false)',
-        'sendText(test-password, mac, true)',
-        'sendText(别的文字, mac, false)',
-      ]);
+    testWidgets('写明发送后要在 30 秒内粘贴（B9、C61）', (tester) async {
+      await open(tester, syncApp(phoneSync(), const ClipboardScreen()));
+      expect(find.text(zh.syncClipToComputerHint), findsOneWidget);
+      expect(zh.syncClipToComputerHint, contains('30 秒'));
+      expect(zh.syncClipToHint, contains('30 秒'));
     });
 
     testWidgets('点最近的一条就复制；垃圾桶清空', (tester) async {
@@ -732,6 +883,21 @@ void main() {
   });
 
   group('连不上', () {
+    for (final (self, shown) in [
+      (DevicePlatform.ios, findsOneWidget),
+      (DevicePlatform.android, findsNothing),
+    ]) {
+      testWidgets('${self.name} 上的本地网络权限步骤（D40）', (tester) async {
+        final sync = phoneSync(state: FakeSync.twoPeers(self: self));
+        await open(
+          tester,
+          syncApp(sync, const SyncTroubleScreen(peerId: 'pc')),
+        );
+        expect(find.text(zh.syncTroublePermission), shown);
+        expect(find.text(zh.syncOpenSettings), shown);
+      });
+    }
+
     testWidgets('再找一次：没找到留在这里，找到了回上一页', (tester) async {
       final sync = phoneSync()..syncResult = false;
       await open(

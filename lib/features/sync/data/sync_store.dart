@@ -185,6 +185,26 @@ class SyncStore {
     );
   }
 
+  /// 第一次合并用：一边彻底删了、另一边还在废纸篓里，两边都彻底删掉。版本包含两边的，
+  /// 再算作本机的新改动，对方那份才会跟着删。
+  Future<void> bury(
+    SyncRecordState trashed,
+    SyncRecordState deleted,
+    ApplyResult result,
+  ) async {
+    await _save(
+      SyncRecordState(
+        kind: trashed.kind,
+        id: trashed.id,
+        contentVersion: trashed.contentVersion.merge(deleted.contentVersion),
+        metaVersion: trashed.metaVersion.merge(deleted.metaVersion),
+      ),
+      await _load(trashed.kind, trashed.id),
+      result,
+      dirty: 3,
+    );
+  }
+
   /// 忘掉全部版本，把现有数据都当成这台设备刚写的，“已删”的记录也不留。
   ///
   /// 恢复了旧内容又解除全部配对之后用：留着版本的话，旧内容会显得比其他设备上的新

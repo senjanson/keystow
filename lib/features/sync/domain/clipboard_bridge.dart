@@ -25,9 +25,12 @@ abstract interface class ClipboardBridge {
 }
 
 class CopiedText {
-  const CopiedText(this.text, {this.concealed = false});
+  const CopiedText(this.text, {this.concealed = false, this.remote = false});
   final String text;
 
   /// 别的密码管理器标记为隐藏的内容
   final bool concealed;
+
+  /// 系统的通用剪贴板从别的 Apple 设备传来的，不是在这台上复制的
+  final bool remote;
 }

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/platform/clipboard_bridge_provider.dart';
-import '../../../../core/security/clipboard_service.dart';
 import '../../../../core/theme/glass.dart';
 import '../../../../core/theme/keys/key_art.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -105,7 +104,7 @@ class _ChooseDevices extends ConsumerWidget {
               leading: DeviceChip(DeviceLook.of(p.platform)),
               title: p.name,
               maxTitleLines: 2,
-              subtitle: peerLinkText(loc, p.link),
+              subtitle: peerNote(context, p, peers, peerLinkText(loc, p.link)),
               divider: i > 0,
               trailing: Semantics(
                 toggled: false,
@@ -154,7 +153,6 @@ class _SendCardState extends ConsumerState<_SendCard> {
       widget.targets.first;
 
   Future<void> _send() async {
-    final loc = AppLocalizations.of(context);
     final toAll = _toAll;
     final target = _target;
     final targets = toAll ? _online : [target];
@@ -164,45 +162,55 @@ class _SendCardState extends ConsumerState<_SendCard> {
       final text = await ref.read(clipboardBridgeProvider).read();
       if (text == null || text.trim().isEmpty) return;
       final service = ref.read(syncServiceProvider);
-      // 刚从条目里复制的密码，和直接从条目发送一样当敏感内容
-      final sensitive = ClipboardService.owns(text);
+      // 认不出是不是从别的密码管理器复制的密码，一律当敏感内容：不进记录，30 秒后
+      // 清掉。另一部手机也因此会直接写进剪贴板，不用去最近记录里点复制
       results = await Future.wait([
         for (final p in targets)
-          service.sendText(text, peerId: p.id, sensitive: sensitive),
+          service.sendText(text, peerId: p.id, sensitive: true),
       ]);
     });
     if (!mounted) return;
     setState(() => _busy = false);
     if (ran) {
-      showSyncSnack(context, _resultText(loc, targets, results));
+      showSyncSnack(context, _resultText(context, targets, results));
     }
   }
 
-  static String _resultText(
-    AppLocalizations loc,
+  String _resultText(
+    BuildContext context,
     List<PeerDevice> targets,
     List<SendResult> results,
   ) {
+    final loc = AppLocalizations.of(context);
+    final all = ref.read(syncStateProvider).peers;
     final failed = [
       for (final (i, r) in results.indexed)
         if (r != SendResult.sent) targets[i],
     ];
-    if (failed.isEmpty) return loc.syncClipSent(deviceNames(loc, targets));
+    if (failed.isEmpty) {
+      return loc.syncSendDone(deviceNames(context, targets, all));
+    }
     final first = results.firstWhere((r) => r != SendResult.sent);
     // 空的、太长的和设备无关
     if (targets.length == 1 ||
         first == SendResult.empty ||
         first == SendResult.tooLong) {
-      return sendErrorText(loc, first, failed.first.name)!;
+      return sendErrorText(
+        loc,
+        first,
+        peerLabel(context, failed.first, all),
+      )!;
     }
     return loc.syncSendPartly(
-      deviceNames(loc, failed),
+      deviceNames(context, failed, all),
       loc.syncClipboardSwitch,
     );
   }
 
   void _pick() {
     final loc = AppLocalizations.of(context);
+    final all = ref.read(syncStateProvider).peers;
+    String label(PeerDevice p) => peerLabel(context, p, all);
     showSettingsChoiceSheet<String>(
       context: context,
       title: loc.syncClipPick,
@@ -210,7 +218,9 @@ class _SendCardState extends ConsumerState<_SendCard> {
         for (final p in widget.targets)
           (
             p.id,
-            p.online ? p.name : loc.syncJoin(p.name, peerLinkText(loc, p.link)),
+            p.online
+                ? label(p)
+                : loc.syncJoin(label(p), peerLinkText(loc, p.link)),
           ),
         if (_online.length > 1) (_all, loc.syncClipAllDevices),
       ],
@@ -287,7 +297,13 @@ class _SendCardState extends ConsumerState<_SendCard> {
                             style: style,
                           ),
                           _TargetPill(
-                            label: toAll ? loc.syncClipAllDevices : target.name,
+                            label: toAll
+                                ? loc.syncClipAllDevices
+                                : peerLabel(
+                                    context,
+                                    target,
+                                    ref.watch(syncStateProvider).peers,
+                                  ),
                             hint: loc.syncClipPick,
                             onTap: widget.targets.length > 1 ? _pick : null,
                           ),

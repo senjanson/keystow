@@ -2114,6 +2114,14 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get syncErrNotMergedTitle => '統合されませんでした';
+
+  @override
+  String syncErrNotMergedBody(String name) {
+    return '$nameでキャンセルされたか、接続が切れました。プレビュー用に送信されたデータは保存されていません。どちらの保管庫も変更されていません。';
+  }
+
+  @override
   String get syncErrPeerTooOldTitle => '相手のデバイスのバージョンが古すぎます';
 
   @override
@@ -2207,7 +2215,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get syncEmptyStep1 => 'コンピュータに Keystow をインストール';
 
   @override
-  String get syncEmptyStep1Body => 'Mac App Store で Keystow を検索';
+  String get syncEmptyStep1Body => 'コンピュータとスマートフォンを同じ Wi-Fi に接続してください';
 
   @override
   String get syncEmptyStep2Body => 'コンピュータに QR コードが表示されます';
@@ -2302,6 +2310,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get syncPairedAt => 'ペアリング日';
 
   @override
+  String syncPairedOn(String date) {
+    return '$dateにペアリング';
+  }
+
+  @override
+  String syncNamePaired(String name, String date) {
+    return '$name（$dateにペアリング）';
+  }
+
+  @override
   String get syncPairedAtBody => '接続は暗号化され、毎回デバイスが本物か確認します';
 
   @override
@@ -2375,7 +2393,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get syncPairMergeTitle => '両方の保管庫が統合されます';
 
   @override
-  String get syncPairMergeBody => 'その後は、どちらで変更してももう一方に同期されます';
+  String get syncPairMergeBody => 'その後の変更は、ペアリング済みのすべてのデバイスに同期されます';
 
   @override
   String get syncPairMasterTitle => 'マスターパスワードはデバイスごとに別々';
@@ -2384,13 +2402,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get syncPairMasterBody => '1台で変更しても、もう1台には影響しません';
 
   @override
-  String get syncPairSecureTitleComputer => 'このコンピュータとだけ暗号化して通信';
-
-  @override
-  String get syncPairSecureTitlePhone => 'このスマートフォンとだけ暗号化して通信';
+  String get syncPairSecureTitle => '通信はすべて暗号化';
 
   @override
   String get syncPairSecureBody => '同じ Wi-Fi 上のほかの人には何も見えません';
+
+  @override
+  String get syncPairSameCode => 'もう1台にも同じ数字が表示されていることを確認してください';
 
   @override
   String get syncPairConfirmFace => 'Face ID でペアリングを確認';
@@ -2501,6 +2519,26 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get syncMergeRemoved => 'どちらかで削除した項目';
+
+  @override
+  String get syncMergeRemovedBody => '「削除」を選んだ項目は両方のゴミ箱に入ります。30日以内なら戻せます。';
+
+  @override
+  String get syncMergeRemovedPhone => 'このスマートフォンで削除';
+
+  @override
+  String get syncMergeRemovedComputer => 'このコンピュータで削除';
+
+  @override
+  String syncMergeRemovedPeer(String name) {
+    return '$nameで削除';
+  }
+
+  @override
+  String get syncMergeKeep => '残す';
+
+  @override
   String get syncMergeDiffPassword => 'パスワードが異なる';
 
   @override
@@ -2528,10 +2566,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get syncClipToDevices => 'ほかのデバイスに送信';
 
   @override
-  String get syncClipToHint => '送信後、相手のデバイスでそのままペースト';
+  String get syncClipToHint => '送信後、相手のデバイスでそのままペースト。30秒後に消去されます';
 
   @override
-  String get syncClipToComputerHint => '送信後、コンピュータでそのままペースト';
+  String get syncClipToComputerHint => '送信後、コンピュータでそのままペースト。30秒後に消去されます';
 
   @override
   String get syncClipAllDevices => 'オンラインのすべてのデバイス';
@@ -2543,18 +2581,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get syncClipPasteSend => 'ペーストして送信';
 
   @override
-  String syncClipSent(String name) {
-    return '$nameに送信しました';
-  }
-
-  @override
   String get syncClipRecent => '最近';
 
   @override
   String get syncClipRecentNote => 'ロックすると消去';
 
   @override
-  String get syncClipRecentEmpty => 'まだ送受信したテキストはありません';
+  String get syncClipRecentEmpty => 'まだ履歴はありません';
 
   @override
   String get syncClipClear => '履歴を消去';
@@ -2827,7 +2860,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get syncDesktopClipSkip => '非表示の内容をスキップ';
 
   @override
-  String get syncDesktopClipSkipHint => 'ほかのパスワードマネージャでコピーしたパスワードは送信されません';
+  String get syncDesktopClipSkipHint =>
+      '非表示の印が付いた内容だけをスキップします。印を付けないパスワードマネージャもあり、そこでコピーしたパスワードは送信されます。';
 
   @override
   String get syncDesktopClipFooter => 'テキストのみ同期します。履歴はメモリ内だけに保持され、最大20件です。';

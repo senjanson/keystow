@@ -70,6 +70,10 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
 
   _Choice _current(SyncState sync, PairingState pairing) {
     final chosen = _chosen;
+    // 恢复备份后还没选，这时配对一定失败，先带去选；选完自动回到添加
+    if (chosen is _Add && sync.paused && pairing is! PairingMerging) {
+      return const _Paused();
+    }
     final gone = chosen is _Peer && !sync.peers.any((p) => p.id == chosen.id) ||
         chosen is _Paused && !sync.paused;
     if (chosen != null && !gone) return chosen;
@@ -86,6 +90,10 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
       });
 
   void _pairNearby(NearbyDevice device) {
+    if (ref.read(syncStateProvider).paused) {
+      _choose(const _Add());
+      return;
+    }
     setState(() {
       _chosen = const _Add();
       _nearbyId = device.id;
@@ -263,7 +271,12 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                 key: ValueKey('peer-${peer.id}'),
                 look: DeviceLook.of(peer.platform),
                 title: peer.name,
-                subtitle: peerStatusText(context, peer),
+                subtitle: peerNote(
+                  context,
+                  peer,
+                  sync.peers,
+                  peerStatusText(context, peer),
+                ),
                 selected: current is _Peer && current.id == peer.id,
                 trailing: _LinkDot(peer.link),
                 onTap: () => _choose(_Peer(peer.id)),

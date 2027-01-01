@@ -8,6 +8,7 @@ import '../../../../core/layout/duo_layout.dart';
 import '../../../../core/locale/user_error.dart';
 import '../../../../core/theme/fit_label.dart';
 import '../../../../core/theme/glass.dart';
+import '../../../../core/theme/glass_dialog.dart';
 import '../../../../core/theme/keys/key_art.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../settings/presentation/settings_duo.dart' show DuoCentered;
@@ -172,6 +173,31 @@ void closeRoute(BuildContext context) {
   Navigator.of(context)
     ..popUntil((r) => r == route)
     ..pop();
+}
+
+/// 从备份恢复后，用户选了其他设备要不要跟着改：[push] 是跟着改，否则只恢复这台。再
+/// 确认一次才做。返回做成了没有。
+Future<bool> resumeAfterRestore(
+  BuildContext context,
+  SyncService service, {
+  required bool push,
+}) async {
+  final loc = AppLocalizations.of(context);
+  final yes = await showGlassConfirm(
+    context: context,
+    title: push ? loc.syncPausedPush : loc.syncPausedOnlyHere,
+    content: push ? loc.syncPausedPushBody : loc.syncPausedOnlyHereBody,
+    cancelLabel: loc.commonCancel,
+    confirmLabel:
+        push ? loc.syncPausedPushConfirm : loc.syncPausedOnlyHereConfirm,
+    destructive: true,
+  );
+  if (!yes || !context.mounted) return false;
+  return guardSync(
+    context,
+    'resume after restore',
+    () => service.resumeAfterRestore(pushToOthers: push),
+  );
 }
 
 /// 打开系统设置里本 App 的页面，打不开时说一声。

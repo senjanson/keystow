@@ -15,6 +15,9 @@ class MergePlan {
   const MergePlan({
     required this.preview,
     required this.duplicates,
+    required this.kept,
+    required this.buried,
+    required this.versions,
     required this.localKeys,
   });
 
@@ -22,6 +25,15 @@ class MergePlan {
 
   /// 标题、网址、用户名、密码全相同的一对：本机的 ID、对方的 ID
   final List<(String local, String remote)> duplicates;
+
+  /// 一边删过、另一边还在，但删的那边另有一条完全一样的：还在用，不用问，合成一条
+  final Set<String> kept;
+
+  /// 一边彻底删了、另一边还在废纸篓里：两边都不要了
+  final Set<String> buried;
+
+  /// 本机还在用、对方删过的，算计划时是哪一版
+  final Map<String, String> versions;
   final Set<SyncKey> localKeys;
 }
 
@@ -74,6 +86,18 @@ bool _lossless(SyncRecordState a, SyncRecordState b) {
   );
 }
 
+String _version(SyncRecordState s) =>
+    '${s.contentVersion.encode()}|${s.metaVersion.encode()}';
+
+/// 条目在另一边的废纸篓里还有一份。合并后内容还是 [live] 这样，才能拿它去和重复的比：
+/// 不然合掉的那条里的密码就没了
+bool _settled(SyncRecordState live, SyncRecordState? other) {
+  if (other == null || other.deleted) return true;
+  final merged = mergeRecord(live, other);
+  return merged.loser == null &&
+      canonicalJson(merged.state.content) == canonicalJson(live.content);
+}
+
 MergePlan planFirstMerge(
   List<SyncRecordState> local,
   List<SyncRecordState> remote,
@@ -88,17 +112,17 @@ MergePlan planFirstMerge(
   final remoteOnly = <SyncRecordState>[];
 
   // 同一个 ID：以前配对过，或者两边恢复过同一份备份
-  for (final s in local.where((s) => s.kind == SyncKinds.item)) {
+  for (final s in local.where(_live)) {
     final other = theirs[(s.kind, s.id)];
-    if (other == null || other.deleted) {
-      if (_live(s)) localOnly.add(s);
-    } else if (!s.deleted &&
-        mergeRecord(s, other).state.meta!['deletedAt'] == null) {
+    if (other != null && _live(other)) {
       same++;
+    } else {
+      localOnly.add(s);
     }
   }
   for (final s in remote.where(_live)) {
-    if (own[(s.kind, s.id)]?.deleted ?? true) remoteOnly.add(s);
+    final mine = own[(s.kind, s.id)];
+    if (mine == null || !_live(mine)) remoteOnly.add(s);
   }
 
   // 还有冲突没处理的不合：被合掉的那条会连同冲突里的另一个密码一起删掉
@@ -111,13 +135,17 @@ MergePlan planFirstMerge(
   final duplicates = <(String, String)>[];
   final byIdentity = <String, List<SyncRecordState>>{};
   for (final s in remoteOnly) {
-    if (unresolved.contains(s.id)) continue;
+    if (unresolved.contains(s.id) || !_settled(s, own[(s.kind, s.id)])) {
+      continue;
+    }
     (byIdentity[_identity(s)] ??= []).add(s);
   }
   final restLocal = <SyncRecordState>[];
   for (final s in localOnly) {
     final candidates =
-        unresolved.contains(s.id) ? null : byIdentity[_identity(s)];
+        unresolved.contains(s.id) || !_settled(s, theirs[(s.kind, s.id)])
+            ? null
+            : byIdentity[_identity(s)];
     final match = candidates?.where((c) => _lossless(s, c)).firstOrNull;
     if (match == null) {
       restLocal.add(s);
@@ -132,11 +160,48 @@ MergePlan planFirstMerge(
     for (final s in remoteOnly)
       if (!matched.contains(s.id)) s,
   ];
+  // 另一边有记录，是在那边删过的
+  bool known(Map<SyncKey, SyncRecordState> side, String id) =>
+      side.containsKey((SyncKinds.item, id));
+  RemovedItem removedItem(SyncRecordState s, {required bool here}) =>
+      RemovedItem(
+        id: s.id,
+        title: s.content!['title']! as String,
+        subtitle: s.content!['subtitle'] as String?,
+        here: here,
+      );
+  final removed = [
+    for (final s in restLocal)
+      if (known(theirs, s.id)) removedItem(s, here: false),
+    for (final s in restRemote)
+      if (known(own, s.id)) removedItem(s, here: true),
+  ]..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+  restLocal.removeWhere((s) => known(theirs, s.id));
+  restRemote.removeWhere((s) => known(own, s.id));
   onlyLocal = restLocal.length;
   onlyRemote = restRemote.length;
 
   return MergePlan(
     duplicates: duplicates,
+    kept: {
+      for (final (mine, other) in duplicates) ...[
+        if (known(theirs, mine)) mine,
+        if (known(own, other)) other,
+      ],
+    },
+    buried: {
+      for (final s in local)
+        if (theirs[(s.kind, s.id)] case final other?
+            when s.kind == SyncKinds.item &&
+                s.deleted != other.deleted &&
+                !_live(s) &&
+                !_live(other))
+          s.id,
+    },
+    versions: {
+      for (final r in removed)
+        if (!r.here) r.id: _version(own[(SyncKinds.item, r.id)]!),
+    },
     localKeys: {
       for (final s in local)
         if (!s.deleted) (s.kind, s.id),
@@ -147,8 +212,8 @@ MergePlan planFirstMerge(
       onlyLocal: onlyLocal,
       onlyRemote: onlyRemote,
       same: same,
-      mergedTotal: same + onlyLocal + onlyRemote,
       similar: _similar(restLocal, restRemote),
+      removed: removed,
     ),
   );
 }
@@ -207,19 +272,22 @@ List<SimilarItem> _similar(
 
 /// 在本机完成第一次合并。[remote] 是对方的全部数据。要在事务里调用。
 ///
-/// 和日常同步不同：一边还在、另一边以前彻底删过的，当成还在。预览里没有“会删掉
-/// 几条”，不能悄悄删。
+/// 一边删过、另一边还在用的，[delete] 里的放进两边的废纸篓，其余保留。[previewed] 是
+/// 用户看到的那份计划：预览之后才变的条目，用户没有同意过删，不按 [delete] 做。
 Future<ApplyResult> applyFirstMerge({
   required AppDatabase db,
   required SyncStore store,
   required Uint8List fieldKey,
   required List<SyncRecordState> remote,
+  MergePlan? previewed,
+  Set<String> delete = const {},
 }) async {
   // 条目可能引用还没写进来的分类
   await db.customStatement('PRAGMA defer_foreign_keys = ON;');
   final local = await store.exportAll();
   // 预览之后本机可能又改过，按现在的重新算
   final plan = planFirstMerge(local, remote);
+  final seen = previewed ?? plan;
   final own = {for (final s in local) (s.kind, s.id): s};
 
   final others = {for (final s in remote) (s.kind, s.id): s};
@@ -232,6 +300,7 @@ Future<ApplyResult> applyFirstMerge({
     return !(item?.deleted ?? false);
   }
 
+  final buried = <String>{};
   final revived = ApplyResult();
   final normal = <SyncRecordState>[];
   for (final theirs in remote) {
@@ -240,6 +309,14 @@ Future<ApplyResult> applyFirstMerge({
         mine.deleted == theirs.deleted ||
         resolved(mine, theirs)) {
       normal.add(theirs);
+    } else if (theirs.kind == SyncKinds.item &&
+        plan.buried.contains(theirs.id) &&
+        seen.buried.contains(theirs.id)) {
+      // 看着预览时才扔进废纸篓的不算，它还能找回
+      buried.add(theirs.id);
+      await (mine.deleted
+          ? store.bury(theirs, mine, revived)
+          : store.bury(mine, theirs, revived));
     } else if (mine.deleted) {
       await store.revive(theirs, mine, revived);
     } else {
@@ -251,6 +328,30 @@ Future<ApplyResult> applyFirstMerge({
     ..changed += revived.changed
     ..missingIcons.addAll(revived.missingIcons)
     ..orphanedIcons.addAll(revived.orphanedIcons);
+
+  // 条目没了，里面还没选的那份也不能留
+  final gone = buried.toList();
+  // 一条语句里的参数个数有上限
+  for (var i = 0; i < gone.length; i += 500) {
+    final ids = gone.skip(i).take(500);
+    await (db.delete(db.syncConflicts)..where((t) => t.itemId.isIn(ids))).go();
+  }
+  final asked = {for (final r in seen.preview.removed) r.id};
+  final trash = {
+    for (final RemovedItem(:id) in plan.preview.removed)
+      if (asked.contains(id))
+        // 预览之后这台又改过的留着
+        id: delete.contains(id) && plan.versions[id] == seen.versions[id],
+    for (final id in plan.kept) id: false,
+  };
+  for (final MapEntry(key: id, value: gone) in trash.entries) {
+    final row = await (db.select(db.vaultItems)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    // 早就在废纸篓里的也重新放一次，从现在起算 30 天
+    if (row == null || !gone && row.deletedAt == null) continue;
+    await (gone ? db.softDeleteVaultItem(id) : db.restoreVaultItem(id));
+    result.changed++;
+  }
 
   await _mergeCategories(db, plan.localKeys, {
     for (final s in remote)

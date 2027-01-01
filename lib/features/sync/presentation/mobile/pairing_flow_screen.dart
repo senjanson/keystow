@@ -22,6 +22,7 @@ import '../../domain/sync_models.dart';
 import '../../providers/sync_providers.dart';
 import '../confirm_identity.dart';
 import '../pairing_qr.dart';
+import '../removed_items.dart';
 import '../sync_strings.dart';
 import 'pair_scan_screen.dart';
 import 'sync_widgets.dart';
@@ -55,6 +56,9 @@ class _PairingFlowScreenState extends ConsumerState<PairingFlowScreen> {
   bool _ended = false;
   bool _busy = false;
   bool _notVerified = false;
+
+  /// 一边删过的条目里，用户选了删除的
+  final _delete = <String>{};
 
   @override
   void initState() {
@@ -97,6 +101,8 @@ class _PairingFlowScreenState extends ConsumerState<PairingFlowScreen> {
     }
     setState(() {
       if (state.runtimeType != _shown.runtimeType) _notVerified = false;
+      // 换成另一次配对后，上次的选择不能带过去
+      if (state is! PairingPreview) _delete.clear();
       _track(state);
     });
   }
@@ -118,6 +124,18 @@ class _PairingFlowScreenState extends ConsumerState<PairingFlowScreen> {
   void _rescan() {
     _end();
     Navigator.of(context).pushReplacement(PairScanScreen.route());
+  }
+
+  /// 恢复备份后还没选其他设备要不要跟着改：先选，选完再配对
+  Future<void> _resume({required bool push}) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final ok = await resumeAfterRestore(context, _service, push: push);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    // 等的时候用户可能已经关掉这一页
+    if (!ok || _ended) return;
+    widget.showCode ? await _newCode() : _rescan();
   }
 
   Future<void> _confirm(String peerName) async {
@@ -153,7 +171,11 @@ class _PairingFlowScreenState extends ConsumerState<PairingFlowScreen> {
   Future<void> _merge() async {
     if (_busy) return;
     setState(() => _busy = true);
-    await guardSync(context, 'confirm merge', _service.confirmMerge);
+    await guardSync(
+      context,
+      'confirm merge',
+      () => _service.confirmMerge(delete: {..._delete}),
+    );
     if (mounted) setState(() => _busy = false);
   }
 
@@ -174,23 +196,30 @@ class _PairingFlowScreenState extends ConsumerState<PairingFlowScreen> {
             onBack: _close,
             onRenew: _newCode,
           ),
-        PairingConfirmScan(:final peerName, :final platform) => _ConfirmView(
+        PairingConfirmScan(:final peerName, :final platform, :final code) =>
+          _ConfirmView(
             peerName: peerName,
             platform: platform,
+            code: code,
             busy: _busy,
             notVerified: _notVerified,
             onCancel: _close,
             onConfirm: () => _confirm(peerName),
           ),
         PairingConfirmCode() => _confirmCode(state),
-        PairingWaiting(:final peerName) => _progress(
+        PairingWaiting(:final peerName, :final code) => _progress(
             title: (loc) => loc.syncPairWaiting(peerName),
             body: (loc) => loc.syncPairWaitingBody,
+            code: code,
           ),
         PairingPreview(:final peerName, :final preview) => _PreviewView(
             peerName: peerName,
             peerPlatform: _platform,
             preview: preview,
+            delete: _delete,
+            onDelete: (id, {required delete}) => setState(
+              () => delete ? _delete.add(id) : _delete.remove(id),
+            ),
             busy: _busy,
             onStart: _merge,
             onLater: _close,
@@ -223,6 +252,7 @@ class _PairingFlowScreenState extends ConsumerState<PairingFlowScreen> {
   Widget _progress({
     required String Function(AppLocalizations) title,
     required String Function(AppLocalizations) body,
+    String? code,
     bool canLeave = true,
   }) {
     final loc = AppLocalizations.of(context);
@@ -251,6 +281,11 @@ class _PairingFlowScreenState extends ConsumerState<PairingFlowScreen> {
             backgroundColor: context.skin.fillSubtle,
           ),
         ),
+        if (code != null) ...[
+          const SizedBox(height: 22),
+          _CodeTile(code: code, look: _look, height: 104),
+          SyncBodyText(loc.syncPairSameCode, top: 10),
+        ],
       ],
     );
   }
@@ -270,8 +305,6 @@ class _PairingFlowScreenState extends ConsumerState<PairingFlowScreen> {
 
   Widget _confirmCode(PairingConfirmCode state) {
     final loc = AppLocalizations.of(context);
-    final code = state.code;
-    final half = code.length ~/ 2;
     if (state.waitingForPeer) {
       return _progress(
         title: (loc) => loc.syncPairWaiting(state.peerName),
@@ -297,27 +330,7 @@ class _PairingFlowScreenState extends ConsumerState<PairingFlowScreen> {
           body: loc.syncPairCodeBody(state.peerName),
         ),
         const SizedBox(height: 20),
-        SyncTile(
-          color: _look.groundOf(context.skin),
-          minHeight: 130,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 34, horizontal: 16),
-            child: Center(
-              child: FittedBox(
-                child: Text(
-                  '${code.substring(0, half)} ${code.substring(half)}',
-                  textDirection: TextDirection.ltr,
-                  style: TextStyle(
-                    fontFamily: kMonoFamily,
-                    fontSize: 46,
-                    fontWeight: FontWeight.w700,
-                    color: _look.palette.ink,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+        _CodeTile(code: state.code, look: _look),
       ],
     );
   }
@@ -344,8 +357,10 @@ class _PairingFlowScreenState extends ConsumerState<PairingFlowScreen> {
     final loc = AppLocalizations.of(context);
     final text = pairingErrorText(loc, state);
     final permission = state.error == PairingError.noPermission;
-    // 版本不对时再扫也没用，要先更新
-    final canRetry = state.error != PairingError.peerTooOld &&
+    final paused = state.error == PairingError.paused;
+    // 版本不对时再扫也没用，要先更新；暂停时要先选
+    final canRetry = !paused &&
+        state.error != PairingError.peerTooOld &&
         state.error != PairingError.selfTooOld;
     return SyncPage(
       title: loc.syncPairTitle,
@@ -357,6 +372,17 @@ class _PairingFlowScreenState extends ConsumerState<PairingFlowScreen> {
             label: loc.syncOpenSettings,
             onPressed: () => openSyncSettings(context),
           ),
+        if (paused) ...[
+          KeyButton(
+            label: loc.syncPausedPush,
+            onPressed: _busy ? null : () => _resume(push: true),
+          ),
+          KeyButton(
+            label: loc.syncPausedOnlyHere,
+            style: KeyButtonStyle.quiet,
+            onPressed: _busy ? null : () => _resume(push: false),
+          ),
+        ],
         if (canRetry)
           KeyButton(
             label: widget.showCode ? loc.syncPairNewCode : loc.syncPairRescan,
@@ -369,6 +395,50 @@ class _PairingFlowScreenState extends ConsumerState<PairingFlowScreen> {
         _art(faded: true),
         SyncHeadline(title: text.title, body: text.body, userTitle: true),
       ],
+    );
+  }
+}
+
+/// 6 位数字，两台设备对着看。
+class _CodeTile extends StatelessWidget {
+  final String code;
+  final DeviceLook look;
+  final double height;
+  final double inset;
+  const _CodeTile({
+    required this.code,
+    required this.look,
+    this.height = 130,
+    this.inset = kHPadding,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final half = code.length ~/ 2;
+    return Container(
+      height: height,
+      margin: EdgeInsets.symmetric(horizontal: inset),
+      padding: const EdgeInsets.all(16),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: look.groundOf(context.skin),
+        borderRadius: BorderRadius.circular(26),
+      ),
+      // 大小已经够看，放大字号时只缩到装得下
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          '${code.substring(0, half)} ${code.substring(half)}',
+          semanticsLabel: code.split('').join(' '),
+          textDirection: TextDirection.ltr,
+          style: TextStyle(
+            fontFamily: kMonoFamily,
+            fontSize: 46,
+            fontWeight: FontWeight.w700,
+            color: look.palette.ink,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -491,6 +561,7 @@ class _ShowCodeViewState extends State<_ShowCodeView> {
 class _ConfirmView extends ConsumerWidget {
   final String peerName;
   final DevicePlatform platform;
+  final String code;
   final bool busy;
   final bool notVerified;
   final VoidCallback onCancel;
@@ -499,6 +570,7 @@ class _ConfirmView extends ConsumerWidget {
   const _ConfirmView({
     required this.peerName,
     required this.platform,
+    required this.code,
     required this.busy,
     required this.notVerified,
     required this.onCancel,
@@ -724,8 +796,26 @@ class _ConfirmView extends ConsumerWidget {
       children: [
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(22, 26, 22, 12),
+            padding: const EdgeInsets.fromLTRB(22, 22, 22, 12),
             children: [
+              _CodeTile(
+                code: code,
+                look: DeviceLook.of(platform),
+                height: 92,
+                inset: 0,
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 8, bottom: 20),
+                child: Text(
+                  loc.syncPairSameCode,
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.4,
+                    fontWeight: FontWeight.w600,
+                    color: skin.textPrimary,
+                  ),
+                ),
+              ),
               Semantics(
                 header: true,
                 child: Text(
@@ -750,9 +840,7 @@ class _ConfirmView extends ConsumerWidget {
                 ),
                 (
                   Icons.gpp_good_outlined,
-                  platform.isDesktop
-                      ? loc.syncPairSecureTitleComputer
-                      : loc.syncPairSecureTitlePhone,
+                  loc.syncPairSecureTitle,
                   loc.syncPairSecureBody,
                 ),
               ])
@@ -817,6 +905,10 @@ class _PreviewView extends ConsumerWidget {
   final String peerName;
   final DevicePlatform? peerPlatform;
   final MergePreview preview;
+
+  /// 一边删过的条目里，选了删除的
+  final Set<String> delete;
+  final void Function(String id, {required bool delete}) onDelete;
   final bool busy;
   final VoidCallback onStart;
   final VoidCallback onLater;
@@ -825,6 +917,8 @@ class _PreviewView extends ConsumerWidget {
     required this.peerName,
     required this.peerPlatform,
     required this.preview,
+    required this.delete,
+    required this.onDelete,
     required this.busy,
     required this.onStart,
     required this.onLater,
@@ -838,6 +932,7 @@ class _PreviewView extends ConsumerWidget {
       for (final i in ref.watch(vaultListProvider).valueOrNull ?? const [])
         i.id: i,
     };
+    final counts = preview.counts(delete);
     final phone = DeviceLook.of(DevicePlatform.ios);
     final peer = DeviceLook.of(peerPlatform ?? DevicePlatform.macos);
     Widget stat(int n, String label, Color ground, Color ink) => Expanded(
@@ -896,7 +991,7 @@ class _PreviewView extends ConsumerWidget {
               preview.localTotal,
               peerName,
               preview.remoteTotal,
-              preview.mergedTotal,
+              counts.total,
             ),
             style: TextStyle(
               fontSize: 16,
@@ -912,16 +1007,15 @@ class _PreviewView extends ConsumerWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // 手机新增的，就是只有对方才有的那些
                 stat(
-                  preview.onlyRemote,
+                  counts.gainLocal,
                   loc.syncMergeGainPhone,
                   phone.groundOf(skin),
                   phone.palette.ink,
                 ),
                 const SizedBox(width: 8),
                 stat(
-                  preview.onlyLocal,
+                  counts.gainRemote,
                   peerPlatform?.isDesktop ?? false
                       ? loc.syncMergeGainComputer
                       : loc.syncMergeGainPeer,
@@ -943,6 +1037,18 @@ class _PreviewView extends ConsumerWidget {
             ),
           ),
         ),
+        if (preview.removed.isNotEmpty) ...[
+          GlassSectionTitle(
+            label: loc.syncMergeRemoved,
+            trailing: loc.syncDesktopItems(preview.removed.length),
+          ),
+          RemovedItems(
+            items: preview.removed,
+            peerName: peerName,
+            delete: delete,
+            onChanged: busy ? null : onDelete,
+          ),
+        ],
         if (preview.similar.isNotEmpty) ...[
           GlassSectionTitle(
             label: loc.syncMergeSimilar,

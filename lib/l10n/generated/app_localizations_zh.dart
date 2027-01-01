@@ -2054,6 +2054,14 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get syncErrNotMergedTitle => '没有合并';
+
+  @override
+  String syncErrNotMergedBody(String name) {
+    return '$name 取消了，或者连接断了。合并前互传的数据没有保存，两边的密码库都没有改动。';
+  }
+
+  @override
   String get syncErrPeerTooOldTitle => '对方的版本太旧';
 
   @override
@@ -2141,7 +2149,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get syncEmptyStep1 => '在电脑上装 Keystow';
 
   @override
-  String get syncEmptyStep1Body => '在 Mac App Store 搜索 Keystow';
+  String get syncEmptyStep1Body => '电脑和手机要连同一个 Wi-Fi';
 
   @override
   String get syncEmptyStep2Body => '电脑上会显示一个二维码';
@@ -2233,6 +2241,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get syncPairedAt => '配对时间';
 
   @override
+  String syncPairedOn(String date) {
+    return '$date配对';
+  }
+
+  @override
+  String syncNamePaired(String name, String date) {
+    return '$name（$date配对）';
+  }
+
+  @override
   String get syncPairedAtBody => '连接已加密，每次都会核对设备身份';
 
   @override
@@ -2304,7 +2322,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get syncPairMergeTitle => '两台设备的密码库会合并';
 
   @override
-  String get syncPairMergeBody => '之后任何一边的改动都会同步到另一边';
+  String get syncPairMergeBody => '之后的改动会同步到所有已配对的设备';
 
   @override
   String get syncPairMasterTitle => '主密码各用各的';
@@ -2313,13 +2331,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get syncPairMasterBody => '在一台设备上改主密码，不影响另一台';
 
   @override
-  String get syncPairSecureTitleComputer => '只和这台电脑加密传输';
-
-  @override
-  String get syncPairSecureTitlePhone => '只和这部手机加密传输';
+  String get syncPairSecureTitle => '加密传输';
 
   @override
   String get syncPairSecureBody => '同一个 Wi-Fi 里的其他人看不到内容';
+
+  @override
+  String get syncPairSameCode => '另一台上的数字要一样';
 
   @override
   String get syncPairConfirmFace => '用面容 ID 确认配对';
@@ -2429,6 +2447,26 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get syncMergeRemoved => '一边删过的';
+
+  @override
+  String get syncMergeRemovedBody => '删除的放进两边的废纸篓，30 天内能找回。';
+
+  @override
+  String get syncMergeRemovedPhone => '这部手机上删过';
+
+  @override
+  String get syncMergeRemovedComputer => '这台电脑上删过';
+
+  @override
+  String syncMergeRemovedPeer(String name) {
+    return '$name 上删过';
+  }
+
+  @override
+  String get syncMergeKeep => '保留';
+
+  @override
   String get syncMergeDiffPassword => '密码不同';
 
   @override
@@ -2456,10 +2494,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get syncClipToDevices => '发到其他设备';
 
   @override
-  String get syncClipToHint => '发送后，在对方设备上直接粘贴';
+  String get syncClipToHint => '发送后，在对方设备上直接粘贴，30 秒后清除';
 
   @override
-  String get syncClipToComputerHint => '发送后，在电脑上直接粘贴';
+  String get syncClipToComputerHint => '发送后，在电脑上直接粘贴，30 秒后清除';
 
   @override
   String get syncClipAllDevices => '所有在线设备';
@@ -2471,18 +2509,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get syncClipPasteSend => '粘贴并发送';
 
   @override
-  String syncClipSent(String name) {
-    return '已发到 $name';
-  }
-
-  @override
   String get syncClipRecent => '最近';
 
   @override
   String get syncClipRecentNote => '锁定后清空';
 
   @override
-  String get syncClipRecentEmpty => '还没有收发过文字';
+  String get syncClipRecentEmpty => '这里还没有记录';
 
   @override
   String get syncClipClear => '清空记录';
@@ -2741,7 +2774,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get syncDesktopClipSkip => '跳过隐藏内容';
 
   @override
-  String get syncDesktopClipSkipHint => '其他密码管理器复制的密码不会发出去';
+  String get syncDesktopClipSkipHint =>
+      '只能跳过标记为隐藏的内容。有的密码管理器不做标记，从那里复制的密码照样会发出去。';
 
   @override
   String get syncDesktopClipFooter => '只同步文字。记录只在内存里，最多 20 条。';
@@ -5257,6 +5291,14 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
+  String get syncErrNotMergedTitle => '沒有合併';
+
+  @override
+  String syncErrNotMergedBody(String name) {
+    return '$name 已取消，或連線中斷了。合併前傳送的資料沒有儲存，兩邊的密碼庫都沒有更動。';
+  }
+
+  @override
   String get syncErrPeerTooOldTitle => '對方裝置的版本過舊';
 
   @override
@@ -5349,7 +5391,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get syncEmptyStep1 => '在電腦上安裝 Keystow';
 
   @override
-  String get syncEmptyStep1Body => '在 Mac App Store 搜尋 Keystow';
+  String get syncEmptyStep1Body => '電腦和手機要連接同一個 Wi-Fi';
 
   @override
   String get syncEmptyStep2Body => '電腦上會顯示 QR 碼';
@@ -5442,6 +5484,16 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get syncPairedAt => '配對時間';
 
   @override
+  String syncPairedOn(String date) {
+    return '$date配對';
+  }
+
+  @override
+  String syncNamePaired(String name, String date) {
+    return '$name（$date配對）';
+  }
+
+  @override
   String get syncPairedAtBody => '連線已加密，每次都會核對裝置身分';
 
   @override
@@ -5513,7 +5565,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get syncPairMergeTitle => '兩部裝置的密碼庫會合併';
 
   @override
-  String get syncPairMergeBody => '之後任何一邊的更改都會同步到另一邊';
+  String get syncPairMergeBody => '之後的更改會同步到所有已配對的裝置';
 
   @override
   String get syncPairMasterTitle => '兩部裝置各用各的主密碼';
@@ -5522,13 +5574,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get syncPairMasterBody => '在一部裝置上更改主密碼，不會影響另一部';
 
   @override
-  String get syncPairSecureTitleComputer => '只與這台電腦加密傳輸';
-
-  @override
-  String get syncPairSecureTitlePhone => '只與這部手機加密傳輸';
+  String get syncPairSecureTitle => '全程加密傳輸';
 
   @override
   String get syncPairSecureBody => '同一個 Wi-Fi 上的其他人看不到任何內容';
+
+  @override
+  String get syncPairSameCode => '另一部裝置上的數字要一樣';
 
   @override
   String get syncPairConfirmFace => '使用 Face ID 確認配對';
@@ -5638,6 +5690,26 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
+  String get syncMergeRemoved => '一邊刪過的';
+
+  @override
+  String get syncMergeRemovedBody => '刪除的項目會放進兩邊的垃圾桶，30 天內可以復原。';
+
+  @override
+  String get syncMergeRemovedPhone => '在這部手機上刪過';
+
+  @override
+  String get syncMergeRemovedComputer => '在這台電腦上刪過';
+
+  @override
+  String syncMergeRemovedPeer(String name) {
+    return '在 $name 上刪過';
+  }
+
+  @override
+  String get syncMergeKeep => '保留';
+
+  @override
   String get syncMergeDiffPassword => '密碼不同';
 
   @override
@@ -5665,10 +5737,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get syncClipToDevices => '傳送到其他裝置';
 
   @override
-  String get syncClipToHint => '傳送後，在對方裝置上直接貼上';
+  String get syncClipToHint => '傳送後，在對方裝置上直接貼上，30 秒後清除';
 
   @override
-  String get syncClipToComputerHint => '傳送後，在電腦上直接貼上';
+  String get syncClipToComputerHint => '傳送後，在電腦上直接貼上，30 秒後清除';
 
   @override
   String get syncClipAllDevices => '所有連線中的裝置';
@@ -5680,18 +5752,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get syncClipPasteSend => '貼上並傳送';
 
   @override
-  String syncClipSent(String name) {
-    return '已傳送到 $name';
-  }
-
-  @override
   String get syncClipRecent => '最近';
 
   @override
   String get syncClipRecentNote => '鎖定後清除';
 
   @override
-  String get syncClipRecentEmpty => '還沒有收發過文字';
+  String get syncClipRecentEmpty => '這裡還沒有記錄';
 
   @override
   String get syncClipClear => '清除記錄';
@@ -5962,7 +6029,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get syncDesktopClipSkip => '略過隱藏內容';
 
   @override
-  String get syncDesktopClipSkipHint => '從其他密碼管理器拷貝的密碼不會傳送出去';
+  String get syncDesktopClipSkipHint =>
+      '只能略過標記為隱藏的內容。有些密碼管理器不做標記，從那裡拷貝的密碼仍會傳送出去。';
 
   @override
   String get syncDesktopClipFooter => '只同步文字。記錄只存在記憶體中，最多 20 筆。';

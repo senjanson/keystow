@@ -26,6 +26,9 @@ class _Pairing {
   Uint8List? commitment;
   bool digitsShown = false;
 
+  /// 扫码配对时两边显示的同一个数字
+  String? code;
+
   bool selfConfirmed = false;
   bool peerConfirmed = false;
   bool get confirmed => selfConfirmed && peerConfirmed;
@@ -33,6 +36,9 @@ class _Pairing {
   /// 发起方：对方的全部数据
   _Request? request;
   List<SyncRecordState>? remoteData;
+
+  /// 用户看到的那份计划
+  MergePlan? plan;
 
   /// 开始写数据了，不能再取消
   bool merging = false;
@@ -104,10 +110,11 @@ extension _PairingFlow on LanSyncService {
     }
   }
 
-  static PairingError _prepareError(Object e) =>
-      e is SecretStoreLocked || e is SecretStoreUnavailable
-          ? PairingError.keyring
-          : PairingError.failed;
+  static PairingError _prepareError(Object e) => switch (e) {
+        SecretStoreLocked() || SecretStoreUnavailable() => PairingError.keyring,
+        _SyncPaused() => PairingError.paused,
+        _ => PairingError.failed,
+      };
 
   /// 密码库要开着，而且没有停在“恢复备份后等用户选”
   Future<void> _prepareIdentity() async {
@@ -123,9 +130,8 @@ extension _PairingFlow on LanSyncService {
       await _sessionWork;
     }
     final profile = _profile;
-    if (!_vaultReady || profile == null || (_paused && _peers.isNotEmpty)) {
-      throw const _VaultClosed();
-    }
+    if (!_vaultReady || profile == null) throw const _VaultClosed();
+    if (_paused && _peers.isNotEmpty) throw const _SyncPaused();
     if (profile.keys != null) return;
     await profile.createIdentity();
     try {
@@ -339,17 +345,27 @@ extension _PairingFlow on LanSyncService {
       initiator: a.initiator,
       timing: _timing,
     );
+    if (!a.scanned) a.ownNonce = randomBytes(checkNonceLength);
+    final commitment = a.scanned ? null : await commitNonce(a.ownNonce!);
     if (a.scanned) {
+      // 二维码里有对方的密钥，已经认准了。这个数字给人看：两部手机同名时，知道扫的
+      // 是哪一部
+      final none = Uint8List(checkNonceLength);
+      a.code = await checkDigits(
+        initiatorNonce: none,
+        responderNonce: none,
+        handshakeHash: link.handshakeHash,
+      );
+    }
+    if (a.ended) return;
+    if (a.code case final code?) {
       // 显示二维码的一方也要确认：路过的人对着没锁的电脑扫一下，不能就拿走密码库
       _pairing.value = PairingConfirmScan(
         peerName: hello.name,
         platform: DevicePlatform.parse(hello.platform),
+        code: code,
       );
-    } else {
-      a.ownNonce = randomBytes(checkNonceLength);
     }
-    final commitment = a.scanned ? null : await commitNonce(a.ownNonce!);
-    if (a.ended) return;
     link.start(
       onMessage: (m) => _onPairingMessage(a, m),
       onClosed: () => _fail(a, PairingError.rejected),
@@ -464,7 +480,7 @@ extension _PairingFlow on LanSyncService {
     if (a == null || a.ended || a.selfConfirmed) return;
     switch (_pairing.value) {
       case PairingConfirmScan():
-        _pairing.value = PairingWaiting(peerName: a.name!);
+        _pairing.value = PairingWaiting(peerName: a.name!, code: a.code);
       case PairingConfirmCode(
           :final peerName,
           :final platform,
@@ -503,18 +519,19 @@ extension _PairingFlow on LanSyncService {
         final remote = await request.wait(_timing.transfer);
         final local = await _vault((v) => v.store.exportAll());
         if (a.ended) return;
-        a.remoteData = remote;
-        _pairing.value = PairingPreview(
-          peerName: a.name!,
-          preview: planFirstMerge(local, remote).preview,
-        );
+        final plan = planFirstMerge(local, remote);
+        a
+          ..remoteData = remote
+          ..plan = plan;
+        _pairing.value =
+            PairingPreview(peerName: a.name!, preview: plan.preview);
       }),
     );
   }
 
   // ── 合并 ──────────────────────────────────────────────────────
 
-  Future<void> _confirmMerge() async {
+  Future<void> _confirmMerge(Set<String> delete) async {
     final a = _attempt;
     final remote = a?.remoteData;
     if (a == null || a.ended || a.merging || remote == null) return;
@@ -540,6 +557,8 @@ extension _PairingFlow on LanSyncService {
               store: v.store,
               fieldKey: v.fieldKey,
               remote: remote,
+              previewed: a.plan,
+              delete: delete,
             );
             await v.snapshots.markMerged();
             return result;
@@ -691,6 +710,10 @@ extension _PairingFlow on LanSyncService {
 
   void _fail(_Pairing a, PairingError error) {
     if (a.ended) return;
+    // 两边都确认过，数据已经传过去做预览了，不能再说没传
+    if (error == PairingError.rejected && a.confirmed) {
+      error = PairingError.notMerged;
+    }
     if (!a.initiator && !a.scanned && !a.digitsShown && _attempt == a) {
       // 陌生设备在显示数字之前就断了：当没来过，二维码接着显示
       _discard(a);

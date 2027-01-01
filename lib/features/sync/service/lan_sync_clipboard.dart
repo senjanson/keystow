@@ -65,6 +65,7 @@ extension _ClipboardSync on LanSyncService {
 
   void _clearRecent() {
     _recent.clear();
+    _lastShared = null;
     _updateClipboard();
   }
 
@@ -91,17 +92,31 @@ extension _ClipboardSync on LanSyncService {
     final text = copied.text;
     if (copied.concealed && (_profile?.skipConcealed ?? true)) return;
     if (text.isEmpty || _tooLong(text)) return;
-    // 刚收到或刚发过的又被剪贴板工具写了一遍，再发就会在两台电脑之间来回传
-    if (text == _lastShared) return;
+    if (_isEcho(copied)) return;
     final targets = _clipTargets;
     if (targets.isEmpty) return;
-    // 隐藏内容不能一直留在内存里
-    if (!copied.concealed) _lastShared = text;
+    _markShared(text);
     for (final s in targets) {
       // 隐藏内容用户允许发时，对方也按敏感内容处理：不进记录，30 秒后清掉
       s.sendClip(text, sensitive: copied.concealed).ignore();
     }
     if (!copied.concealed) _remember(text, from: null);
+  }
+
+  void _markShared(String text) =>
+      _lastShared = (text.length, text.hashCode, _uptime.elapsed);
+
+  /// 刚收到或刚发过的又被剪贴板工具写了一遍，再发就会在两台电脑之间来回传。过了几秒
+  /// 就是用户又复制了一次：对方的记录可能已经清掉了，要照样发
+  ///
+  /// 从别的 Apple 设备传来的不看时间：两台 Mac 之间还有系统的通用剪贴板，发给对方的会
+  /// 从那里再回来一次，多久到说不准。
+  bool _isEcho(CopiedText copied) {
+    final last = _lastShared;
+    return last != null &&
+        last.$1 == copied.text.length &&
+        last.$2 == copied.text.hashCode &&
+        (copied.remote || _uptime.elapsed - last.$3 < _timing.echo);
   }
 
   bool _tooLong(String text) =>
@@ -119,7 +134,7 @@ extension _ClipboardSync on LanSyncService {
         if (peerId == null || s.peer.record.id == peerId) s,
     ];
     if (targets.isEmpty) return _whyNotSent(peerId);
-    if (!sensitive) _lastShared = text;
+    _markShared(text);
     final results = await Future.wait([
       for (final s in targets) s.sendClip(text, sensitive: sensitive),
     ]);
@@ -150,7 +165,8 @@ extension _ClipboardSync on LanSyncService {
     final sensitive = m['secret'] == true;
     _run('receive clip', () async {
       if (_isDesktop || sensitive) {
-        if (!sensitive) _lastShared = text;
+        // 密码也要记：剪贴板工具重写时会丢掉“隐藏”标记，不能当成新复制的再发出去
+        _markShared(text);
         await _bridge.write(text, sensitive: sensitive);
       }
       if (!sensitive) _remember(text, from: s.peer.record);

@@ -2210,6 +2210,14 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get syncErrNotMergedTitle => 'Объединение не выполнено';
+
+  @override
+  String syncErrNotMergedBody(String name) {
+    return '$name: отменено или соединение прервалось. Данные, переданные для предпросмотра, не сохранены, оба хранилища не изменились.';
+  }
+
+  @override
   String get syncErrPeerTooOldTitle =>
       'На другом устройстве устаревшая версия Keystow';
 
@@ -2309,7 +2317,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get syncEmptyStep1 => 'Установите Keystow на компьютер';
 
   @override
-  String get syncEmptyStep1Body => 'Найдите Keystow в Mac App Store';
+  String get syncEmptyStep1Body =>
+      'Компьютер и телефон должны быть в одной сети Wi-Fi';
 
   @override
   String get syncEmptyStep2Body => 'На компьютере появится QR-код';
@@ -2409,6 +2418,16 @@ class AppLocalizationsRu extends AppLocalizations {
   String get syncPairedAt => 'Пара создана';
 
   @override
+  String syncPairedOn(String date) {
+    return 'Пара создана $date';
+  }
+
+  @override
+  String syncNamePaired(String name, String date) {
+    return '$name (пара создана $date)';
+  }
+
+  @override
   String get syncPairedAtBody =>
       'Соединение зашифровано, подлинность устройства проверяется каждый раз';
 
@@ -2487,7 +2506,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get syncPairMergeBody =>
-      'Затем изменения на одном устройстве синхронизируются с другим';
+      'Затем изменения синхронизируются со всеми устройствами в паре';
 
   @override
   String get syncPairMasterTitle => 'У каждого устройства свой мастер-пароль';
@@ -2497,15 +2516,14 @@ class AppLocalizationsRu extends AppLocalizations {
       'Смена мастер-пароля на одном устройстве не влияет на другое';
 
   @override
-  String get syncPairSecureTitleComputer =>
-      'Зашифровано, только с этим компьютером';
-
-  @override
-  String get syncPairSecureTitlePhone => 'Зашифровано, только с этим телефоном';
+  String get syncPairSecureTitle => 'Передача всегда зашифрована';
 
   @override
   String get syncPairSecureBody =>
       'Другие люди в той же сети Wi-Fi ничего не увидят';
+
+  @override
+  String get syncPairSameCode => 'На другом устройстве должно быть то же число';
 
   @override
   String get syncPairConfirmFace => 'Подтвердить с Face ID';
@@ -2616,6 +2634,27 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get syncMergeRemoved => 'Удалено на одном устройстве';
+
+  @override
+  String get syncMergeRemovedBody =>
+      'Удалённые записи попадут в корзину на обоих устройствах. Их можно восстановить в течение 30 дней.';
+
+  @override
+  String get syncMergeRemovedPhone => 'Удалено на этом телефоне';
+
+  @override
+  String get syncMergeRemovedComputer => 'Удалено на этом компьютере';
+
+  @override
+  String syncMergeRemovedPeer(String name) {
+    return 'Удалено на $name';
+  }
+
+  @override
+  String get syncMergeKeep => 'Оставить';
+
+  @override
   String get syncMergeDiffPassword => 'другой пароль';
 
   @override
@@ -2644,11 +2683,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get syncClipToDevices => 'Отправить на другие устройства';
 
   @override
-  String get syncClipToHint => 'Затем просто вставьте текст на том устройстве';
+  String get syncClipToHint =>
+      'Затем вставьте текст на том устройстве. Через 30 секунд он очистится';
 
   @override
   String get syncClipToComputerHint =>
-      'Затем просто вставьте текст на компьютере';
+      'Затем вставьте текст на компьютере. Через 30 секунд он очистится';
 
   @override
   String get syncClipAllDevices => 'Все устройства в сети';
@@ -2660,18 +2700,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get syncClipPasteSend => 'Вставить и отправить';
 
   @override
-  String syncClipSent(String name) {
-    return 'Отправлено на $name';
-  }
-
-  @override
   String get syncClipRecent => 'Недавние';
 
   @override
   String get syncClipRecentNote => 'Очищается при блокировке';
 
   @override
-  String get syncClipRecentEmpty => 'Пока ничего не отправлено и не получено';
+  String get syncClipRecentEmpty => 'Здесь пока пусто';
 
   @override
   String get syncClipClear => 'Очистить историю';
@@ -2973,7 +3008,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get syncDesktopClipSkipHint =>
-      'Пароли, скопированные другими менеджерами паролей, никогда не отправляются';
+      'Пропускается только содержимое, помеченное как скрытое. Некоторые менеджеры паролей его не помечают, и скопированные из них пароли всё равно отправляются.';
 
   @override
   String get syncDesktopClipFooter =>
