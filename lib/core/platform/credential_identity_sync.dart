@@ -43,20 +43,22 @@ class CredentialIdentity {
   int get hashCode => Object.hash(domain, user, recordId, oneTimeCode);
 }
 
+/// Android App，不是网站。`android://签名@包名/` 是 Chrome 导出的写法
+final _appPrefix = RegExp('^android(app)?://', caseSensitive: false);
+
 final _schemePrefix = RegExp(r'^[a-zA-Z][a-zA-Z0-9+.\-]*://');
 
 /// 保存的网址里给自动填充用的主机名。规则和扩展的 `LoginMatcher.savedHost`
 /// （ios/AutofillExtension/LoginMatching.swift）一致：去首尾空白、小写、去结尾的点、
-/// 去开头的 `www.`，至少含一个点；`androidapp://` 忽略；scheme 可以不写。
+/// 去开头的 `www.`，至少含一个点；`androidapp://`、`android://` 是 App，忽略；scheme
+/// 可以不写；反斜杠和浏览器一样当成 `/`。
 /// 不符合时返回 null。
 String? autofillHost(String url) {
   final trimmed = url.trim();
-  if (trimmed.isEmpty || trimmed.toLowerCase().startsWith('androidapp://')) {
-    return null;
-  }
+  if (trimmed.isEmpty || _appPrefix.hasMatch(trimmed)) return null;
   // 只认开头的 scheme：查询参数里可能也有网址（example.com/login?next=https://…）
   var authority = trimmed.replaceFirst(_schemePrefix, '');
-  final pathStart = authority.indexOf(RegExp(r'[/?#]'));
+  final pathStart = authority.indexOf(RegExp(r'[/\\?#]'));
   if (pathStart >= 0) authority = authority.substring(0, pathStart);
   final at = authority.lastIndexOf('@');
   if (at >= 0) authority = authority.substring(at + 1);

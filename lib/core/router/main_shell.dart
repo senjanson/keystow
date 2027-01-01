@@ -407,8 +407,11 @@ class _SyncDot extends ConsumerWidget {
       (color, label) = (_attention, loc.desktopSyncAttention);
     } else if (any((p) => p.syncing || p.link == PeerLink.connecting)) {
       (color, label) = (_ok, loc.desktopSyncBusy);
-    } else if (any((p) => p.online)) {
+    } else if (any((p) => p.online && p.sharesVault)) {
       (color, label) = (_ok, loc.desktopSyncOk);
+    } else if (any((p) => p.online)) {
+      // 只同步剪贴板，密码库的改动传不过去
+      (color, label) = (_ok, loc.syncLinkConnected);
     } else {
       (color, label) = (skin.textTertiary, loc.desktopSyncOffline);
     }

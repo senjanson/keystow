@@ -215,9 +215,7 @@ class WaylandInput extends LinuxInput {
   Future<bool> dialogOpen() async {
     final open = (await _all()).where(
       (w) =>
-          !_isMain(w) &&
-          (w['app_id'] == 'com.asen.password' ||
-              '${w['app_id']}'.toLowerCase().contains('zenity')),
+          !_isMain(w) && w['app_id'] == 'com.asen.password',
     );
     if (open.isEmpty) return false;
     await _sway('[con_id=${open.last['id']}] focus');

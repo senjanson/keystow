@@ -65,6 +65,7 @@ class _PeerSession {
         heardState = true;
         remoteUnlocked = m['unlocked'] == true;
         _remoteVault = m['vault'] == true;
+        if (remoteUnlocked) peer.sharesVault = _remoteVault;
         remoteClip = m['clip'] == true;
         if (m['name'] case final String name) {
           peer.record.name = cleanName(name);

@@ -63,6 +63,37 @@ void main() {
     expect(plain.item.categoryId, isNull);
   });
 
+  test('Chrome：手机应用的密码换成 androidapp:// 网址，网站的不动', () async {
+    final result = await import(
+      'name,url,username,password,note\n'
+      'Chat,android://ab-_cd==@com.example.Chat/,me,pw,\n'
+      ',android://ab/cd+e==@com.example.mail/,me,pw,\n'
+      'Web,https://example.com/?u=android://x@com.example.app/,me,pw,\n'
+      'Odd,android://com.example.app/,me,pw,\n'
+      'Query,android://example.org/?account=user@com.example.app/,me,pw,\n',
+    );
+
+    expect(result.imported, 5);
+    Future<List<String>> urls(String title) async =>
+        (await byTitle(title)).loginData!.urls;
+    expect(await urls('Chat'), ['androidapp://com.example.Chat']);
+    // 没有名字时用网址当标题
+    expect(
+      await urls('androidapp://com.example.mail'),
+      ['androidapp://com.example.mail'],
+    );
+    expect(
+      await urls('Web'),
+      ['https://example.com/?u=android://x@com.example.app/'],
+    );
+    // 不是 Chrome 的写法，原样留着
+    expect(await urls('Odd'), ['android://com.example.app/']);
+    expect(
+      await urls('Query'),
+      ['android://example.org/?account=user@com.example.app/'],
+    );
+  });
+
   group('LastPass', () {
     const header = 'url,username,password,totp,extra,name,grouping,fav';
 

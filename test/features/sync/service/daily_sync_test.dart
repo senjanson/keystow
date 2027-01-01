@@ -224,12 +224,26 @@ void main() {
 
   lanTest('关掉密码库同步后不再传，打开后补上', (w) async {
     await paired(w);
+    await until(() => ios.peer(mac).sharesVault, '两边都开着');
     await mac.service.setSyncVault(ios.id, false);
+    expect(mac.peer(ios).sharesVault, isFalse);
+    await until(() => !ios.peer(mac).sharesVault, '手机也知道电脑关了');
+    expect(ios.peer(mac).syncVault, isTrue, reason: '手机自己的开关没动');
+    mac.vault.lock();
+    await until(() => ios.peer(mac).link == PeerLink.peerLocked, '电脑锁定');
+    expect(ios.peer(mac).sharesVault, isFalse, reason: '锁定不等于又打开了');
+    w.net.cut();
+    await until(() => !ios.peer(mac).online, '断开');
+    await until(() => ios.peer(mac).link == PeerLink.peerLocked, '重连后还锁着');
+    expect(ios.peer(mac).sharesVault, isFalse, reason: '重连也不等于又打开了');
+    mac.vault.unlock();
+    await until(() => ios.peer(mac).link == PeerLink.connected, '电脑解锁');
     final id = await ios.add('x');
     expect(await ios.service.syncNow(), isFalse);
     expect(await mac.row(id), isNull);
     await mac.service.setSyncVault(ios.id, true);
     await until(() async => await mac.row(id) != null, '补上');
+    expect(ios.peer(mac).sharesVault, isTrue);
   });
 
   lanTest('关掉同步时存不下来：开关还是开着，和实际一致', (w) async {

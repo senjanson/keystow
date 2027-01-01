@@ -4,12 +4,16 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:password_vault/core/storage/private_file.dart';
 import 'package:password_vault/features/settings/data/export_file.dart';
 
 class _Picker extends FilePicker {
   final asked = <String?>[];
+
+  /// 每次选文件、存文件时有没有锁住主窗口
+  final locked = <bool>[];
 
   String? saveTo;
   int cleared = 0;
@@ -31,6 +35,7 @@ class _Picker extends FilePicker {
     bool lockParentWindow = false,
     bool readSequential = false,
   }) async {
+    locked.add(lockParentWindow);
     if (pickError case final e?) throw e;
     final file = picked;
     return file == null ? null : FilePickerResult([file]);
@@ -45,8 +50,10 @@ class _Picker extends FilePicker {
     List<String>? allowedExtensions,
     Uint8List? bytes,
     bool lockParentWindow = false,
-  }) async =>
-      saveTo;
+  }) async {
+    locked.add(lockParentWindow);
+    return saveTo;
+  }
 
   @override
   Future<bool?> clearTemporaryFiles() async {
@@ -237,12 +244,77 @@ void main() {
     expect(picker.cleared, 2);
   });
 
-  for (final platform in [TargetPlatform.macOS, TargetPlatform.linux]) {
-    test('${platform.name} 还用 file_picker', () async {
-      debugDefaultTargetPlatformOverride = platform;
-      expect(await pick(), '/from/picker');
-      expect(picker.asked, ['start']);
-      expect(selector.asked, isEmpty);
+  test('macOS 选文件夹还用 file_picker', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    expect(await pick(), '/from/picker');
+    expect(picker.asked, ['start']);
+    expect(selector.asked, isEmpty);
+  });
+
+  test('Windows 选文件、存文件时锁住主窗口', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    await pickImportFile(dialogTitle: 'x');
+    await saveExportFile(
+      [97],
+      fileName: 'a.csv',
+      dialogTitle: '导出',
+      stillUnlocked: () => true,
+    );
+    expect(picker.locked, [true, true]);
+  });
+
+  // file_picker 在 Linux 上要另装 zenity 之类的程序，没装就什么都不发生
+  group('Linux 用系统自带的窗口，不经过 file_picker', () {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    late List<MethodCall> calls;
+    String? answer;
+
+    setUp(() {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      calls = [];
+      messenger.setMockMethodCallHandler(exportFilesChannel, (call) async {
+        calls.add(call);
+        return answer;
+      });
     });
-  }
+    tearDown(
+      () => messenger.setMockMethodCallHandler(exportFilesChannel, null),
+    );
+
+    test('选文件夹', () async {
+      answer = '/home/me/备份';
+      expect(await pick(), '/home/me/备份');
+      expect(calls.single.method, 'folder');
+      expect(calls.single.arguments, {'title': '选文件夹', 'directory': 'start'});
+      answer = null;
+      expect(await pick(), isNull);
+      expect(picker.asked, isEmpty);
+    });
+
+    test('选文件并读进内存，取消时是 null', () async {
+      final dir = await Directory.systemTemp.createTemp('import');
+      addTearDown(() => dir.delete(recursive: true));
+      answer = (File('${dir.path}/导出.CSV')..writeAsStringSync('ab')).path;
+      final file = await pickImportFile(
+        dialogTitle: '导入',
+        type: FileType.custom,
+        allowedExtensions: ['csv', '1pux'],
+      );
+      expect(file!.name, '导出.CSV');
+      expect(file.bytes, [97, 98]);
+      expect(calls.single.method, 'open');
+      expect(calls.single.arguments, {
+        'title': '导入',
+        'filter': '.csv, .1pux',
+        'patterns': ['*.[cC][sS][vV]', '*.1[pP][uU][xX]'],
+      });
+
+      answer = null;
+      expect(await pickImportFile(dialogTitle: '导入'), isNull);
+      expect((calls.last.arguments as Map)['patterns'], isEmpty);
+      expect(picker.locked, isEmpty);
+    });
+  });
 }

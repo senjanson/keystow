@@ -41,7 +41,7 @@ static void set_window_icon(GtkWindow* window) {
   if (icon != nullptr) gtk_window_set_icon(window, icon);
 }
 
-static void save_response_cb(GtkNativeDialog* dialog, gint response,
+static void file_response_cb(GtkNativeDialog* dialog, gint response,
                              gpointer user_data) {
   g_autoptr(FlMethodCall) call = FL_METHOD_CALL(user_data);
   g_autofree gchar* path =
@@ -61,25 +61,54 @@ static const gchar* string_argument(FlMethodCall* call, const gchar* name) {
              : nullptr;
 }
 
-// 系统的保存窗口。file_picker 用的 zenity 4 打开时不填文件名
+// 只让选这几种文件，[name] 是窗口里显示的说明。[patterns] 是空的就不限制
+static void add_file_filter(GtkFileChooser* chooser, const gchar* name,
+                            FlValue* patterns) {
+  if (patterns == nullptr || fl_value_get_type(patterns) != FL_VALUE_TYPE_LIST ||
+      fl_value_get_length(patterns) == 0) {
+    return;
+  }
+  GtkFileFilter* filter = gtk_file_filter_new();
+  gtk_file_filter_set_name(filter, name);
+  for (size_t i = 0; i < fl_value_get_length(patterns); i++) {
+    gtk_file_filter_add_pattern(
+        filter, fl_value_get_string(fl_value_get_list_value(patterns, i)));
+  }
+  gtk_file_chooser_add_filter(chooser, filter);
+}
+
+// 系统的保存、打开、选文件夹窗口。不用 file_picker：它要另外装 zenity 之类的程序
 static void files_method_cb(FlMethodChannel* channel, FlMethodCall* call,
                             gpointer user_data) {
-  if (g_strcmp0(fl_method_call_get_name(call), "save") != 0) {
+  const gchar* method = fl_method_call_get_name(call);
+  GtkFileChooserAction action;
+  if (g_strcmp0(method, "save") == 0) {
+    action = GTK_FILE_CHOOSER_ACTION_SAVE;
+  } else if (g_strcmp0(method, "open") == 0) {
+    action = GTK_FILE_CHOOSER_ACTION_OPEN;
+  } else if (g_strcmp0(method, "folder") == 0) {
+    action = GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER;
+  } else {
     fl_method_call_respond_not_implemented(call, nullptr);
     return;
   }
   GtkFileChooserNative* dialog = gtk_file_chooser_native_new(
-      string_argument(call, "title"), GTK_WINDOW(user_data),
-      GTK_FILE_CHOOSER_ACTION_SAVE, nullptr, nullptr);
+      string_argument(call, "title"), GTK_WINDOW(user_data), action, nullptr,
+      nullptr);
   GtkFileChooser* chooser = GTK_FILE_CHOOSER(dialog);
-  gtk_file_chooser_set_do_overwrite_confirmation(chooser, TRUE);
   const gchar* directory = string_argument(call, "directory");
   if (directory != nullptr) {
     gtk_file_chooser_set_current_folder(chooser, directory);
   }
-  gtk_file_chooser_set_current_name(chooser, string_argument(call, "name"));
+  if (action == GTK_FILE_CHOOSER_ACTION_SAVE) {
+    gtk_file_chooser_set_do_overwrite_confirmation(chooser, TRUE);
+    gtk_file_chooser_set_current_name(chooser, string_argument(call, "name"));
+  }
+  add_file_filter(
+      chooser, string_argument(call, "filter"),
+      fl_value_lookup_string(fl_method_call_get_args(call), "patterns"));
   gtk_native_dialog_set_modal(GTK_NATIVE_DIALOG(dialog), TRUE);
-  g_signal_connect(dialog, "response", G_CALLBACK(save_response_cb),
+  g_signal_connect(dialog, "response", G_CALLBACK(file_response_cb),
                    g_object_ref(call));
   gtk_native_dialog_show(GTK_NATIVE_DIALOG(dialog));
 }

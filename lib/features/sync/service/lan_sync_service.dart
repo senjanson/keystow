@@ -66,6 +66,10 @@ class _Peer {
 
   final PeerRecord record;
   _PeerSession? session;
+
+  /// 对方愿不愿意同步密码库。对方锁着时报的总是不同步，所以记住它上次解锁时说的，
+  /// 重连了也算数；还没听到过就按愿意算
+  bool sharesVault = true;
   Future<bool>? dialing;
 
   /// 用户看得到的“正在连接”，后台反复重试时不显示
@@ -473,6 +477,7 @@ class LanSyncService implements SyncService {
             lastReceived: p.record.lastReceived,
             lastSent: p.record.lastSent,
             syncVault: p.record.syncVault,
+            peerSyncVault: p.sharesVault,
             syncClipboard: p.record.syncClipboard,
           ),
       ]..sort((a, b) => a.pairedAt.compareTo(b.pairedAt)),

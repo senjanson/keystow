@@ -180,7 +180,13 @@ final class QuickPanelModel: ObservableObject {
   @Published var selected = 0
   @Published var commandDown = false
   @Published var query = "" {
-    didSet { if query != oldValue { send?("query", query) } }
+    didSet {
+      guard query != oldValue else { return }
+      // 改了搜索词，之前按的回车、上下键就不算了。改回原来的词也要等新的条目
+      waiting = []
+      itemsQuery = nil
+      send?("query", query)
+    }
   }
   @Published var password = ""
   /// 每次打开加一，用来把焦点放回输入框
@@ -191,11 +197,23 @@ final class QuickPanelModel: ObservableObject {
 
   var unlocked: Bool { status == "unlocked" }
 
+  /// 现在的条目是按哪个搜索词找出来的，还没收到时是 nil
+  private var itemsQuery: String?
+
+  /// 条目还没跟上搜索框时按的键，等对得上的条目到了再做，不然会复制到上一次结果的密码
+  private enum Key {
+    case move(Int)
+    /// 回车，值是有没有带 ⌘
+    case submit(Bool)
+  }
+  private var waiting: [Key] = []
+  private var stale: Bool { itemsQuery != query }
+
   func color(_ key: String) -> Color { Color(nsColor: NSColor(argb: colors[key] ?? 0)) }
   func text(_ key: String) -> String { strings[key] ?? "" }
 
   func reset() {
-    query = ""
+    clearSearch()
     password = ""
     selected = 0
     hovered = nil
@@ -205,11 +223,19 @@ final class QuickPanelModel: ObservableObject {
     openCount += 1
   }
 
+  private func clearSearch() {
+    query = ""
+    itemsQuery = nil
+    waiting = []
+  }
+
   /// 只更新传过来的字段
   func update(_ args: [String: Any]) {
     if let v = args["status"] as? String, v != status {
       status = v
       password = ""
+      // Dart 端这时也清掉搜索词，两边要一致
+      clearSearch()
       openCount += 1
       // 小窗关着时 Dart 不推送条目和剪贴板，锁定后要自己清掉
       if !unlocked {
@@ -221,13 +247,16 @@ final class QuickPanelModel: ObservableObject {
     if let v = args["strings"] as? [String: String] { strings.merge(v) { $1 } }
     if let v = args["fonts"] as? [String: String], v != fonts { fonts = v }
     if let v = args["rtl"] as? Bool { rtl = v }
-    if let v = args["items"] as? [[String: Any]] {
+    // 搜索词已经改了，旧词的结果晚到了也不用
+    if let v = args["items"] as? [[String: Any]], args["query"] as? String == query {
       let old = items.indices.contains(selected) ? items[selected].id : nil
       items = v.compactMap(Self.item)
       resting = NSEvent.mouseLocation
       // 列表自己变了（比如同步来新条目）保持选中的那一条，换了搜索词从头选
-      let keep = args["resetSelection"] as? Bool != true
+      let keep = !stale
+      itemsQuery = query
       selected = keep ? items.firstIndex { $0.id == old } ?? 0 : 0
+      pressWaiting()
     }
     if let v = args["clips"] as? [[String: Any]] {
       clips = v.enumerated().map { index, m in
@@ -242,8 +271,8 @@ final class QuickPanelModel: ObservableObject {
     if let v = args["message"] as? String {
       message = v
       messageIsError = args["error"] as? Bool ?? false
-      if messageIsError { password = "" }
     }
+    if args["clearPassword"] as? Bool == true { password = "" }
     if let v = args["busy"] as? Bool { busy = v }
     if let v = args["biometric"] as? Bool { biometric = v }
   }
@@ -278,7 +307,22 @@ final class QuickPanelModel: ObservableObject {
     selected = index
   }
 
+  private func pressWaiting() {
+    let keys = waiting
+    waiting = []
+    for key in keys {
+      switch key {
+      case .move(let step): move(step)
+      case .submit(let secondary): submit(secondary: secondary)
+      }
+    }
+  }
+
   func move(_ step: Int) {
+    if stale {
+      waiting.append(.move(step))
+      return
+    }
     guard !items.isEmpty else { return }
     resting = NSEvent.mouseLocation
     selected = min(max(selected + step, 0), items.count - 1)
@@ -287,6 +331,10 @@ final class QuickPanelModel: ObservableObject {
   func submit(secondary: Bool) {
     switch status {
     case "unlocked":
+      if stale {
+        waiting.append(.submit(secondary))
+        return
+      }
       guard items.indices.contains(selected) else { return }
       activate(items[selected], secondary: secondary)
     case "locked":
@@ -299,7 +347,19 @@ final class QuickPanelModel: ObservableObject {
     }
   }
 
-  func activate(_ item: Item, secondary: Bool = false) {
+  /// 用鼠标点：那一行写着什么就做什么，按住 ⌘ 时写的是第二种操作
+  func click(_ item: Item) {
+    // 已经点了这一条，前面排着的回车不能再去复制别的
+    waiting = []
+    activate(item, secondary: commandDown && item.secondary != nil)
+  }
+
+  func copyClip(_ clip: Clip) {
+    waiting = []
+    send?("copyClip", clip.id)
+  }
+
+  func activate(_ item: Item, secondary: Bool) {
     if secondary && item.secondary == nil { return }
     send?("activate", ["id": item.id, "secondary": secondary])
   }
@@ -388,7 +448,7 @@ private struct ResultList: View {
       ForEach(model.items) { item in
         let selected = model.items.indices.contains(model.selected)
           && model.items[model.selected].id == item.id
-        Button { model.activate(item) } label: { ItemRow(model: model, item: item, selected: selected) }
+        Button { model.click(item) } label: { ItemRow(model: model, item: item, selected: selected) }
           .buttonStyle(.plain)
           .onHover { model.hover(item.id, $0) }
       }
@@ -488,7 +548,7 @@ private struct ClipSection: View {
                 .foregroundColor(model.color("sub"))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button { model.send?("copyClip", clip.id) } label: {
+            Button { model.copyClip(clip) } label: {
               Image(nsImage: Glyph.image("copy", size: 18))
                 .foregroundColor(model.color("sub"))
                 .frame(width: 36, height: 36)

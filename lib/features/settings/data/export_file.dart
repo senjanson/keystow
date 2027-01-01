@@ -15,7 +15,8 @@ bool get exportsToFile =>
     defaultTargetPlatform == TargetPlatform.windows ||
     defaultTargetPlatform == TargetPlatform.linux;
 
-/// Linux 的保存窗口，见 linux/runner/my_application.cc
+/// Linux 的文件窗口，见 linux/runner/my_application.cc。不用 file_picker：它要另外装
+/// zenity、kdialog 或 qarma，没装时点了没反应
 const exportFilesChannel = MethodChannel('com.sen.password_vault/files');
 
 /// 选好位置时密码库已经锁定，没有写出文件。
@@ -46,6 +47,7 @@ Future<bool> saveExportFile(
       dialogTitle: dialogTitle,
       fileName: fileName,
       initialDirectory: directory,
+      lockParentWindow: true,
     );
   });
   if (path == null) return false;
@@ -74,18 +76,24 @@ Future<bool> saveExportFile(
 ///
 /// 手机上选择器会留下一份副本（见 [clearPickerCache]），选到、取消、复制到一半出错都
 /// 当场清掉。
+///
+/// Windows 上要锁住主窗口：选文件时还能关主窗口的话，程序直接退出，不问没保存的内容。
 Future<PlatformFile?> pickImportFile({
   required String dialogTitle,
   FileType type = FileType.any,
   List<String>? allowedExtensions,
 }) async {
   try {
+    if (defaultTargetPlatform == TargetPlatform.linux) {
+      return await _pickLinuxFile(dialogTitle, allowedExtensions ?? const []);
+    }
     final result = await AutoLockHold.during(
       () => FilePicker.platform.pickFiles(
         dialogTitle: dialogTitle,
         type: type,
         allowedExtensions: allowedExtensions,
         withData: true,
+        lockParentWindow: true,
       ),
     );
     return result?.files.firstOrNull;
@@ -93,6 +101,34 @@ Future<PlatformFile?> pickImportFile({
     await clearPickerCache();
   }
 }
+
+Future<PlatformFile?> _pickLinuxFile(
+  String title,
+  List<String> extensions,
+) async {
+  // 读文件也算在内：U 盘、网络盘读得慢，读到一半锁定的话就白选了
+  return AutoLockHold.during(() async {
+    final path = await exportFilesChannel.invokeMethod<String>('open', {
+      'title': title,
+      'filter': extensions.map((e) => '.$e').join(', '),
+      'patterns': [for (final e in extensions) '*.${_anyCase(e)}'],
+    });
+    if (path == null) return null;
+    final bytes = await File(path).readAsBytes();
+    return PlatformFile(
+      name: path.split('/').last,
+      path: path,
+      size: bytes.length,
+      bytes: bytes,
+    );
+  });
+}
+
+/// 系统按大小写区分，所以每个字母都写成两种：`csv` → `[cC][sS][vV]`
+String _anyCase(String extension) => extension.replaceAllMapped(
+      RegExp('[a-z]'),
+      (m) => '[${m[0]}${m[0]!.toUpperCase()}]',
+    );
 
 /// 手机上 file_picker 把选中的文件复制到 App 缓存目录（Android cache/file_picker，
 /// iOS tmp），不会自己清。导出的 CSV 是明文，字节读进内存后就要删。
@@ -118,6 +154,12 @@ Future<String?> pickFolder({
   required String dialogTitle,
   String? initialDirectory,
 }) async {
+  if (defaultTargetPlatform == TargetPlatform.linux) {
+    return exportFilesChannel.invokeMethod<String>('folder', {
+      'title': dialogTitle,
+      'directory': initialDirectory,
+    });
+  }
   if (defaultTargetPlatform != TargetPlatform.windows) {
     return FilePicker.platform.getDirectoryPath(
       dialogTitle: dialogTitle,

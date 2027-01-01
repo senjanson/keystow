@@ -490,6 +490,7 @@ extension FakePeerCopy on PeerDevice {
     PeerLink? link,
     bool? syncing,
     bool? syncVault,
+    bool? peerSyncVault,
     bool? syncClipboard,
   }) =>
       PeerDevice(
@@ -503,6 +504,7 @@ extension FakePeerCopy on PeerDevice {
         lastReceived: lastReceived,
         lastSent: lastSent,
         syncVault: syncVault ?? this.syncVault,
+        peerSyncVault: peerSyncVault ?? this.peerSyncVault,
         syncClipboard: syncClipboard ?? this.syncClipboard,
       );
 }

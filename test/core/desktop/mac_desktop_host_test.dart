@@ -39,8 +39,9 @@ class _FakeSessionManager extends SessionManager {
   Uint8List? get fieldKey => locked ? null : _key;
   @override
   Future<void> initialize() async {}
+  Duration? wait;
   @override
-  Future<Duration?> unlockWaitRemaining() async => null;
+  Future<Duration?> unlockWaitRemaining() async => wait;
   @override
   Future<bool> hasBiometricKey() async => false;
   @override
@@ -62,8 +63,10 @@ void main() {
   const secrets = ['github-secret', 'JBSWY3DPEHPK3PXP', '4242424242424242'];
 
   late AppDatabase db;
+  late _FakeSessionManager session;
   late ProviderContainer container;
   late MacDesktopShell shell;
+  late FakeSyncService sync;
   late List<MethodCall> calls;
   late String? clipboard;
   late bool clipboardBusy;
@@ -113,7 +116,7 @@ void main() {
 
     db = AppDatabase(NativeDatabase.memory());
     shell = MacDesktopShell(await SharedPreferences.getInstance());
-    final sync = FakeSyncService(
+    sync = FakeSyncService(
       state: FakeSync.twoPeers(),
       clipboard: ClipboardSyncState(
         enabled: true,
@@ -129,9 +132,10 @@ void main() {
         ],
       ),
     );
+    session = _FakeSessionManager(db);
     container = ProviderContainer(
       overrides: [
-        sessionManagerProvider.overrideWithValue(_FakeSessionManager(db)),
+        sessionManagerProvider.overrideWithValue(session),
         routerProvider.overrideWithValue(
           GoRouter(
             routes: [
@@ -267,9 +271,62 @@ void main() {
     expect(panel['error'], isTrue);
     expect(container.read(vaultStatusProvider), VaultStatus.locked);
 
+    calls.clear();
     await native('unlock', 'right');
     expect(container.read(vaultStatusProvider), VaultStatus.unlocked);
     expect(items(), hasLength(3));
+    expect(
+      [
+        for (final c in calls)
+          if (c.arguments case {'items': final List<Object?> list}) list.length,
+      ],
+      everyElement(3),
+      reason: '还在读的时候不推送空的',
+    );
+  });
+
+  test('条目带着搜索词，小窗靠它知道列表跟上了没有', () async {
+    expect(panel['query'], '');
+    await native('query', 'github ');
+    expect(panel['query'], 'github ');
+    await native('lock');
+    await native('unlock', 'right');
+    expect(panel['query'], '', reason: '锁定时搜索词清掉了');
+  });
+
+  test('只在刚输错时清密码框，等待的倒计时不清', () async {
+    await native('lock');
+    session.wait = const Duration(seconds: 20);
+    // 停掉倒计时，不然后面的测试还会收到
+    addTearDown(() => native('panelClosed'));
+    calls.clear();
+    await native('unlock', 'wrong');
+    await Future<void>.delayed(const Duration(milliseconds: 1100));
+    final errors = [
+      for (final c in calls)
+        if (c.arguments case {'error': true}) c.arguments as Map,
+    ];
+    expect(errors.length, greaterThanOrEqualTo(3), reason: '输错一次、倒计时至少两次');
+    expect(errors.first['clearPassword'], isTrue);
+    expect(errors.skip(1).any((m) => m.containsKey('clearPassword')), isFalse);
+  });
+
+  test('有一边关了密码库同步时写“已连接”，不写“已同步”', () async {
+    final two = FakeSync.twoPeers();
+    final online = two.peers.firstWhere((p) => p.link == PeerLink.connected);
+    Future<Object?> text(PeerDevice peer) async {
+      sync.state.value = two.copyWith(peers: [peer]);
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      return panel['syncText'];
+    }
+
+    expect(await text(online), contains('已同步'));
+    for (final peer in [
+      online.copyWith(syncVault: false),
+      online.copyWith(peerSyncVault: false),
+    ]) {
+      expect(await text(peer), allOf(contains('已连接'), isNot(contains('已同步'))));
+    }
   });
 
   test('系统锁屏、睡眠时锁定，不受自动锁定设置影响', () async {

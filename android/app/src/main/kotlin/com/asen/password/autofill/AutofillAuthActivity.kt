@@ -160,7 +160,7 @@ class AutofillAuthActivity : FragmentActivity() {
                         }
                         setResult(
                             Activity.RESULT_OK,
-                            Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset),
+                            resultIntent(dataset, once = oneTimeCodeId != null),
                         )
                     }
                 }
@@ -169,16 +169,28 @@ class AutofillAuthActivity : FragmentActivity() {
         }.start()
     }
 
+    /**
+     * [once]：只填这一次，不替换下拉里锁着的那条。验证码过一会儿就失效，替换了的话，同一页
+     * 再点一次填的还是旧的。Android 12 起有效，更早的系统没有这个开关
+     */
+    private fun resultIntent(dataset: Dataset, once: Boolean): Intent {
+        val intent = Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset)
+        if (once && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            intent.putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT_EPHEMERAL_DATASET, true)
+        }
+        return intent
+    }
+
     @Suppress("DEPRECATION") // 兼容到 26
     private fun buildDataset(
         credential: Credential,
         usernameId: AutofillId?,
         passwordId: AutofillId?,
     ): Dataset? {
-        if (usernameId == null && passwordId == null) return null
+        val values = valuesToFill(credential, usernameId, passwordId)
+        if (values.isEmpty()) return null
         val dataset = Dataset.Builder(presentation(credential))
-        usernameId?.let { dataset.setValue(it, AutofillValue.forText(credential.username)) }
-        passwordId?.let { dataset.setValue(it, AutofillValue.forText(credential.password)) }
+        for ((id, text) in values) dataset.setValue(id, AutofillValue.forText(text))
         return dataset.build()
     }
 
@@ -248,3 +260,13 @@ class AutofillAuthActivity : FragmentActivity() {
         const val EXTRA_ONE_TIME_CODE_ID = "one_time_code_id"
     }
 }
+
+/** 每个框填什么。条目没存用户名时不碰账号框，不然会清空用户已经填好的账号 */
+internal fun <Id> valuesToFill(
+    credential: Credential,
+    usernameId: Id?,
+    passwordId: Id?,
+): List<Pair<Id, String>> = listOfNotNull(
+    usernameId?.takeIf { credential.username.isNotBlank() }?.let { it to credential.username },
+    passwordId?.let { it to credential.password },
+)

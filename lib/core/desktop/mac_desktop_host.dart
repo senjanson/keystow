@@ -151,7 +151,7 @@ class MacDesktopHost with WidgetsBindingObserver {
       case 'query':
         _query = call.arguments as String;
         _clearMessage();
-        await _pushItems(resetSelection: true);
+        await _pushItems();
       case 'activate':
         final args = call.arguments as Map;
         await _activate(
@@ -270,13 +270,18 @@ class MacDesktopHost with WidgetsBindingObserver {
             ? loc.authLockWrongPassword
             : loc.authLockWrongPasswordCount(_failCount),
         error: true,
+        clearPassword: true,
       );
       await _refreshThrottle();
     } on UnlockThrottledException {
       await _refreshThrottle();
     } catch (e, st) {
       logUserError(e, st, 'panel unlock');
-      _showMessage(localizeVaultError(_loc, e), error: true);
+      _showMessage(
+        localizeVaultError(_loc, e),
+        error: true,
+        clearPassword: true,
+      );
     } finally {
       _push({'busy': false});
     }
@@ -357,9 +362,17 @@ class MacDesktopHost with WidgetsBindingObserver {
   void _push(Map<String, Object?> data) =>
       unawaited(MacDesktopShell.channel.invokeMethod<void>('panel', data));
 
-  void _showMessage(String text, {bool error = false}) {
+  void _showMessage(
+    String text, {
+    bool error = false,
+    bool clearPassword = false,
+  }) {
     _messageTimer?.cancel();
-    _push({'message': stripLineBreakHints(text), 'error': error});
+    _push({
+      'message': stripLineBreakHints(text),
+      'error': error,
+      if (clearPassword) 'clearPassword': true,
+    });
   }
 
   void _clearMessage() {
@@ -468,14 +481,20 @@ class MacDesktopHost with WidgetsBindingObserver {
       : const [];
 
   /// 没输入时是最近用过的几条，输入后是搜索结果
-  Future<void> _pushItems({bool resetSelection = false}) async {
+  Future<void> _pushItems() async {
     if (!_panelOpen) return;
     final seq = ++_searchSeq;
+    // 刚解锁，条目还在读，读完会再来一次。现在推送的是锁着时留下的空列表，小窗会当成
+    // 没有结果。先等一拍：状态刚变的时候，列表还没开始重新读
+    await Future<void>.value();
+    if (seq != _searchSeq || !_panelOpen) return;
+    if (_unlocked && _container.read(vaultListProvider).isLoading) return;
     final items = [..._items]..sort(
         (a, b) => (b.lastUsedAt ?? b.updatedAt)
             .compareTo(a.lastUsedAt ?? a.updatedAt),
       );
-    final query = _query.trim();
+    final typed = _query;
+    final query = typed.trim();
     final index =
         _unlocked ? _container.read(vaultSearchIndexProvider) : null;
     final List<VaultItemModel> found;
@@ -503,7 +522,8 @@ class MacDesktopHost with WidgetsBindingObserver {
         : null;
     if (seq != _searchSeq) return;
     _push({
-      'resetSelection': resetSelection,
+      // 小窗靠它知道条目跟上了搜索框没有
+      'query': typed,
       'items': [for (final i in found) _itemData(loc, i, iconFolder)],
       'strings': {
         'empty': stripLineBreakHints(
@@ -694,7 +714,10 @@ class MacDesktopHost with WidgetsBindingObserver {
       ..sort((a, b) => (b.online ? 1 : 0).compareTo(a.online ? 1 : 0));
     final peer = peers.first;
     return switch (peer.link) {
-      PeerLink.connected when _unlocked => (loc.shellSynced(peer.name), green),
+      PeerLink.connected when _unlocked && peer.sharesVault => (
+          loc.shellSynced(peer.name),
+          green
+        ),
       PeerLink.connected => (
           loc.syncJoin(peer.name, loc.syncLinkConnected),
           green

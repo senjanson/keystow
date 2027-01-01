@@ -139,6 +139,22 @@ void main() {
       expect(find.text('发到设备'), findsOneWidget);
       await app.close();
     });
+
+    testDesktop('有一边关了密码库同步时写“已连接”，不写“已同步”', (tester) async {
+      final app = await pumpDesktopApp(tester);
+      final two = FakeSync.twoPeers();
+      final online = two.peers.firstWhere((p) => p.online);
+      for (final peer in [
+        online.copyWith(syncVault: false),
+        online.copyWith(peerSyncVault: false),
+      ]) {
+        app.sync.state.value = two.copyWith(peers: [peer]);
+        await app.settle();
+        expect(find.text('已连接'), findsOneWidget);
+        expect(find.text('已同步'), findsNothing);
+      }
+      await app.close();
+    });
   });
 
   group('列表', () {

@@ -45,6 +45,7 @@ class PeerDevice {
     this.lastReceived = 0,
     this.lastSent = 0,
     this.syncVault = true,
+    this.peerSyncVault = true,
     this.syncClipboard = false,
   });
 
@@ -63,6 +64,12 @@ class PeerDevice {
   /// 这台设备上的两个开关
   final bool syncVault;
   final bool syncClipboard;
+
+  /// 对方愿不愿意同步密码库。没连上、对方锁着时不知道，按愿意算
+  final bool peerSyncVault;
+
+  /// 两边都开着密码库同步。有一边关了，改动就不会传过去，不能说“已同步”
+  bool get sharesVault => syncVault && peerSyncVault;
 
   bool get online => link == PeerLink.connected || link == PeerLink.peerLocked;
 }

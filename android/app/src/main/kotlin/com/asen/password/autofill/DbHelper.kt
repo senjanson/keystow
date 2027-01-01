@@ -289,10 +289,16 @@ internal object UrlMatcher {
 
     fun hostOf(url: String): String? {
         val s = url.trim()
-        if (s.lowercase().startsWith("androidapp://")) return null
+        // Android App，不是网站。`android://签名@包名/` 是 Chrome 导出的写法
+        if (s.startsWith("androidapp://", ignoreCase = true) ||
+            s.startsWith("android://", ignoreCase = true)
+        ) {
+            return null
+        }
         // 只认开头的 scheme：查询参数里可能也有网址（example.com/login?next=https://…）
         val authority = s.replaceFirst(schemePrefix, "")
-            .substringBefore('/').substringBefore('?').substringBefore('#')
+            // 反斜杠和浏览器一样当成 /，不然 https://a.com\@b.com 会被认成 b.com
+            .substringBefore('/').substringBefore('\\').substringBefore('?').substringBefore('#')
             .substringAfterLast('@')
         // IPv6 字面量没有域名可比
         if (authority.startsWith("[")) return null

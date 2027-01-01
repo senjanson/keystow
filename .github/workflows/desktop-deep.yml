@@ -111,7 +111,7 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -yq libgtk-3-0 libsecret-1-0 \
             xvfb imagemagick dbus-x11 gnome-keyring libgl1-mesa-dri \
-            openbox xdotool wmctrl xclip zenity xdg-user-dirs adwaita-icon-theme \
+            openbox xdotool wmctrl xclip xdg-user-dirs adwaita-icon-theme \
             fonts-noto-cjk fonts-noto-color-emoji avahi-daemon avahi-utils
           sudo systemctl start avahi-daemon
       - uses: ./.github/actions/setup-flutter
@@ -169,7 +169,7 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -yq libgtk-3-0 libsecret-1-0 \
             sway wayvnc grim wl-clipboard dbus-x11 gnome-keyring libgl1-mesa-dri \
-            zenity xdg-user-dirs adwaita-icon-theme fonts-noto-cjk avahi-daemon avahi-utils
+            xdg-user-dirs adwaita-icon-theme fonts-noto-cjk avahi-daemon avahi-utils
           sudo systemctl start avahi-daemon
       - uses: ./.github/actions/setup-flutter
       - uses: actions/download-artifact@v7

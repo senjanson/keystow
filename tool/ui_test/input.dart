@@ -201,12 +201,10 @@ class LinuxInput extends Input {
         'org.$event.ScreenSaver.ActiveChanged', 'boolean:$begin',
       ]);
 
-  /// 打开窗口是 zenity 开的，保存窗口是应用自己开的。同时有几个时取最后开的
+  /// 应用自己开的文件窗口。同时有几个时取最后开的
   Future<String> _dialog() async {
     final open = (await _windows()).where(
-      (w) => _isApp(w)
-          ? w.skip(5).join(' ') != 'Keystow'
-          : w.length > 3 && w[3].toLowerCase().contains('zenity'),
+      (w) => _isApp(w) && w.skip(5).join(' ') != 'Keystow',
     );
     return open.lastOrNull?.first ?? '';
   }

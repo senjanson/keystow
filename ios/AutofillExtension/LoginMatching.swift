@@ -6,7 +6,8 @@ import Foundation
 ///   （避免保存的 `com` 匹配所有网站）；
 /// - 请求的域名等于保存的主机名，或者是它的子域名，才算匹配；反过来（保存的是子域名、
 ///   请求的是上级域名）不算；
-/// - `androidapp://` 开头的网址是 Android App，iOS 上忽略。
+/// - `androidapp://`、`android://`（Chrome 导出的写法）开头的网址是 Android App，iOS 上忽略；
+/// - 反斜杠和浏览器一样当成 `/`，不然 `https://a.com\@b.com` 会被认成 b.com。
 enum LoginMatcher {
   /// 系统传来的网站：`.URL` 取主机名，`.domain` 直接当域名。都规范化，去重。
   static func requestedDomains(_ identifiers: [ASCredentialServiceIdentifier]) -> [String] {
@@ -35,7 +36,12 @@ enum LoginMatcher {
   /// 保存的网址里的主机名（已规范化）。scheme 可以不写。
   static func savedHost(_ url: String) -> String? {
     let trimmed = url.trimmingCharacters(in: .whitespacesAndNewlines)
-    if trimmed.isEmpty || trimmed.lowercased().hasPrefix("androidapp://") { return nil }
+    let lowercased = trimmed.lowercased()
+    if trimmed.isEmpty || lowercased.hasPrefix("androidapp://")
+      || lowercased.hasPrefix("android://")
+    {
+      return nil
+    }
     guard let host = authorityHost(trimmed) else { return nil }
     return normalizeHost(host)
   }
@@ -57,7 +63,7 @@ enum LoginMatcher {
     {
       authority = url[scheme.upperBound...]
     }
-    if let end = authority.firstIndex(where: { "/?#".contains($0) }) {
+    if let end = authority.firstIndex(where: { "/\\?#".contains($0) }) {
       authority = authority[..<end]
     }
     if let at = authority.lastIndex(of: "@") {

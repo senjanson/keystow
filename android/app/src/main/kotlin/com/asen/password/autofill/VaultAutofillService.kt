@@ -13,6 +13,7 @@ import android.service.autofill.FillResponse
 import android.service.autofill.SaveCallback
 import android.service.autofill.SaveRequest
 import android.util.Log
+import android.view.autofill.AutofillId
 import android.view.autofill.AutofillValue
 import android.widget.RemoteViews
 import androidx.annotation.RequiresApi
@@ -77,26 +78,27 @@ class VaultAutofillService : AutofillService() {
         val context = request.fillContexts.lastOrNull() ?: return null
         // Android 10 起系统直接告诉我们用户点的是哪个框，比自己从结构里找聚焦节点可靠
         val focusedId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) context.focusedId else null
-        val parsed = StructureParser(context.structure, focusedId).parse()
+        val requester = context.structure.requesterPackage()
+        val parsed = StructureParser(context.structure.windowRoots(), focusedId).parse()
         val kind =
             if (parsed.oneTimeCodeId != null) FillKind.ONE_TIME_CODE else FillKind.PASSWORD
         if (kind == FillKind.PASSWORD && parsed.usernameId == null && parsed.passwordId == null) {
             return null
         }
         // 自己的界面不填
-        if (parsed.packageName == packageName) return null
+        if (requester == packageName) return null
 
         // webDomain 是请求方自己填的，任何 App 都能声称在显示某个网站，只信白名单里的浏览器。
         // 其他 App 里的网页也不能按包名给：那是 App 自己的账号，会填进别人的网页
         if (parsed.webDomain != null &&
-            !TrustedBrowsers.isTrusted(applicationContext, parsed.packageName)
+            !TrustedBrowsers.isTrusted(applicationContext, requester)
         ) {
             return null
         }
 
         val candidates = try {
             DbHelper(applicationContext).findCandidates(
-                parsed.packageName,
+                requester,
                 parsed.webDomain,
                 kind,
                 cancellationSignal::isCanceled,
@@ -104,6 +106,9 @@ class VaultAutofillService : AutofillService() {
         } catch (e: Throwable) {
             Log.w(TAG, "findCandidates failed: ${e.javaClass.simpleName}")
             emptyList()
+        }.filter {
+            // 分两步登录的第一页只有账号框，没存用户名的条目没有东西可填
+            kind == FillKind.ONE_TIME_CODE || parsed.passwordId != null || it.username.isNotBlank()
         }
         if (candidates.isEmpty()) return null
 
@@ -111,7 +116,7 @@ class VaultAutofillService : AutofillService() {
         // 请求 id 只在一个会话里唯一，再加一个随机值，保证不同响应的 PendingIntent 不会撞上
         val responseKey = "${request.id}-${UUID.randomUUID()}"
         candidates.forEachIndexed { index, candidate ->
-            response.addDataset(buildLockedDataset(parsed, candidate, responseKey, index))
+            response.addDataset(buildLockedDataset(requester, parsed, candidate, responseKey, index))
         }
         return response.build()
     }
@@ -128,7 +133,8 @@ class VaultAutofillService : AutofillService() {
     /** 不带值的条目，选中后要先认证 */
     @Suppress("DEPRECATION") // Dataset.Builder(RemoteViews) 在 33 起废弃，但要兼容到 26
     private fun buildLockedDataset(
-        parsed: ParsedStructure,
+        requester: String,
+        parsed: ParsedStructure<AutofillId>,
         candidate: Candidate,
         responseKey: String,
         index: Int,
@@ -143,7 +149,7 @@ class VaultAutofillService : AutofillService() {
             putExtra(AutofillAuthActivity.EXTRA_ITEM_ID, candidate.id)
             putExtra(AutofillAuthActivity.EXTRA_ITEM_TITLE, candidate.title)
             putExtra(AutofillAuthActivity.EXTRA_ITEM_LABEL, label)
-            putExtra(AutofillAuthActivity.EXTRA_PACKAGE, parsed.packageName)
+            putExtra(AutofillAuthActivity.EXTRA_PACKAGE, requester)
             putExtra(AutofillAuthActivity.EXTRA_WEB_DOMAIN, parsed.webDomain)
             putExtra(AutofillAuthActivity.EXTRA_USERNAME_ID, parsed.usernameId)
             putExtra(AutofillAuthActivity.EXTRA_PASSWORD_ID, parsed.passwordId)

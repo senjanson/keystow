@@ -224,6 +224,17 @@ class _Row {
 bool _isTrue(String value) =>
     const {'1', 'true', 'yes'}.contains(value.trim().toLowerCase());
 
+/// Chrome 存的手机应用密码，网址是 `android://签名@包名/`。换成自动填充认的
+/// `androidapp://包名`，其余的只去掉首尾空白。
+String _importUrl(String url) {
+  final trimmed = url.trim();
+  final package = _chromeAppUrl.firstMatch(trimmed)?.group(1);
+  return package == null ? trimmed : 'androidapp://$package';
+}
+
+final _chromeAppUrl =
+    RegExp(r'^android://[\w+/=-]+@(\w+(?:\.\w+)+)/?$', caseSensitive: false);
+
 /// 只有一个网址的普通登录。没有标题时用网址代替。
 ///
 /// [url]、[username] 不传时读 `url`、`username` 两列，密码读 `password` 列。
@@ -240,7 +251,7 @@ ImportEntry? _simpleLogin(
   List<CustomField> customFields = const [],
   List<String> moreUrls = const [],
 }) {
-  final link = (url ?? row['url']).trim();
+  final link = _importUrl(url ?? row['url']);
   final name = title.trim().isEmpty ? link : title;
   return ImportEntry.login(
     name,
@@ -249,7 +260,7 @@ ImportEntry? _simpleLogin(
       urls: [
         if (link.isNotEmpty) link,
         for (final u in moreUrls)
-          if (u.trim().isNotEmpty) u.trim(),
+          if (u.trim().isNotEmpty) _importUrl(u),
       ],
       username: importNonEmpty(username ?? row['username']),
       password: importSecret(password ?? row['password']),
