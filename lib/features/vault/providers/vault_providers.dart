@@ -144,8 +144,11 @@ final vaultRepositoryProvider = Provider<VaultRepository?>((ref) {
         await AutoBackupService.localBackupMissing() ||
         await AutoBackupService.cloudNeverBackedUp();
     if (needed && !disposed) repo.onChanged?.call();
-    // 看看 iCloud 是不是一直空间不足，首页要提醒
-    await CloudBackupService.iCloudUploadState();
+    // 每次都查：iCloud 一直空间不足的话，首页要提醒；里面的备份被删掉了，也要补一份
+    final iCloud = await CloudBackupService.iCloudUploadState();
+    if (iCloud == ICloudUploadState.missing && !needed && !disposed) {
+      repo.onChanged?.call();
+    }
   }();
   return repo;
 });

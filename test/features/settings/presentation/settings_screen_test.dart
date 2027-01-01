@@ -47,9 +47,13 @@ class _UnlockedManager extends SessionManager {
   Completer<void>? changePassword;
   bool biometricKey = false;
   bool locked = false;
+  final lockChanges = ValueNotifier(0);
   int disableBiometricsCalls = 0;
 
   _UnlockedManager(this.db);
+
+  @override
+  Listenable get changes => lockChanges;
 
   @override
   Future<bool> hasBiometricKey() async => biometricKey;
@@ -100,11 +104,13 @@ class _FakeFilePicker extends FilePicker {
     bool readSequential = false,
   }) async {
     clearCallsWhenPicked = clearCalls;
+    if (pickError case final e?) throw e;
     return FilePickerResult([
       PlatformFile(name: 'export.csv', size: bytes.length, bytes: bytes),
     ]);
   }
 
+  Exception? pickError;
   String? saveTo;
   void Function()? onSave;
 
@@ -201,6 +207,18 @@ void main() {
     await tester.tap(find.text(loc.settingsDataTransfer));
     await tester.pumpAndSettle();
     expect(find.text(loc.settingsDataTransfer), findsOneWidget);
+  }
+
+  /// 跑真实的异步（文件、isolate 里的密钥派生），直到 [finder] 出现。
+  Future<void> waitFor(WidgetTester tester, Finder finder) async {
+    for (var i = 0; i < 300; i++) {
+      if (finder.evaluate().isNotEmpty) return;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
+    fail('没等到 $finder');
   }
 
   testWidgets('修改主密码提交后，系统返回键不能关掉对话框', (tester) async {
@@ -507,6 +525,302 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 5));
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
+  testWidgets('恢复默认备份目录后，马上在那里备份一次', (tester) async {
+    final custom = Directory('${tmp.path}/custom')..createSync();
+    SharedPreferences.setMockInitialValues({
+      'app_locale': 'zh',
+      'auto_backup_directory': custom.path,
+      'backup_local_last_success': 1000,
+    });
+    AutoBackupService.debugIsMacOverride = false;
+    addTearDown(() => AutoBackupService.debugIsMacOverride = null);
+    await pumpSettings(tester);
+
+    await tester.tap(find.text(loc.settingsResetToDefaultFolder));
+    await waitFor(
+      tester,
+      find.text(
+        loc.settingsBackupAfterSetup(
+          loc.settingsBackupDirClearedGeneric,
+          loc.settingsBackupSuccess,
+        ),
+      ),
+    );
+
+    final files = Directory('${tmp.path}/PasswordVault Backups').listSync();
+    expect(files.where((f) => f.path.endsWith('.pvbak')), hasLength(1));
+    expect(custom.listSync(), isEmpty);
+    await tester.pumpAndSettle(const Duration(seconds: 4));
+  });
+
+  for (final cloud in [true, false]) {
+    testWidgets('iOS 停用本地备份，${cloud ? '还有 Drive 备份' : '没有云备份'}时说的话',
+        (tester) async {
+      const channel = MethodChannel('com.sen.password_vault/backup_storage');
+      SharedPreferences.setMockInitialValues({
+        'app_locale': 'zh',
+        if (cloud) 'cloud_gdrive_enabled': true,
+        if (cloud) 'cloud_gdrive_issue': 'offline',
+      });
+      var configured = true;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        switch (call.method) {
+          case 'iosHasBackupDirectory':
+            return configured;
+          case 'iosGetBackupDirectoryDisplayName':
+            return configured ? '备份' : null;
+          case 'iosClearBackupDirectory':
+            configured = false;
+            return true;
+        }
+        return null;
+      });
+      messenger.setMockMethodCallHandler(_googleSignIn, (_) async => null);
+      CloudBackupService.debugGDriveAvailableOverride = true;
+      AutoBackupService.debugIsIosOverride = true;
+      AutoBackupService.debugIsMacOverride = false;
+      addTearDown(() {
+        AutoBackupService.debugIsMacOverride = null;
+        AutoBackupService.debugIsIosOverride = null;
+        messenger.setMockMethodCallHandler(channel, null);
+      });
+      await pumpSettings(tester);
+
+      // 界面上的平台判断按运行测试的电脑算，这一行写的还是“恢复默认”
+      await waitFor(tester, find.text(loc.settingsResetToDefaultFolder));
+      await tester.tap(find.text(loc.settingsResetToDefaultFolder));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining(loc.settingsIosStopLocalBackupNoCloud),
+        cloud ? findsNothing : findsOneWidget,
+      );
+      await tester.tap(find.text(loc.settingsIosStopLocalBackupConfirm));
+      await waitFor(
+        tester,
+        find.text(
+          cloud
+              ? loc.settingsIosLocalBackupStopped
+              : loc.settingsBackupDirCleared,
+        ),
+      );
+      expect(configured, isFalse);
+      await tester.pumpAndSettle(const Duration(seconds: 4));
+    });
+  }
+
+  group('iOS 备份目录', () {
+    const channel = MethodChannel('com.sen.password_vault/backup_storage');
+    late String dir;
+    late Completer<bool> unavailable;
+
+    setUp(() {
+      dir = '旧目录';
+      unavailable = Completer();
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        switch (call.method) {
+          case 'iosHasBackupDirectory':
+            return true;
+          case 'iosGetBackupDirectoryDisplayName':
+            return dir;
+          case 'iosIsBackupDirectoryUnavailable':
+            return unavailable.future;
+          case 'iosPickBackupDirectory':
+            dir = '新目录';
+            return {'displayName': dir};
+          case 'iosWriteBackupFile':
+            return true;
+        }
+        return null;
+      });
+      AutoBackupService.debugIsIosOverride = true;
+      AutoBackupService.debugIsMacOverride = false;
+    });
+    tearDown(() {
+      AutoBackupService.debugIsMacOverride = null;
+      AutoBackupService.debugIsIosOverride = null;
+      messenger.setMockMethodCallHandler(channel, null);
+    });
+
+    Future<void> pickNew(WidgetTester tester) async {
+      await tester.tap(find.text('旧目录'));
+      await waitFor(tester, find.text('新目录'));
+      await waitFor(tester, find.byType(SnackBar));
+      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(seconds: 6));
+    }
+
+    testWidgets('打不开时重新选了一个，警告马上消失', (tester) async {
+      unavailable.complete(true);
+      await pumpSettings(tester);
+      await waitFor(tester, find.text(loc.settingsBannerBackupDirLost));
+      await pickNew(tester);
+      expect(find.text(loc.settingsBannerBackupDirLost), findsNothing);
+    });
+
+    testWidgets('检查很慢时先显示目录名；等的时候选了新的，旧结果不能盖掉它', (tester) async {
+      await pumpSettings(tester);
+      await waitFor(tester, find.text('旧目录'));
+      await pickNew(tester);
+      unavailable.complete(true);
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      expect(find.text('新目录'), findsOneWidget);
+      expect(find.text(loc.settingsBannerBackupDirLost), findsNothing);
+    });
+  });
+
+  for (final (state, message) in [
+    ('quotaExceeded', loc.settingsICloudQuotaExceeded),
+    ('failed', loc.settingsICloudUploadFailed),
+    ('uploaded', loc.settingsBackupUpToDate),
+  ]) {
+    testWidgets('内容没变时点立即备份，iCloud 是 $state 就照实说', (tester) async {
+      const channel = MethodChannel('com.sen.password_vault/backup_storage');
+      SharedPreferences.setMockInitialValues({
+        'app_locale': 'zh',
+        'cloud_icloud_enabled': true,
+      });
+      messenger.setMockMethodCallHandler(
+        channel,
+        (call) async => switch (call.method) {
+          'iosICloudWriteBackup' => true,
+          'iosICloudUploadState' => state,
+          _ => null,
+        },
+      );
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('icloud_storage'),
+        (_) async => [],
+      );
+      CloudBackupService.debugNativeICloudOverride = true;
+      CloudBackupService.debugICloudUsableOverride = () async => true;
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(channel, null);
+        messenger.setMockMethodCallHandler(
+            const MethodChannel('icloud_storage'), null);
+        CloudBackupService.debugNativeICloudOverride = null;
+        CloudBackupService.debugICloudUsableOverride = null;
+      });
+      await pumpSettings(tester);
+
+      await tester.tap(find.text(loc.settingsBackupNow));
+      await waitFor(tester, find.text(loc.settingsBackupSuccess));
+      // 提示条完全出来后才开始计时，等它消失，不然下一条要排队
+      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(seconds: 4));
+      expect(find.byType(SnackBar), findsNothing);
+      await tester.tap(find.text(loc.settingsBackupNow));
+      final snack = find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.text(message),
+      );
+      await waitFor(tester, snack);
+      expect(snack, findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 4));
+    });
+  }
+
+  testWidgets('选导入文件时出错，提示读取失败', (tester) async {
+    FilePicker.platform = _FakeFilePicker(Uint8List(0))
+      ..pickError = PlatformException(code: 'file_picker_error');
+    await pumpSettings(tester);
+    await openDataTransfer(tester);
+    await tester.tap(find.text(loc.settingsImportCsv));
+    await waitFor(tester, find.text(loc.settingsImportReadFileFailed));
+    expect(tester.takeException(), isNull);
+    await tester.pumpAndSettle(const Duration(seconds: 4));
+  });
+
+  testWidgets('导入丢了通行密钥：弹窗说明，要点“完成”才关', (tester) async {
+    FilePicker.platform = _FakeFilePicker(
+      utf8.encode(jsonEncode({
+        'encrypted': false,
+        'items': [
+          {
+            'type': 1,
+            'name': 'GitHub',
+            'login': {
+              'username': 'me',
+              'fido2Credentials': [
+                {'credentialId': 'x'},
+              ],
+            },
+          },
+        ],
+      })),
+    );
+    await pumpSettings(tester);
+    await openDataTransfer(tester);
+    await tester.tap(find.text(loc.settingsImportCsv));
+    await waitFor(tester, find.text(loc.settingsImportLostPasskeys(1)));
+    await tester.pump(const Duration(seconds: 10));
+    expect(
+      find.text(loc.settingsImportBitwardenSuccess(1, '', '')),
+      findsOneWidget,
+    );
+    await tester.tap(find.text(loc.commonDone));
+    await tester.pumpAndSettle();
+    expect(find.text(loc.settingsImportLostPasskeys(1)), findsNothing);
+    AutoBackupService.cancelPendingBackup();
+  });
+
+  testWidgets('手机上分享明文时密码库锁定了：关掉分享面板，解锁后说明', (tester) async {
+    const channel = MethodChannel('com.sen.password_vault/backup_storage');
+    final native = <String>[];
+    final sheet = Completer<Object?>();
+    var opened = false;
+    messenger.setMockMethodCallHandler(_share, (_) {
+      opened = true;
+      return sheet.future;
+    });
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      native.add(call.method);
+      return true;
+    });
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(_share, null);
+      messenger.setMockMethodCallHandler(channel, null);
+    });
+    bool leftover() => tmp
+        .listSync()
+        .any((f) => f.path.contains('passwords_export_'));
+    await pumpSettings(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(SettingsScreen)),
+    );
+    await openDataTransfer(tester);
+    await tester.tap(find.text(loc.settingsExportCsv));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(loc.settingsExportCsvConfirm));
+    Future<void> until(bool Function() done) async {
+      for (var i = 0; i < 100 && !done(); i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(done(), isTrue);
+    }
+
+    await until(() => opened);
+    expect(leftover(), isTrue);
+
+    manager.locked = true;
+    manager.lockChanges.value++;
+    await until(() => container.read(postUnlockNoticeProvider) != null);
+    expect(native, contains('dismissShareSheet'));
+    expect(leftover(), isFalse);
+    expect(
+      container.read(postUnlockNoticeProvider)!(loc),
+      loc.settingsExportFailed(loc.shellLocked),
+    );
+    await tester.pumpAndSettle(const Duration(seconds: 4));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
   testWidgets('Google 登录已失效时不再显示“已连接”', (tester) async {
     SharedPreferences.setMockInitialValues({
       'app_locale': 'zh',
@@ -756,18 +1070,6 @@ void main() {
     expect(find.text(loc.settingsICloudUploaded), findsNothing);
     expect(find.text(loc.settingsICloudUploading), findsOneWidget);
   });
-
-  /// 跑真实的异步（文件、isolate 里的密钥派生），直到 [finder] 出现。
-  Future<void> waitFor(WidgetTester tester, Finder finder) async {
-    for (var i = 0; i < 300; i++) {
-      if (finder.evaluate().isNotEmpty) return;
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
-      await tester.pump();
-    }
-    fail('没等到 $finder');
-  }
 
   testWidgets('恢复备份：密码输错可以直接重输，选模式前显示时间和条数', (tester) async {
     const salt = 'MDEyMzQ1Njc4OWFiY2RlZg==';

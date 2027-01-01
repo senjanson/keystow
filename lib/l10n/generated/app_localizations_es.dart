@@ -993,7 +993,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get settingsBackupDirCleared =>
-      'Carpeta predeterminada restablecida. Hay que volver a configurar la copia automática de iOS';
+      'Ya no se hacen copias en esta carpeta. Las copias automáticas no continuarán hasta que vuelvas a configurarlas';
 
   @override
   String get settingsBackupDirClearedGeneric =>
@@ -1279,6 +1279,32 @@ class AppLocalizationsEs extends AppLocalizations {
       locale: localeName,
       other: '$imported elementos importados$skipped$errors',
       one: '1 elemento importado$skipped$errors',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsImportLostPasskeys(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          'No se han importado las llaves de acceso de $n elementos. Conserva tu caja fuerte anterior o es posible que no puedas iniciar sesión en esas cuentas.',
+      one:
+          'No se ha importado la llave de acceso de 1 elemento. Conserva tu caja fuerte anterior o es posible que no puedas iniciar sesión en esa cuenta.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsImportLostAttachments(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n elementos tienen adjuntos cuyos archivos no se han importado. Conserva los archivos originales.',
+      one:
+          '1 elemento tiene adjuntos cuyos archivos no se han importado. Conserva los archivos originales.',
     );
     return '$_temp0';
   }
@@ -1726,6 +1752,28 @@ class AppLocalizationsEs extends AppLocalizations {
       'En un teléfono nuevo o restablecido, iCloud puede tardar un poco en mostrarlas. Toca para volver a comprobarlo';
 
   @override
+  String get restoreICloudSignIn => 'Primero inicia sesión en iCloud';
+
+  @override
+  String get restoreICloudSignInHint =>
+      'Inicia sesión en iCloud y activa iCloud Drive en los Ajustes de iOS, y vuelve aquí';
+
+  @override
+  String get restoreSwitchAccountTitle =>
+      '¿Hacer las copias en esta cuenta a partir de ahora?';
+
+  @override
+  String restoreSwitchAccountContent(String email) {
+    return '$email no es la cuenta que usan tus copias automáticas. Si eliges “Solo restaurar”, se cerrará su sesión al salir de esta página. Las copias automáticas siguen en la cuenta anterior y solo continuarán cuando vuelvas a iniciar sesión en ella en los ajustes.';
+  }
+
+  @override
+  String get restoreSwitchAccountKeep => 'Solo restaurar';
+
+  @override
+  String get restoreSwitchAccountUse => 'Hacer copias en esta cuenta';
+
+  @override
   String get restoreThisVault => 'Esta caja fuerte';
 
   @override
@@ -1884,10 +1932,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get settingsIosStopLocalBackupNoCloud =>
-      'La copia en iCloud está desactivada, así que las copias automáticas se detendrán hasta que vuelvas a configurarlas.';
+      'La copia en la nube está desactivada, así que las copias automáticas se detendrán hasta que vuelvas a configurarlas.';
 
   @override
   String get settingsIosStopLocalBackupConfirm => 'Detener';
+
+  @override
+  String get settingsIosLocalBackupStopped =>
+      'Ya no se hacen copias en esta carpeta. La copia en la nube continúa';
 
   @override
   String get settingsLicenses => 'Licencias de código abierto';

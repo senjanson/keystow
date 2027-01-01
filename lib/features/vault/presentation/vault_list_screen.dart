@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'dart:ui' show PointerDeviceKind;
@@ -10,7 +9,6 @@ import 'package:flutter/services.dart'
     show LogicalKeyboardKey, SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/crypto/totp.dart';
 import '../../../core/layout/book_bookmark.dart';
@@ -33,6 +31,7 @@ import '../../categories/domain/category_model.dart';
 import '../../categories/providers/category_provider.dart';
 import '../../settings/data/auto_backup_service.dart';
 import '../../settings/data/cloud_backup_service.dart';
+import '../../settings/data/ios_backup_guide.dart';
 import '../domain/vault_item_model.dart';
 import '../providers/vault_book_provider.dart';
 import '../providers/vault_editor_provider.dart';
@@ -108,8 +107,6 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
   String? _anchorId;
 
   bool get _searching => ref.read(vaultSearchQueryProvider) != null;
-
-  static const _iosBackupGuideShownKey = 'ios_backup_guide_shown_v1';
 
   /// 引导弹过之后，这次启动内不再弹。没配置好就每次解锁都弹的话，自动锁定设成
   /// 30 秒的用户会被反复打断。
@@ -338,18 +335,22 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
 
   // ── iOS 首次启动：引导配置外部备份目录 ──────────────────────────────
   Future<void> _maybeShowIosBackupGuide() async {
-    if (!Platform.isIOS) return;
+    if (!AutoBackupService.isIos) return;
 
     if (await AutoBackupService.isAutoBackupConfigured()) return;
+    if (!mounted) return;
 
-    final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool(_iosBackupGuideShownKey) ?? false) return;
+    final repo = ref.read(vaultRepositoryProvider);
+    Future<int> itemCount() async => (await repo?.getAll())?.length ?? 0;
+    if (!await IosBackupGuide.shouldShow(itemCount: itemCount)) return;
     if (!mounted) return;
     if (_iosBackupGuideShownThisLaunch) return;
     _iosBackupGuideShownThisLaunch = true;
 
     // 安装包没开通 iCloud 或系统没登录时不推荐 iCloud，只留选择文件夹（A6）
     final iCloudUsable = await CloudBackupService.isICloudUsable();
+    if (!mounted) return;
+    await IosBackupGuide.willShow();
     if (!mounted) return;
 
     final loc = AppLocalizations.of(context);
@@ -397,7 +398,7 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
     if (!mounted) return;
     if (action == null) return;
     if (action == 'later') {
-      await prefs.setBool(_iosBackupGuideShownKey, true);
+      await IosBackupGuide.postpone(itemCount: itemCount);
       return;
     }
 
@@ -412,7 +413,7 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
         return;
       }
       await CloudBackupService.setICloudEnabled(true);
-      await prefs.setBool(_iosBackupGuideShownKey, true);
+      await IosBackupGuide.finish();
       if (mounted) _showSnack(loc.vaultListIosIcloudEnabled);
       return;
     }
@@ -431,7 +432,7 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
       _showSnack(loc.vaultListIosNoDirSelected);
       return;
     }
-    await prefs.setBool(_iosBackupGuideShownKey, true);
+    await IosBackupGuide.finish();
     _showSnack(loc.vaultListIosDirEnabled(displayName));
   }
 

@@ -17,6 +17,7 @@ import 'package:password_vault/features/settings/data/backup_listing.dart';
 import 'package:password_vault/features/settings/data/cloud_backup_service.dart';
 import 'package:password_vault/features/settings/data/vault_id.dart';
 import 'package:password_vault/features/settings/presentation/restore_screen.dart';
+import 'package:password_vault/features/settings/presentation/settings_screen.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
 
 const _pathProvider = MethodChannel('plugins.flutter.io/path_provider');
@@ -327,4 +328,119 @@ void main() {
     await settle();
     expect(calls, contains('signOut'));
   });
+
+  testWidgets('没登录 iCloud 时也显示入口并说明，登录后回到 App 自动列出', (tester) async {
+    var usable = false;
+    CloudBackupService.debugICloudUsableOverride = () async => usable;
+    messenger.setMockMethodCallHandler(
+      _iCloudPlugin,
+      (_) async => [
+        {
+          'relativePath': 'Documents/backups/from-icloud.pvbak',
+          'sizeInBytes': 3,
+          'creationDate': 1.0,
+          'contentChangeDate': 1.0,
+          'isDownloading': false,
+          'downloadStatus': 'NSMetadataUbiquitousItemDownloadingStatusCurrent',
+          'isUploading': false,
+          'isUploaded': true,
+          'hasUnresolvedConflicts': false,
+        },
+      ],
+    );
+    final supported = SettingsScreen.iCloudSupported;
+    SettingsScreen.iCloudSupported = () => true;
+    addTearDown(() {
+      SettingsScreen.iCloudSupported = supported;
+      CloudBackupService.debugICloudUsableOverride = null;
+      messenger.setMockMethodCallHandler(_iCloudPlugin, null);
+    });
+
+    await pumpRestore(tester);
+    expect(find.text(loc.restoreICloudSignIn), findsOneWidget);
+    expect(find.text(loc.restoreICloudSignInHint), findsOneWidget);
+
+    usable = true;
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump();
+    }
+    expect(find.text(loc.restoreICloudSignIn), findsNothing);
+    expect(find.textContaining('from-icloud.pvbak'), findsWidgets);
+  });
+
+  for (final keep in [true, false]) {
+    testWidgets('登录的不是备份用的账号：先问一句，选了${keep ? '只用来恢复' : '备份到它'}',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'auto_backup_directory': backupDir.path,
+        'cloud_gdrive_enabled': true,
+        'cloud_gdrive_account': '1',
+        'cloud_gdrive_issue': 'signInRequired',
+      });
+      final calls = <String>[];
+      messenger.setMockMethodCallHandler(_googleSignIn, (call) async {
+        calls.add(call.method);
+        return switch (call.method) {
+          'signIn' => {'email': 'b@example.com', 'id': '2'},
+          'requestScopes' => true,
+          'getTokens' => {'accessToken': 't'},
+          _ => null,
+        };
+      });
+      CloudBackupService.debugGDriveAvailableOverride = true;
+      CloudBackupService.debugDriveApiOverride = _FakeDriveApi();
+      CloudBackupService.debugResetGoogleSignIn();
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(_googleSignIn, null);
+        CloudBackupService.debugGDriveAvailableOverride = null;
+        CloudBackupService.debugDriveApiOverride = null;
+        CloudBackupService.debugResetGoogleSignIn();
+        AutoBackupService.cancelPendingBackup();
+      });
+      Future<void> settle() async {
+        for (var i = 0; i < 12; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 30)),
+          );
+          await tester.pump(const Duration(milliseconds: 60));
+        }
+      }
+
+      await pumpRestore(tester);
+      await settle();
+      await tester.tap(find.text(loc.restoreTapToSignIn));
+      await settle();
+      expect(find.text(loc.restoreSwitchAccountTitle), findsOneWidget);
+      expect(find.textContaining('b@example.com'), findsOneWidget);
+
+      calls.clear();
+      await tester.tap(
+        find.text(
+          keep ? loc.restoreSwitchAccountKeep : loc.restoreSwitchAccountUse,
+        ),
+      );
+      await settle();
+      expect(find.textContaining('from-drive.pvbak'), findsWidgets);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('cloud_gdrive_account'), keep ? '1' : '2');
+
+      AutoBackupService.cancelPendingBackup();
+      await tester.pumpWidget(const SizedBox());
+      await settle();
+      expect(calls.contains('signOut'), keep);
+    });
+  }
 }

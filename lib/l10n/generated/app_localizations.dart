@@ -1841,7 +1841,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsBackupDirCleared.
   ///
   /// In en, this message translates to:
-  /// **'Restored default folder. iOS auto-backup requires reconfiguration'**
+  /// **'Stopped backing up to this folder. Automatic backups are off until you set them up again'**
   String get settingsBackupDirCleared;
 
   /// No description provided for @settingsBackupDirClearedGeneric.
@@ -2301,6 +2301,18 @@ abstract class AppLocalizations {
   /// **'{imported, plural, =1{Imported 1 item{skipped}{errors}} other{Imported {imported} items{skipped}{errors}}}'**
   String settingsImportBitwardenSuccess(
       int imported, String skipped, String errors);
+
+  /// No description provided for @settingsImportLostPasskeys.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{The passkey of 1 item was not imported. Keep your old vault, or you may not be able to sign in to that account.} other{The passkeys of {n} items were not imported. Keep your old vault, or you may not be able to sign in to those accounts.}}'**
+  String settingsImportLostPasskeys(int n);
+
+  /// No description provided for @settingsImportLostAttachments.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 item has attachments, and its files were not imported. Keep the original files.} other{{n} items have attachments, and their files were not imported. Keep the original files.}}'**
+  String settingsImportLostAttachments(int n);
 
   /// No description provided for @settingsVersionTitle.
   ///
@@ -3028,6 +3040,42 @@ abstract class AppLocalizations {
   /// **'On a new or reset phone, iCloud may take a while to show them. Tap to check again'**
   String get restoreICloudEmptyHint;
 
+  /// No description provided for @restoreICloudSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to iCloud first'**
+  String get restoreICloudSignIn;
+
+  /// No description provided for @restoreICloudSignInHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to iCloud and turn on iCloud Drive in iOS Settings, then come back'**
+  String get restoreICloudSignInHint;
+
+  /// No description provided for @restoreSwitchAccountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up to this account from now on?'**
+  String get restoreSwitchAccountTitle;
+
+  /// No description provided for @restoreSwitchAccountContent.
+  ///
+  /// In en, this message translates to:
+  /// **'{email} is not the account your automatic backups use. If you choose “Only to restore”, it is signed out when you leave this page. Automatic backups stay with the previous account and continue only after you sign in to it again in Settings.'**
+  String restoreSwitchAccountContent(String email);
+
+  /// No description provided for @restoreSwitchAccountKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Only to restore'**
+  String get restoreSwitchAccountKeep;
+
+  /// No description provided for @restoreSwitchAccountUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up to this account'**
+  String get restoreSwitchAccountUse;
+
   /// No description provided for @restoreThisVault.
   ///
   /// In en, this message translates to:
@@ -3301,7 +3349,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsIosStopLocalBackupNoCloud.
   ///
   /// In en, this message translates to:
-  /// **'iCloud backup is off, so automatic backups will stop until you set them up again.'**
+  /// **'Cloud backup is off, so automatic backups will stop until you set them up again.'**
   String get settingsIosStopLocalBackupNoCloud;
 
   /// No description provided for @settingsIosStopLocalBackupConfirm.
@@ -3309,6 +3357,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stop'**
   String get settingsIosStopLocalBackupConfirm;
+
+  /// No description provided for @settingsIosLocalBackupStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped backing up to this folder. Cloud backup continues'**
+  String get settingsIosLocalBackupStopped;
 
   /// No description provided for @settingsLicenses.
   ///

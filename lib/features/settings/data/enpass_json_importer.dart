@@ -50,7 +50,13 @@ class EnpassJsonExport {
   static ImportEntry? _entry(Map item, Map<String, String> folderPaths) {
     // 回收站里的不导入，和别的来源一致；归档的照常导入
     if (_isTrue(item['trashed'])) return null;
+    final attachments = item['attachments'];
+    return _convert(item, folderPaths).withSource(
+      lostAttachment: attachments is List && attachments.isNotEmpty,
+    );
+  }
 
+  static ImportEntry _convert(Map item, Map<String, String> folderPaths) {
     final title = importNonEmpty(_str(item['title']));
     final notes = _str(item['note']) ?? '';
     final favorite = _isTrue(item['favorite']);
@@ -100,16 +106,15 @@ class EnpassJsonExport {
         hasPassword) {
       return _login(title, fields, notes, extra, folder, favorite);
     }
-    if (title == null) return null;
     return ImportEntry.note(
-      title,
+      title ?? '',
       SecureNoteData(notes: notes, customFields: [..._rest(fields), ...extra]),
       folder: folder,
       favorite: favorite,
     );
   }
 
-  static ImportEntry? _login(
+  static ImportEntry _login(
     String? title,
     List<_Field> fields,
     String notes,
@@ -133,9 +138,8 @@ class EnpassJsonExport {
         importNonEmpty(emailField?.value);
     final name =
         title ?? (urls.isEmpty ? null : importTitleFromUrl(urls.first));
-    if (name == null && username == null) return null;
     return ImportEntry.login(
-      name ?? username!,
+      name ?? username ?? '',
       LoginData(
         urls: urls,
         username: username,
@@ -161,7 +165,7 @@ class EnpassJsonExport {
     );
   }
 
-  static ImportEntry? _card(
+  static ImportEntry _card(
     String? title,
     List<_Field> fields,
     String notes,
@@ -171,8 +175,7 @@ class EnpassJsonExport {
   ) {
     final holder =
         importNonEmpty(_take(fields, (f) => f.type == 'ccName')?.value);
-    final name = title ?? holder;
-    if (name == null) return null;
+    final name = title ?? holder ?? '';
     final expiry = _take(fields, (f) => f.type == 'ccExpiry');
     final (month, year) = importSplitExpiry(expiry?.value);
     return ImportEntry.card(
@@ -202,7 +205,7 @@ class EnpassJsonExport {
 
   /// 身份模板里的字段大多是 text 类型，只能按模板固定的 uid 区分，
   /// 编号对照 Proton Pass 的 `ENPASS_IDENTITY_FIELD_MAP`。
-  static ImportEntry? _identity(
+  static ImportEntry _identity(
     String? title,
     List<_Field> fields,
     String notes,
@@ -235,7 +238,6 @@ class EnpassJsonExport {
     ].join('\n');
     final name =
         title ?? [if (first != null) first, if (last != null) last].join(' ');
-    if (name.isEmpty) return null;
     return ImportEntry.identity(
       name,
       IdentityData(

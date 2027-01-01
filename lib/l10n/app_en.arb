@@ -427,7 +427,7 @@
   "settingsAutoBackupDirSet": "Backup folder set. iOS auto-backup enabled",
   "settingsAutoBackupDirSetGeneric": "Backup folder set",
   "settingsPickFolderDialogTitle": "Select backup folder",
-  "settingsBackupDirCleared": "Restored default folder. iOS auto-backup requires reconfiguration",
+  "settingsBackupDirCleared": "Stopped backing up to this folder. Automatic backups are off until you set them up again",
   "settingsBackupDirClearedGeneric": "Restored default backup folder",
 
   "settingsSandboxWarningTitle": "Warning: folder is inside the app sandbox",
@@ -541,6 +541,10 @@
   "@settingsImportBitwardenSuccess": {
     "placeholders": {"imported": {"type": "int"}, "skipped": {"type": "String"}, "errors": {"type": "String"}}
   },
+  "settingsImportLostPasskeys": "{n, plural, =1{The passkey of 1 item was not imported. Keep your old vault, or you may not be able to sign in to that account.} other{The passkeys of {n} items were not imported. Keep your old vault, or you may not be able to sign in to those accounts.}}",
+  "@settingsImportLostPasskeys": {"placeholders": {"n": {"type": "int"}}},
+  "settingsImportLostAttachments": "{n, plural, =1{1 item has attachments, and its files were not imported. Keep the original files.} other{{n} items have attachments, and their files were not imported. Keep the original files.}}",
+  "@settingsImportLostAttachments": {"placeholders": {"n": {"type": "int"}}},
 
   "settingsVersionTitle": "Version",
 
@@ -719,6 +723,13 @@
   "restoreTapToSignIn": "Tap to sign in",
   "restoreTapToRetry": "Tap to try again",
   "restoreICloudEmptyHint": "On a new or reset phone, iCloud may take a while to show them. Tap to check again",
+  "restoreICloudSignIn": "Sign in to iCloud first",
+  "restoreICloudSignInHint": "Sign in to iCloud and turn on iCloud Drive in iOS Settings, then come back",
+  "restoreSwitchAccountTitle": "Back up to this account from now on?",
+  "restoreSwitchAccountContent": "{email} is not the account your automatic backups use. If you choose “Only to restore”, it is signed out when you leave this page. Automatic backups stay with the previous account and continue only after you sign in to it again in Settings.",
+  "@restoreSwitchAccountContent": {"placeholders": {"email": {"type": "String"}}},
+  "restoreSwitchAccountKeep": "Only to restore",
+  "restoreSwitchAccountUse": "Back up to this account",
   "restoreThisVault": "This vault",
   "restoreOtherVault": "Another vault",
   "restorePickFile": "Choose another backup file…",
@@ -767,8 +778,9 @@
   "settingsIosStopLocalBackup": "Stop backing up to this folder",
   "settingsIosStopLocalBackupTitle": "Stop local backup?",
   "settingsIosStopLocalBackupContent": "Automatic backups will no longer be written to this folder. Backup files already there are kept.",
-  "settingsIosStopLocalBackupNoCloud": "iCloud backup is off, so automatic backups will stop until you set them up again.",
+  "settingsIosStopLocalBackupNoCloud": "Cloud backup is off, so automatic backups will stop until you set them up again.",
   "settingsIosStopLocalBackupConfirm": "Stop",
+  "settingsIosLocalBackupStopped": "Stopped backing up to this folder. Cloud backup continues",
   "settingsLicenses": "Open-source licenses",
   "settingsFeedback": "Feedback",
   "settingsPrivacyPolicy": "Privacy policy",

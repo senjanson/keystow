@@ -1007,7 +1007,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsBackupDirCleared =>
-      'تمت العودة إلى المجلد الافتراضي. يجب إعداد النسخ الاحتياطي التلقائي في iOS من جديد';
+      'توقف النسخ الاحتياطي إلى هذا المجلد. لن تستأنف النسخ الاحتياطية التلقائية إلا بعد إعدادها من جديد';
 
   @override
   String get settingsBackupDirClearedGeneric =>
@@ -1295,6 +1295,46 @@ class AppLocalizationsAr extends AppLocalizations {
       two: 'تم استيراد عنصرين$skipped$errors',
       one: 'تم استيراد عنصر واحد$skipped$errors',
       zero: 'لم يُستورد أي عنصر$skipped$errors',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsImportLostPasskeys(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          'لم تُستورد مفاتيح المرور لـ $n عنصر. احتفظ بخزنتك القديمة، وإلا فقد لا تتمكن من تسجيل الدخول إلى هذه الحسابات.',
+      many:
+          'لم تُستورد مفاتيح المرور لـ $n عنصرًا. احتفظ بخزنتك القديمة، وإلا فقد لا تتمكن من تسجيل الدخول إلى هذه الحسابات.',
+      few:
+          'لم تُستورد مفاتيح المرور لـ $n عناصر. احتفظ بخزنتك القديمة، وإلا فقد لا تتمكن من تسجيل الدخول إلى هذه الحسابات.',
+      two:
+          'لم تُستورد مفاتيح المرور لعنصرين. احتفظ بخزنتك القديمة، وإلا فقد لا تتمكن من تسجيل الدخول إلى هذين الحسابين.',
+      one:
+          'لم يُستورد مفتاح المرور لعنصر واحد. احتفظ بخزنتك القديمة، وإلا فقد لا تتمكن من تسجيل الدخول إلى ذلك الحساب.',
+      zero: 'لم يُفقد أي مفتاح مرور',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsImportLostAttachments(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          'يحتوي $n عنصر على مرفقات لم تُستورد ملفاتها. احتفظ بالملفات الأصلية.',
+      many:
+          'يحتوي $n عنصرًا على مرفقات لم تُستورد ملفاتها. احتفظ بالملفات الأصلية.',
+      few:
+          'تحتوي $n عناصر على مرفقات لم تُستورد ملفاتها. احتفظ بالملفات الأصلية.',
+      two:
+          'يحتوي عنصران على مرفقات لم تُستورد ملفاتها. احتفظ بالملفات الأصلية.',
+      one:
+          'يحتوي عنصر واحد على مرفقات لم تُستورد ملفاتها. احتفظ بالملفات الأصلية.',
+      zero: 'لا توجد مرفقات',
     );
     return '$_temp0';
   }
@@ -1747,6 +1787,28 @@ class AppLocalizationsAr extends AppLocalizations {
       'على هاتف جديد أو أُعيد ضبطه، قد يستغرق ظهورها في iCloud بعض الوقت. اضغط للتحقق مرة أخرى';
 
   @override
+  String get restoreICloudSignIn => 'سجّل الدخول إلى iCloud أولًا';
+
+  @override
+  String get restoreICloudSignInHint =>
+      'سجّل الدخول إلى iCloud وشغّل iCloud Drive في إعدادات iOS، ثم عُد إلى هنا';
+
+  @override
+  String get restoreSwitchAccountTitle =>
+      'هل تريد النسخ الاحتياطي إلى هذا الحساب من الآن فصاعدًا؟';
+
+  @override
+  String restoreSwitchAccountContent(String email) {
+    return '$email ليس الحساب الذي تستخدمه نسخك الاحتياطية التلقائية. إذا اخترت «للاستعادة فقط»، فسيُسجَّل الخروج منه عند مغادرة هذه الصفحة. تبقى النسخ الاحتياطية التلقائية في الحساب السابق ولن تستأنف إلا بعد أن تسجّل الدخول إليه من جديد في الإعدادات.';
+  }
+
+  @override
+  String get restoreSwitchAccountKeep => 'للاستعادة فقط';
+
+  @override
+  String get restoreSwitchAccountUse => 'النسخ إلى هذا الحساب';
+
+  @override
   String get restoreThisVault => 'هذه الخزنة';
 
   @override
@@ -1906,10 +1968,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsIosStopLocalBackupNoCloud =>
-      'النسخ الاحتياطي إلى iCloud متوقف، لذا ستتوقف النسخ الاحتياطية التلقائية إلى أن تعيد إعدادها.';
+      'النسخ الاحتياطي السحابي متوقف، لذا ستتوقف النسخ الاحتياطية التلقائية إلى أن تعيد إعدادها.';
 
   @override
   String get settingsIosStopLocalBackupConfirm => 'إيقاف';
+
+  @override
+  String get settingsIosLocalBackupStopped =>
+      'توقف النسخ الاحتياطي إلى هذا المجلد. يستمر النسخ الاحتياطي السحابي';
 
   @override
   String get settingsLicenses => 'تراخيص المصادر المفتوحة';

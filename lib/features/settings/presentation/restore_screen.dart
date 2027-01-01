@@ -10,10 +10,12 @@ import '../../../core/layout/duo_layout.dart';
 import '../../../core/locale/user_error.dart';
 import '../../../core/security/session_manager.dart';
 import '../../../core/theme/glass.dart';
+import '../../../core/theme/glass_dialog.dart';
 import '../../../core/theme/keys/key_art.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../l10n/line_break.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../vault/providers/vault_providers.dart';
 import '../data/backup_listing.dart';
 import '../data/cloud_backup_service.dart';
 import '../data/export_file.dart';
@@ -21,6 +23,7 @@ import '../data/vault_id.dart';
 import 'backup_format.dart';
 import 'backup_restore_flow.dart';
 import 'import_progress_dialog.dart';
+import 'settings_screen.dart';
 import 'settings_widgets.dart';
 
 /// 从备份目录或云端恢复（B7），路由 `/restore`。
@@ -160,7 +163,7 @@ class _SourceState {
   final List<BackupListEntry>? entries;
   final Object? error;
 
-  /// 没开 Google Drive 备份：登录后才能看里面有没有备份。
+  /// 要先登录才能看里面有没有备份：没开 Google Drive 备份，或手机没登录 iCloud。
   final bool needsSignIn;
 
   const _SourceState({this.entries, this.error, this.needsSignIn = false});
@@ -178,7 +181,7 @@ class _RestoreList extends ConsumerStatefulWidget {
 }
 
 class _RestoreListState extends ConsumerState<_RestoreList>
-    with BackupRestoreFlow {
+    with BackupRestoreFlow, WidgetsBindingObserver {
   final _sources = <BackupSource, _SourceState>{};
   String? _vaultId;
   bool _reading = false;
@@ -199,14 +202,23 @@ class _RestoreListState extends ConsumerState<_RestoreList>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
   }
 
   @override
-  void dispose() {
-    if (_signedInHere) {
-      unawaited(CloudBackupService.signOutGoogleIfBackupOff());
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // 可能刚去系统设置里登录了 iCloud
+    if (state == AppLifecycleState.resumed &&
+        (_sources[BackupSource.iCloud]?.needsSignIn ?? false)) {
+      _loadICloud();
     }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    if (_signedInHere) unawaited(CloudBackupService.endRestoreSignIn());
     _scroll.dispose();
     super.dispose();
   }
@@ -230,9 +242,11 @@ class _RestoreListState extends ConsumerState<_RestoreList>
 
   Future<void> _loadICloud() async {
     if (!CloudBackupService.isICloudAvailable) return;
-    if (await CloudBackupService.isICloudEnabled() ||
-        await CloudBackupService.isICloudUsable()) {
+    if (await CloudBackupService.isICloudUsable()) {
       await _loadSource(BackupSource.iCloud);
+    } else if (SettingsScreen.iCloudSupported()) {
+      // 直接藏掉的话，换了新手机的人不知道要先登录 iCloud
+      _setSource(BackupSource.iCloud, const _SourceState(needsSignIn: true));
     }
   }
 
@@ -273,20 +287,49 @@ class _RestoreListState extends ConsumerState<_RestoreList>
     _signingIn = true;
     final GoogleSignInOutcome outcome;
     try {
-      outcome = await CloudBackupService.signInGoogle();
+      outcome = await CloudBackupService.signInGoogle(forRestore: true);
     } finally {
       _signingIn = false;
     }
     if (outcome == GoogleSignInOutcome.success) {
       if (!mounted) {
         // 登录页开着时这一页已经关了，dispose 里还不知道登录过
-        await CloudBackupService.signOutGoogleIfBackupOff();
+        await CloudBackupService.endRestoreSignIn();
         return;
       }
       _signedInHere = true;
+      await _askBackupAccount();
+      if (!mounted) return;
       await _loadSource(BackupSource.googleDrive);
     } else if (mounted) {
       _show(googleSignInMessage(AppLocalizations.of(context), outcome));
+    }
+  }
+
+  /// 登录的不是自动备份用的那个账号时，问要不要以后也备份到它。没选就当作只用来恢复。
+  Future<void> _askBackupAccount() async {
+    final email = CloudBackupService.restoreOnlyEmail;
+    if (email == null) return;
+    final loc = AppLocalizations.of(context);
+    // 这一页没了就读不到，先取出来
+    final repo = ref.read(vaultRepositoryProvider);
+    final use = await showGlassConfirm(
+      context: context,
+      title: loc.restoreSwitchAccountTitle,
+      content: loc.restoreSwitchAccountContent(
+        // 邮箱里有标点，在从右往左的语言里会被拆开重排
+        Directionality.of(context) == TextDirection.rtl
+            ? '\u2066$email\u2069'
+            : email,
+      ),
+      cancelLabel: loc.restoreSwitchAccountKeep,
+      confirmLabel: loc.restoreSwitchAccountUse,
+      icon: GlassDialogIcon.cloud,
+    );
+    if (!use || !mounted) return;
+    if (await CloudBackupService.backUpToRestoreAccount()) {
+      // 新账号里还没有备份
+      repo?.onChanged?.call();
     }
   }
 
@@ -374,6 +417,12 @@ class _RestoreListState extends ConsumerState<_RestoreList>
             color: context.skin.textTertiary,
           ),
         ),
+      );
+    } else if (state.needsSignIn && source == BackupSource.iCloud) {
+      body = SettingsRow(
+        label: loc.restoreICloudSignIn,
+        subtitle: loc.restoreICloudSignInHint,
+        onTap: _loadICloud,
       );
     } else if (state.needsSignIn) {
       body = SettingsRow(

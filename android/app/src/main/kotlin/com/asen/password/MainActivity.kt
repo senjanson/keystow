@@ -54,6 +54,12 @@ class MainActivity : FlutterFragmentActivity() {
             "com.sen.password_vault/backup_storage",
         ).setMethodCallHandler { call, result ->
             when (call.method) {
+                // 密码库锁定时关掉还开着的分享面板。编号和 share_plus 的
+                // ShareSuccessManager.ACTIVITY_CODE 一致，关掉后它自己会回调
+                "dismissShareSheet" -> {
+                    finishActivity(SHARE_REQUEST_CODE)
+                    result.success(true)
+                }
                 "getAndroidPublicBackupDir" -> result.success(getPublicBackupDirPath())
                 "writeAndroidPublicAutoBackup" -> {
                     val fileName = call.argument<String>("fileName")
@@ -400,6 +406,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private companion object {
+        const val SHARE_REQUEST_CODE = 0x5873
         val VAULT_ID_REGEX = Regex("^[0-9a-f]{12}$")
         const val PUBLIC_BACKUP_SUBDIR = "PasswordVault Backups"
         val PUBLIC_BACKUP_RELATIVE_PATH =

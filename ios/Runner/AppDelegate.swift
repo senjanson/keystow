@@ -6,8 +6,7 @@ import UniformTypeIdentifiers
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate,
   UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {
-  private let bookmarkKey = "pv_backup_dir_bookmark"
-  private let displayNameKey = "pv_backup_dir_display_name"
+  private let backupFolder = BackupFolder()
   private var pickResult: FlutterResult?
 
   override func application(
@@ -54,19 +53,18 @@ import UniformTypeIdentifiers
     case "iosPickBackupDirectory":
       pickDirectory(result: result)
     case "iosHasBackupDirectory":
-      result(UserDefaults.standard.data(forKey: bookmarkKey) != nil)
+      result(backupFolder.isConfigured)
     case "iosGetBackupDirectoryDisplayName":
-      result(UserDefaults.standard.string(forKey: displayNameKey))
+      result(backupFolder.displayName)
     case "iosIsBackupDirectoryInsideApp":
       // 旧版本没有拦截，可能已经存了一个指向 App 自己目录的 bookmark
-      if let url = resolveBookmarkURL() {
-        result(isInsideAppContainer(url))
-      } else {
-        result(false)
-      }
+      backupFolder.perform({ [backupFolder] in
+        (try? backupFolder.resolve()).map(Self.isInsideAppContainer) ?? false
+      }, completion: { result($0) })
+    case "iosIsBackupDirectoryUnavailable":
+      backupFolder.perform(backupFolder.isUnavailable) { result($0) }
     case "iosClearBackupDirectory":
-      UserDefaults.standard.removeObject(forKey: bookmarkKey)
-      UserDefaults.standard.removeObject(forKey: displayNameKey)
+      backupFolder.clear()
       result(true)
     case "iosWriteBackupFile":
       guard let args = call.arguments as? [String: Any],
@@ -81,16 +79,29 @@ import UniformTypeIdentifiers
         keepRecent: args["keepRecent"] as? Int ?? 3,
         keepDays: args["keepDays"] as? Int ?? 7
       )
-      writeBackupFile(fileName: fileName, bytes: typed.data, rotation: rotation, result: result)
+      backupFolder.perform({ [backupFolder] in
+        backupFolder.write(typed.data, fileName: fileName, rotation: rotation)
+      }, completion: { result($0) })
     case "iosListBackupFiles":
-      listBackupFiles(result: result)
+      backupFolder.perform({ [backupFolder] in Result { try backupFolder.list() } }) {
+        switch $0 {
+        case .success(let files): result(files)
+        case .failure(let error):
+          let e = error as NSError
+          result(FlutterError(code: "list_failed", message: "\(e.domain) \(e.code)", details: nil))
+        }
+      }
     case "iosReadBackupFile":
       guard let args = call.arguments as? [String: Any],
             let fileName = args["fileName"] as? String else {
         result(nil)
         return
       }
-      readBackupFile(fileName: fileName, result: result)
+      // 可能要先从网盘下载，不占着写入那一队
+      DispatchQueue.global(qos: .userInitiated).async { [backupFolder] in
+        let bytes = backupFolder.read(fileName).map { FlutterStandardTypedData(bytes: $0) }
+        DispatchQueue.main.async { result(bytes) }
+      }
     case "iosICloudAvailable":
       checkICloudAvailable(containerId: (call.arguments as? [String: Any])?["containerId"] as? String,
                            result: result)
@@ -99,7 +110,10 @@ import UniformTypeIdentifiers
     case "iosICloudUploadState":
       queryICloudUploadState(arguments: call.arguments, result: result)
     case "iosCleanupTempFiles":
-      cleanupTempFiles(result: result)
+      backupFolder.perform(backupFolder.cleanupTempFiles) { result(true) }
+    case "dismissShareSheet":
+      dismissShareSheet()
+      result(true)
     case "iosEnsureGoogleSignInRegistered":
       result(DeferredGoogleSignIn.registerNow())
     default:
@@ -147,7 +161,7 @@ import UniformTypeIdentifiers
     }
     // 选择器默认就停在“我的 iPhone › Keystow”，也就是 App 自己的 Documents。
     // 备份放在那里会随 App 一起被卸载，起不到备份的作用，不能接受。
-    if isInsideAppContainer(url) {
+    if Self.isInsideAppContainer(url) {
       callback(FlutterError(
         code: "INSIDE_APP_CONTAINER",
         message: "picked directory is inside the app container",
@@ -155,17 +169,8 @@ import UniformTypeIdentifiers
       ))
       return
     }
-    let started = url.startAccessingSecurityScopedResource()
-    defer { if started { url.stopAccessingSecurityScopedResource() } }
     do {
-      let bookmark = try url.bookmarkData(
-        options: [],
-        includingResourceValuesForKeys: nil,
-        relativeTo: nil
-      )
-      UserDefaults.standard.set(bookmark, forKey: bookmarkKey)
-      let display = url.lastPathComponent.isEmpty ? url.path : url.lastPathComponent
-      UserDefaults.standard.set(display, forKey: displayNameKey)
+      let display = try backupFolder.save(url)
       callback(["displayName": display, "path": url.path])
     } catch {
       NSLog("[BackupStorage] bookmark 创建失败: \(error.localizedDescription)")
@@ -192,7 +197,7 @@ import UniformTypeIdentifiers
   }
 
   /// 目录是否在 App 自己的容器里（卸载时会被系统一并删除）。
-  private func isInsideAppContainer(_ url: URL) -> Bool {
+  private static func isInsideAppContainer(_ url: URL) -> Bool {
     // 选择器给的路径带 /private 前缀，NSHomeDirectory() 不带，统一去掉再比
     func normalized(_ path: String) -> String {
       var p = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath().path
@@ -205,164 +210,22 @@ import UniformTypeIdentifiers
     return target == home || target.hasPrefix(home + "/")
   }
 
-  // MARK: - Bookmark resolution
+  // MARK: - Share sheet
 
-  /// 解析 bookmark 为 URL；若 bookmark 已损坏 / 指向的目录被用户在"文件"App 里
-  /// 删除或移动无法恢复，**自动清除持久化 bookmark 与显示名**，避免 APP 长期
-  /// 处于"已配置但每次写入都失败"的假状态。下次启动 Dart 侧 isAutoBackupConfigured
-  /// 会返回 false，重新引导用户选择目录。
-  private func resolveBookmarkURL() -> URL? {
-    guard let data = UserDefaults.standard.data(forKey: bookmarkKey) else { return nil }
-    var isStale = false
-    do {
-      let url = try URL(
-        resolvingBookmarkData: data,
-        options: [],
-        relativeTo: nil,
-        bookmarkDataIsStale: &isStale
-      )
-      if isStale {
-        let started = url.startAccessingSecurityScopedResource()
-        defer { if started { url.stopAccessingSecurityScopedResource() } }
-        do {
-          let refreshed = try url.bookmarkData(
-            options: [],
-            includingResourceValuesForKeys: nil,
-            relativeTo: nil
-          )
-          UserDefaults.standard.set(refreshed, forKey: bookmarkKey)
-        } catch {
-          NSLog("[BackupStorage] stale bookmark 无法刷新，自动清除: \(error.localizedDescription)")
-          UserDefaults.standard.removeObject(forKey: bookmarkKey)
-          UserDefaults.standard.removeObject(forKey: displayNameKey)
-          return nil
-        }
-      }
-      return url
-    } catch {
-      NSLog("[BackupStorage] bookmark 解析失败，自动清除: \(error.localizedDescription)")
-      UserDefaults.standard.removeObject(forKey: bookmarkKey)
-      UserDefaults.standard.removeObject(forKey: displayNameKey)
-      return nil
-    }
-  }
-
-  // MARK: - File operations (scoped)
-
-  private func writeBackupFile(
-    fileName: String,
-    bytes: Data,
-    rotation: BackupRotation,
-    result: @escaping FlutterResult
-  ) {
-    guard let url = resolveBookmarkURL() else {
-      NSLog("[BackupStorage] 无可用 bookmark")
-      result(false)
-      return
-    }
-    let started = url.startAccessingSecurityScopedResource()
-    defer { if started { url.stopAccessingSecurityScopedResource() } }
-
-    do {
-      try? FileManager.default.createDirectory(
-        at: url,
-        withIntermediateDirectories: true
-      )
-
-      let targetURL = url.appendingPathComponent(fileName)
-      let tmpURL = url.appendingPathComponent(fileName + ".tmp")
-
-      if FileManager.default.fileExists(atPath: tmpURL.path) {
-        try? FileManager.default.removeItem(at: tmpURL)
-      }
-
-      try bytes.write(to: tmpURL, options: .atomic)
-
-      // 读回校验：字节长度 + 全量比对
-      let readBack = try Data(contentsOf: tmpURL)
-      guard readBack == bytes else {
-        NSLog("[BackupStorage] tmp 读回校验失败")
-        try? FileManager.default.removeItem(at: tmpURL)
-        result(false)
+  /// 密码库锁定时关掉还开着的分享面板，连同从面板里打开的邮件等界面。share_plus 在面板
+  /// 消失后自己会回调。
+  private func dismissShareSheet() {
+    var presenter = activeRootViewController
+    while let current = presenter, let presented = current.presentedViewController {
+      if presented is UIActivityViewController {
+        current.dismiss(animated: false)
         return
       }
-
-      if FileManager.default.fileExists(atPath: targetURL.path) {
-        try FileManager.default.removeItem(at: targetURL)
-      }
-      try FileManager.default.moveItem(at: tmpURL, to: targetURL)
-
-      // 轮转：只删本库的旧备份，规则见 BackupRotation
-      let contents = (try? FileManager.default.contentsOfDirectory(
-        at: url,
-        includingPropertiesForKeys: nil
-      )) ?? []
-      let toDelete = Set(rotation.selectToDelete(contents.map { $0.lastPathComponent }))
-      for f in contents where toDelete.contains(f.lastPathComponent) {
-        try? FileManager.default.removeItem(at: f)
-      }
-
-      result(true)
-    } catch {
-      NSLog("[BackupStorage] 写入失败: \(error.localizedDescription)")
-      result(false)
+      presenter = presented
     }
   }
 
-  /// 列出所选目录里的备份文件（自动备份和手动导出的 .pvbak），供恢复页显示。
-  /// 每项：name、size（字节）、modified（毫秒时间戳）。
-  private func listBackupFiles(result: @escaping FlutterResult) {
-    guard let url = resolveBookmarkURL() else {
-      result([[String: Any]]())
-      return
-    }
-    let started = url.startAccessingSecurityScopedResource()
-    defer { if started { url.stopAccessingSecurityScopedResource() } }
-
-    let keys: [URLResourceKey] = [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey]
-    let contents = (try? FileManager.default.contentsOfDirectory(
-      at: url,
-      includingPropertiesForKeys: keys
-    )) ?? []
-    var entries: [[String: Any]] = []
-    for f in contents where f.lastPathComponent.hasSuffix(".pvbak") {
-      let values = try? f.resourceValues(forKeys: Set(keys))
-      if values?.isRegularFile == false { continue }
-      var entry: [String: Any] = ["name": f.lastPathComponent]
-      if let size = values?.fileSize { entry["size"] = size }
-      if let date = values?.contentModificationDate {
-        entry["modified"] = Int64(date.timeIntervalSince1970 * 1000)
-      }
-      entries.append(entry)
-    }
-    result(entries)
-  }
-
-  /// 读出所选目录里的一个备份文件（恢复用）。文件名不能带路径。文件可能要先从 iCloud
-  /// 下载，不能在主线程等。
-  private func readBackupFile(fileName: String, result: @escaping FlutterResult) {
-    guard !fileName.contains("/"), fileName.hasSuffix(".pvbak"),
-          let url = resolveBookmarkURL() else {
-      result(nil)
-      return
-    }
-    DispatchQueue.global(qos: .userInitiated).async {
-      let started = url.startAccessingSecurityScopedResource()
-      defer { if started { url.stopAccessingSecurityScopedResource() } }
-      let fileURL = url.appendingPathComponent(fileName)
-      // iCloud Drive 里的文件可能还没下载到本机，用 NSFileCoordinator 读会先下载
-      var coordError: NSError?
-      var data: Data?
-      NSFileCoordinator().coordinate(readingItemAt: fileURL, options: [], error: &coordError) { readURL in
-        data = try? Data(contentsOf: readURL)
-      }
-      if data == nil {
-        NSLog("[BackupStorage] 读取备份失败: \(coordError?.localizedDescription ?? "unknown")")
-      }
-      let bytes = data.map { FlutterStandardTypedData(bytes: $0) }
-      DispatchQueue.main.async { result(bytes) }
-    }
-  }
+  // MARK: - iCloud
 
   /// iCloud 是否可用：已登录 iCloud（ubiquityIdentityToken 非空），并且安装包开通了
   /// iCloud 容器（url(forUbiquityContainerIdentifier:) 能拿到）。后者可能要等一会儿，
@@ -418,27 +281,6 @@ import UniformTypeIdentifiers
       DispatchQueue.main.async { result(state) }
     }
   }
-
-  private func cleanupTempFiles(result: @escaping FlutterResult) {
-    guard let url = resolveBookmarkURL() else {
-      result(true)
-      return
-    }
-    let started = url.startAccessingSecurityScopedResource()
-    defer { if started { url.stopAccessingSecurityScopedResource() } }
-
-    let contents = (try? FileManager.default.contentsOfDirectory(
-      at: url,
-      includingPropertiesForKeys: nil
-    )) ?? []
-    for f in contents {
-      let n = f.lastPathComponent
-      if n.hasPrefix("pv_auto_") && n.hasSuffix(".pvbak.tmp") {
-        try? FileManager.default.removeItem(at: f)
-      }
-    }
-    result(true)
-  }
 }
 
 // MARK: - Biometric enrollment
@@ -490,46 +332,6 @@ extension AppDelegate {
         result(FlutterMethodNotImplemented)
       }
     }
-  }
-}
-
-/// 自动备份轮转规则，和 Dart 侧 lib/features/settings/data/backup_rotation.dart 的
-/// selectBackupsToDelete 保持一致：
-/// - 只看本库按新命名写的文件 pv_auto_u<UTC 时间戳>_<vaultId>.pvbak，
-///   别的库和旧命名（不带库 ID）的文件一律不删；
-/// - 保留最近 keepRecent 份，再加最近 keepDays 个有备份的日子（文件名里的 UTC 日期）
-///   各自最新的一份；
-/// - 刚写入的 justWritten 永远不删（系统时间回拨时它的时间戳比已有的旧）。
-private struct BackupRotation {
-  let vaultId: String
-  let justWritten: String
-  let keepRecent: Int
-  let keepDays: Int
-
-  func selectToDelete(_ names: [String]) -> [String] {
-    guard vaultId.range(of: "^[0-9a-f]{12}$", options: .regularExpression) != nil else {
-      return []
-    }
-    let pattern = "^pv_auto_u\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}-\\d{3}-\\d{4}_"
-      + vaultId + "\\.pvbak$"
-    // 时间戳定长，文件名排序就是时间顺序；最新的在前
-    let own = Array(Set(names.filter {
-      $0.range(of: pattern, options: .regularExpression) != nil
-    })).sorted(by: >)
-    var keep = Set(own.prefix(keepRecent))
-    var days = Set<String>()
-    for name in own {
-      // pv_auto_u 之后的 10 个字符是 UTC 日期 yyyy-MM-dd
-      let start = name.index(name.startIndex, offsetBy: 9)
-      let end = name.index(start, offsetBy: 10)
-      let day = String(name[start..<end])
-      if days.contains(day) { continue }
-      if days.count >= keepDays { break }
-      days.insert(day)
-      keep.insert(name)
-    }
-    keep.insert(justWritten)
-    return own.filter { !keep.contains($0) }
   }
 }
 

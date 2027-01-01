@@ -191,12 +191,10 @@ ImportEntry? csvRowToEntry(
           'username3': row['username3'],
         }),
       ),
-    CsvImportFormat.dashlaneNotes => row['title'].trim().isEmpty
-        ? null
-        : ImportEntry.note(
-            row['title'].trim(),
-            SecureNoteData(notes: row['note']),
-          ),
+    CsvImportFormat.dashlaneNotes => ImportEntry.note(
+        row['title'].trim(),
+        SecureNoteData(notes: row['note']),
+      ),
     CsvImportFormat.dashlanePayments => _dashlanePayment(row),
     CsvImportFormat.dashlaneIds => _dashlaneId(row),
     CsvImportFormat.dashlanePersonalInfo => _dashlanePersonalInfo(row),
@@ -386,7 +384,6 @@ ImportEntry? _lastPass(_Row row) {
   }
 
   final name = row['name'].trim();
-  if (name.isEmpty) return null;
   final typed = extra.startsWith('NoteType:') ? _lastPassNote(extra) : null;
   final noteType = typed?.remove('NoteType');
   typed?.remove('Language');
@@ -507,8 +504,8 @@ ImportEntry? _dashlanePayment(_Row row) {
   final title = importNonEmpty(row['name']) ??
       holder ??
       importNonEmpty(row['issuing_bank']) ??
-      importNonEmpty(row['account_holder']);
-  if (title == null) return null;
+      importNonEmpty(row['account_holder']) ??
+      '';
 
   if (type == 'bank') {
     return ImportEntry.note(
@@ -609,8 +606,8 @@ ImportEntry? _dashlanePersonalInfo(_Row row) {
       email ??
       phone ??
       importNonEmpty(row['url']) ??
-      address;
-  if (title == null) return null;
+      address ??
+      '';
   return ImportEntry.identity(
     title,
     IdentityData(
@@ -635,6 +632,8 @@ ImportEntry? _dashlanePersonalInfo(_Row row) {
         'Door code': row['address_door_code'],
         'Job title': row['job_title'],
         'Website': row['url'],
+      }, hidden: const {
+        'Door code'
       }),
     ),
   );
@@ -675,7 +674,6 @@ ImportEntry? _protonPass(_Row row) {
       }),
     );
   }
-  if (name.isEmpty) return null;
 
   // 银行卡和身份没有自己的列，整个内容是 note 列里的一段 JSON
   final json = (type == 'creditcard' || type == 'identity')
@@ -795,14 +793,12 @@ ImportEntry? _nordPass(_Row row) {
       // 文件夹自己占一行，用到它的条目会带着文件夹名
       return null;
     case 'note':
-      if (name.isEmpty) return null;
       return ImportEntry.note(
         name,
         SecureNoteData(notes: row['note'], customFields: custom),
         folder: folder,
       );
     case 'credit_card':
-      if (name.isEmpty) return null;
       final (month, year) = importSplitExpiry(row['expirydate']);
       return ImportEntry.card(
         name,
@@ -830,7 +826,6 @@ ImportEntry? _nordPass(_Row row) {
         folder: folder,
       );
     case 'identity':
-      if (name.isEmpty) return null;
       return ImportEntry.identity(
         name,
         IdentityData(
@@ -975,10 +970,8 @@ ImportEntry? _roboForm(_Row row, List<String> headers, List<String> fields) {
       password.isEmpty &&
       custom.isEmpty &&
       totp == null) {
-    final name = row['name'].trim();
-    if (name.isEmpty) return null;
     return ImportEntry.note(
-      name,
+      row['name'].trim(),
       SecureNoteData(notes: row['note']),
       folder: importNonEmpty(folder),
     );

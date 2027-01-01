@@ -50,6 +50,11 @@ class ImportResult {
   /// 文件里的数据行数，[interrupted] 时用来告诉用户还差多少。
   final int total;
 
+  /// 导入的条目里，原来带着通行密钥、附件的各有几条。这两样都没有导进来，要提醒用户
+  /// 留着原来的库，否则删掉后可能登不上，文件也没了。
+  final int lostPasskeys;
+  final int lostAttachments;
+
   const ImportResult({
     required this.imported,
     required this.skipped,
@@ -59,6 +64,8 @@ class ImportResult {
     this.failedTitles = const [],
     this.interrupted = false,
     this.total = 0,
+    this.lostPasskeys = 0,
+    this.lostAttachments = 0,
   });
 }
 
@@ -407,6 +414,8 @@ class BwImporter {
 
     int imported = 0;
     int skipped = 0;
+    int lostPasskeys = 0;
+    int lostAttachments = 0;
     final errors = <String>[];
     bool interrupted = false;
 
@@ -437,7 +446,10 @@ class BwImporter {
             continue;
           }
           existingKeys.add(dupKey); // 同一批次内也去重
+          // 在将来的时间不可信：同步时会一直压过别的设备上的改动
           final now = DateTime.now().millisecondsSinceEpoch;
+          final created = math.min(entry.createdAt ?? now, now);
+          final updated = math.min(entry.updatedAt ?? now, now);
           final model = VaultItemModel(
             id: _uuid.v4(),
             categoryId: await categoryIdFor(entry.folder),
@@ -445,12 +457,14 @@ class BwImporter {
             title: title,
             subtitle: entry.subtitle,
             isFavorite: entry.favorite,
-            createdAt: now,
-            updatedAt: now,
+            createdAt: created,
+            updatedAt: math.max(created, updated),
             useCount: 0,
           );
-          await repo.create(model, plainJson);
+          await repo.create(model, plainJson, preserveMetadata: true);
           imported++;
+          if (entry.lostPasskey) lostPasskeys++;
+          if (entry.lostAttachment) lostAttachments++;
         } on FieldKeyWipedError {
           interrupted = true;
           break;
@@ -483,6 +497,8 @@ class BwImporter {
       errors: interrupted ? const [] : errors,
       interrupted: interrupted,
       total: total,
+      lostPasskeys: lostPasskeys,
+      lostAttachments: lostAttachments,
     );
   }
 

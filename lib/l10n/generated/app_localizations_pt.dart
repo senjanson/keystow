@@ -987,7 +987,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get settingsBackupDirCleared =>
-      'Pasta padrão restaurada. O backup automático do iOS precisa ser configurado novamente';
+      'O backup nesta pasta foi interrompido. Os backups automáticos só voltam depois que você os configurar novamente';
 
   @override
   String get settingsBackupDirClearedGeneric =>
@@ -1272,6 +1272,32 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: '$imported itens importados$skipped$errors',
       one: '$imported item importado$skipped$errors',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsImportLostPasskeys(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          'As chaves-senha de $n itens não foram importadas. Mantenha seu cofre antigo, ou talvez você não consiga mais entrar nessas contas.',
+      one:
+          'A chave-senha de $n item não foi importada. Mantenha seu cofre antigo, ou talvez você não consiga mais entrar nessa conta.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsImportLostAttachments(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n itens têm anexos cujos arquivos não foram importados. Mantenha os arquivos originais.',
+      one:
+          '$n item tem anexos cujos arquivos não foram importados. Mantenha os arquivos originais.',
     );
     return '$_temp0';
   }
@@ -1717,6 +1743,28 @@ class AppLocalizationsPt extends AppLocalizations {
       'Em um celular novo ou restaurado, o iCloud pode demorar um pouco para mostrá-los. Toque para verificar novamente';
 
   @override
+  String get restoreICloudSignIn => 'Primeiro inicie sessão no iCloud';
+
+  @override
+  String get restoreICloudSignInHint =>
+      'Inicie sessão no iCloud e ative o iCloud Drive nos Ajustes do iOS e volte aqui';
+
+  @override
+  String get restoreSwitchAccountTitle =>
+      'Fazer backup nesta conta a partir de agora?';
+
+  @override
+  String restoreSwitchAccountContent(String email) {
+    return '$email não é a conta usada pelos seus backups automáticos. Se você escolher “Só restaurar”, a sessão dela será encerrada quando você sair desta página. Os backups automáticos continuam na conta anterior e só serão retomados quando você iniciar sessão nela de novo nos ajustes.';
+  }
+
+  @override
+  String get restoreSwitchAccountKeep => 'Só restaurar';
+
+  @override
+  String get restoreSwitchAccountUse => 'Fazer backup nesta conta';
+
+  @override
   String get restoreThisVault => 'Este cofre';
 
   @override
@@ -1875,10 +1923,14 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get settingsIosStopLocalBackupNoCloud =>
-      'O backup no iCloud está desativado, então os backups automáticos vão parar até você configurá-los novamente.';
+      'O backup na nuvem está desativado, então os backups automáticos vão parar até você configurá-los novamente.';
 
   @override
   String get settingsIosStopLocalBackupConfirm => 'Parar';
+
+  @override
+  String get settingsIosLocalBackupStopped =>
+      'O backup nesta pasta foi interrompido. O backup na nuvem continua';
 
   @override
   String get settingsLicenses => 'Licenças de código aberto';

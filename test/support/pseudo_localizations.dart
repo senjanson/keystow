@@ -1354,6 +1354,21 @@ class PseudoLocalizations extends AppLocalizationsEn {
   String get restoreICloudEmptyHint =>
       _real(_long(super.restoreICloudEmptyHint, original.restoreICloudEmptyHint), (l) => l.restoreICloudEmptyHint);
   @override
+  String get restoreICloudSignIn =>
+      _real(_long(super.restoreICloudSignIn, original.restoreICloudSignIn), (l) => l.restoreICloudSignIn);
+  @override
+  String get restoreICloudSignInHint =>
+      _real(_long(super.restoreICloudSignInHint, original.restoreICloudSignInHint), (l) => l.restoreICloudSignInHint);
+  @override
+  String get restoreSwitchAccountTitle =>
+      _real(_long(super.restoreSwitchAccountTitle, original.restoreSwitchAccountTitle), (l) => l.restoreSwitchAccountTitle);
+  @override
+  String get restoreSwitchAccountKeep =>
+      _real(_long(super.restoreSwitchAccountKeep, original.restoreSwitchAccountKeep), (l) => l.restoreSwitchAccountKeep);
+  @override
+  String get restoreSwitchAccountUse =>
+      _real(_long(super.restoreSwitchAccountUse, original.restoreSwitchAccountUse), (l) => l.restoreSwitchAccountUse);
+  @override
   String get restoreThisVault =>
       _real(_long(super.restoreThisVault, original.restoreThisVault), (l) => l.restoreThisVault);
   @override
@@ -1491,6 +1506,9 @@ class PseudoLocalizations extends AppLocalizationsEn {
   @override
   String get settingsIosStopLocalBackupConfirm =>
       _real(_long(super.settingsIosStopLocalBackupConfirm, original.settingsIosStopLocalBackupConfirm), (l) => l.settingsIosStopLocalBackupConfirm);
+  @override
+  String get settingsIosLocalBackupStopped =>
+      _real(_long(super.settingsIosLocalBackupStopped, original.settingsIosLocalBackupStopped), (l) => l.settingsIosLocalBackupStopped);
   @override
   String get settingsLicenses =>
       _real(_long(super.settingsLicenses, original.settingsLicenses), (l) => l.settingsLicenses);
@@ -2730,6 +2748,14 @@ class PseudoLocalizations extends AppLocalizationsEn {
       _real(_long(super.settingsImportBitwardenSuccess(imported, skipped, errors), original.settingsImportBitwardenSuccess(imported, skipped, errors)),
           (l) => l.settingsImportBitwardenSuccess(imported, skipped, errors));
   @override
+  String settingsImportLostPasskeys(int n) =>
+      _real(_long(super.settingsImportLostPasskeys(n), original.settingsImportLostPasskeys(n)),
+          (l) => l.settingsImportLostPasskeys(n));
+  @override
+  String settingsImportLostAttachments(int n) =>
+      _real(_long(super.settingsImportLostAttachments(n), original.settingsImportLostAttachments(n)),
+          (l) => l.settingsImportLostAttachments(n));
+  @override
   String vaultDetailTimeMinutesAgo(int count) =>
       _real(_long(super.vaultDetailTimeMinutesAgo(count), original.vaultDetailTimeMinutesAgo(count)),
           (l) => l.vaultDetailTimeMinutesAgo(count));
@@ -2777,6 +2803,10 @@ class PseudoLocalizations extends AppLocalizationsEn {
   String restoreFailedTitlesMore(int n) =>
       _real(_long(super.restoreFailedTitlesMore(n), original.restoreFailedTitlesMore(n)),
           (l) => l.restoreFailedTitlesMore(n));
+  @override
+  String restoreSwitchAccountContent(String email) =>
+      _real(_long(super.restoreSwitchAccountContent(email), original.restoreSwitchAccountContent(email)),
+          (l) => l.restoreSwitchAccountContent(email));
   @override
   String settingsImportUnsupportedFile(String detail) =>
       _real(_long(super.settingsImportUnsupportedFile(detail), original.settingsImportUnsupportedFile(detail)),

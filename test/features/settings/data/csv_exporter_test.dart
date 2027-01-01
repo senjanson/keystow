@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/native.dart';
@@ -158,37 +157,5 @@ void main() {
       (await otherRepo.getAllDetails()).single.secureNoteData!.notes,
       'body\n\nPIN: 1234\nBranch: East',
     );
-  });
-
-  group('CsvExporter.scheduleShareCopyCleanup', () {
-    test('到期后只删这次导出在 share_plus 里的副本', () async {
-      final dir = await Directory.systemTemp.createTemp('csv_share_test');
-      addTearDown(() => dir.delete(recursive: true));
-      final shareCache = await Directory('${dir.path}/share_plus').create();
-      final thisCopy = File('${shareCache.path}/passwords_export_1.csv');
-      final laterCopy = File('${shareCache.path}/passwords_export_2.csv');
-      await thisCopy.writeAsString('x');
-      await laterCopy.writeAsString('x');
-
-      CsvExporter.scheduleShareCopyCleanup(
-        '${dir.path}/passwords_export_1.csv',
-        delay: const Duration(milliseconds: 1),
-      );
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-
-      expect(await thisCopy.exists(), isFalse);
-      expect(await laterCopy.exists(), isTrue);
-    });
-
-    test('副本不存在时不报错', () async {
-      final dir = await Directory.systemTemp.createTemp('csv_share_test');
-      addTearDown(() => dir.delete(recursive: true));
-
-      CsvExporter.scheduleShareCopyCleanup(
-        '${dir.path}/passwords_export_1.csv',
-        delay: const Duration(milliseconds: 1),
-      );
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    });
   });
 }

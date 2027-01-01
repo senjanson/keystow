@@ -75,7 +75,7 @@ class AutoBackupService {
   static Future<String?> getDefaultBackupDirectory() async {
     // iOS 上不再维护"默认备份目录"：自动备份必须通过 UIDocumentPicker 选一个
     // 外部目录（或仅依赖 iCloud），不再在沙盒内创建 PasswordVault Backups 目录。
-    if (Platform.isIOS) return null;
+    if (isIos) return null;
     if (Platform.isAndroid) {
       try {
         final dir = await _backupChannel.invokeMethod<String>(
@@ -117,7 +117,7 @@ class AutoBackupService {
   /// iOS 上 [path] 只是显示名，实际判断的是原生侧保存的 bookmark 指向哪里：
   /// 系统目录选择器默认就停在 App 自己的 Documents，用户很容易直接选中它。
   static Future<bool> isInsideSandbox(String path) async {
-    if (Platform.isIOS) {
+    if (isIos) {
       // 新选的目录在原生侧就被拒绝了；这里查的是旧版本留下的配置
       try {
         return await _backupChannel
@@ -158,6 +158,11 @@ class AutoBackupService {
 
   static bool get _isMac => debugIsMacOverride ?? Platform.isMacOS;
 
+  @visibleForTesting
+  static bool? debugIsIosOverride;
+
+  static bool get isIos => debugIsIosOverride ?? Platform.isIOS;
+
   /// 获取已配置的备份目录路径（null 表示未配置，用户未主动开启自动备份）
   ///
   /// iOS 上返回的是 security-scoped bookmark 指向目录的显示名，仅供 UI 展示；
@@ -165,7 +170,7 @@ class AutoBackupService {
   ///
   /// macOS 上重开 App 后要先恢复沙盒授权才能读写，所以用到目录的地方都要从这里取。
   static Future<String?> getBackupDirectory() async {
-    if (Platform.isIOS) {
+    if (isIos) {
       try {
         final name = await _backupChannel
             .invokeMethod<String>('iosGetBackupDirectoryDisplayName');
@@ -198,9 +203,18 @@ class AutoBackupService {
     }
   }
 
-  /// macOS 专用：选过文件夹，但现在打不开（授权失效、被删掉或移动硬盘没接上），要用户
-  /// 重新选。
+  /// iOS、macOS：选过文件夹，但现在打不开（授权失效、被删掉，或者移动硬盘没接上、网盘连
+  /// 不上），要提示用户。
   static Future<bool> backupDirectoryLost() async {
+    if (isIos) {
+      try {
+        return await _backupChannel
+                .invokeMethod<bool>('iosIsBackupDirectoryUnavailable') ??
+            false;
+      } catch (_) {
+        return false;
+      }
+    }
     if (!_isMac) return false;
     final prefs = await SharedPreferences.getInstance();
     final dir = prefs.getString(_backupDirKey);
@@ -214,7 +228,7 @@ class AutoBackupService {
   ///
   /// 选的是 App 自己的目录时抛 [BackupDirInsideAppException]，原有配置不变。
   static Future<String?> iosPickBackupDirectory() async {
-    if (!Platform.isIOS) return null;
+    if (!isIos) return null;
     try {
       final res = await _backupChannel
           .invokeMapMethod<String, dynamic>('iosPickBackupDirectory');
@@ -238,7 +252,7 @@ class AutoBackupService {
 
   /// iOS 专用：检测原生侧是否已存在可用 bookmark
   static Future<bool> _iosHasBookmark() async {
-    if (!Platform.isIOS) return false;
+    if (!isIos) return false;
     try {
       final has =
           await _backupChannel.invokeMethod<bool>('iosHasBackupDirectory');
@@ -256,7 +270,7 @@ class AutoBackupService {
   ///
   /// Android/macOS/Windows/Linux 默认返回 true。
   static Future<bool> isAutoBackupConfigured() async {
-    if (!Platform.isIOS) return true;
+    if (!isIos) return true;
     return (await CloudBackupService.enabledTargets()).isNotEmpty ||
         await _iosHasBookmark();
   }
@@ -282,9 +296,14 @@ class AutoBackupService {
         return false;
       }
     }
-    // 换了目录，新目录里还没有当前内容的备份，下次不能因为内容没变就跳过
-    await BackupStatusStore.invalidate(BackupTarget.local);
-    if (Platform.isIOS) {
+    if (path == null) {
+      // 之前那个目录失败过几次不再有意义，不能一直在首页提示
+      await BackupStatusStore.clear(BackupTarget.local);
+    } else {
+      // 换了目录，新目录里还没有当前内容的备份，下次不能因为内容没变就跳过
+      await BackupStatusStore.invalidate(BackupTarget.local);
+    }
+    if (isIos) {
       if (path == null) {
         try {
           await _backupChannel.invokeMethod<bool>('iosClearBackupDirectory');
@@ -350,7 +369,7 @@ class AutoBackupService {
   /// 上次写入的本地备份文件已经不在备份目录里（被用户或清理工具删了）。解锁后
   /// 据此补写一份：内容没变时不会有别的时机重新备份，这期间卸载就没有备份可用。
   static Future<bool> localBackupMissing() async {
-    if (Platform.isIOS && !await _iosHasBookmark()) return false;
+    if (isIos && !await _iosHasBookmark()) return false;
     // 还没成功备份过，或刚换了目录：有改动或选完目录时自然会备份，不归这里管
     if (await BackupStatusStore.fingerprint(BackupTarget.local) == null) {
       return false;
@@ -366,7 +385,7 @@ class AutoBackupService {
       // 旧版本没记文件名，核对不了：补写一份，之后就有记录了
       if (name == null) return true;
       final savedDir = await getBackupDirectory();
-      if (Platform.isIOS || (savedDir == null && Platform.isAndroid)) {
+      if (isIos || (savedDir == null && Platform.isAndroid)) {
         final entries = await BackupListing.listLocal();
         return !entries.any((e) => e.name == name);
       }
@@ -582,7 +601,7 @@ class AutoBackupService {
       // iOS 下没有"默认备份目录"，dir 只给非 iOS 分支使用
       final dir = savedDir ?? (await getDefaultBackupDirectory() ?? '');
       // iOS 只开了 iCloud、没选文件夹时没有本地目标
-      final hasLocal = !Platform.isIOS || await _iosHasBookmark();
+      final hasLocal = !isIos || await _iosHasBookmark();
 
       // 先读出内容算指纹：内容和上次成功写入的一样就不再写（B6）。云端一直失败
       // 时每次解锁都会补做一次，没有这一步就会反复写出相同的本地备份。
@@ -647,7 +666,7 @@ class AutoBackupService {
       if (needLocal) {
         var localOk = false;
         try {
-          if (Platform.isIOS) {
+          if (isIos) {
             localOk = await _iosWriteBackupFile(fileName, zipBytes, vaultId);
             if (!localOk) {
               debugPrint('[AutoBackup] iOS 原生写入返回 false: $fileName');
@@ -755,7 +774,7 @@ class AutoBackupService {
   static Future<void> cleanupStaleTempFiles() async {
     await clearPickerCache();
     await _cleanupCacheResidue();
-    if (Platform.isIOS) {
+    if (isIos) {
       if (await _iosHasBookmark()) {
         try {
           await _backupChannel.invokeMethod<bool>('iosCleanupTempFiles');

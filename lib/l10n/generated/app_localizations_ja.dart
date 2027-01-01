@@ -967,7 +967,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsBackupDirCleared =>
-      'デフォルトのフォルダに戻しました。iOS の自動バックアップはもう一度設定する必要があります';
+      'このフォルダへのバックアップを停止しました。もう一度設定するまで自動バックアップは行われません';
 
   @override
   String get settingsBackupDirClearedGeneric => 'デフォルトのバックアップフォルダに戻しました';
@@ -1240,6 +1240,16 @@ class AppLocalizationsJa extends AppLocalizations {
       other: '$imported件を読み込みました$skipped$errors',
     );
     return '$_temp0';
+  }
+
+  @override
+  String settingsImportLostPasskeys(int n) {
+    return '$n件のパスキーは読み込まれませんでした。元の保管庫を残しておいてください。削除すると、これらのアカウントにサインインできなくなることがあります。';
+  }
+
+  @override
+  String settingsImportLostAttachments(int n) {
+    return '$n件の項目に添付ファイルがありますが、ファイルは読み込まれませんでした。元のファイルを残しておいてください。';
   }
 
   @override
@@ -1665,6 +1675,27 @@ class AppLocalizationsJa extends AppLocalizations {
       '新しいスマートフォンや初期化したスマートフォンでは、iCloud に表示されるまで時間がかかることがあります。タップしてもう一度確認';
 
   @override
+  String get restoreICloudSignIn => '先に iCloud にサインインしてください';
+
+  @override
+  String get restoreICloudSignInHint =>
+      'iOS の「設定」で iCloud にサインインし、iCloud Drive をオンにしてから、ここに戻ってください';
+
+  @override
+  String get restoreSwitchAccountTitle => '今後はこのアカウントにバックアップしますか？';
+
+  @override
+  String restoreSwitchAccountContent(String email) {
+    return '$email は自動バックアップに使用しているアカウントではありません。「復元のみに使う」を選ぶと、このページを離れるときにサインアウトします。自動バックアップは元のアカウントのままで、設定でもう一度サインインするまで再開しません。';
+  }
+
+  @override
+  String get restoreSwitchAccountKeep => '復元のみに使う';
+
+  @override
+  String get restoreSwitchAccountUse => 'このアカウントにバックアップ';
+
+  @override
   String get restoreThisVault => 'この保管庫';
 
   @override
@@ -1816,10 +1847,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsIosStopLocalBackupNoCloud =>
-      'iCloud バックアップがオフのため、もう一度設定するまで自動バックアップは停止します。';
+      'クラウドへのバックアップがオフのため、もう一度設定するまで自動バックアップは停止します。';
 
   @override
   String get settingsIosStopLocalBackupConfirm => '停止';
+
+  @override
+  String get settingsIosLocalBackupStopped =>
+      'このフォルダへのバックアップを停止しました。クラウドへのバックアップは続きます';
 
   @override
   String get settingsLicenses => 'オープンソースライセンス';

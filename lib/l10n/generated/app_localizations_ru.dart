@@ -998,7 +998,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsBackupDirCleared =>
-      'Восстановлена папка по умолчанию. Автоматическое резервное копирование iOS нужно настроить заново';
+      'Копирование в эту папку остановлено. Автоматическое копирование возобновится только после новой настройки';
 
   @override
   String get settingsBackupDirClearedGeneric =>
@@ -1290,6 +1290,28 @@ class AppLocalizationsRu extends AppLocalizations {
       one: 'Импортирована $imported запись$skipped$errors',
     );
     return '$_temp0';
+  }
+
+  @override
+  String settingsImportLostPasskeys(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          'Ключи доступа (passkey) $n записи не импортированы. Сохраните старое хранилище, иначе вы можете потерять вход в эти аккаунты.',
+      many:
+          'Ключи доступа (passkey) $n записей не импортированы. Сохраните старое хранилище, иначе вы можете потерять вход в эти аккаунты.',
+      few:
+          'Ключи доступа (passkey) $n записей не импортированы. Сохраните старое хранилище, иначе вы можете потерять вход в эти аккаунты.',
+      one:
+          'Ключ доступа (passkey) $n записи не импортирован. Сохраните старое хранилище, иначе вы можете потерять вход в этот аккаунт.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsImportLostAttachments(int n) {
+    return 'Записей с вложениями: $n. Их файлы не импортированы. Сохраните исходные файлы.';
   }
 
   @override
@@ -1736,6 +1758,28 @@ class AppLocalizationsRu extends AppLocalizations {
       'На новом или сброшенном телефоне iCloud может показать их не сразу. Нажмите, чтобы проверить снова';
 
   @override
+  String get restoreICloudSignIn => 'Сначала войдите в iCloud';
+
+  @override
+  String get restoreICloudSignInHint =>
+      'Войдите в iCloud и включите iCloud Drive в настройках iOS, затем вернитесь';
+
+  @override
+  String get restoreSwitchAccountTitle =>
+      'Сохранять копии в этот аккаунт и дальше?';
+
+  @override
+  String restoreSwitchAccountContent(String email) {
+    return '$email — не тот аккаунт, в который сохраняются автоматические копии. Если выбрать «Только восстановить», вы выйдете из него, когда закроете эту страницу. Автоматические копии останутся в прежнем аккаунте и возобновятся, только когда вы снова войдёте в него в настройках.';
+  }
+
+  @override
+  String get restoreSwitchAccountKeep => 'Только восстановить';
+
+  @override
+  String get restoreSwitchAccountUse => 'Сохранять в этот аккаунт';
+
+  @override
   String get restoreThisVault => 'Это хранилище';
 
   @override
@@ -1897,10 +1941,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsIosStopLocalBackupNoCloud =>
-      'Резервное копирование в iCloud выключено, поэтому автоматическое копирование остановится, пока вы не настроите его снова.';
+      'Резервное копирование в облако выключено, поэтому автоматическое копирование остановится, пока вы не настроите его снова.';
 
   @override
   String get settingsIosStopLocalBackupConfirm => 'Остановить';
+
+  @override
+  String get settingsIosLocalBackupStopped =>
+      'Копирование в эту папку остановлено. Резервное копирование в облако продолжается';
 
   @override
   String get settingsLicenses => 'Лицензии открытого ПО';

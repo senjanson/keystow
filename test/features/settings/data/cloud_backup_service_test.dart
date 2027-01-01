@@ -5,6 +5,7 @@ import 'dart:io';
 // ignore: depend_on_referenced_packages
 import 'package:_discoveryapis_commons/_discoveryapis_commons.dart'
     show ApiRequestErrorDetail;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
@@ -703,6 +704,31 @@ void main() {
         [3],
       ]);
       expect(await CloudBackupService.downloadDriveBackup('1'), [1, 2, 3]);
+    });
+
+    test('取令牌一直没结果：Android 多半在等用户授权，算要重新登录；iOS 算断网', () async {
+      CloudBackupService.stallTimeout = const Duration(milliseconds: 50);
+      addTearDown(() {
+        debugDefaultTargetPlatformOverride = null;
+        CloudBackupService.stallTimeout = const Duration(seconds: 30);
+      });
+      for (final (platform, stuck, issue) in [
+        // 静默登录不会打开授权页，没结果就是网络问题
+        (TargetPlatform.android, 'signInSilently', GDriveIssue.offline),
+        (TargetPlatform.android, 'getTokens', GDriveIssue.signInRequired),
+        (TargetPlatform.iOS, 'getTokens', GDriveIssue.offline),
+      ]) {
+        // 插件会让下一次调用排在卡住的那次后面
+        CloudBackupService.debugResetGoogleSignIn();
+        signIn['signInSilently'] = () => user;
+        signIn[stuck] = () => Completer<Object?>().future;
+        debugDefaultTargetPlatformOverride = platform;
+        await expectLater(
+          CloudBackupService.listDriveBackups(),
+          throwsA(isA<GDriveException>().having((e) => e.issue, 'issue', issue)),
+          reason: '$platform $stuck',
+        );
+      }
     });
 
     test('授权被撤销后重新登录会真的弹出登录，而不是沿用旧账号', () async {

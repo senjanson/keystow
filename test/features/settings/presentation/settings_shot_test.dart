@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -14,6 +15,7 @@ import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/platform/autofill_status_service.dart';
 import 'package:password_vault/core/platform/screen_security_service.dart';
 import 'package:password_vault/core/security/session_manager.dart';
+import 'package:password_vault/core/theme/glass_dialog.dart';
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
 import 'package:password_vault/features/categories/data/category_repository.dart';
 import 'package:password_vault/features/settings/data/auto_backup_service.dart';
@@ -296,6 +298,83 @@ void main() {
           expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
         }
         await shot(tester, 'restore');
+      });
+
+      testWidgets('恢复页登录了别的 Google 账号，问要不要以后也备份到它', (tester) async {
+        SharedPreferences.setMockInitialValues({
+          'cloud_gdrive_enabled': true,
+          'cloud_gdrive_account': '1',
+          'cloud_gdrive_issue': 'signInRequired',
+        });
+        const google = MethodChannel('plugins.flutter.io/google_sign_in');
+        messenger.setMockMethodCallHandler(
+          google,
+          (call) async => switch (call.method) {
+            'signIn' => {'email': 'alexandra.w@example.com', 'id': '2'},
+            'requestScopes' => true,
+            _ => null,
+          },
+        );
+        CloudBackupService.debugResetGoogleSignIn();
+        addTearDown(() {
+          messenger.setMockMethodCallHandler(google, null);
+          CloudBackupService.debugResetGoogleSignIn();
+        });
+        await pump(tester, const RestoreScreen());
+        await settle(tester);
+        final signIn = find.text(loc.restoreTapToSignIn);
+        await tester.ensureVisible(signIn);
+        await tester.pumpAndSettle();
+        await tester.tap(signIn);
+        await settle(tester);
+        expect(find.byType(GlassDialog), findsOneWidget);
+        await shot(tester, 'restore_switch_account');
+        // 离开页面时要登出，等它做完
+        await tester.pumpWidget(const SizedBox());
+        await settle(tester);
+        AutoBackupService.cancelPendingBackup();
+      });
+
+      testWidgets('导入丢了通行密钥的说明', (tester) async {
+        FilePicker.platform = _Picker(
+          utf8.encode(jsonEncode({
+            'encrypted': false,
+            'items': [
+              for (var i = 0; i < 2; i++)
+                {
+                  'type': 1,
+                  'name': 'item $i',
+                  'login': {
+                    'username': 'me',
+                    'fido2Credentials': [
+                      {'credentialId': 'x'},
+                    ],
+                  },
+                },
+            ],
+          })),
+        );
+        await pump(tester, const SettingsScreen());
+        await settle(tester);
+        final entry = find.text(loc.settingsDataTransfer);
+        await tester.scrollUntilVisible(
+          entry,
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(entry);
+        await tester.pump();
+        await tester.tap(entry);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(loc.settingsImportCsv));
+        final lost = find.byType(GlassDialog);
+        for (var i = 0; i < 40 && lost.evaluate().isEmpty; i++) {
+          await settle(tester);
+        }
+        await tester.pumpAndSettle();
+        expect(lost, findsOneWidget);
+        await shot(tester, 'import_lost');
+        AutoBackupService.cancelPendingBackup();
       });
 
       testWidgets('还没有密码库时的恢复页', (tester) async {

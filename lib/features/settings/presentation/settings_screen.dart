@@ -10,7 +10,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../auth/providers/auth_provider.dart';
@@ -47,6 +46,7 @@ import '../data/cloud_backup_service.dart';
 import '../data/csv_exporter.dart';
 import '../data/export_file.dart';
 import '../data/json_exporter.dart';
+import '../data/plaintext_share.dart';
 import '../data/third_party_licenses.dart';
 import '../providers/backup_health_provider.dart';
 import 'appearance_screen.dart';
@@ -69,8 +69,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
       () => AutofillStatusService.isSupported;
 
   /// 这两行云端备份在哪些平台上显示。Mac 版还没有描述文件和 Google 客户端配置，
-  /// 先都不显示；要打开就去掉各自那一行的平台判断。
-  @visibleForTesting
+  /// 先都不显示；要打开就去掉各自那一行的平台判断。恢复页也按它判断，测试里可以替换。
   static bool Function() iCloudSupported =
       () => !_onMac && CloudBackupService.isICloudAvailable;
   @visibleForTesting
@@ -425,30 +424,38 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   String? _defaultBackupDir;
   bool _autoBackupDirInsideSandbox = false;
 
-  /// Mac 上打不开选好的文件夹了，见 [AutoBackupService.backupDirectoryLost]。
+  /// 打不开选好的文件夹了，见 [AutoBackupService.backupDirectoryLost]。
   bool _autoBackupDirLost = false;
 
+  /// 每次读取、改动备份目录加一，晚回来的旧结果不能盖掉新选的。
+  int _autoBackupDirTurn = 0;
+
   Future<void> _loadAutoBackupDir() async {
+    final turn = ++_autoBackupDirTurn;
+    bool stale() => !mounted || turn != _autoBackupDirTurn;
     final dir = await AutoBackupService.getBackupDirectory();
-    final lost = await AutoBackupService.backupDirectoryLost();
     final defaultDir = await AutoBackupService.getDefaultBackupDirectory();
+    final configured = await AutoBackupService.isAutoBackupConfigured();
+    if (stale()) return;
+    setState(() {
+      _autoBackupDir = dir;
+      _defaultBackupDir = defaultDir;
+      _autoBackupConfigured = configured;
+    });
+    // 目录在网络共享上时，这两个可能要等很久，不能让上面的跟着等
+    final lost = await AutoBackupService.backupDirectoryLost();
     final insideSandbox =
         dir != null ? await AutoBackupService.isInsideSandbox(dir) : false;
-    final configured = await AutoBackupService.isAutoBackupConfigured();
-    if (mounted) {
-      setState(() {
-        _autoBackupDir = dir;
-        _defaultBackupDir = defaultDir;
-        _autoBackupDirInsideSandbox = insideSandbox;
-        _autoBackupDirLost = lost;
-        _autoBackupConfigured = configured;
-      });
-    }
+    if (stale()) return;
+    setState(() {
+      _autoBackupDirInsideSandbox = insideSandbox;
+      _autoBackupDirLost = lost;
+    });
   }
 
   Future<void> _pickAutoBackupDir() async {
     final loc = AppLocalizations.of(context);
-    if (Platform.isIOS) {
+    if (AutoBackupService.isIos) {
       final String? displayName;
       try {
         displayName = await AutoLockHold.during(
@@ -462,11 +469,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         return;
       }
       if (displayName == null) return;
+      _autoBackupDirTurn++;
       final configured = await AutoBackupService.isAutoBackupConfigured();
       if (mounted) {
         setState(() {
           _autoBackupDir = displayName;
           _autoBackupDirInsideSandbox = false;
+          _autoBackupDirLost = false;
           _autoBackupConfigured = configured;
         });
       }
@@ -507,6 +516,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       );
       return;
     }
+    _autoBackupDirTurn++;
 
     final configured = await AutoBackupService.isAutoBackupConfigured();
     if (mounted) {
@@ -522,12 +532,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
 
   Future<void> _clearAutoBackupDir() async {
     final loc = AppLocalizations.of(context);
-    if (Platform.isIOS) {
+    final ios = AutoBackupService.isIos;
+    if (ios) {
       // iOS 上没有“默认目录”：清掉就是停用本地备份，要先说清楚
       final confirmed = await showGlassConfirm(
         context: context,
         title: loc.settingsIosStopLocalBackupTitle,
-        content: _iCloudEnabled
+        content: _iCloudEnabled || _gDriveEnabled
             ? loc.settingsIosStopLocalBackupContent
             : '${loc.settingsIosStopLocalBackupContent}\n\n'
                 '${loc.settingsIosStopLocalBackupNoCloud}',
@@ -538,6 +549,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       if (!confirmed || !mounted) return;
     }
     await AutoBackupService.setBackupDirectory(null);
+    _autoBackupDirTurn++;
     final configured = await AutoBackupService.isAutoBackupConfigured();
     if (mounted) {
       setState(() {
@@ -547,11 +559,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         _autoBackupConfigured = configured;
       });
     }
-    _showSnack(
-      Platform.isIOS && !configured
-          ? loc.settingsBackupDirCleared
-          : loc.settingsBackupDirClearedGeneric,
-    );
+    if (ios) {
+      _showSnack(
+        configured
+            ? loc.settingsIosLocalBackupStopped
+            : loc.settingsBackupDirCleared,
+      );
+      return;
+    }
+    // 和选了新目录一样马上备份一次：默认目录里还没有当前内容的备份，内容不变的话
+    // 之后也不会有别的时机去写
+    await _runBackupNow(setupMessage: loc.settingsBackupDirClearedGeneric);
   }
 
   Future<void> _showIosAutoBackupSetupDialog() async {
@@ -634,8 +652,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     } finally {
       if (mounted) setState(() => _backupsRunning--);
     }
-    unawaited(_refreshICloudUpload());
     unawaited(_refreshGDriveIssue());
+    // 提示里只有“已是最新”要看上传状态，别的情况不等它
+    final refreshed = _refreshICloudUpload();
+    if (result.upToDate) await refreshed;
     if (!mounted) return;
     final message = _backupResultMessage(loc, result);
     _showSnack(
@@ -662,7 +682,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           },
       ].join('\n');
     }
-    if (r.upToDate) return loc.settingsBackupUpToDate;
+    if (r.upToDate) {
+      // 写进 iCloud 只代表存到了本机，没传上去就不能说“已是最新”
+      if (_iCloudUpload
+          case ICloudUploadState.quotaExceeded || ICloudUploadState.failed) {
+        return _iCloudUploadText(loc)!;
+      }
+      return loc.settingsBackupUpToDate;
+    }
     return loc.settingsBackupSuccess;
   }
 
@@ -813,7 +840,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     final notice = ref.read(postUnlockNoticeProvider.notifier);
     final manager = ref.read(sessionManagerProvider);
     final db = manager.database;
-    File? file;
     try {
       final text = await generate(
         repo,
@@ -831,12 +857,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       }
       final dir = await getTemporaryDirectory();
       final ts = DateTime.now().microsecondsSinceEpoch;
-      file = File('${dir.path}/passwords_export_$ts.$extension');
-      await file.writeAsString(text);
-      await Share.shareXFiles(
-        [XFile(file.path, mimeType: mimeType)],
+      // 生成期间锁定了的话本页已经没了，锚点也取不到
+      await sharePlaintextFile(
+        File('${dir.path}/passwords_export_$ts.$extension'),
+        text,
+        mimeType: mimeType,
         subject: subject,
-        sharePositionOrigin: _shareOrigin(),
+        sharePositionOrigin: mounted ? _shareOrigin() : Rect.zero,
+        lockChanges: manager.changes,
+        stillUnlocked: () => mounted && identical(manager.database, db),
       );
     } on ExportLockedException {
       _reportImport(
@@ -848,15 +877,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       if (mounted) {
         _showSnack(loc.settingsExportFailed(
             userErrorMessage(loc, e, st, 'export $extension')));
-      }
-    } finally {
-      if (file != null) {
-        if (Platform.isAndroid) CsvExporter.scheduleShareCopyCleanup(file.path);
-        if (await file.exists()) {
-          try {
-            await file.delete();
-          } catch (_) {}
-        }
       }
     }
   }
@@ -1051,9 +1071,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       );
       return;
     }
-    _reportImport(
-      notice,
-      (loc) {
+    String summary(AppLocalizations loc) {
         final skipped = importResult.skipped > 0
             ? loc.settingsImportSuccessSkipped(importResult.skipped)
             : '';
@@ -1062,10 +1080,52 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             : '';
         return loc.settingsImportBitwardenSuccess(
             importResult.imported, skipped, errors);
-      },
-      duration: const Duration(seconds: 4),
-    );
+    }
+
+    // 用户接下来多半会删掉原来的库，没带过来的东西要说清楚，一闪而过的提示不够
+    final lost = _lostInImport(loc, importResult);
+    if (lost == null) {
+      _reportImport(notice, summary, duration: const Duration(seconds: 4));
+    } else if (mounted) {
+      await _showImportLoss(summary(loc), lost);
+    } else {
+      notice.state =
+          (loc) => '${summary(loc)}\n${_lostInImport(loc, importResult)}';
+    }
   }
+
+  /// 导入时没能带过来的通行密钥和附件；没有时返回 null。
+  static String? _lostInImport(AppLocalizations loc, ImportResult result) {
+    final lines = [
+      if (result.lostPasskeys > 0)
+        loc.settingsImportLostPasskeys(result.lostPasskeys),
+      if (result.lostAttachments > 0)
+        loc.settingsImportLostAttachments(result.lostAttachments),
+    ];
+    return lines.isEmpty ? null : lines.join('\n\n');
+  }
+
+  Future<void> _showImportLoss(String summary, String lost) => showDialog<void>(
+        context: context,
+        barrierColor: context.skin.scrim,
+        builder: (ctx) => GlassDialog(
+          headerIconBg: GlassDialogIcon.warn.bgOf(ctx.skin),
+          headerIconRadius: GlassDialogIcon.warn.radius,
+          headerIcon: GlassDialogIcon.warn.iconOf(ctx.skin),
+          title: summary,
+          body: Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(lost, style: dialogBodyStyle(ctx.skin)),
+          ),
+          actions: [
+            GlassDialogAction(
+              label: AppLocalizations.of(ctx).commonDone,
+              emphasized: true,
+              onPressed: () => Navigator.pop(ctx),
+            ),
+          ],
+        ),
+      );
 
   /// 要密码的导出（Bitwarden 设了文件密码的 JSON、KeePass 的 .kdbx）：和恢复备份
   /// 一样，输错了留在这一步带着提示重输。用户取消时返回 null。
@@ -1238,7 +1298,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           : formatBackupTime(context, time);
 
   String? _autoBackupBanner(AppLocalizations loc) {
-    if (Platform.isIOS && !_autoBackupConfigured) {
+    if (AutoBackupService.isIos && !_autoBackupConfigured) {
       // 直接点“备份文件夹”不经过说明弹窗，提示条里也带上这句
       return '${loc.settingsBannerIosNotConfigured}\n'
           '${loc.iosBackupWirelessDataNote}';
@@ -1259,7 +1319,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       if (Platform.isAndroid) {
         return loc.settingsBannerAndroidDefault;
       }
-      if (Platform.isIOS) {
+      if (AutoBackupService.isIos) {
         return loc.settingsBannerIosCloudOnly;
       }
       return loc.settingsBannerDefault;
@@ -1332,14 +1392,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       ];
 
   bool get _autoBackupBannerIsWarning =>
-      (Platform.isIOS && !_autoBackupConfigured) ||
+      (AutoBackupService.isIos && !_autoBackupConfigured) ||
       _autoBackupDirLost ||
       _failingTargets.isNotEmpty ||
       (_autoBackupDir != null && _autoBackupDirInsideSandbox);
 
   String _backupDirDetail(AppLocalizations loc) {
     if (_autoBackupDir != null) return _autoBackupDir!;
-    if (Platform.isIOS) {
+    if (AutoBackupService.isIos) {
       return _autoBackupConfigured
           ? loc.settingsBackupDirDetailNoLocalFolder
           : loc.settingsBackupDirDetailNotConfigured;

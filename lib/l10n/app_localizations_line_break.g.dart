@@ -1405,6 +1405,21 @@ class LineBreakAppLocalizations extends AppLocalizations {
   String get restoreICloudEmptyHint => _f(base.restoreICloudEmptyHint);
 
   @override
+  String get restoreICloudSignIn => _f(base.restoreICloudSignIn);
+
+  @override
+  String get restoreICloudSignInHint => _f(base.restoreICloudSignInHint);
+
+  @override
+  String get restoreSwitchAccountTitle => _f(base.restoreSwitchAccountTitle);
+
+  @override
+  String get restoreSwitchAccountKeep => _f(base.restoreSwitchAccountKeep);
+
+  @override
+  String get restoreSwitchAccountUse => _f(base.restoreSwitchAccountUse);
+
+  @override
   String get restoreThisVault => _f(base.restoreThisVault);
 
   @override
@@ -1565,6 +1580,10 @@ class LineBreakAppLocalizations extends AppLocalizations {
   @override
   String get settingsIosStopLocalBackupConfirm =>
       _f(base.settingsIosStopLocalBackupConfirm);
+
+  @override
+  String get settingsIosLocalBackupStopped =>
+      _f(base.settingsIosLocalBackupStopped);
 
   @override
   String get settingsLicenses => _f(base.settingsLicenses);
@@ -2817,6 +2836,14 @@ class LineBreakAppLocalizations extends AppLocalizations {
           [skipped, errors]);
 
   @override
+  String settingsImportLostPasskeys(int n) =>
+      _f(base.settingsImportLostPasskeys(n));
+
+  @override
+  String settingsImportLostAttachments(int n) =>
+      _f(base.settingsImportLostAttachments(n));
+
+  @override
   String vaultDetailTimeMinutesAgo(int count) =>
       _f(base.vaultDetailTimeMinutesAgo(count));
 
@@ -2861,6 +2888,10 @@ class LineBreakAppLocalizations extends AppLocalizations {
 
   @override
   String restoreFailedTitlesMore(int n) => _f(base.restoreFailedTitlesMore(n));
+
+  @override
+  String restoreSwitchAccountContent(String email) =>
+      _f.withArgs(base.restoreSwitchAccountContent(_a(0)), [email]);
 
   @override
   String settingsImportUnsupportedFile(String detail) =>

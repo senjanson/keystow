@@ -993,7 +993,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsBackupDirCleared =>
-      'Dossier par défaut rétabli. La sauvegarde automatique iOS doit être reconfigurée';
+      'La sauvegarde dans ce dossier est arrêtée. Les sauvegardes automatiques ne reprendront qu’une fois reconfigurées';
 
   @override
   String get settingsBackupDirClearedGeneric =>
@@ -1280,6 +1280,32 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other: '$imported éléments importés$skipped$errors',
       one: '$imported élément importé$skipped$errors',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsImportLostPasskeys(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          'Les clés d’identification de $n éléments n’ont pas été importées. Conservez votre ancien coffre-fort, sinon vous risquez de ne plus pouvoir vous connecter à ces comptes.',
+      one:
+          'La clé d’identification de $n élément n’a pas été importée. Conservez votre ancien coffre-fort, sinon vous risquez de ne plus pouvoir vous connecter à ce compte.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsImportLostAttachments(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n éléments comportent des pièces jointes dont les fichiers n’ont pas été importés. Conservez les fichiers d’origine.',
+      one:
+          '$n élément comporte des pièces jointes dont les fichiers n’ont pas été importés. Conservez les fichiers d’origine.',
     );
     return '$_temp0';
   }
@@ -1728,6 +1754,28 @@ class AppLocalizationsFr extends AppLocalizations {
       'Sur un téléphone neuf ou réinitialisé, iCloud peut mettre un moment à les afficher. Touchez pour vérifier à nouveau';
 
   @override
+  String get restoreICloudSignIn => 'Connectez-vous d’abord à iCloud';
+
+  @override
+  String get restoreICloudSignInHint =>
+      'Connectez-vous à iCloud et activez iCloud Drive dans les réglages d’iOS, puis revenez';
+
+  @override
+  String get restoreSwitchAccountTitle =>
+      'Sauvegarder désormais sur ce compte ?';
+
+  @override
+  String restoreSwitchAccountContent(String email) {
+    return '$email n’est pas le compte utilisé par vos sauvegardes automatiques. Si vous choisissez « Restaurer seulement », il sera déconnecté lorsque vous quitterez cette page. Les sauvegardes automatiques restent sur l’ancien compte et ne reprendront que lorsque vous vous y reconnecterez dans les réglages.';
+  }
+
+  @override
+  String get restoreSwitchAccountKeep => 'Restaurer seulement';
+
+  @override
+  String get restoreSwitchAccountUse => 'Sauvegarder sur ce compte';
+
+  @override
   String get restoreThisVault => 'Ce coffre-fort';
 
   @override
@@ -1890,10 +1938,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsIosStopLocalBackupNoCloud =>
-      'La sauvegarde iCloud est désactivée : les sauvegardes automatiques s’arrêteront donc jusqu’à ce que vous les configuriez à nouveau.';
+      'La sauvegarde dans le cloud est désactivée : les sauvegardes automatiques s’arrêteront donc jusqu’à ce que vous les configuriez à nouveau.';
 
   @override
   String get settingsIosStopLocalBackupConfirm => 'Arrêter';
+
+  @override
+  String get settingsIosLocalBackupStopped =>
+      'La sauvegarde dans ce dossier est arrêtée. La sauvegarde dans le cloud continue';
 
   @override
   String get settingsLicenses => 'Licences open source';

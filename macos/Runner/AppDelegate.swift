@@ -6,11 +6,13 @@ import LocalAuthentication
 class AppDelegate: FlutterAppDelegate {
   private var shell: DesktopShell?
   private var backupFolder: BackupFolder?
+  private var exportFiles: ExportFiles?
 
   /// 由 MainFlutterWindow 建好引擎后调用
   func attach(window: MainFlutterWindow, messenger: FlutterBinaryMessenger) {
     shell = DesktopShell(window: window, messenger: messenger)
     backupFolder = BackupFolder(messenger: messenger)
+    exportFiles = ExportFiles(messenger: messenger)
     registerBiometricEnrollmentChannel(messenger: messenger)
   }
 
@@ -61,6 +63,47 @@ class AppDelegate: FlutterAppDelegate {
 
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
     return true
+  }
+}
+
+/// 把导出的文件写到保存窗口选中的位置。
+///
+/// 沙盒只放开了选中的那个文件，Dart 端在它旁边建不了临时文件；直接写又会先清空选中的
+/// 旧备份，写到一半磁盘满了，新旧两份都没有。系统的原子写入在沙盒里有专门的许可。
+final class ExportFiles {
+  private let channel: FlutterMethodChannel
+
+  init(messenger: FlutterBinaryMessenger) {
+    channel = FlutterMethodChannel(
+      name: "com.sen.password_vault/files", binaryMessenger: messenger)
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "write" else { return result(FlutterMethodNotImplemented) }
+      guard let args = call.arguments as? [String: Any],
+        let path = args["path"] as? String,
+        let bytes = args["bytes"] as? FlutterStandardTypedData
+      else {
+        return result(FlutterError(code: "invalid_args", message: nil, details: nil))
+      }
+      // 移动硬盘、网络磁盘可能要写一会儿
+      DispatchQueue.global(qos: .userInitiated).async {
+        let failure: FlutterError?
+        do {
+          try Self.write(bytes.data, to: URL(fileURLWithPath: path))
+          failure = nil
+        } catch {
+          let e = error as NSError
+          failure = FlutterError(
+            code: "write_failed", message: "\(e.domain) \(e.code)", details: nil)
+        }
+        DispatchQueue.main.async { result(failure) }
+      }
+    }
+  }
+
+  static func write(_ data: Data, to url: URL) throws {
+    try data.write(to: url, options: .atomic)
+    // 可能是明文密码，只让自己读。有的移动硬盘不支持权限，设不上不算失败
+    try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
   }
 }
 

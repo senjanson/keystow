@@ -213,6 +213,45 @@ void main() {
     expect(dir.listSync(), hasLength(1));
   });
 
+  test('Mac 上交给原生侧写到选中的位置，写不进去时报错', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    expect(exportsToFile, isTrue);
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls = <MethodCall>[];
+    var full = false;
+    messenger.setMockMethodCallHandler(exportFilesChannel, (call) async {
+      calls.add(call);
+      if (full) throw PlatformException(code: 'write_failed');
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(exportFilesChannel, null),
+    );
+    picker.saveTo = '/picked/a.pvbak';
+    Future<bool> save({bool unlocked = true}) => saveExportFile(
+          [97],
+          fileName: 'a.pvbak',
+          dialogTitle: '导出',
+          stillUnlocked: () => unlocked,
+        );
+
+    expect(await save(), isTrue);
+    expect(calls.single.method, 'write');
+    expect(calls.single.arguments, {
+      'path': '/picked/a.pvbak',
+      'bytes': [97],
+    });
+    await expectLater(
+      save(unlocked: false),
+      throwsA(isA<ExportLockedException>()),
+    );
+    expect(calls, hasLength(1));
+    full = true;
+    await expectLater(save(), throwsA(isA<PlatformException>()));
+  });
+
   group('选要导入的文件', () {
     setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.android);
 
@@ -226,13 +265,22 @@ void main() {
       expect(picker.cleared, 1);
     });
 
-    test('取消、复制出错时也清', () async {
+    test('取消、复制出错时也清；出错时返回没有内容的文件，由页面提示', () async {
       expect(await pickImportFile(dialogTitle: 'x'), isNull);
       expect(picker.cleared, 1);
 
       picker.pickError = Exception('copy failed');
-      await expectLater(pickImportFile(dialogTitle: 'x'), throwsException);
+      final failed = await pickImportFile(dialogTitle: 'x');
+      expect(failed, isNotNull);
+      expect(failed!.bytes, isNull);
       expect(picker.cleared, 2);
+    });
+
+    test('选择器已经开着时再点，当成没选', () async {
+      for (final code in ['multiple_request', 'already_active']) {
+        picker.pickError = PlatformException(code: code);
+        expect(await pickImportFile(dialogTitle: 'x'), isNull);
+      }
     });
   });
 

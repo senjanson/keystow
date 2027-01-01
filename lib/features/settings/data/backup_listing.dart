@@ -90,7 +90,7 @@ class BackupListing {
 
   /// 备份目录里的备份。没配置目录（iOS 只开了 iCloud）时返回空列表。
   static Future<List<BackupListEntry>> listLocal() async {
-    if (Platform.isIOS) {
+    if (AutoBackupService.isIos) {
       final raw =
           await _channel.invokeListMethod<dynamic>('iosListBackupFiles');
       return _sorted(_fromNative(raw, idFromName: true));
@@ -179,7 +179,7 @@ class BackupListing {
       case BackupSource.googleDrive:
         return CloudBackupService.downloadDriveBackup(entry.id);
       case BackupSource.local:
-        if (Platform.isIOS) {
+        if (AutoBackupService.isIos) {
           final bytes = await _channel.invokeMethod<Uint8List>(
             'iosReadBackupFile',
             {'fileName': entry.id},

@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:googleapis_auth/googleapis_auth.dart'
-    show AccessDeniedException;
+    show AccessDeniedException, AuthClient;
 import 'package:extension_google_sign_in_as_googleapis_auth/extension_google_sign_in_as_googleapis_auth.dart';
 import 'package:icloud_storage/icloud_storage.dart';
 import 'package:path_provider/path_provider.dart';
@@ -23,6 +23,10 @@ const _gDriveFolderIdKey = 'cloud_gdrive_folder_id';
 
 /// 上次传到 Google Drive 的备份的文件 id，用来查它还在不在。
 const _gDriveLastFileIdKey = 'cloud_gdrive_last_file_id';
+
+/// 用户同意用来备份的 Google 账号的 id。原生侧现在登录的可能是别的账号（在恢复页换着
+/// 看备份），对不上就不能上传。空字符串表示不知道是哪个，要重新登录。
+const _gDriveAccountKey = 'cloud_gdrive_account';
 
 /// 上次用 Google Drive 失败的原因（[GDriveIssue] 的名字），成功后清掉。
 const _gDriveIssueKey = 'cloud_gdrive_issue';
@@ -559,7 +563,48 @@ class CloudBackupService {
 
   /// 测试用：登录对象是静态的，会把排队的调用和账号带到下一个用例。
   @visibleForTesting
-  static void debugResetGoogleSignIn() => _googleSignIn = null;
+  static void debugResetGoogleSignIn() {
+    _googleSignIn = null;
+    _accountTurn = null;
+    _signingIn = false;
+    _restoreOnlyEmail = null;
+  }
+
+  // 登录、登出和取令牌要一个一个来：插件取令牌时只认原生侧当前的账号，和换账号同时进行
+  // 的话，拿着旧账号会取到新账号的令牌，备份就传到别人那里去了。
+  static Future<void>? _accountTurn;
+
+  static Future<T> _inAccountTurn<T>(Future<T> Function() action) {
+    final previous = _accountTurn;
+    final run = previous == null ? action() : previous.then((_) => action());
+    late final Future<void> turn;
+    turn = run.then<void>((_) {}, onError: (_) {}).whenComplete(() {
+      if (identical(_accountTurn, turn)) _accountTurn = null;
+    });
+    _accountTurn = turn;
+    return run;
+  }
+
+  /// 登录页正开着。用户可能要看很久，这期间备份不等，直接算没成功。
+  static bool _signingIn = false;
+
+  /// 在恢复页登录了另一个账号，只用来看备份。这期间不上传，也不改备份账号的任何记录。
+  static String? _restoreOnlyEmail;
+
+  /// 在恢复页登录的账号不是备份用的那个时，是它的邮箱；否则为 null。
+  static String? get restoreOnlyEmail => _restoreOnlyEmail;
+
+  static Future<String?> _backupAccountId() async =>
+      (await SharedPreferences.getInstance()).getString(_gDriveAccountKey);
+
+  static Future<void> _setBackupAccount(String? id) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (id == null) {
+      await prefs.remove(_gDriveAccountKey);
+    } else {
+      await prefs.setString(_gDriveAccountKey, id);
+    }
+  }
 
   static Future<void>? _googleSignInRegistration;
 
@@ -583,28 +628,57 @@ class CloudBackupService {
   ///
   /// 登录页开着时放宽自动锁定：输密码、过两步验证很容易超过锁定时间，锁了之后
   /// 登录结果没人接。
-  static Future<GoogleSignInOutcome> signInGoogle() =>
-      AutoLockHold.during(_signInGoogle);
+  ///
+  /// 在设置里登录就是同意以后备份到这个账号。[forRestore] 是在恢复页登录：开着备份、
+  /// 登录的又不是备份用的那个账号时，只用它看备份，见 [restoreOnlyEmail]，要不要改用它
+  /// 备份由用户决定（[backUpToRestoreAccount]）。
+  static Future<GoogleSignInOutcome> signInGoogle({bool forRestore = false}) =>
+      AutoLockHold.during(() async {
+        if (!isGDriveAvailable || _signingIn) return GoogleSignInOutcome.failed;
+        _signingIn = true;
+        try {
+          return await _inAccountTurn(() => _signInGoogle(forRestore));
+        } finally {
+          _signingIn = false;
+        }
+      });
 
-  static Future<GoogleSignInOutcome> _signInGoogle() async {
-    if (!isGDriveAvailable) return GoogleSignInOutcome.failed;
+  static Future<GoogleSignInOutcome> _signInGoogle(bool forRestore) async {
     try {
       await _ensureGoogleSignInRegistered();
+      final backupOn = await isGDriveEnabled();
+      var backupAccount = await _backupAccountId();
+      if (backupOn && backupAccount == null) {
+        // 旧版本没记是哪个账号。登录之前已经登着的就是它；没有登着的，也不能把接下来
+        // 在恢复页登录的当成它
+        backupAccount = _signIn.currentUser?.id ?? '';
+        await _setBackupAccount(backupAccount);
+      }
       if (await _storedGDriveIssue() == GDriveIssue.signInRequired) {
         // 插件还记着旧账号时 signIn() 直接返回它，不会弹出登录页
         await _signIn.signOut();
       }
-      if (await _signIn.signIn() == null) return GoogleSignInOutcome.canceled;
+      final account = await _signIn.signIn();
+      if (account == null) return GoogleSignInOutcome.canceled;
       // 授权页上云盘权限是单独的勾选框，没勾也算登录成功。已有权限时这一步
       // 直接返回 true，没有时会再弹一次授权页
       if (!await _signIn.requestScopes([drive.DriveApi.driveFileScope])) {
-        // 插件还记着这个账号的话，再点登录不会弹出选账号，登错了就换不了
-        await signOutGoogleIfBackupOff();
+        if (!backupOn) {
+          // 插件还记着这个账号的话，再点登录不会弹出选账号，登错了就换不了
+          await _signOutGoogle();
+        } else if (backupAccount != account.id &&
+            (forRestore || backupAccount != '')) {
+          await _leaveOtherAccount();
+        }
         return GoogleSignInOutcome.permissionDenied;
       }
-      // 这次登录的可能是另一个账号，那边还没有备份
-      await _forgetGDriveBackup();
-      await _setGDriveIssue(null);
+      if (forRestore && backupOn && backupAccount != account.id) {
+        _restoreOnlyEmail = account.email;
+        await _setGDriveIssue(GDriveIssue.signInRequired);
+        return GoogleSignInOutcome.success;
+      }
+      _restoreOnlyEmail = null;
+      await _useForBackup(forRestore && !backupOn ? null : account.id);
       return GoogleSignInOutcome.success;
     } catch (e, st) {
       debugPrint('Google sign-in failed: $e\n$st');
@@ -614,39 +688,78 @@ class CloudBackupService {
     }
   }
 
+  /// 以后备份到 [accountId]。它可能和之前的不是同一个，那边还没有备份。
+  static Future<void> _useForBackup(String? accountId) async {
+    await _forgetGDriveBackup();
+    await _setBackupAccount(accountId);
+    await _setGDriveIssue(null);
+  }
+
+  /// 用户同意以后也备份到在恢复页登录的账号。那个账号已经不在登录状态时返回 false。
+  static Future<bool> backUpToRestoreAccount() => _inAccountTurn(() async {
+        final account = _signIn.currentUser;
+        if (_restoreOnlyEmail == null || account == null) return false;
+        _restoreOnlyEmail = null;
+        await _useForBackup(account.id);
+        return true;
+      });
+
+  /// 离开恢复页：只为看备份登录的账号要登出，不留着登录状态。备份仍属于原来的账号，
+  /// 它的记录都不动，等用户重新登录。
+  static Future<void> endRestoreSignIn() => _inAccountTurn(() async {
+        if (!await isGDriveEnabled()) {
+          await _signOutGoogle();
+        } else if (_restoreOnlyEmail != null) {
+          await _leaveOtherAccount();
+        }
+      });
+
+  static Future<void> _leaveOtherAccount() async {
+    try {
+      await _signIn.signOut();
+    } catch (e, st) {
+      debugPrint('Google sign-out failed: $e\n$st');
+    }
+    _restoreOnlyEmail = null;
+    await _setGDriveIssue(GDriveIssue.signInRequired);
+  }
+
   /// 登出 Google 账号
-  static Future<void> signOutGoogle() async {
+  static Future<void> signOutGoogle() => _inAccountTurn(_signOutGoogle);
+
+  static Future<void> _signOutGoogle() async {
     try {
       await _ensureGoogleSignInRegistered();
       await _signIn.signOut();
     } catch (e, st) {
       debugPrint('Google sign-out failed: $e\n$st');
     }
-    await _forgetGDriveBackup();
-    await _setGDriveIssue(null);
+    _restoreOnlyEmail = null;
+    await _useForBackup(null);
   }
+
+  /// 换一次备份账号加一。正在往上一个账号传的那份不能记成新账号的。
+  static int _accountEpoch = 0;
 
   /// 清掉属于上一个账号的记录：文件夹、上次传的文件、内容指纹。
   static Future<void> _forgetGDriveBackup() async {
+    _accountEpoch++;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_gDriveFolderIdKey);
     await prefs.remove(_gDriveLastFileIdKey);
     await BackupStatusStore.invalidate(BackupTarget.googleDrive);
   }
 
-  /// 只为恢复登录过、没开备份的，恢复完就登出，不留着登录状态。
-  static Future<void> signOutGoogleIfBackupOff() async {
-    if (!await isGDriveEnabled()) await signOutGoogle();
-  }
-
   /// Google Drive 现在有什么问题，没有时返回 null。不会弹出登录界面。
   static Future<GDriveIssue?> gDriveIssue() async {
     final stored = await _storedGDriveIssue();
     // 撤销授权后插件仍记着账号，静默登录看不出来，以上次请求的结果为准
-    if (stored?.needsSignIn ?? false) return stored;
+    if (_signingIn || (stored?.needsSignIn ?? false)) return stored;
     try {
       await _ensureGoogleSignInRegistered();
-      await _requireGoogleAccount();
+      await _inAccountTurn(
+        () async => _requireGoogleAccount(forBackup: await isGDriveEnabled()),
+      );
       return stored;
     } catch (e) {
       debugPrint('Google silent sign-in failed: $e');
@@ -714,13 +827,50 @@ class CloudBackupService {
     }
   }
 
-  static Future<GoogleSignInAccount> _requireGoogleAccount() async {
+  /// 现在登录的账号。[forBackup] 时必须是用户同意用来备份的那个。在 [_inAccountTurn]
+  /// 里调用。
+  ///
+  /// 看备份看到一半 App 被杀的话，下次启动原生侧登录的还是看的那个账号，所以每次都要核对。
+  static Future<GoogleSignInAccount> _requireGoogleAccount({
+    required bool forBackup,
+  }) async {
+    if (forBackup && _restoreOnlyEmail != null) {
+      throw const GDriveException(GDriveIssue.signInRequired);
+    }
     final account = _signIn.currentUser ??
         await _signIn.signInSilently(suppressErrors: false);
     if (account == null) {
       throw const GDriveException(GDriveIssue.signInRequired);
     }
+    if (forBackup) {
+      final expected = await _backupAccountId();
+      if (expected == null) {
+        // 旧版本没记是哪个账号，那时一直用的就是现在这个
+        await _setBackupAccount(account.id);
+      } else if (expected != account.id) {
+        await _setGDriveIssue(GDriveIssue.signInRequired);
+        throw const GDriveException(GDriveIssue.signInRequired);
+      }
+    }
     return account;
+  }
+
+  static Future<(GoogleSignInAccount, AuthClient?)> _openGoogleClient(
+    bool forBackup,
+  ) async {
+    // 原生请求可能没有回音（比如中途登出了），不能一直占着，后面连登录都登不了
+    final account =
+        await _requireGoogleAccount(forBackup: forBackup).timeout(stallTimeout);
+    final client = await _signIn.authenticatedClient().timeout(
+          stallTimeout,
+          // Android 上授权被撤销时，插件会打开系统的授权页等用户操作，不是网络问题
+          onTimeout: () => throw GDriveException(
+            defaultTargetPlatform == TargetPlatform.android
+                ? GDriveIssue.signInRequired
+                : GDriveIssue.offline,
+          ),
+        );
+    return (account, client);
   }
 
   /// 测试里替换 Drive 接口，登录仍走插件通道。
@@ -731,14 +881,20 @@ class CloudBackupService {
   ///
   /// Android 会给出已经失效的缓存令牌，所以第一次被拒时清掉缓存再试一次，还不行
   /// 才算登录失效。[isStale] 返回 true 后不再发请求，也不再记录结果。
+  ///
+  /// [forBackup] 是备份要用的：登录着别的账号、或登录页正开着时不做。
   static Future<T> _withDrive<T>(
     Future<T> Function(drive.DriveApi api) action, {
+    bool forBackup = true,
     bool Function()? isStale,
     void Function(void Function() close)? onOpen,
   }) async {
     Future<T> attempt() async {
-      final account = await _requireGoogleAccount();
-      final client = await _signIn.authenticatedClient();
+      if (forBackup && _signingIn) {
+        throw const GDriveException(GDriveIssue.signInRequired);
+      }
+      final (account, client) =
+          await _inAccountTurn(() => _openGoogleClient(forBackup));
       if (client == null) {
         throw const GDriveException(GDriveIssue.signInRequired);
       }
@@ -762,6 +918,11 @@ class CloudBackupService {
       }
     }
 
+    // 只是看看别的账号时，结果和备份用的账号无关，不能改它的状态
+    bool otherAccount() => _signingIn || _restoreOnlyEmail != null;
+    final startedOnOther = otherAccount();
+    bool skipRecord() =>
+        startedOnOther || otherAccount() || (isStale?.call() ?? false);
     try {
       await _ensureGoogleSignInRegistered();
       T result;
@@ -771,12 +932,12 @@ class CloudBackupService {
         if (isStale?.call() ?? false) rethrow;
         result = await attempt();
       }
-      if (!(isStale?.call() ?? false)) await _setGDriveIssue(null);
+      if (!skipRecord()) await _setGDriveIssue(null);
       return result;
     } catch (e, st) {
       debugPrint('Google Drive request failed: $e\n$st');
       final issue = _gDriveIssueOf(e);
-      if (!(isStale?.call() ?? false)) await _setGDriveIssue(issue);
+      if (!skipRecord()) await _setGDriveIssue(issue);
       throw GDriveException(issue);
     }
   }
@@ -789,16 +950,18 @@ class CloudBackupService {
     int generation,
   ) async {
     void Function()? close;
+    final epoch = _accountEpoch;
+    bool isStale() => lane.isStale(generation) || epoch != _accountEpoch;
     try {
       return await _withDrive(
-        isStale: () => lane.isStale(generation),
+        isStale: isStale,
         onOpen: (c) => lane.close = close = c,
         (api) async {
           // 查找或创建备份文件夹。close() 拦不住后续请求，超时或被放弃后不能再
           // 上传、轮转
-          if (lane.isStale(generation)) return false;
+          if (isStale()) return false;
           final folderId = await _getOrCreateDriveFolder(api);
-          if (folderId == null || lane.isStale(generation)) return false;
+          if (folderId == null || isStale()) return false;
 
           final created = await api.files.create(
             drive.File()
@@ -809,7 +972,7 @@ class CloudBackupService {
               await localFile.length(),
             ),
           );
-          if (lane.isStale(generation)) return false;
+          if (isStale()) return false;
           if (created.id case final id?) {
             final prefs = await SharedPreferences.getInstance();
             await prefs.setString(_gDriveLastFileIdKey, id);
@@ -836,7 +999,7 @@ class CloudBackupService {
     if (id == null) return true;
     var timedOut = false;
     try {
-      return await _withDrive(
+      final missing = await _withDrive(
         isStale: () => timedOut,
         (api) async {
           try {
@@ -852,6 +1015,9 @@ class CloudBackupService {
         timedOut = true;
         return false;
       });
+      // 补传也可能失败，不清掉的话自动备份会以为已经有了，不再补
+      if (missing) await BackupStatusStore.invalidate(BackupTarget.googleDrive);
+      return missing;
     } on GDriveException {
       return false;
     }
@@ -861,8 +1027,15 @@ class CloudBackupService {
   /// 失败时抛 [GDriveException]。
   static Future<List<CloudBackupFile>> listDriveBackups() async {
     if (!isGDriveAvailable) return const [];
-    return _withDrive((api) async {
-      final folderId = await _getOrCreateDriveFolder(api, create: false);
+    // 看别的账号时不能用、也不能改备份账号的文件夹记录
+    final other = _restoreOnlyEmail != null;
+    return _withDrive(forBackup: !other && await isGDriveEnabled(),
+        (api) async {
+      final folderId = await _getOrCreateDriveFolder(
+        api,
+        create: false,
+        remember: !other,
+      );
       if (folderId == null) return const [];
       final files = await _listDriveBackups(
         api,
@@ -884,8 +1057,10 @@ class CloudBackupService {
 
   /// 下载 Google Drive 里的一个备份（[CloudBackupFile.id] 是文件 id）。
   /// 失败时抛 [GDriveException]。
-  static Future<Uint8List> downloadDriveBackup(String fileId) =>
-      _withDrive((api) async {
+  static Future<Uint8List> downloadDriveBackup(String fileId) async =>
+      _withDrive(
+          forBackup: _restoreOnlyEmail == null && await isGDriveEnabled(),
+          (api) async {
         final media = await api.files
             .get(fileId, downloadOptions: drive.DownloadOptions.fullMedia)
             .timeout(stallTimeout) as drive.Media;
@@ -899,12 +1074,13 @@ class CloudBackupService {
   static Future<String?> _getOrCreateDriveFolder(
     drive.DriveApi api, {
     bool create = true,
+    bool remember = true,
   }) async {
     final prefs = await SharedPreferences.getInstance();
 
     // 1. 优先复用本地缓存的 folder id（首次创建时存入），
     //    避免按名称全局查找误命中用户云盘里已有的同名目录
-    final cachedId = prefs.getString(_gDriveFolderIdKey);
+    final cachedId = remember ? prefs.getString(_gDriveFolderIdKey) : null;
     if (cachedId != null && cachedId.isNotEmpty) {
       try {
         final existing = await api.files.get(
@@ -934,7 +1110,7 @@ class CloudBackupService {
     final result = await api.files.list(q: markerQuery, spaces: 'drive');
     final id = result.files?.firstOrNull?.id;
     if (id != null) {
-      await prefs.setString(_gDriveFolderIdKey, id);
+      if (remember) await prefs.setString(_gDriveFolderIdKey, id);
       return id;
     }
 

@@ -49,7 +49,14 @@ class OnePuxExport {
     // 丢掉就是丢数据）；万一出现回收站状态，和别的来源一样不导入
     final state = _str(item['state'])?.toLowerCase();
     if (state == 'trashed' || state == 'deleted') return null;
+    final details = _map(item['details']);
+    return _convert(item, vaultName)?.withSource(
+      lostAttachment: _map(details['documentAttributes']).isNotEmpty ||
+          _Fields.fromSections(details['sections']).hasFile,
+    );
+  }
 
+  static ImportEntry? _convert(Map item, String? vaultName) {
     final overview = _map(item['overview']);
     final details = _map(item['details']);
     final title = importNonEmpty(_str(overview['title']));
@@ -73,9 +80,8 @@ class OnePuxExport {
       case '002':
         return _card(title, fields, notes, extra, vaultName, favorite);
       case '003':
-        if (title == null) return null;
         return ImportEntry.note(
-          title,
+          title ?? '',
           SecureNoteData(
               notes: notes, customFields: [...fields.rest(), ...extra]),
           folder: vaultName,
@@ -136,15 +142,20 @@ class OnePuxExport {
     }
 
     final custom = [...formFields, ...fields.rest(), ...extra];
-    final hasLogin =
-        username != null || password != null || urls.isNotEmpty || totp != null;
+    final history = _history(details['passwordHistory']);
+    final hasLogin = username != null ||
+        password != null ||
+        urls.isNotEmpty ||
+        totp != null ||
+        // 安全备注里放不下旧密码
+        history.isNotEmpty;
     final name =
         title ?? (urls.isEmpty ? null : importTitleFromUrl(urls.first));
     if (!hasLogin) {
       // 软件许可、银行账户、证件、文档这类没有账号密码的：存成安全备注，字段都留着
-      if (name == null || (notes.trim().isEmpty && custom.isEmpty)) return null;
+      if (notes.trim().isEmpty && custom.isEmpty) return null;
       return ImportEntry.note(
-        name,
+        name ?? '',
         SecureNoteData(notes: notes, customFields: custom),
         folder: vaultName,
         favorite: favorite,
@@ -159,14 +170,14 @@ class OnePuxExport {
         totp: totp,
         notes: importNonEmpty(notes),
         customFields: custom,
-        passwordHistory: _history(details['passwordHistory']),
+        passwordHistory: history,
       ),
       folder: vaultName,
       favorite: favorite,
     );
   }
 
-  static ImportEntry? _card(
+  static ImportEntry _card(
     String? title,
     _Fields fields,
     String notes,
@@ -175,8 +186,7 @@ class OnePuxExport {
     bool favorite,
   ) {
     final holder = importNonEmpty(fields.take(const ['cardholder']));
-    final name = title ?? holder;
-    if (name == null) return null;
+    final name = title ?? holder ?? '';
     final (month, year) = _monthYear(fields.takeRaw('expiry'));
     return ImportEntry.card(
       name,
@@ -197,7 +207,7 @@ class OnePuxExport {
     );
   }
 
-  static ImportEntry? _identity(
+  static ImportEntry _identity(
     String? title,
     _Fields fields,
     String notes,
@@ -209,7 +219,6 @@ class OnePuxExport {
     final last = importNonEmpty(fields.take(const ['lastname']));
     final name =
         title ?? [if (first != null) first, if (last != null) last].join(' ');
-    if (name.isEmpty) return null;
     return ImportEntry.identity(
       name,
       IdentityData(
@@ -282,6 +291,8 @@ class _Fields {
     }
     return _Fields(all);
   }
+
+  bool get hasFile => _all.any((f) => f.type == 'file');
 
   /// 第一个 id 在 [ids] 里且有值的字段，按文本取出并移除。
   String? take(List<String> ids) {

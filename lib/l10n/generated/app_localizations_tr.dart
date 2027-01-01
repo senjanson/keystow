@@ -980,7 +980,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get settingsBackupDirCleared =>
-      'Varsayılan klasöre dönüldü. iOS otomatik yedeklemesinin yeniden yapılandırılması gerekiyor';
+      'Bu klasöre yedekleme durduruldu. Otomatik yedeklemeler yeniden ayarlanana kadar çalışmaz';
 
   @override
   String get settingsBackupDirClearedGeneric =>
@@ -1260,6 +1260,16 @@ class AppLocalizationsTr extends AppLocalizations {
       other: '$imported öğe içe aktarıldı$skipped$errors',
     );
     return '$_temp0';
+  }
+
+  @override
+  String settingsImportLostPasskeys(int n) {
+    return '$n öğenin geçiş anahtarı içe aktarılmadı. Eski kasanızı saklayın; aksi halde bu hesaplara giriş yapamayabilirsiniz.';
+  }
+
+  @override
+  String settingsImportLostAttachments(int n) {
+    return '$n öğede ek var, ancak dosyaları içe aktarılmadı. Özgün dosyaları saklayın.';
   }
 
   @override
@@ -1699,6 +1709,28 @@ class AppLocalizationsTr extends AppLocalizations {
       'Yeni veya sıfırlanmış bir telefonda iCloud\'un bunları göstermesi biraz zaman alabilir. Yeniden kontrol etmek için dokunun';
 
   @override
+  String get restoreICloudSignIn => 'Önce iCloud\'a giriş yapın';
+
+  @override
+  String get restoreICloudSignInHint =>
+      'iOS Ayarlar\'ında iCloud\'a giriş yapıp iCloud Drive\'ı açın, sonra buraya dönün';
+
+  @override
+  String get restoreSwitchAccountTitle =>
+      'Bundan sonra bu hesaba yedeklensin mi?';
+
+  @override
+  String restoreSwitchAccountContent(String email) {
+    return '$email, otomatik yedeklemelerinizin kullandığı hesap değil. “Yalnızca geri yükle” seçeneğini seçerseniz bu sayfadan ayrıldığınızda hesaptan çıkış yapılır. Otomatik yedeklemeler önceki hesapta kalır ve ancak ayarlarda o hesaba yeniden giriş yaptığınızda devam eder.';
+  }
+
+  @override
+  String get restoreSwitchAccountKeep => 'Yalnızca geri yükle';
+
+  @override
+  String get restoreSwitchAccountUse => 'Bu hesaba yedekle';
+
+  @override
   String get restoreThisVault => 'Bu kasa';
 
   @override
@@ -1857,10 +1889,14 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get settingsIosStopLocalBackupNoCloud =>
-      'iCloud yedeklemesi kapalı; bu yüzden otomatik yedeklemeler siz yeniden ayarlayana kadar duracak.';
+      'Bulut yedeklemesi kapalı; bu yüzden otomatik yedeklemeler siz yeniden ayarlayana kadar duracak.';
 
   @override
   String get settingsIosStopLocalBackupConfirm => 'Durdur';
+
+  @override
+  String get settingsIosLocalBackupStopped =>
+      'Bu klasöre yedekleme durduruldu. Bulut yedeklemesi devam ediyor';
 
   @override
   String get settingsLicenses => 'Açık kaynak lisansları';

@@ -984,7 +984,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsBackupDirCleared =>
-      'Restored default folder. iOS auto-backup requires reconfiguration';
+      'Stopped backing up to this folder. Automatic backups are off until you set them up again';
 
   @override
   String get settingsBackupDirClearedGeneric =>
@@ -1264,6 +1264,32 @@ class AppLocalizationsEn extends AppLocalizations {
       locale: localeName,
       other: 'Imported $imported items$skipped$errors',
       one: 'Imported 1 item$skipped$errors',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsImportLostPasskeys(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          'The passkeys of $n items were not imported. Keep your old vault, or you may not be able to sign in to those accounts.',
+      one:
+          'The passkey of 1 item was not imported. Keep your old vault, or you may not be able to sign in to that account.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsImportLostAttachments(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other:
+          '$n items have attachments, and their files were not imported. Keep the original files.',
+      one:
+          '1 item has attachments, and its files were not imported. Keep the original files.',
     );
     return '$_temp0';
   }
@@ -1705,6 +1731,28 @@ class AppLocalizationsEn extends AppLocalizations {
       'On a new or reset phone, iCloud may take a while to show them. Tap to check again';
 
   @override
+  String get restoreICloudSignIn => 'Sign in to iCloud first';
+
+  @override
+  String get restoreICloudSignInHint =>
+      'Sign in to iCloud and turn on iCloud Drive in iOS Settings, then come back';
+
+  @override
+  String get restoreSwitchAccountTitle =>
+      'Back up to this account from now on?';
+
+  @override
+  String restoreSwitchAccountContent(String email) {
+    return '$email is not the account your automatic backups use. If you choose “Only to restore”, it is signed out when you leave this page. Automatic backups stay with the previous account and continue only after you sign in to it again in Settings.';
+  }
+
+  @override
+  String get restoreSwitchAccountKeep => 'Only to restore';
+
+  @override
+  String get restoreSwitchAccountUse => 'Back up to this account';
+
+  @override
   String get restoreThisVault => 'This vault';
 
   @override
@@ -1861,10 +1909,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsIosStopLocalBackupNoCloud =>
-      'iCloud backup is off, so automatic backups will stop until you set them up again.';
+      'Cloud backup is off, so automatic backups will stop until you set them up again.';
 
   @override
   String get settingsIosStopLocalBackupConfirm => 'Stop';
+
+  @override
+  String get settingsIosLocalBackupStopped =>
+      'Stopped backing up to this folder. Cloud backup continues';
 
   @override
   String get settingsLicenses => 'Open-source licenses';

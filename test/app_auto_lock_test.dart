@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -12,8 +14,11 @@ import 'package:password_vault/app.dart';
 import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/router/app_router.dart';
 import 'package:password_vault/core/security/auto_lock_hold.dart';
+import 'package:password_vault/core/security/lock_timeout.dart';
 import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
+import 'package:password_vault/features/settings/data/export_file.dart';
+import 'package:password_vault/features/settings/data/plaintext_share.dart';
 
 class _FakeSessionManager extends SessionManager {
   final AppDatabase db;
@@ -124,6 +129,68 @@ void main() {
 
     expect(container.read(vaultStatusProvider), VaultStatus.unlocked);
 
+    await cleanUp(tester);
+  });
+
+  testWidgets('Android 分享明文时熄屏再亮屏，面板还盖着、没到 resumed 也锁定', (tester) async {
+    await pumpApp(tester, '$kLockTimeoutImmediate');
+    const share = MethodChannel('dev.fluttercommunity.plus/share');
+    const storage = MethodChannel('com.sen.password_vault/backup_storage');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final native = <String>[];
+    final sheet = Completer<Object?>();
+    messenger.setMockMethodCallHandler(share, (_) => sheet.future);
+    messenger.setMockMethodCallHandler(storage, (call) async {
+      native.add(call.method);
+      return true;
+    });
+    final dir = Directory.systemTemp.createTempSync('auto_lock');
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(share, null);
+      messenger.setMockMethodCallHandler(storage, null);
+      dir.deleteSync(recursive: true);
+    });
+    final changes = ValueNotifier(0);
+    container.listen(vaultStatusProvider, (_, __) => changes.value++);
+    final file = File('${dir.path}/passwords_export_1.csv');
+    Object? error;
+    await tester.runAsync(() async {
+      unawaited(
+        sharePlaintextFile(
+          file,
+          'x',
+          mimeType: 'text/csv',
+          subject: 's',
+          sharePositionOrigin: const Rect.fromLTWH(0, 0, 1, 1),
+          lockChanges: changes,
+          stillUnlocked: () =>
+              container.read(vaultStatusProvider) == VaultStatus.unlocked,
+        ).catchError((Object e) {
+          error = e;
+        }),
+      );
+      for (var i = 0; i < 100 && !file.existsSync(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+    });
+    expect(file.existsSync(), isTrue);
+
+    await goBackground(tester, const Duration(milliseconds: 50));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    for (var i = 0; i < 100 && error == null; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
+
+    expect(container.read(vaultStatusProvider), VaultStatus.locked);
+    expect(error, isA<ExportLockedException>());
+    expect(native, contains('dismissShareSheet'));
+    expect(file.existsSync(), isFalse);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await cleanUp(tester);
   });
 

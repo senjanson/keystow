@@ -964,7 +964,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsPickFolderDialogTitle => '백업 폴더 선택';
 
   @override
-  String get settingsBackupDirCleared => '기본 폴더로 되돌렸어요. iOS 자동 백업은 다시 설정해야 해요';
+  String get settingsBackupDirCleared =>
+      '이 폴더에 백업하는 것을 중지했어요. 다시 설정할 때까지 자동 백업은 실행되지 않아요';
 
   @override
   String get settingsBackupDirClearedGeneric => '기본 백업 폴더로 되돌렸어요';
@@ -1236,6 +1237,16 @@ class AppLocalizationsKo extends AppLocalizations {
       other: '항목 $imported개를 가져왔어요$skipped$errors',
     );
     return '$_temp0';
+  }
+
+  @override
+  String settingsImportLostPasskeys(int n) {
+    return '항목 $n개의 패스키를 가져오지 못했어요. 이전 보관함을 그대로 두세요. 그러지 않으면 해당 계정에 로그인하지 못할 수 있어요.';
+  }
+
+  @override
+  String settingsImportLostAttachments(int n) {
+    return '항목 $n개에 첨부 파일이 있지만 파일은 가져오지 못했어요. 원본 파일을 그대로 두세요.';
   }
 
   @override
@@ -1657,6 +1668,27 @@ class AppLocalizationsKo extends AppLocalizations {
       '새 휴대폰이나 초기화한 휴대폰에서는 iCloud에 표시되기까지 시간이 걸릴 수 있어요. 탭해서 다시 확인';
 
   @override
+  String get restoreICloudSignIn => '먼저 iCloud에 로그인하세요';
+
+  @override
+  String get restoreICloudSignInHint =>
+      'iOS ‘설정’에서 iCloud에 로그인하고 iCloud Drive를 켠 다음 다시 돌아오세요';
+
+  @override
+  String get restoreSwitchAccountTitle => '앞으로 이 계정에 백업할까요?';
+
+  @override
+  String restoreSwitchAccountContent(String email) {
+    return '$email은(는) 자동 백업에 사용하는 계정이 아니에요. ‘복원에만 사용’을 선택하면 이 페이지를 나갈 때 로그아웃돼요. 자동 백업은 이전 계정에 그대로 남아 있고, 설정에서 그 계정으로 다시 로그인해야 계속돼요.';
+  }
+
+  @override
+  String get restoreSwitchAccountKeep => '복원에만 사용';
+
+  @override
+  String get restoreSwitchAccountUse => '이 계정에 백업';
+
+  @override
   String get restoreThisVault => '이 보관함';
 
   @override
@@ -1807,10 +1839,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get settingsIosStopLocalBackupNoCloud =>
-      'iCloud 백업이 꺼져 있으므로 다시 설정할 때까지 자동 백업이 중지돼요.';
+      '클라우드 백업이 꺼져 있으므로 다시 설정할 때까지 자동 백업이 중지돼요.';
 
   @override
   String get settingsIosStopLocalBackupConfirm => '중지';
+
+  @override
+  String get settingsIosLocalBackupStopped =>
+      '이 폴더에 백업하는 것을 중지했어요. 클라우드 백업은 계속돼요';
 
   @override
   String get settingsLicenses => '오픈 소스 라이선스';

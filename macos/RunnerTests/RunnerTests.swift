@@ -178,3 +178,29 @@ final class QuickPanelModelTests: XCTestCase {
     XCTAssertTrue(model.messageIsError)
   }
 }
+
+/// 导出的文件写到选中的位置（C91）。
+final class ExportFilesTests: XCTestCase {
+  /// 导出：盖掉旧文件，只有自己能读；写不进去时报错，旧文件还在
+  func testExportWrite() throws {
+    let fm = FileManager.default
+    let dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer {
+      try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
+      try? fm.removeItem(at: dir)
+    }
+    let file = dir.appendingPathComponent("a.pvbak")
+    try Data("old".utf8).write(to: file)
+
+    try ExportFiles.write(Data("new".utf8), to: file)
+    XCTAssertEqual(try Data(contentsOf: file), Data("new".utf8))
+    let mode = try fm.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int
+    XCTAssertEqual(mode, 0o600)
+    XCTAssertEqual(try fm.contentsOfDirectory(atPath: dir.path), ["a.pvbak"])
+
+    try fm.setAttributes([.posixPermissions: 0o500], ofItemAtPath: dir.path)
+    XCTAssertThrowsError(try ExportFiles.write(Data("x".utf8), to: file))
+    XCTAssertEqual(try Data(contentsOf: file), Data("new".utf8))
+  }
+}

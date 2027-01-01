@@ -19,6 +19,30 @@ class ImportEntry {
   final IdentityData? identity;
   final SecureNoteData? note;
 
+  /// 来源里记的创建和修改时间（毫秒），没有时是 null，写入时用导入的时间。
+  final int? createdAt;
+  final int? updatedAt;
+
+  /// 原来带着通行密钥，这里存不下，没有导入。
+  final bool lostPasskey;
+
+  /// 原来带着附件，只留下了文件名。
+  final bool lostAttachment;
+
+  const ImportEntry._(
+    this.title, {
+    required this.folder,
+    required this.favorite,
+    required this.login,
+    required this.card,
+    required this.identity,
+    required this.note,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.lostPasskey,
+    required this.lostAttachment,
+  });
+
   const ImportEntry.login(
     this.title,
     LoginData data, {
@@ -27,7 +51,11 @@ class ImportEntry {
   })  : login = data,
         card = null,
         identity = null,
-        note = null;
+        note = null,
+        createdAt = null,
+        updatedAt = null,
+        lostPasskey = false,
+        lostAttachment = false;
 
   const ImportEntry.card(
     this.title,
@@ -37,7 +65,11 @@ class ImportEntry {
   })  : login = null,
         card = data,
         identity = null,
-        note = null;
+        note = null,
+        createdAt = null,
+        updatedAt = null,
+        lostPasskey = false,
+        lostAttachment = false;
 
   const ImportEntry.identity(
     this.title,
@@ -47,7 +79,11 @@ class ImportEntry {
   })  : login = null,
         card = null,
         identity = data,
-        note = null;
+        note = null,
+        createdAt = null,
+        updatedAt = null,
+        lostPasskey = false,
+        lostAttachment = false;
 
   const ImportEntry.note(
     this.title,
@@ -57,7 +93,32 @@ class ImportEntry {
   })  : login = null,
         card = null,
         identity = null,
-        note = data;
+        note = data,
+        createdAt = null,
+        updatedAt = null,
+        lostPasskey = false,
+        lostAttachment = false;
+
+  /// 补上来源里的时间，以及哪些东西没能导进来。
+  ImportEntry withSource({
+    int? createdAt,
+    int? updatedAt,
+    bool lostPasskey = false,
+    bool lostAttachment = false,
+  }) =>
+      ImportEntry._(
+        title,
+        folder: folder,
+        favorite: favorite,
+        login: login,
+        card: card,
+        identity: identity,
+        note: note,
+        createdAt: createdAt,
+        updatedAt: updatedAt,
+        lostPasskey: lostPasskey,
+        lostAttachment: lostAttachment,
+      );
 
   VaultItemType get type {
     if (login != null) return VaultItemType.login;
@@ -104,17 +165,17 @@ String? importNonEmpty(String? s) =>
 /// 密码类的值：首尾的空格也是值的一部分，不能 trim，只把空的变成 null。
 String? importSecret(String? s) => (s == null || s.isEmpty) ? null : s;
 
-/// 把非空的值拼成自定义字段，空的不加。
+/// 把非空的值拼成自定义字段，空的不加。值原样保留：SSH 私钥少了最后的换行就用不了。
 List<CustomField> importExtraFields(
   Map<String, String?> values, {
   Set<String> hidden = const {},
 }) =>
     [
       for (final e in values.entries)
-        if (importNonEmpty(e.value) case final value?)
+        if (importNonEmpty(e.value) != null)
           CustomField(
             name: e.key,
-            value: value,
+            value: e.value!,
             hidden: hidden.contains(e.key),
           ),
     ];

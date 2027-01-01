@@ -9,14 +9,17 @@ import 'package:path_provider/path_provider.dart';
 import '../../../core/security/auto_lock_hold.dart';
 import '../../../core/storage/private_file.dart';
 
-/// Windows、Linux 上导出的文件直接存到用户选的位置，其他系统交给系统分享。
-/// Linux 没有系统分享；Windows 的分享面板里没有“存到文件夹”。
+/// 电脑上导出的文件直接存到用户选的位置，手机上交给系统分享。
+/// Linux 没有系统分享；Windows 的分享面板里没有“存到文件夹”；Mac 选好分享方式时就算
+/// 分享完了，这时删掉临时文件，隔空投送、邮件可能还没开始读。
 bool get exportsToFile =>
+    defaultTargetPlatform == TargetPlatform.macOS ||
     defaultTargetPlatform == TargetPlatform.windows ||
     defaultTargetPlatform == TargetPlatform.linux;
 
 /// Linux 的文件窗口，见 linux/runner/my_application.cc。不用 file_picker：它要另外装
-/// zenity、kdialog 或 qarma，没装时点了没反应
+/// zenity、kdialog 或 qarma，没装时点了没反应。Mac 的写文件也走这个通道，见
+/// macos/Runner/AppDelegate.swift
 const exportFilesChannel = MethodChannel('com.sen.password_vault/files');
 
 /// 选好位置时密码库已经锁定，没有写出文件。
@@ -35,7 +38,10 @@ Future<bool> saveExportFile(
   required bool Function() stillUnlocked,
 }) async {
   final path = await AutoLockHold.during(() async {
-    final directory = await _downloadsPath();
+    // Mac 的沙盒里拿到的“下载”是容器里的路径，不指定，让系统停在上次用的文件夹
+    final directory = defaultTargetPlatform == TargetPlatform.macOS
+        ? null
+        : await _downloadsPath();
     if (defaultTargetPlatform == TargetPlatform.linux) {
       return exportFilesChannel.invokeMethod<String>('save', {
         'title': dialogTitle,
@@ -52,6 +58,14 @@ Future<bool> saveExportFile(
   });
   if (path == null) return false;
   if (!stillUnlocked()) throw const ExportLockedException();
+  if (defaultTargetPlatform == TargetPlatform.macOS) {
+    // 沙盒只放开了选中的那个文件，旁边建不了临时文件，由原生侧原子写入
+    await exportFilesChannel.invokeMethod<void>('write', {
+      'path': path,
+      'bytes': Uint8List.fromList(bytes),
+    });
+    return true;
+  }
   // 先写到旁边的临时文件再换上去：直接写会先清空选中的旧备份，写到一半 U 盘拔了或空间
   // 满了，新旧两份都没有
   final file = File('$path.${DateTime.now().microsecondsSinceEpoch}.tmp');
@@ -72,7 +86,8 @@ Future<bool> saveExportFile(
   return true;
 }
 
-/// 选一个文件并读进内存，用户取消时返回 null。
+/// 选一个文件并读进内存，用户取消时返回 null。读不出来（比如网盘里的文件下载失败）时
+/// 返回的文件没有 [PlatformFile.bytes]，由调用方提示。
 ///
 /// 手机上选择器会留下一份副本（见 [clearPickerCache]），选到、取消、复制到一半出错都
 /// 当场清掉。
@@ -97,6 +112,14 @@ Future<PlatformFile?> pickImportFile({
       ),
     );
     return result?.files.firstOrNull;
+  } on Exception catch (e) {
+    // 连点了两下，选择器已经开着
+    if (e case PlatformException(code: 'multiple_request' || 'already_active')) {
+      return null;
+    }
+    // 不打印内容，里面可能有文件路径
+    debugPrint('Picking a file failed: ${e.runtimeType}');
+    return PlatformFile(name: '', size: 0);
   } finally {
     await clearPickerCache();
   }

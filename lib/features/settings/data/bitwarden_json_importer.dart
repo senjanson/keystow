@@ -63,7 +63,18 @@ class BitwardenJsonExport {
     if (item is! Map) return null;
     final name = _str(item['name']) ?? '';
     if (item['deletedDate'] != null) return null;
+    final passkeys = _map(item['login'])['fido2Credentials'];
+    return _convert(item, name)?.withSource(
+      createdAt: _millis(item['creationDate']),
+      updatedAt: _millis(item['revisionDate']),
+      lostPasskey: passkeys is List && passkeys.isNotEmpty,
+    );
+  }
 
+  static int? _millis(Object? raw) =>
+      DateTime.tryParse(_str(raw) ?? '')?.millisecondsSinceEpoch;
+
+  ImportEntry? _convert(Map item, String name) {
     final folder = _folderOf(item);
     final favorite = item['favorite'] == true;
     final notes = importNonEmpty(_str(item['notes']));

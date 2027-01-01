@@ -953,7 +953,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsPickFolderDialogTitle => '选择自动备份目录';
 
   @override
-  String get settingsBackupDirCleared => '已恢复默认目录，iOS 自动备份现需重新完成安全配置';
+  String get settingsBackupDirCleared => '已停止备份到这个文件夹，自动备份要重新设置后才会继续';
 
   @override
   String get settingsBackupDirClearedGeneric => '已恢复默认备份目录';
@@ -1215,6 +1215,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String settingsImportBitwardenSuccess(
       int imported, String skipped, String errors) {
     return '已导入 $imported 条$skipped$errors';
+  }
+
+  @override
+  String settingsImportLostPasskeys(int n) {
+    return '有 $n 条的通行密钥没有导入，请保留原来的密码库，不然可能登不上这些账号。';
+  }
+
+  @override
+  String settingsImportLostAttachments(int n) {
+    return '有 $n 条带附件，文件没有导入，请保留原来的文件。';
   }
 
   @override
@@ -1614,6 +1624,26 @@ class AppLocalizationsZh extends AppLocalizations {
   String get restoreICloudEmptyHint => '刚换手机或重装时，iCloud 可能要过一会儿才显示。点按重新读取';
 
   @override
+  String get restoreICloudSignIn => '要先登录 iCloud';
+
+  @override
+  String get restoreICloudSignInHint => '请在系统设置里登录 iCloud 并打开 iCloud 云盘，再回到这里';
+
+  @override
+  String get restoreSwitchAccountTitle => '以后也备份到这个账号吗？';
+
+  @override
+  String restoreSwitchAccountContent(String email) {
+    return '$email 不是自动备份在用的账号。选“只用来恢复”的话，离开这一页就会登出它，自动备份仍属于原来的账号，要在设置里重新登录才会继续。';
+  }
+
+  @override
+  String get restoreSwitchAccountKeep => '只用来恢复';
+
+  @override
+  String get restoreSwitchAccountUse => '备份到这个账号';
+
+  @override
   String get restoreThisVault => '当前密码库';
 
   @override
@@ -1759,11 +1789,13 @@ class AppLocalizationsZh extends AppLocalizations {
       '以后不再往这个文件夹写自动备份，里面已有的备份文件会保留。';
 
   @override
-  String get settingsIosStopLocalBackupNoCloud =>
-      'iCloud 备份没有开启，重新设置之前自动备份会停止。';
+  String get settingsIosStopLocalBackupNoCloud => '没有开启云备份，重新设置之前自动备份会停止。';
 
   @override
   String get settingsIosStopLocalBackupConfirm => '停止';
+
+  @override
+  String get settingsIosLocalBackupStopped => '已停止备份到这个文件夹，云备份照常进行';
 
   @override
   String get settingsLicenses => '开源许可';
@@ -4170,7 +4202,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsPickFolderDialogTitle => '選擇備份資料夾';
 
   @override
-  String get settingsBackupDirCleared => '已改回預設資料夾，iOS 自動備份需要重新設定';
+  String get settingsBackupDirCleared => '已停止備份到這個資料夾，自動備份要重新設定後才會繼續';
 
   @override
   String get settingsBackupDirClearedGeneric => '已改回預設備份資料夾';
@@ -4437,6 +4469,16 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       other: '已匯入 $imported 個項目$skipped$errors',
     );
     return '$_temp0';
+  }
+
+  @override
+  String settingsImportLostPasskeys(int n) {
+    return '有 $n 個項目的通行密鑰沒有匯入。請保留原本的密碼庫，否則可能無法登入這些帳號。';
+  }
+
+  @override
+  String settingsImportLostAttachments(int n) {
+    return '有 $n 個項目帶有附件，檔案沒有匯入。請保留原本的檔案。';
   }
 
   @override
@@ -4848,6 +4890,27 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       '在新手機或重置過的手機上，iCloud 可能需要一段時間才會顯示備份。點一下重新檢查';
 
   @override
+  String get restoreICloudSignIn => '請先登入 iCloud';
+
+  @override
+  String get restoreICloudSignInHint =>
+      '請在 iOS「設定」中登入 iCloud 並開啟 iCloud 雲碟，再回到這裡';
+
+  @override
+  String get restoreSwitchAccountTitle => '以後也備份到這個帳號嗎？';
+
+  @override
+  String restoreSwitchAccountContent(String email) {
+    return '$email 不是自動備份使用的帳號。如果選擇「只用來回復」，離開此頁時就會登出它；自動備份仍屬於原本的帳號，要在設定中重新登入後才會繼續。';
+  }
+
+  @override
+  String get restoreSwitchAccountKeep => '只用來回復';
+
+  @override
+  String get restoreSwitchAccountUse => '備份到這個帳號';
+
+  @override
   String get restoreThisVault => '這個密碼庫';
 
   @override
@@ -4994,11 +5057,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       '自動備份將不再寫入這個資料夾。資料夾中現有的備份檔案會保留。';
 
   @override
-  String get settingsIosStopLocalBackupNoCloud =>
-      'iCloud 備份已關閉，因此在你重新設定之前，自動備份會停止。';
+  String get settingsIosStopLocalBackupNoCloud => '雲端備份已關閉，因此在你重新設定之前，自動備份會停止。';
 
   @override
   String get settingsIosStopLocalBackupConfirm => '停止';
+
+  @override
+  String get settingsIosLocalBackupStopped => '已停止備份到這個資料夾，雲端備份照常進行';
 
   @override
   String get settingsLicenses => '開放原始碼授權';

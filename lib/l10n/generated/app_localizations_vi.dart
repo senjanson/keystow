@@ -977,7 +977,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsBackupDirCleared =>
-      'Đã khôi phục thư mục mặc định. Cần thiết lập lại sao lưu tự động trên iOS';
+      'Đã ngừng sao lưu vào thư mục này. Sao lưu tự động chỉ tiếp tục sau khi bạn thiết lập lại';
 
   @override
   String get settingsBackupDirClearedGeneric =>
@@ -1260,6 +1260,16 @@ class AppLocalizationsVi extends AppLocalizations {
       other: 'Đã nhập $imported mục$skipped$errors',
     );
     return '$_temp0';
+  }
+
+  @override
+  String settingsImportLostPasskeys(int n) {
+    return 'Khóa truy cập (passkey) của $n mục chưa được nhập. Hãy giữ lại kho mật khẩu cũ, nếu không bạn có thể không đăng nhập được vào các tài khoản này.';
+  }
+
+  @override
+  String settingsImportLostAttachments(int n) {
+    return '$n mục có tệp đính kèm nhưng các tệp chưa được nhập. Hãy giữ lại các tệp gốc.';
   }
 
   @override
@@ -1698,6 +1708,27 @@ class AppLocalizationsVi extends AppLocalizations {
       'Trên điện thoại mới hoặc vừa đặt lại, iCloud có thể cần một lúc mới hiển thị chúng. Chạm để kiểm tra lại';
 
   @override
+  String get restoreICloudSignIn => 'Hãy đăng nhập iCloud trước';
+
+  @override
+  String get restoreICloudSignInHint =>
+      'Hãy đăng nhập iCloud và bật iCloud Drive trong Cài đặt của iOS rồi quay lại đây';
+
+  @override
+  String get restoreSwitchAccountTitle => 'Từ nay sao lưu vào tài khoản này?';
+
+  @override
+  String restoreSwitchAccountContent(String email) {
+    return '$email không phải là tài khoản mà sao lưu tự động đang dùng. Nếu bạn chọn “Chỉ để khôi phục”, tài khoản này sẽ được đăng xuất khi bạn rời trang. Sao lưu tự động vẫn thuộc về tài khoản trước và chỉ tiếp tục khi bạn đăng nhập lại tài khoản đó trong phần cài đặt.';
+  }
+
+  @override
+  String get restoreSwitchAccountKeep => 'Chỉ để khôi phục';
+
+  @override
+  String get restoreSwitchAccountUse => 'Sao lưu vào tài khoản này';
+
+  @override
   String get restoreThisVault => 'Kho mật khẩu này';
 
   @override
@@ -1855,10 +1886,14 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsIosStopLocalBackupNoCloud =>
-      'Sao lưu iCloud đang tắt, nên sao lưu tự động sẽ dừng cho đến khi bạn thiết lập lại.';
+      'Sao lưu lên đám mây đang tắt, nên sao lưu tự động sẽ dừng cho đến khi bạn thiết lập lại.';
 
   @override
   String get settingsIosStopLocalBackupConfirm => 'Ngừng';
+
+  @override
+  String get settingsIosLocalBackupStopped =>
+      'Đã ngừng sao lưu vào thư mục này. Sao lưu lên đám mây vẫn tiếp tục';
 
   @override
   String get settingsLicenses => 'Giấy phép nguồn mở';

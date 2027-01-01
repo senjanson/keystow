@@ -5,6 +5,72 @@ import 'package:xml/xml.dart';
 import '../../vault/domain/vault_item_model.dart';
 import 'import_entry.dart';
 
+/// KeePass 的“字段引用”：`{REF:P@I:46C9…}` 表示编号（UUID）是 46C9… 的条目的密码。
+/// 几个条目共用一个密码时常这么写，原样导入的话密码栏里是一串引用，登录不了。
+///
+/// 只认按编号找的（KeePass 和 KeePassXC 自动生成的都是这种）。
+class _References {
+  static final _pattern = RegExp(
+    r'\{REF:([TUPANI])@([TUPANIO]):([^{}]*)\}',
+    caseSensitive: false,
+  );
+
+  /// 十六进制的编号 → 条目。
+  final _entries = <String, XmlElement>{};
+
+  void add(XmlElement entry) {
+    final id = _hexId(entry);
+    if (id != null) _entries[id] = entry;
+  }
+
+  static String? _hexId(XmlElement entry) {
+    final raw = entry.getElement('UUID')?.innerText.trim() ?? '';
+    try {
+      final bytes = base64Decode(raw);
+      if (bytes.isEmpty) return null;
+      return [
+        for (final b in bytes) b.toRadixString(16).padLeft(2, '0'),
+      ].join();
+    } on FormatException {
+      return null;
+    }
+  }
+
+  static bool pointsToPassword(String value) =>
+      _pattern.allMatches(value).any((m) => m[1]!.toUpperCase() == 'P');
+
+  /// 把 [value] 里的引用换成真正的内容。被引用的条目找不到、互相引用成环时抛
+  /// [FormatException]。[seen] 是正在换的引用。
+  String resolve(String value, [Set<String> seen = const {}]) =>
+      value.replaceAllMapped(_pattern, (m) {
+        final wanted = m[1]!.toUpperCase();
+        final id = m[3]!.trim().toLowerCase();
+        final entry = m[2]!.toUpperCase() == 'I' ? _entries[id] : null;
+        final reference = '$wanted@$id';
+        if (entry == null || seen.contains(reference)) {
+          throw const FormatException('Unresolved KeePass field reference');
+        }
+        if (wanted == 'I') return id.toUpperCase();
+        final key = switch (wanted) {
+          'T' => 'Title',
+          'U' => 'UserName',
+          'P' => 'Password',
+          'A' => 'URL',
+          _ => 'Notes',
+        };
+        for (final s in entry.childElements) {
+          if (s.name.local == 'String' &&
+              s.getElement('Key')?.innerText == key) {
+            return resolve(
+              s.getElement('Value')?.innerText ?? '',
+              {...seen, reference},
+            );
+          }
+        }
+        return '';
+      });
+}
+
 /// KeePass 2 的 XML（「导出 → KeePass XML (2.x)」，以及 .kdbx 解密后的内容）。
 ///
 /// 结构照 KeePass 的 `KDBX_XML.xsd` 和 KeePassXC 的 `KdbxXmlReader.cpp`：
@@ -35,6 +101,7 @@ class KeePassXmlExport {
             ? null
             : _uuid(meta?.getElement('RecycleBinUUID'));
 
+    final references = _References();
     final sources = <(XmlElement, String?)>[];
     void walk(XmlElement group, List<String> path) {
       if (recycleBin != null && _uuid(group.getElement('UUID')) == recycleBin) {
@@ -55,7 +122,11 @@ class KeePassXmlExport {
     // 根分组本身（通常叫 Root 或数据库名）不算分类，和 KeePassXC 的 CSV 导出一致
     final top = root.getElement('Root')?.getElement('Group');
     if (top != null) walk(top, const []);
-    return ImportBatch.map(sources, (s) => _entry(s.$1, s.$2));
+    // 回收站里的条目自己不导入，但别的条目可以引用它
+    for (final entry in top?.findAllElements('Entry') ?? const <XmlElement>[]) {
+      if (entry.parentElement?.name.local != 'History') references.add(entry);
+    }
+    return ImportBatch.map(sources, (s) => _entry(s.$1, s.$2, references));
   }
 
   static String? _uuid(XmlElement? element) {
@@ -65,7 +136,11 @@ class KeePassXmlExport {
     return value;
   }
 
-  static ImportEntry? _entry(XmlElement entry, String? folder) {
+  static ImportEntry? _entry(
+    XmlElement entry,
+    String? folder,
+    _References references,
+  ) {
     final strings = <String, ({String value, bool hidden})>{};
     for (final s in entry.childElements) {
       if (s.name.local != 'String') continue;
@@ -76,7 +151,19 @@ class KeePassXmlExport {
           valueElement.getAttribute('ProtectInMemory')?.toLowerCase() ==
                   'true' ||
               valueElement.getAttribute('Protected')?.toLowerCase() == 'true';
-      strings[key] = (value: valueElement.innerText, hidden: hidden);
+      final raw = valueElement.innerText;
+      String value;
+      try {
+        value = references.resolve(raw);
+      } on FormatException {
+        // 备注里只是一段文字，换不了就原样留着；别的栏位换不了，导进来也用不了
+        if (key != 'Notes') rethrow;
+        value = raw;
+      }
+      strings[key] = (
+        value: value,
+        hidden: hidden || _References.pointsToPassword(raw),
+      );
     }
     String? take(String key) => strings.remove(key)?.value;
 
@@ -118,18 +205,21 @@ class KeePassXmlExport {
     final urls = [if (url != null) url, ...moreUrls];
     final name =
         title ?? (urls.isEmpty ? null : importTitleFromUrl(urls.first));
-    final isLogin =
-        username != null || password != null || urls.isNotEmpty || totp != null;
+    final history = _history(entry, password, references);
+    final isLogin = username != null ||
+        password != null ||
+        urls.isNotEmpty ||
+        totp != null ||
+        // 安全备注里放不下旧密码
+        history.isNotEmpty;
     if (!isLogin) {
       // 只有备注的条目是安全备注，和 Bitwarden 导入 KeePass 的做法一致
-      if (name == null || (importNonEmpty(notes) == null && custom.isEmpty)) {
-        return null;
-      }
+      if (importNonEmpty(notes) == null && custom.isEmpty) return null;
       return ImportEntry.note(
-        name,
+        name ?? '',
         SecureNoteData(notes: notes ?? '', customFields: custom),
         folder: folder,
-      );
+      ).withSource(lostAttachment: attachments.isNotEmpty);
     }
     return ImportEntry.login(
       name ?? username ?? '',
@@ -140,10 +230,10 @@ class KeePassXmlExport {
         totp: totp,
         notes: importNonEmpty(notes),
         customFields: custom,
-        passwordHistory: _history(entry, password),
+        passwordHistory: history,
       ),
       folder: folder,
-    );
+    ).withSource(lostAttachment: attachments.isNotEmpty);
   }
 
   /// 读出 TOTP 并从字段里拿掉；读不懂的保持原样留在自定义字段里。
@@ -254,7 +344,10 @@ class KeePassXmlExport {
 
   /// 历史版本里和当前不同的密码，时间取那个版本的最后修改时间。
   static List<PasswordHistoryEntry> _history(
-      XmlElement entry, String? current) {
+    XmlElement entry,
+    String? current,
+    _References references,
+  ) {
     final history = entry.getElement('History');
     if (history == null) return const [];
     final result = <PasswordHistoryEntry>[];
@@ -268,7 +361,14 @@ class KeePassXmlExport {
           password = s.getElement('Value')?.innerText;
         }
       }
-      if (password == null || password.isEmpty || !seen.add(password)) continue;
+      if (password == null) continue;
+      try {
+        password = references.resolve(password);
+      } on FormatException {
+        // 引用的条目已经没了，这个旧密码本来就找不回来
+        continue;
+      }
+      if (password.isEmpty || !seen.add(password)) continue;
       final changedAt = _time(
         old.getElement('Times')?.getElement('LastModificationTime')?.innerText,
       );
