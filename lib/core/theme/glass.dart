@@ -577,7 +577,7 @@ class GlassSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final skin = context.skin;
-    return GestureDetector(
+    final toggle = GestureDetector(
       onTap: onChanged == null ? null : () => onChanged!(!value),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
@@ -610,6 +610,8 @@ class GlassSwitch extends StatelessWidget {
         ),
       ),
     );
+    // iOS 上没写明能用的开关，读屏会念成不可用
+    return onChanged == null ? toggle : Semantics(enabled: true, child: toggle);
   }
 }
 

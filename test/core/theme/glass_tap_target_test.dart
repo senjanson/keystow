@@ -50,4 +50,44 @@ void main() {
     );
     handle.dispose();
   });
+
+  // iOS 上没写明能用的开关，读屏会念成不可用
+  testWidgets('开关告诉读屏自己能用，和所在的一行合并后也是', (tester) async {
+    final handle = tester.ensureSemantics();
+    Future<SemanticsNode> pump(ValueChanged<bool>? onChanged) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MergeSemantics(
+              child: Semantics(
+                toggled: true,
+                child: Row(
+                  children: [
+                    const Text('收藏'),
+                    GlassSwitch(value: true, onChanged: onChanged),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      return tester.getSemantics(find.text('收藏'));
+    }
+
+    expect(
+      await pump((_) {}),
+      isSemantics(
+        label: '收藏',
+        hasToggledState: true,
+        isToggled: true,
+        hasEnabledState: true,
+        isEnabled: true,
+        hasTapAction: true,
+      ),
+    );
+    // 开关自己没有回调时，能不能用由外面那一行说
+    expect(await pump(null), isSemantics(hasEnabledState: false));
+    handle.dispose();
+  });
 }

@@ -78,6 +78,7 @@ class AppearanceScreen extends ConsumerWidget {
                   isLast: true,
                   trailing: Semantics(
                     toggled: mode == ThemeMode.system,
+                    enabled: true,
                     child: GlassSwitch(value: mode == ThemeMode.system),
                   ),
                   // 关掉时停在眼前这个明暗上，画面不跳

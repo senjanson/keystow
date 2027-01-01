@@ -156,7 +156,8 @@ class SettingsRow extends StatelessWidget {
                 Semantics(
                   container: true,
                   toggled: value,
-                  enabled: onSwitch != null,
+                  // 能用时由 GlassSwitch 自己写；两层都写会拆成两个焦点
+                  enabled: onSwitch == null ? false : null,
                   // 整行也能点时开关单独读，要带上名字
                   label: onTap == null ? null : label,
                   child: Opacity(
