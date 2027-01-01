@@ -355,6 +355,15 @@ class PseudoLocalizations extends AppLocalizationsEn {
   String get vaultDraftLossQuit =>
       _real(_long(super.vaultDraftLossQuit, original.vaultDraftLossQuit), (l) => l.vaultDraftLossQuit);
   @override
+  String get vaultEditLeftoverTitle =>
+      _real(_long(super.vaultEditLeftoverTitle, original.vaultEditLeftoverTitle), (l) => l.vaultEditLeftoverTitle);
+  @override
+  String get vaultEditLeftoverBody =>
+      _real(_long(super.vaultEditLeftoverBody, original.vaultEditLeftoverBody), (l) => l.vaultEditLeftoverBody);
+  @override
+  String get vaultEditLeftoverSave =>
+      _real(_long(super.vaultEditLeftoverSave, original.vaultEditLeftoverSave), (l) => l.vaultEditLeftoverSave);
+  @override
   String get vaultEditFieldTitle =>
       _real(_long(super.vaultEditFieldTitle, original.vaultEditFieldTitle), (l) => l.vaultEditFieldTitle);
   @override
@@ -1164,6 +1173,9 @@ class PseudoLocalizations extends AppLocalizationsEn {
   @override
   String get vaultEditCustomFieldValueHint =>
       _real(_long(super.vaultEditCustomFieldValueHint, original.vaultEditCustomFieldValueHint), (l) => l.vaultEditCustomFieldValueHint);
+  @override
+  String get vaultEditCustomFieldHide =>
+      _real(_long(super.vaultEditCustomFieldHide, original.vaultEditCustomFieldHide), (l) => l.vaultEditCustomFieldHide);
   @override
   String get vaultEditExpMonthInvalid =>
       _real(_long(super.vaultEditExpMonthInvalid, original.vaultEditExpMonthInvalid), (l) => l.vaultEditExpMonthInvalid);

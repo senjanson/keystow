@@ -416,6 +416,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get vaultDraftLossQuit => 'الإنهاء على أي حال';
 
   @override
+  String get vaultEditLeftoverTitle => 'بعض المحتوى لن يُحفظ';
+
+  @override
+  String get vaultEditLeftoverBody =>
+      'بعد تغيير النوع لا يوجد مكان لهذا المحتوى، ولن يُحفظ:';
+
+  @override
+  String get vaultEditLeftoverSave => 'حفظ على أي حال';
+
+  @override
   String vaultEditSaveFailed(String error) {
     return 'تعذّر الحفظ: $error';
   }
@@ -1545,6 +1555,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get vaultEditCustomFieldValueHint => 'القيمة';
+
+  @override
+  String get vaultEditCustomFieldHide => 'إخفاء في صفحة التفاصيل';
 
   @override
   String get vaultEditExpMonthInvalid => 'يجب أن يكون شهر الانتهاء بين 1 و12';

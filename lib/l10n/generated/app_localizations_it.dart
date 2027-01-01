@@ -407,6 +407,16 @@ class AppLocalizationsIt extends AppLocalizations {
   String get vaultDraftLossQuit => 'Esci comunque';
 
   @override
+  String get vaultEditLeftoverTitle => 'Alcuni contenuti non verranno salvati';
+
+  @override
+  String get vaultEditLeftoverBody =>
+      'Dopo il cambio di tipo non c’è posto per questi contenuti, che non verranno salvati:';
+
+  @override
+  String get vaultEditLeftoverSave => 'Salva comunque';
+
+  @override
   String vaultEditSaveFailed(String error) {
     return 'Salvataggio non riuscito: $error';
   }
@@ -1503,6 +1513,9 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get vaultEditCustomFieldValueHint => 'Valore';
+
+  @override
+  String get vaultEditCustomFieldHide => 'Nascondi nei dettagli';
 
   @override
   String get vaultEditExpMonthInvalid =>

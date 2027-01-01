@@ -49,7 +49,7 @@ class _LockScreenState extends ConsumerState<LockScreen>
   bool _hasFaceId = false;
   bool _hasTouchId = false;
 
-  /// 电脑上 App 不在前台时不弹，记下来，等用户切回来
+  /// App 不在前台时不弹，记下来，等用户切回来
   bool _promptOnResume = false;
 
   late final AnimationController _fadeCtrl;
@@ -188,11 +188,10 @@ class _LockScreenState extends ConsumerState<LockScreen>
     // 旧版明文库要先用主密码迁移一次，自动弹出也只会报错。点按钮时会提示原因
     if (!autoPrompt || await notifier.needsPasswordUnlock() || !mounted) return;
     // 电脑上自动锁定时、登录后只在菜单栏运行时，用户多半在用别的 App，
-    // 触控 ID 的弹窗不能突然冒出来
+    // 触控 ID 的弹窗不能突然冒出来。手机上从后台回来，刚看得见还没拿到焦点时就会
+    // 锁上，这时系统弹不出来
     final state = WidgetsBinding.instance.lifecycleState;
-    if (DuoLayout.of(context).isDesktop &&
-        state != null &&
-        state != AppLifecycleState.resumed) {
+    if (state != null && state != AppLifecycleState.resumed) {
       _promptOnResume = true;
       return;
     }
@@ -782,6 +781,9 @@ class _LockScreenState extends ConsumerState<LockScreen>
                 autofillHints: null,
                 autocorrect: false,
                 enableSuggestions: false,
+                // 显示明文时也不让 iPhone 键盘把引号、短横线换成别的字符
+                smartDashesType: SmartDashesType.disabled,
+                smartQuotesType: SmartQuotesType.disabled,
                 autofocus: !_biometricAvailable,
                 onSubmitted: (_) => _unlockWithPassword(),
                 // 密码始终从左往右，只有对齐方式跟着语言走

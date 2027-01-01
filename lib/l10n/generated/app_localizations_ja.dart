@@ -395,6 +395,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get vaultDraftLossQuit => 'このまま終了';
 
   @override
+  String get vaultEditLeftoverTitle => '保存されない内容があります';
+
+  @override
+  String get vaultEditLeftoverBody => '種類を変更したため、次の内容は入れる場所がなく、保存されません：';
+
+  @override
+  String get vaultEditLeftoverSave => 'このまま保存';
+
+  @override
   String vaultEditSaveFailed(String error) {
     return '保存できませんでした：$error';
   }
@@ -1443,6 +1452,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get vaultEditCustomFieldValueHint => '値';
+
+  @override
+  String get vaultEditCustomFieldHide => '詳細画面で隠す';
 
   @override
   String get vaultEditExpMonthInvalid => '有効期限の月は1〜12で入力してください';

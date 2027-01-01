@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import 'package:password_vault/core/theme/glass.dart';
 import 'package:password_vault/features/vault/presentation/totp_scanner_screen.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
+
+import '../../../support/camera.dart';
+import '../../../support/duo.dart';
+import '../../../support/shot.dart';
 
 void main() {
   testWidgets('顶栏的取消和闪光灯是小药丸，不会被拉成整屏高', (tester) async {
@@ -49,6 +54,65 @@ void main() {
     expect(manual.width, 390 - 24 * 2);
     expect(manual.height, lessThan(72));
     expect(manual.bottom, greaterThan(780));
+  });
+
+  group('只认取景框里的码', () {
+    setUpAll(loadAppFonts);
+
+    /// 画在屏幕上的取景框
+    Rect frame(WidgetTester tester) {
+      final paint = find.byWidgetPredicate(
+        (w) =>
+            w is CustomPaint && '${w.painter.runtimeType}' == '_FramePainter',
+      );
+      final painter = tester.widget<CustomPaint>(paint).painter as dynamic;
+      return (painter.frame as Rect).shift(tester.getTopLeft(paint));
+    }
+
+    Future<void> check(WidgetTester tester) async {
+      await tester.pump(const Duration(seconds: 1));
+      final scanner = find.byType(MobileScanner);
+      final screen = tester.getRect(scanner);
+      final window = tester
+          .widget<MobileScanner>(scanner)
+          .scanWindow
+          ?.shift(screen.topLeft);
+      expect(window, isNotNull);
+      final shown = frame(tester);
+      // 框里的都算，四周最多放宽一点点，不出画面
+      expect(window!.expandToInclude(shown), window);
+      expect(shown.inflate(25).expandToInclude(window), shown.inflate(25));
+      expect(screen.expandToInclude(window), screen);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    Widget app() => MaterialApp(
+          theme: shotTheme(dark: false),
+          localizationsDelegates: shotLocalizations,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh'),
+          builder: duoBuilder,
+          home: const TotpScannerScreen(),
+        );
+
+    testWidgets('手机', (tester) async {
+      mockCamera();
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(ProviderScope(child: app()));
+      await check(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    for (final pose in DuoPose.values) {
+      testDuo('Duo ${pose.name}', (tester) async {
+        mockCamera();
+        await setDuoPose(tester, pose);
+        await tester.pumpWidget(ProviderScope(child: app()));
+        await check(tester);
+      });
+    }
   });
 
   testWidgets('点“手动输入密钥”带着标记返回，表单据此聚焦 TOTP 输入框', (tester) async {

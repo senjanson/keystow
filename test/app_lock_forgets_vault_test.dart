@@ -141,6 +141,7 @@ void main() {
     final suggesting =
         container.listen(credentialIdentitySyncProvider, (_, __) {});
     container.read(searchNotifierProvider.notifier).search('bank');
+    container.read(vaultSearchQueryProvider.notifier).state = 'bank';
     await settle();
 
     String text(ProviderBase<Object?> provider) {
@@ -165,6 +166,8 @@ void main() {
     }
     expect(held.values[vaultTitleSortKeysProvider], isNotEmpty);
     expect(suggestions, hasLength(1));
+    expect(held.values[vaultSearchQueryProvider], 'bank');
+    expect(held.values[credentialIdentitySyncProvider], isNotNull);
 
     for (final page in [...pages, suggesting]) {
       page.close();
@@ -176,6 +179,8 @@ void main() {
       expect(text(p), isEmpty, reason: '$p 锁定后');
     }
     expect(held.values[vaultTitleSortKeysProvider], isEmpty);
+    expect(held.values[vaultSearchQueryProvider], isNull);
+    expect(held.values[credentialIdentitySyncProvider], isNull);
     expect(suggestions, hasLength(1), reason: '锁定不清空系统的建议');
 
     await tester.pumpWidget(const SizedBox.shrink());

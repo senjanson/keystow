@@ -338,6 +338,15 @@ class LineBreakAppLocalizations extends AppLocalizations {
   String get vaultDraftLossQuit => _f(base.vaultDraftLossQuit);
 
   @override
+  String get vaultEditLeftoverTitle => _f(base.vaultEditLeftoverTitle);
+
+  @override
+  String get vaultEditLeftoverBody => _f(base.vaultEditLeftoverBody);
+
+  @override
+  String get vaultEditLeftoverSave => _f(base.vaultEditLeftoverSave);
+
+  @override
   String get vaultEditFieldTitle => _f(base.vaultEditFieldTitle);
 
   @override
@@ -1208,6 +1217,9 @@ class LineBreakAppLocalizations extends AppLocalizations {
   @override
   String get vaultEditCustomFieldValueHint =>
       _f(base.vaultEditCustomFieldValueHint);
+
+  @override
+  String get vaultEditCustomFieldHide => _f(base.vaultEditCustomFieldHide);
 
   @override
   String get vaultEditExpMonthInvalid => _f(base.vaultEditExpMonthInvalid);

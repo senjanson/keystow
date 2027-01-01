@@ -637,8 +637,11 @@ class GlassTapTarget extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
+      enabled: onTap != null,
       selected: selected,
       label: label,
+      // 下面去掉了子节点的语义，点击动作要在这里补上，读屏才知道能点
+      onTap: onTap,
       excludeSemantics: true,
       child: DesktopHover(
         enabled: onTap != null,

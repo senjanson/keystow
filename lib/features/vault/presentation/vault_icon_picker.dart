@@ -175,6 +175,8 @@ class _IconPickerSheetState extends State<_IconPickerSheet> {
             maxWidth: 1024,
             maxHeight: 1024,
             aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+            // 默认是 JPEG，透明背景会变成实色
+            compressFormat: ImageCompressFormat.png,
             uiSettings: [
               // TOCropViewController 没有颜色参数，iOS 裁剪页固定是系统深色界面
               IOSUiSettings(

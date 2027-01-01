@@ -89,6 +89,8 @@ mixin BackupRestoreFlow<T extends ConsumerStatefulWidget> on ConsumerState<T> {
         mode: mode,
       );
       closeDialog();
+      // 双栏界面里右边的详情一直开着，不通知它会留着恢复前的密码
+      if (mounted) ref.invalidate(vaultItemDetailProvider);
       String summary(AppLocalizations loc) {
         final replaced = result.replaced > 0
             ? loc.settingsImportSuccessReplaced(result.replaced)

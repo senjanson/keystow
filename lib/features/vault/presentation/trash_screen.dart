@@ -469,7 +469,7 @@ class _TrashItem extends ConsumerWidget {
               if (v == 'restore') {
                 _restore(context, ref);
               } else if (v == 'delete') {
-                _deletePermanently(context, ref);
+                _deletePermanently(context);
               }
             },
             itemBuilder: (_) => [
@@ -502,8 +502,11 @@ class _TrashItem extends ConsumerWidget {
     }
   }
 
-  Future<void> _deletePermanently(BuildContext context, WidgetRef ref) async {
+  Future<void> _deletePermanently(BuildContext context) async {
     final loc = AppLocalizations.of(context);
+    // 确认框开着时折叠或展开，这一行可能已经换掉，ref 不能再用，照样要删
+    final container = ProviderScope.containerOf(context, listen: false);
+    final repo = container.read(vaultRepositoryProvider);
     final confirmed = await showGlassConfirm(
       context: context,
       title: loc.vaultTrashConfirmDeleteTitle,
@@ -514,8 +517,11 @@ class _TrashItem extends ConsumerWidget {
       icon: GlassDialogIcon.trash,
       art: _DialogArt(itemIds: [item.id]),
     );
-    if (!confirmed) return;
-    final repo = ref.read(vaultRepositoryProvider);
+    // 期间锁定过就不删
+    if (!confirmed ||
+        !identical(container.read(vaultRepositoryProvider), repo)) {
+      return;
+    }
     final deleted = await repo?.deletePermanently(item.id) ?? false;
     if (deleted && context.mounted) {
       final loc2 = AppLocalizations.of(context);

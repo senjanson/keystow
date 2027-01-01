@@ -19,9 +19,12 @@
             android:name="com.yalantis.ucrop.UCropActivity"
             android:screenOrientation="portrait"
             android:theme="@style/Ucrop.CropTheme" />
+        <!-- 不支持分屏：上下分屏后只剩半屏高，弹窗和几个页面的按钮会被挤没。
+             大屏设备（平板、折叠屏展开）上系统不理会这一项，高度也够用 -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:resizeableActivity="false"
             android:launchMode="singleTop"
             android:taskAffinity=""
             android:theme="@style/LaunchTheme"

@@ -507,7 +507,11 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
         expect(tester.takeException(), isNull, reason: pose.name);
         expect(tester.state(find.byType(MobileScanner)), same(state));
-        expect(cameraCalls, isEmpty, reason: '转屏动画中不动相机');
+        expect(
+          cameraCalls.where((c) => c != 'updateScanWindow'),
+          isEmpty,
+          reason: '转屏动画中不动相机，只跟着改识别范围',
+        );
       }
       await tester.pump(const Duration(milliseconds: 600));
       await settle(tester);

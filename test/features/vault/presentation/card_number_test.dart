@@ -30,6 +30,22 @@ void main() {
   group('输入时自动分组', () {
     final formatter = CardNumberFormatter();
 
+    for (final (name, pasted) in const [
+      ('全角', '４１１１１１１１１１１１１２３４'),
+      ('阿拉伯', '٤١١١ ١١١١ ١١١١ ١٢٣٤'),
+      ('波斯', '۴۱۱۱۱۱۱۱۱۱۱۱۱۲۳۴'),
+      ('混着写', '4１1１ １111 1１１1 1٢3４'),
+    ]) {
+      test('粘贴$name数字，换成普通数字', () {
+        final value = formatter.formatEditUpdate(
+          TextEditingValue.empty,
+          _typed(pasted),
+        );
+        expect(value.text, '4111 1111 1111 1234');
+        expect(value.selection.baseOffset, value.text.length);
+      });
+    }
+
     test('逐位输入', () {
       final value =
           formatter.formatEditUpdate(_typed('4111'), _typed('41111'));

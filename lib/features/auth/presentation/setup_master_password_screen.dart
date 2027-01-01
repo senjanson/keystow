@@ -882,6 +882,9 @@ class _PasswordField extends StatelessWidget {
                     obscureText: obscure,
                     autocorrect: false,
                     enableSuggestions: false,
+                    // 显示明文时也不让 iPhone 键盘把引号、短横线换成别的字符
+                    smartDashesType: SmartDashesType.disabled,
+                    smartQuotesType: SmartQuotesType.disabled,
                     textInputAction: textInputAction,
                     onFieldSubmitted:
                         onSubmitted == null ? null : (_) => onSubmitted!(),

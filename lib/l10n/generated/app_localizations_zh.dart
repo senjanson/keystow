@@ -385,6 +385,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultDraftLossQuit => '仍然退出';
 
   @override
+  String get vaultEditLeftoverTitle => '有内容不会保存';
+
+  @override
+  String get vaultEditLeftoverBody => '换了类型后，这些内容没有地方放，不会保存：';
+
+  @override
+  String get vaultEditLeftoverSave => '仍然保存';
+
+  @override
   String vaultEditSaveFailed(String error) {
     return '保存失败：$error';
   }
@@ -1402,6 +1411,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get vaultEditCustomFieldValueHint => '内容';
+
+  @override
+  String get vaultEditCustomFieldHide => '在详情页隐藏';
 
   @override
   String get vaultEditExpMonthInvalid => '有效期月份要填 1 到 12';
@@ -3675,6 +3687,15 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get vaultDraftLossQuit => '仍要結束';
 
   @override
+  String get vaultEditLeftoverTitle => '有內容不會儲存';
+
+  @override
+  String get vaultEditLeftoverBody => '更換類型後，這些內容沒有地方放，不會儲存：';
+
+  @override
+  String get vaultEditLeftoverSave => '仍要儲存';
+
+  @override
   String vaultEditSaveFailed(String error) {
     return '儲存失敗：$error';
   }
@@ -4713,6 +4734,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get vaultEditCustomFieldValueHint => '內容';
+
+  @override
+  String get vaultEditCustomFieldHide => '在詳細資料頁隱藏';
 
   @override
   String get vaultEditExpMonthInvalid => '到期月份必須介於 1 到 12';

@@ -9,6 +9,7 @@ import '../../features/vault/domain/vault_item_model.dart';
 import '../../features/vault/presentation/vault_item_detail_screen.dart';
 import '../../features/vault/presentation/vault_item_edit_screen.dart';
 import '../../features/vault/presentation/widgets/vault_fold_sync.dart';
+import '../../features/vault/presentation/widgets/vault_search_back.dart';
 import '../../features/vault/providers/vault_editor_provider.dart';
 import '../../features/vault/providers/vault_providers.dart';
 import '../../features/vault/presentation/vault_list_screen.dart';
@@ -255,7 +256,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       ShellRoute(
         navigatorKey: shellKey,
         builder: (_, __, child) => VaultHomeFoldSync(
-          child: MainShell(navigatorKey: shellKey, child: child),
+          child: VaultSearchBack(
+            child: MainShell(navigatorKey: shellKey, child: child),
+          ),
         ),
         routes: [
           GoRoute(

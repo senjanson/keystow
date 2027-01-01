@@ -172,6 +172,9 @@
   "vaultDraftLossContent": "You were editing an item when Keystow locked, and it wasn't saved.\nUnlock to keep editing. If you quit now, the changes are lost.",
   "vaultDraftLossStay": "Don't quit",
   "vaultDraftLossQuit": "Quit anyway",
+  "vaultEditLeftoverTitle": "Some content won’t be saved",
+  "vaultEditLeftoverBody": "After changing the type there’s no place for these, so they won’t be saved:",
+  "vaultEditLeftoverSave": "Save anyway",
 
   "vaultEditSaveFailed": "Save failed: {error}",
   "@vaultEditSaveFailed": {
@@ -634,6 +637,7 @@
   "vaultEditAddCustomField": "Add custom field",
   "vaultEditCustomFieldNameHint": "Field name",
   "vaultEditCustomFieldValueHint": "Value",
+  "vaultEditCustomFieldHide": "Hide on the details page",
   "vaultEditExpMonthInvalid": "Expiry month must be between 1 and 12",
   "vaultEditExpYearInvalid": "Expiry year must be 2 or 4 digits",
   "vaultEditKeyboardNext": "Next",

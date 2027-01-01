@@ -27,8 +27,7 @@ class _FakeSessionManager extends SessionManager {
   _FakeSessionManager(this.db);
 
   @override
-  VaultStatus get status =>
-      locked ? VaultStatus.locked : VaultStatus.unlocked;
+  VaultStatus get status => locked ? VaultStatus.locked : VaultStatus.unlocked;
 
   @override
   AppDatabase? get database => locked ? null : db;
@@ -191,6 +190,38 @@ void main() {
     expect(file.existsSync(), isFalse);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await cleanUp(tester);
+  });
+
+  testWidgets('从后台回来、刚看得见还没拿到焦点（inactive）就锁，不等 resumed', (tester) async {
+    await pumpApp(tester, '1');
+
+    await goBackground(tester, const Duration(milliseconds: 1100));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    // 不能 pump：下一帧就画出内容了
+    expect(container.read(vaultStatusProvider), VaultStatus.locked);
+
+    await cleanUp(tester);
+  });
+
+  testWidgets('没到超时、停在看得见但没焦点的状态，仍按无操作时间锁定', (tester) async {
+    await pumpApp(tester, '30');
+
+    await goBackground(tester, const Duration(milliseconds: 100));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(container.read(vaultStatusProvider), VaultStatus.unlocked);
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(seconds: 10));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+    }
+    await tester.pump();
+    expect(container.read(vaultStatusProvider), VaultStatus.locked);
+
     await cleanUp(tester);
   });
 

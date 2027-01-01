@@ -94,6 +94,7 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
     with WidgetsBindingObserver {
   // 搜索词、分类筛选、滚动位置都放在 provider 里：切页签时这个页面会销毁重建
   late final TextEditingController _searchCtrl;
+  final _searchFocus = FocusNode();
   late final _RememberingScrollController _scrollCtrl;
 
   final _filterBarKey = GlobalKey();
@@ -154,6 +155,7 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
     WidgetsBinding.instance.removeObserver(this);
     _justSavedTimer?.cancel();
     _searchCtrl.dispose();
+    _searchFocus.dispose();
     _scrollCtrl.dispose();
     super.dispose();
   }
@@ -267,7 +269,7 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
       final goRestore = await _showIntegrityDialog();
       if (!mounted) return;
       if (goRestore) {
-        context.push('/settings');
+        context.push('/restore');
         return;
       }
     }
@@ -446,7 +448,6 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
   }
 
   void _stopSearch() {
-    _searchCtrl.clear();
     ref.read(vaultSearchQueryProvider.notifier).state = null;
     ref.read(searchNotifierProvider.notifier).clear();
   }
@@ -533,7 +534,13 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
     });
 
     ref.listen<int>(searchActivateProvider, (prev, next) {
-      if ((prev ?? 0) != next && !_searching) _startSearch();
+      if ((prev ?? 0) == next) return;
+      if (!_searching) _startSearch();
+      // 已经在搜索时光标可能在右页的密码框里，要拿回来
+      _searchFocus.requestFocus();
+    });
+    ref.listen<String?>(vaultSearchQueryProvider, (_, next) {
+      if (next == null) _searchCtrl.clear();
     });
 
     // 建索引：解锁后列表页一显示就开始，搜的时候不用再等
@@ -571,32 +578,25 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
           : _buildNormalBody(sortOrder, filterCategoryId, listAsync),
     );
 
-    // Android 返回键：搜索中先退出搜索，不直接退出 App
-    final page = PopScope(
-      canPop: !searching,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _searching) _stopSearch();
+    final page = Scaffold(
+      backgroundColor: Colors.transparent,
+      extendBodyBehindAppBar: true,
+      // 展开时键盘只挤左页的搜索结果，右页不跟着变
+      resizeToAvoidBottomInset: !duo.isBook,
+      body: switch (duo.form) {
+        DuoForm.phone => GlassBackground(
+            child: SafeArea(bottom: false, child: content),
+          ),
+        DuoForm.open ||
+        DuoForm.desktop =>
+          _buildBook(content, sortOrder, filterCategoryId, listAsync),
+        _ => GlassBackground(
+            child: Padding(
+              padding: _duoPadding(duo, searching: searching),
+              child: content,
+            ),
+          ),
       },
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        extendBodyBehindAppBar: true,
-        // 展开时键盘只挤左页的搜索结果，右页不跟着变
-        resizeToAvoidBottomInset: !duo.isBook,
-        body: switch (duo.form) {
-          DuoForm.phone => GlassBackground(
-              child: SafeArea(bottom: false, child: content),
-            ),
-          DuoForm.open ||
-          DuoForm.desktop =>
-            _buildBook(content, sortOrder, filterCategoryId, listAsync),
-          _ => GlassBackground(
-              child: Padding(
-                padding: _duoPadding(duo, searching: searching),
-                child: content,
-              ),
-            ),
-        },
-      ),
     );
     return DesktopKeys(
       bindings: {
@@ -636,7 +636,7 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
   }
 
   Future<void> _openAndReveal(String id) async {
-    if (!await openVaultItem(context, ref, id, keepFocus: true)) return;
+    if (!await openVaultItem(context, ref, id, browsing: true)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _visitContent((e) {
@@ -915,6 +915,7 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
       children: [
         _SearchHeader(
           ctrl: _searchCtrl,
+          focusNode: _searchFocus,
           hint: AppLocalizations.of(context).vaultListSearchHint,
           onClose: _stopSearch,
           onChanged: _onSearchChanged,
@@ -1392,12 +1393,14 @@ class _OverflowSheet extends StatelessWidget {
 // ── 搜索头部 ───────────────────────────────────────────────────────────
 class _SearchHeader extends StatelessWidget {
   final TextEditingController ctrl;
+  final FocusNode focusNode;
   final String hint;
   final VoidCallback onClose;
   final ValueChanged<String> onChanged;
 
   const _SearchHeader({
     required this.ctrl,
+    required this.focusNode,
     required this.hint,
     required this.onClose,
     required this.onChanged,
@@ -1438,6 +1441,7 @@ class _SearchHeader extends StatelessWidget {
                   Expanded(
                     child: TextField(
                       controller: ctrl,
+                      focusNode: focusNode,
                       autofocus: true,
                       onChanged: onChanged,
                       cursorColor: skin.accent,
@@ -2350,15 +2354,27 @@ class _VaultItemTile extends ConsumerWidget {
           color: skin.onAccent,
         ),
       ),
-      confirmDismiss: (_) => showGlassConfirm(
-        context: context,
-        title: loc.vaultListTrashDialogTitle,
-        content: loc.vaultListTrashDialogContent(item.title),
-        cancelLabel: loc.commonCancel,
-        confirmLabel: loc.vaultListTrashConfirm,
-        destructive: true,
-        art: _FadedKey(itemId: item.id),
-      ),
+      confirmDismiss: (_) async {
+        final container = ProviderScope.containerOf(context, listen: false);
+        final repo = container.read(vaultRepositoryProvider);
+        final ok = await showGlassConfirm(
+          context: context,
+          title: loc.vaultListTrashDialogTitle,
+          content: loc.vaultListTrashDialogContent(item.title),
+          cancelLabel: loc.commonCancel,
+          confirmLabel: loc.vaultListTrashConfirm,
+          destructive: true,
+          art: _FadedKey(itemId: item.id),
+        );
+        // 确认框开着时折叠或展开，这一行可能已经换掉，等不到下面的 onDismissed。
+        // 期间锁定过就不删
+        if (ok &&
+            !context.mounted &&
+            identical(container.read(vaultRepositoryProvider), repo)) {
+          await repo?.delete(item.id);
+        }
+        return ok;
+      },
       onDismissed: (_) async {
         final repo = ref.read(vaultRepositoryProvider);
         await repo?.delete(item.id);

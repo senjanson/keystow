@@ -414,6 +414,16 @@ class AppLocalizationsRu extends AppLocalizations {
   String get vaultDraftLossQuit => 'Всё равно выйти';
 
   @override
+  String get vaultEditLeftoverTitle => 'Часть данных не сохранится';
+
+  @override
+  String get vaultEditLeftoverBody =>
+      'После смены типа для этих данных нет места, они не сохранятся:';
+
+  @override
+  String get vaultEditLeftoverSave => 'Всё равно сохранить';
+
+  @override
   String vaultEditSaveFailed(String error) {
     return 'Не удалось сохранить: $error';
   }
@@ -1516,6 +1526,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get vaultEditCustomFieldValueHint => 'Значение';
+
+  @override
+  String get vaultEditCustomFieldHide => 'Скрывать при просмотре';
 
   @override
   String get vaultEditExpMonthInvalid =>

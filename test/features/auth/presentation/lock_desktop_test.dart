@@ -45,7 +45,7 @@ void main() {
   const authChannel = MethodChannel('plugins.flutter.io/local_auth');
   late _FakeSessionManager manager;
 
-  Future<void> pumpLock(WidgetTester tester) async {
+  Future<void> pumpLock(WidgetTester tester, {bool desktop = true}) async {
     manager = _FakeSessionManager();
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       authChannel,
@@ -59,7 +59,7 @@ void main() {
       () => tester.binding.defaultBinaryMessenger
           .setMockMethodCallHandler(authChannel, null),
     );
-    await setDesktopWindow(tester, kDesktopWindow);
+    if (desktop) await setDesktopWindow(tester, kDesktopWindow);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [sessionManagerProvider.overrideWithValue(manager)],
@@ -101,6 +101,25 @@ void main() {
     expect(manager.prompts, 1);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  // 从后台回来超时，在 inactive 就锁上了，这时系统还弹不出面容、指纹的框
+  testWidgets('手机上也一样：刚看得见时不弹，拿到焦点才弹，只弹一次', (tester) async {
+    lifecycle(tester, [AppLifecycleState.resumed, AppLifecycleState.inactive]);
+    await pumpLock(tester, desktop: false);
+    expect(manager.prompts, 0);
+
+    lifecycle(tester, [AppLifecycleState.resumed]);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(manager.prompts, 1);
+
+    // 弹窗开着和收起时 iOS 会再走一遍 inactive、resumed
+    lifecycle(tester, [AppLifecycleState.inactive, AppLifecycleState.resumed]);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(manager.prompts, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  },
+      variant: const TargetPlatformVariant(
+          {TargetPlatform.iOS, TargetPlatform.android}));
 
   testDesktop('点输入框的上下边缘也能输入，已经在输入时不会丢掉焦点', (tester) async {
     lifecycle(tester, [AppLifecycleState.resumed, AppLifecycleState.inactive]);

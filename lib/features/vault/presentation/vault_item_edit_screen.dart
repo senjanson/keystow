@@ -105,6 +105,9 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
   final _totpFocus = FocusNode();
   final _loginNotesCtrl = TextEditingController();
   bool _showPassword = false;
+
+  /// 已经存着的、扫码填进来的密钥先遮住；原来没有时是要手动输入，看得见才好核对
+  late bool _showTotp;
   final List<_CustomFieldDraft> _customFields = [];
 
   // Card
@@ -191,6 +194,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
       }
     }
     if (_urlCtrls.isEmpty) _urlCtrls.add(TextEditingController());
+    _showTotp = _totpCtrl.text.isEmpty;
 
     for (final c in _urlCtrls) {
       _watchEdits(c);
@@ -466,6 +470,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
     _usernameCtrl.text = text('username');
     _passwordCtrl.text = text('password');
     _totpCtrl.text = text('totp');
+    _showTotp = _totpCtrl.text.isEmpty;
     _loginNotesCtrl.text = text('loginNotes');
 
     for (final c in _customFields) {
@@ -720,6 +725,90 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
     return null;
   }
 
+  /// 新建时换过类型，填在别的类型里、这个类型放不下的那几项的名字
+  List<String> _leftoverFields(AppLocalizations loc) {
+    if (widget.existing != null) return const [];
+    final fields = [
+      if (_type != VaultItemType.login) ...[
+        (loc.vaultEditFieldUsername, _usernameCtrl),
+        (loc.vaultEditFieldPassword, _passwordCtrl),
+        for (final url in _urlCtrls) (loc.vaultEditLabelUrl, url),
+        (loc.vaultEditLabelTotp, _totpCtrl),
+      ],
+      if (_type != VaultItemType.card) ...[
+        (loc.vaultEditFieldCardholder, _cardholderCtrl),
+        (loc.vaultEditFieldCardNumber, _cardNumberCtrl),
+        (loc.vaultEditFieldCardBrand, _brandCtrl),
+        (loc.vaultEditFieldExpMonth, _expMonthCtrl),
+        (loc.vaultEditFieldExpYear, _expYearCtrl),
+        (loc.vaultEditLabelCvv, _cvvCtrl),
+      ],
+      if (_type != VaultItemType.identity) ...[
+        (loc.vaultEditFieldFirstName, _firstNameCtrl),
+        (loc.vaultEditFieldLastName, _lastNameCtrl),
+        (loc.vaultEditFieldEmail, _emailCtrl),
+        (loc.vaultEditFieldPhone, _phoneCtrl),
+        (loc.vaultEditSectionAddress, _addressCtrl),
+      ],
+    ];
+    return {
+      for (final (label, ctrl) in fields)
+        if (ctrl.text.trim().isNotEmpty) label,
+    }.toList();
+  }
+
+  Future<bool> _confirmLeftover(List<String> fields) async {
+    final loc = AppLocalizations.of(context);
+    final skin = context.skin;
+    final style = TextStyle(
+      fontSize: 16,
+      height: 1.45,
+      fontWeight: FontWeight.w500,
+      color: skin.textSecondary,
+    );
+    final result = await showDialog<bool>(
+      context: context,
+      barrierColor: skin.scrim,
+      builder: (ctx) => GlassDialog(
+        headerIconBg: GlassDialogIcon.warn.bgOf(skin),
+        headerIconRadius: GlassDialogIcon.warn.radius,
+        headerIcon: GlassDialogIcon.warn.iconOf(skin),
+        title: loc.vaultEditLeftoverTitle,
+        body: Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(loc.vaultEditLeftoverBody, style: style),
+              const SizedBox(height: 6),
+              Text(
+                fields.join(' · '),
+                style: style.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: skin.textPrimary,
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          GlassDialogAction(
+            label: loc.vaultEditDiscardKeepEditing,
+            onPressed: () => Navigator.of(ctx).pop(false),
+          ),
+          GlassDialogAction(
+            label: loc.vaultEditLeftoverSave,
+            emphasized: true,
+            color: skin.warning,
+            onPressed: () => Navigator.of(ctx).pop(true),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
+  }
+
   Future<void> _save() async {
     // 上一次没存成的原因不留到这一次
     ScaffoldMessenger.of(context).clearSnackBars();
@@ -739,6 +828,10 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
         SnackBar(content: Text('TOTP: ${loc.vaultDetailTotpInvalidKey}')),
       );
       return;
+    }
+    final leftover = _leftoverFields(AppLocalizations.of(context));
+    if (leftover.isNotEmpty) {
+      if (!await _confirmLeftover(leftover) || !mounted) return;
     }
     setState(() => _saving = true);
 
@@ -1238,8 +1331,22 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
   void _setType(VaultItemType t) => setState(() {
         // 新建时只换了类型、什么都没填，取消时不用问
         if (t != _type && widget.existing != null) _isDirty = true;
+        final from = _notesOf(_type);
+        final to = _notesOf(t);
+        if (from != to && from.text.isNotEmpty) {
+          to.text = to.text.isEmpty ? from.text : '${to.text}\n${from.text}';
+          from.clear();
+        }
         _type = t;
       });
+
+  /// 各类型的备注，安全备注是正文。换类型时文字跟着走
+  TextEditingController _notesOf(VaultItemType type) => switch (type) {
+        VaultItemType.login => _loginNotesCtrl,
+        VaultItemType.card => _cardNotesCtrl,
+        VaultItemType.identity => _identityNotesCtrl,
+        VaultItemType.secureNote => _noteCtrl,
+      };
 
   void _setCategory(String? id) => setState(() {
         if (id != _categoryId) _isDirty = true;
@@ -1252,6 +1359,20 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
       });
 
   void _toggleShowPassword() => setState(() => _showPassword = !_showPassword);
+
+  /// 密码、验证码密钥框里的眼睛
+  Widget _eye(AppLocalizations loc, bool shown, VoidCallback onTap) =>
+      _FieldIcon(
+        icon: shown ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+        label: shown ? loc.vaultA11yHide : loc.vaultA11yShow,
+        onTap: onTap,
+      );
+
+  Widget _totpEye(AppLocalizations loc) => _eye(
+        loc,
+        _showTotp,
+        () => setState(() => _showTotp = !_showTotp),
+      );
 
   Future<void> _generatePassword() async {
     final pwd = await GeneratorBottomSheet.show(context);
@@ -1344,6 +1465,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
 
   void _applyTotp(TotpScanResult result) {
     _totpCtrl.text = result.secret;
+    setState(() => _showTotp = false);
     if (_titleCtrl.text.trim().isEmpty) {
       _titleCtrl.text = result.issuer ?? result.account ?? '';
     }
@@ -1377,19 +1499,15 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
 
   /// 备注：安全备注的正文就是备注，没有这一段
   List<Widget> _notesSection(AppLocalizations loc) {
-    final controller = switch (_type) {
-      VaultItemType.login => _loginNotesCtrl,
-      VaultItemType.card => _cardNotesCtrl,
-      VaultItemType.identity => _identityNotesCtrl,
-      VaultItemType.secureNote => null,
-    };
-    if (controller == null) return const [];
+    if (_type == VaultItemType.secureNote) return const [];
+    final controller = _notesOf(_type);
     return [
       GlassSectionTitle(label: loc.vaultEditSectionNotes),
       _NoteBox(
         key: ObjectKey(controller),
         controller: controller,
         hint: loc.vaultEditNotesHint,
+        secret: true,
       ),
     ];
   }
@@ -1427,16 +1545,11 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
             literal: true,
             mono: true,
             obscure: !_showPassword,
+            inputFormatters: [_noCarriageReturn],
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _FieldIcon(
-                  icon: _showPassword
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
-                  label: _showPassword ? loc.vaultA11yHide : loc.vaultA11yShow,
-                  onTap: _toggleShowPassword,
-                ),
+                _eye(loc, _showPassword, _toggleShowPassword),
                 _FieldIcon(
                   icon: Icons.auto_awesome_outlined,
                   label: loc.vaultA11yGeneratePassword,
@@ -1473,12 +1586,19 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
             hint: loc.vaultEditTotpHint,
             literal: true,
             mono: true,
-            trailing: _FieldIcon(
-              icon: Icons.qr_code_scanner_rounded,
-              label: loc.vaultA11yScanQr,
-              fill: context.skin.fillSubtle,
-              color: context.skin.textPrimary,
-              onTap: _scanTotp,
+            obscure: !_showTotp,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _totpEye(loc),
+                _FieldIcon(
+                  icon: Icons.qr_code_scanner_rounded,
+                  label: loc.vaultA11yScanQr,
+                  fill: context.skin.fillSubtle,
+                  color: context.skin.textPrimary,
+                  onTap: _scanTotp,
+                ),
+              ],
             ),
           ),
         ];
@@ -1522,10 +1642,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                     mono: true,
                     side: 0,
                     focusNode: _expMonthFocus,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(2),
-                    ],
+                    inputFormatters: digitFormatters(2),
                   ),
                 ),
                 const SizedBox(width: 16),
@@ -1539,10 +1656,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
                     mono: true,
                     side: 0,
                     focusNode: _expYearFocus,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(4),
-                    ],
+                    inputFormatters: digitFormatters(4),
                   ),
                 ),
               ],
@@ -1557,10 +1671,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
             literal: true,
             mono: true,
             focusNode: _cvvFocus,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(4),
-            ],
+            inputFormatters: digitFormatters(4),
           ),
         ];
 
@@ -1602,6 +1713,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
           _NoteBox(
             controller: _noteCtrl,
             hint: loc.vaultEditHintSecureNote,
+            secret: true,
             minLines: 6,
             maxLines: 12,
             validator: (_) => _noteError(AppLocalizations.of(context)),
@@ -2482,6 +2594,8 @@ class _LabeledFieldRow extends StatelessWidget {
                     scrollPadding: _scrollPadding(context),
                     autocorrect: !literal,
                     enableSuggestions: !literal,
+                    smartDashesType: literal ? SmartDashesType.disabled : null,
+                    smartQuotesType: literal ? SmartQuotesType.disabled : null,
                     textDirection: literal ? TextDirection.ltr : null,
                     textAlign: literal && direction == TextDirection.rtl
                         ? TextAlign.right
@@ -2519,6 +2633,10 @@ class _LabeledFieldRow extends StatelessWidget {
     );
   }
 }
+
+/// Windows 上复制的一整行末尾是 `\r\n`。单行输入框只去掉 `\n`，留下的 `\r` 看不见，
+/// 存进密码就登录不上。首尾空格可能是密码的一部分，不动。
+final _noCarriageReturn = FilteringTextInputFormatter.deny('\r');
 
 /// 明文显示时数字和符号用不同颜色，和详情页一致，方便核对。
 class _PasswordController extends TextEditingController {
@@ -2566,6 +2684,9 @@ class _NoteBox extends StatelessWidget {
   final int maxLines;
   final FormFieldValidator<String>? validator;
 
+  /// 备注里常放恢复代码，复制后要从剪贴板清掉；地址不用
+  final bool secret;
+
   const _NoteBox({
     super.key,
     required this.controller,
@@ -2573,6 +2694,7 @@ class _NoteBox extends StatelessWidget {
     this.minLines = 1,
     this.maxLines = 4,
     this.validator,
+    this.secret = false,
   });
 
   @override
@@ -2584,31 +2706,35 @@ class _NoteBox extends StatelessWidget {
         color: skin.fillSubtle,
         borderRadius: BorderRadius.circular(20),
       ),
-      child: TextFormField(
-        controller: controller,
-        minLines: minLines,
-        maxLines: maxLines,
-        scrollPadding: _scrollPadding(context),
-        style: TextStyle(
-          fontSize: 16,
-          height: 25 / 16,
-          fontWeight: FontWeight.w500,
-          color: skin.textPrimary,
-        ),
-        decoration: InputDecoration(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 14,
-          ),
-          hintText: hint,
-          hintStyle: TextStyle(
+      child: SecretCopy(
+        enabled: secret,
+        child: TextFormField(
+          controller: controller,
+          contextMenuBuilder: SecretCopy.menu,
+          minLines: minLines,
+          maxLines: maxLines,
+          scrollPadding: _scrollPadding(context),
+          style: TextStyle(
             fontSize: 16,
             height: 25 / 16,
             fontWeight: FontWeight.w500,
-            color: skin.textTertiary,
+            color: skin.textPrimary,
           ),
+          decoration: InputDecoration(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 14,
+            ),
+            hintText: hint,
+            hintStyle: TextStyle(
+              fontSize: 16,
+              height: 25 / 16,
+              fontWeight: FontWeight.w500,
+              color: skin.textTertiary,
+            ),
+          ),
+          validator: validator,
         ),
-        validator: validator,
       ),
     );
   }
@@ -2701,10 +2827,12 @@ class _CustomFieldRow extends StatefulWidget {
 class _CustomFieldRowState extends State<_CustomFieldRow> {
   final _valueFocus = FocusNode();
 
+  /// 点眼睛临时看一下，不影响存下来的 `hidden`
+  bool _shown = false;
+
   _CustomFieldDraft get field => widget.field;
   String get nameHint => widget.nameHint;
   String get valueHint => widget.valueHint;
-  VoidCallback get onToggleHidden => widget.onToggleHidden;
   VoidCallback get onRemove => widget.onRemove;
 
   @override
@@ -2714,6 +2842,17 @@ class _CustomFieldRowState extends State<_CustomFieldRow> {
   }
 
   void _onFocusChange() => setState(() {});
+
+  void _toggleShown(bool obscured) {
+    setState(() => _shown = obscured);
+    // 光标在里面时一直是明文，要遮住得先离开
+    if (!obscured) _valueFocus.unfocus();
+  }
+
+  void _toggleHidden() {
+    _shown = false;
+    widget.onToggleHidden();
+  }
 
   @override
   void dispose() {
@@ -2728,89 +2867,134 @@ class _CustomFieldRowState extends State<_CustomFieldRow> {
     // 遮挡只能用单行密码框，而单行输入框会去掉换行：粘贴进来的恢复码、私钥会被
     // 悄悄拼成一行。所以编辑时一律用多行明文，离开输入框才遮挡；本来就有多行的
     // 值（比如导入的）也不遮挡，否则显示时同样会丢换行。
-    final obscure = field.hidden &&
-        !_valueFocus.hasFocus &&
-        !field.value.text.contains('\n');
+    final canObscure = field.hidden && !field.value.text.contains('\n');
+    final obscure = canObscure && !_shown && !_valueFocus.hasFocus;
     final loc = AppLocalizations.of(context);
     final skin = context.skin;
     return _RowFrame(
       isFirst: widget.isFirst,
       side: widget.side,
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: field.name,
-                  textInputAction: TextInputAction.next,
-                  scrollPadding: _scrollPadding(context),
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 17 / 13,
-                    fontWeight: FontWeight.w700,
-                    color: skin.textSecondary,
-                  ),
-                  decoration: InputDecoration(
-                    contentPadding: const EdgeInsets.only(top: 11, bottom: 3),
-                    hintText: nameHint,
-                    hintStyle: TextStyle(
-                      fontSize: 13,
-                      height: 17 / 13,
-                      fontWeight: FontWeight.w500,
-                      color: skin.textTertiary,
-                    ),
-                  ),
-                ),
-                SecretCopy(
-                  enabled: field.hidden,
-                  child: TextField(
-                    controller: field.value,
-                    focusNode: _valueFocus,
-                    contextMenuBuilder: SecretCopy.menu,
-                    obscureText: obscure,
-                    autofillHints: null,
-                    maxLines: obscure ? 1 : null,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    scrollPadding: _scrollPadding(context),
-                    style: TextStyle(
-                      fontSize: 16,
-                      height: 22 / 16,
-                      fontWeight: FontWeight.w700,
-                      color: skin.textPrimary,
-                      fontFamily: kMonoFamily,
-                    ),
-                    decoration: InputDecoration(
-                      contentPadding: const EdgeInsets.only(top: 3, bottom: 11),
-                      hintText: valueHint,
-                      hintStyle: TextStyle(
-                        fontFamily: context.uiFamily,
-                        fontSize: 16,
-                        height: 22 / 16,
-                        fontWeight: FontWeight.w500,
-                        color: skin.textTertiary,
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: field.name,
+                      textInputAction: TextInputAction.next,
+                      scrollPadding: _scrollPadding(context),
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 17 / 13,
+                        fontWeight: FontWeight.w700,
+                        color: skin.textSecondary,
+                      ),
+                      decoration: InputDecoration(
+                        contentPadding:
+                            const EdgeInsets.only(top: 11, bottom: 3),
+                        hintText: nameHint,
+                        hintStyle: TextStyle(
+                          fontSize: 13,
+                          height: 17 / 13,
+                          fontWeight: FontWeight.w500,
+                          color: skin.textTertiary,
+                        ),
                       ),
                     ),
+                    SecretCopy(
+                      enabled: field.hidden,
+                      child: TextField(
+                        controller: field.value,
+                        focusNode: _valueFocus,
+                        contextMenuBuilder: SecretCopy.menu,
+                        obscureText: obscure,
+                        autofillHints: null,
+                        maxLines: obscure ? 1 : null,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        smartDashesType: SmartDashesType.disabled,
+                        smartQuotesType: SmartQuotesType.disabled,
+                        scrollPadding: _scrollPadding(context),
+                        style: TextStyle(
+                          fontSize: 16,
+                          height: 22 / 16,
+                          fontWeight: FontWeight.w700,
+                          color: skin.textPrimary,
+                          fontFamily: kMonoFamily,
+                        ),
+                        decoration: InputDecoration(
+                          contentPadding:
+                              const EdgeInsets.only(top: 3, bottom: 11),
+                          hintText: valueHint,
+                          hintStyle: TextStyle(
+                            fontFamily: context.uiFamily,
+                            fontSize: 16,
+                            height: 22 / 16,
+                            fontWeight: FontWeight.w500,
+                            color: skin.textTertiary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              // 算在输入框里：电脑上点别处会先失焦，那样“遮住”会变成“显示”
+              if (canObscure)
+                TextFieldTapRegion(
+                  child: _FieldIcon(
+                    icon: obscure
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    label: obscure ? loc.vaultA11yShow : loc.vaultA11yHide,
+                    onTap: () => _toggleShown(obscure),
                   ),
                 ),
-              ],
+              _FieldIcon(
+                icon: Icons.remove_rounded,
+                label: loc.vaultA11yRemove,
+                onTap: onRemove,
+              ),
+            ],
+          ),
+          MergeSemantics(
+            child: Semantics(
+              toggled: field.hidden,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _toggleHidden,
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: kMinTapTarget),
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          loc.vaultEditCustomFieldHide,
+                          style: TextStyle(
+                            fontSize: 13,
+                            height: 17 / 13,
+                            fontWeight: FontWeight.w600,
+                            color: skin.textTertiary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      GlassSwitch(
+                        value: field.hidden,
+                        onChanged: (_) => _toggleHidden(),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          _FieldIcon(
-            icon: field.hidden
-                ? Icons.visibility_off_outlined
-                : Icons.visibility_outlined,
-            label: field.hidden ? loc.vaultA11yShow : loc.vaultA11yHide,
-            onTap: onToggleHidden,
-          ),
-          _FieldIcon(
-            icon: Icons.remove_rounded,
-            label: loc.vaultA11yRemove,
-            onTap: onRemove,
           ),
         ],
       ),

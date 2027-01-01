@@ -1,11 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../layout/duo_layout.dart';
 import 'app_skin.dart';
 import 'app_text.dart';
 import 'fit_label.dart';
+import 'screen_adapter.dart';
 
 /// 大按钮的几种轻重。
 enum KeyButtonStyle {
@@ -127,7 +129,10 @@ class KeyButton extends StatelessWidget {
 }
 
 /// 几选一的分段控件。文字放不下时先折成两行，再略缩小，不截断（见 [FitLabel]）。
-class KeySegmented<T> extends StatelessWidget {
+///
+/// 电脑上整排是一个焦点：Tab 停一次，左右键换。手机上不占焦点，
+/// 否则键盘的“下一项”会停在这里。
+class KeySegmented<T> extends StatefulWidget {
   final List<(T, String)> options;
   final T value;
   final ValueChanged<T> onChanged;
@@ -145,10 +150,33 @@ class KeySegmented<T> extends StatelessWidget {
       math.max(44, MediaQuery.textScalerOf(context).scale(15) * 1.25 + 12);
 
   @override
+  State<KeySegmented<T>> createState() => _KeySegmentedState<T>();
+}
+
+/// 不用框架的 DirectionalFocusIntent：上下键发的也是它，会被一起接走
+class _SegmentIntent extends Intent {
+  final bool toRight;
+  const _SegmentIntent({required this.toRight});
+}
+
+class _KeySegmentedState<T> extends State<KeySegmented<T>> {
+  bool _focused = false;
+
+  /// 按屏幕上的左右走，从右往左的语言里“右边”是前一项。到头就停
+  void _move(bool toRight) {
+    final forward =
+        toRight == (Directionality.of(context) == TextDirection.ltr);
+    final next = widget.options.indexWhere((o) => o.$1 == widget.value) +
+        (forward ? 1 : -1);
+    if (next < 0 || next >= widget.options.length) return;
+    widget.onChanged(widget.options[next].$1);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final skin = context.skin;
-    final height = itemHeight(context);
-    return Container(
+    final height = KeySegmented.itemHeight(context);
+    final row = Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: skin.fillSubtle,
@@ -156,14 +184,14 @@ class KeySegmented<T> extends StatelessWidget {
       ),
       child: Row(
         children: [
-          for (final (v, label) in options)
+          for (final (v, label) in widget.options)
             Expanded(
               child: Semantics(
                 button: true,
-                selected: v == value,
+                selected: v == widget.value,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: () => onChanged(v),
+                  onTap: () => widget.onChanged(v),
                   child: AnimatedContainer(
                     duration: MediaQuery.disableAnimationsOf(context)
                         ? Duration.zero
@@ -172,7 +200,7 @@ class KeySegmented<T> extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: v == value
+                      color: v == widget.value
                           ? (skin.isDark ? skin.fillStrong : skin.surface)
                           : Colors.transparent,
                       borderRadius: BorderRadius.circular(15),
@@ -182,8 +210,9 @@ class KeySegmented<T> extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color:
-                            v == value ? skin.textPrimary : skin.textTertiary,
+                        color: v == widget.value
+                            ? skin.textPrimary
+                            : skin.textTertiary,
                       ),
                     ),
                   ),
@@ -191,6 +220,34 @@ class KeySegmented<T> extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+    return FocusableActionDetector(
+      enabled: ScreenAdapter.isDesktop,
+      includeFocusSemantics: false,
+      onShowFocusHighlight: (v) => setState(() => _focused = v),
+      shortcuts: const {
+        SingleActivator(LogicalKeyboardKey.arrowLeft):
+            _SegmentIntent(toRight: false),
+        SingleActivator(LogicalKeyboardKey.arrowRight):
+            _SegmentIntent(toRight: true),
+      },
+      actions: {
+        _SegmentIntent: CallbackAction<_SegmentIntent>(
+          onInvoke: (intent) {
+            _move(intent.toRight);
+            return null;
+          },
+        ),
+      },
+      // 画在最上层，不会被选中的那一格盖住
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: _focused ? Border.all(color: skin.accent, width: 2) : null,
+          borderRadius: BorderRadius.circular(19),
+        ),
+        child: row,
       ),
     );
   }

@@ -29,7 +29,6 @@ import 'core/theme/skin_provider.dart';
 import 'core/theme/screen_adapter.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/settings/data/auto_backup_service.dart';
-import 'features/settings/data/plaintext_share.dart';
 import 'features/vault/presentation/draft_loss_dialog.dart';
 import 'features/vault/providers/password_health_provider.dart';
 import 'features/vault/providers/vault_editor_provider.dart';
@@ -177,6 +176,8 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     read(trashListProvider);
     read(vaultSearchIndexProvider);
     read(searchNotifierProvider);
+    read(vaultSearchQueryProvider);
+    read(credentialIdentitySyncProvider);
     read(passwordHealthReportProvider);
     if (!ref.exists(vaultListProvider)) return;
     await ref.read(vaultListProvider.future);
@@ -348,13 +349,14 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
         // （控制中心、Face ID 弹窗），不算离开。
         if (_isDesktop) {
           _startAwayTimer();
-        } else if (_pausedAt != null && plaintextShareOpen) {
-          // Android 上亮屏回来时，分享面板还盖在上面，到不了 resumed
-          _onReturn();
+        } else if (_pausedAt != null) {
+          // 从后台回来先到 inactive，这时已经看得见内容；分屏时焦点在另一半、Android
+          // 分享面板还盖着时，会一直停在这里等不到 resumed，所以现在就判断锁不锁
+          _onVisibleAgain();
         }
       case AppLifecycleState.resumed:
         ClipboardService.onAppResumed();
-        _onReturn();
+        _onVisibleAgain();
         // 可能刚在系统设置里打开了自动填充：重推一次键盘建议（锁定时是 null）
         ref.read(credentialIdentitySyncProvider)?.resync();
       case AppLifecycleState.detached:
@@ -362,7 +364,7 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     }
   }
 
-  void _onReturn() {
+  void _onVisibleAgain() {
     _inForeground = true;
     _checkAutoLock();
     // 回到前台算一次操作，重新开始计无操作时间

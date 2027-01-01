@@ -260,7 +260,7 @@ class _DetailView extends ConsumerWidget {
           more: _MoreMenu(
             item: item,
             ink: palette.ink,
-            onDeleted: () => context.pop(),
+            onDeleted: () => _leaveDeleted(context),
           ),
         ),
         child: _DetailContent(detail: detail, ground: ground, palette: palette),
@@ -450,7 +450,7 @@ class _DuoDetailViewState extends ConsumerState<_DuoDetailView> {
       ink: palette.ink,
       onToggleFavorite: () => _toggleFavorite(context, ref, item),
       onEdit: widget.onEdit,
-      onDeleted: () => context.pop(),
+      onDeleted: () => _leaveDeleted(context),
     );
 
     final Widget page;
@@ -2356,14 +2356,25 @@ class _TimesCard extends StatelessWidget {
   }
 }
 
+/// 删掉后关掉单独的详情页。确认框开着时折叠或展开过的话，这一页可能已经并进右页
+void _leaveDeleted(BuildContext context) {
+  if (context.mounted && ModalRoute.of(context)?.isCurrent == true) {
+    context.pop();
+  }
+}
+
 /// 确认后把条目移入废纸篓，返回是否移了。
+///
+/// 确认框在最外层，开着的时候折叠或展开，底下的页面会换掉，[context] 随之失效；
+/// 用户已经点了删除，照样要删。
 Future<bool> moveToTrash(
   BuildContext context,
   WidgetRef ref,
   VaultItemModel item,
 ) async {
   final loc = AppLocalizations.of(context);
-  final repo = ref.read(vaultRepositoryProvider);
+  final container = ProviderScope.containerOf(context, listen: false);
+  final repo = container.read(vaultRepositoryProvider);
   final ok = await showGlassConfirm(
     context: context,
     // 和列表左滑删除用同一套文案：删的不一定是密码，而且是进废纸篓
@@ -2375,8 +2386,16 @@ Future<bool> moveToTrash(
     icon: GlassDialogIcon.trash,
     art: _TrashArt(itemId: item.id),
   );
-  if (!ok || !context.mounted) return false;
-  await repo?.delete(item.id);
+  // 期间锁定过就不删
+  if (!ok ||
+      repo == null ||
+      !identical(container.read(vaultRepositoryProvider), repo)) {
+    return false;
+  }
+  if (container.read(openedVaultItemProvider) == item.id) {
+    container.read(openedVaultItemProvider.notifier).set(null);
+  }
+  await repo.delete(item.id);
   return true;
 }
 
@@ -2416,7 +2435,7 @@ class _MoreMenu extends ConsumerWidget {
       onSelected: (v) async {
         if (v == 'send') await sendToDevice(context, ref, item);
         if (!context.mounted || v != 'delete') return;
-        if (await moveToTrash(context, ref, item) && context.mounted) {
+        if (await moveToTrash(context, ref, item)) {
           onDeleted();
         }
       },

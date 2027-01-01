@@ -267,10 +267,17 @@ class _TotpScannerScreenState extends State<TotpScannerScreen> {
     color: _ScanColors.foregroundMuted,
   );
 
-  /// 摄像头画面
-  Widget _preview({EdgeInsetsGeometry? errorPadding}) => MobileScanner(
+  /// 摄像头画面，铺满 [size]。只认取景框 [frame] 里的码：桌上、屏幕上并排放着几个
+  /// 二维码时，不会扫到旁边那个。四周放宽一点，没对得很准也认
+  Widget _preview(
+    Rect frame,
+    Size size, {
+    EdgeInsetsGeometry? errorPadding,
+  }) =>
+      MobileScanner(
         key: _previewKey,
         controller: _scannerCtrl,
+        scanWindow: frame.inflate(24).intersect(Offset.zero & size),
         onDetect: _onDetect,
         errorBuilder: (context, error) => TotpScannerErrorView(
           error: error,
@@ -437,16 +444,19 @@ class _TotpScannerScreenState extends State<TotpScannerScreen> {
             c.maxWidth - safe.right,
             c.maxHeight - safe.bottom,
           );
+          final frame = _frameIn(area.deflate(28));
           return Stack(
             fit: StackFit.expand,
             children: [
               _preview(
+                frame,
+                c.biggest,
                 errorPadding: safe + const EdgeInsets.all(24),
               ),
               _hideOnError(
                 IgnorePointer(
                   child: CustomPaint(
-                    painter: _FramePainter(_frameIn(area.deflate(28))),
+                    painter: _FramePainter(frame),
                   ),
                 ),
               ),
@@ -491,10 +501,13 @@ class _TotpScannerScreenState extends State<TotpScannerScreen> {
                   area.right,
                   area.bottom,
                 );
+          final frame = _frameIn(frameArea.deflate(20));
           return Stack(
             fit: StackFit.expand,
             children: [
               _preview(
+                frame,
+                c.biggest,
                 errorPadding: EdgeInsets.fromLTRB(
                   frameArea.left + 16,
                   frameArea.top,
@@ -505,7 +518,7 @@ class _TotpScannerScreenState extends State<TotpScannerScreen> {
               _hideOnError(
                 IgnorePointer(
                   child: CustomPaint(
-                    painter: _FramePainter(_frameIn(frameArea.deflate(20))),
+                    painter: _FramePainter(frame),
                   ),
                 ),
               ),
@@ -627,6 +640,8 @@ class _TotpScannerScreenState extends State<TotpScannerScreen> {
         // 摄像头画面
         Positioned.fill(
           child: _preview(
+            frame,
+            c.biggest,
             errorPadding: duo.isDuo
                 ? EdgeInsets.fromLTRB(
                     safe.left + 32,

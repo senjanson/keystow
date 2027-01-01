@@ -195,7 +195,9 @@ extension _DesktopEditor on _VaultItemEditScreenState {
                 label: loc.vaultListTrashConfirm,
                 color: skin.textSecondary,
                 onTap: () async {
-                  if (await moveToTrash(context, ref, item)) _close();
+                  if (await moveToTrash(context, ref, item) && mounted) {
+                    _close();
+                  }
                 },
               ),
             ),
@@ -214,12 +216,7 @@ extension _DesktopEditor on _VaultItemEditScreenState {
       );
 
   List<Widget> _desktopFields(AppLocalizations loc, Color ground, Color ink) {
-    final notes = switch (_type) {
-      VaultItemType.login => _loginNotesCtrl,
-      VaultItemType.card => _cardNotesCtrl,
-      VaultItemType.identity => _identityNotesCtrl,
-      VaultItemType.secureNote => null,
-    };
+    final notes = _type == VaultItemType.secureNote ? null : _notesOf(_type);
     final rows = <Widget>[
       // 类型只有新建时能切换
       if (widget.existing == null)
@@ -237,6 +234,7 @@ extension _DesktopEditor on _VaultItemEditScreenState {
               label: loc.vaultEditSectionNoteContent,
               controller: _noteCtrl,
               hint: loc.vaultEditHintSecureNote,
+              secret: true,
               minLines: 8,
               maxLines: 16,
               validator: (_) => _noteError(loc),
@@ -253,6 +251,7 @@ extension _DesktopEditor on _VaultItemEditScreenState {
           label: loc.vaultEditSectionNotes,
           controller: notes,
           hint: loc.vaultEditNotesHint,
+          secret: true,
           minLines: 2,
           maxLines: 8,
         ),
@@ -314,14 +313,9 @@ extension _DesktopEditor on _VaultItemEditScreenState {
         literal: true,
         mono: true,
         obscure: !_showPassword,
+        inputFormatters: [_noCarriageReturn],
         trailing: [
-          _FieldIcon(
-            icon: _showPassword
-                ? Icons.visibility_off_outlined
-                : Icons.visibility_outlined,
-            label: _showPassword ? loc.vaultA11yHide : loc.vaultA11yShow,
-            onTap: _toggleShowPassword,
-          ),
+          _eye(loc, _showPassword, _toggleShowPassword),
           _FieldIcon(
             icon: Icons.auto_awesome_outlined,
             label: loc.vaultA11yGeneratePassword,
@@ -338,7 +332,9 @@ extension _DesktopEditor on _VaultItemEditScreenState {
         hint: canReadTotpQr ? loc.desktopTotpHint : loc.vaultTotpEnterManually,
         literal: true,
         mono: true,
+        obscure: !_showTotp,
         trailing: [
+          _totpEye(loc),
           if (canReadTotpQr) ...[
             _FieldIcon(
               icon: Icons.content_paste_rounded,
@@ -362,7 +358,6 @@ extension _DesktopEditor on _VaultItemEditScreenState {
   }
 
   List<Widget> _desktopCard(AppLocalizations loc) {
-    final digits = FilteringTextInputFormatter.digitsOnly;
     return [
       _pair(
         _BoxField(
@@ -392,7 +387,7 @@ extension _DesktopEditor on _VaultItemEditScreenState {
             hint: loc.vaultEditHintExpMonth,
             literal: true,
             mono: true,
-            inputFormatters: [digits, LengthLimitingTextInputFormatter(2)],
+            inputFormatters: digitFormatters(2),
           ),
           _BoxField(
             label: loc.vaultEditFieldExpYear,
@@ -400,7 +395,7 @@ extension _DesktopEditor on _VaultItemEditScreenState {
             hint: loc.vaultEditHintExpYear,
             literal: true,
             mono: true,
-            inputFormatters: [digits, LengthLimitingTextInputFormatter(4)],
+            inputFormatters: digitFormatters(4),
           ),
         ),
         _BoxField(
@@ -410,7 +405,7 @@ extension _DesktopEditor on _VaultItemEditScreenState {
           literal: true,
           mono: true,
           obscure: true,
-          inputFormatters: [digits, LengthLimitingTextInputFormatter(4)],
+          inputFormatters: digitFormatters(4),
         ),
       ),
     ];
@@ -467,6 +462,9 @@ class _BoxField extends StatelessWidget {
   final bool literal;
   final bool mono;
   final bool obscure;
+
+  /// 见 [_NoteBox.secret]
+  final bool secret;
   final int minLines;
   final int maxLines;
   final List<Widget> trailing;
@@ -482,6 +480,7 @@ class _BoxField extends StatelessWidget {
     this.literal = false,
     this.mono = false,
     this.obscure = false,
+    this.secret = false,
     this.minLines = 1,
     this.maxLines = 1,
     this.trailing = const [],
@@ -522,7 +521,7 @@ class _BoxField extends StatelessWidget {
                 child: Semantics(
                   label: label,
                   child: SecretCopy(
-                    enabled: mono,
+                    enabled: mono || secret,
                     child: TextFormField(
                       contextMenuBuilder: SecretCopy.menu,
                       controller: controller,
@@ -534,6 +533,10 @@ class _BoxField extends StatelessWidget {
                       maxLines: maxLines,
                       autocorrect: !literal,
                       enableSuggestions: !literal,
+                      smartDashesType:
+                          literal ? SmartDashesType.disabled : null,
+                      smartQuotesType:
+                          literal ? SmartQuotesType.disabled : null,
                       textDirection: literal ? TextDirection.ltr : null,
                       textAlign: literal && direction == TextDirection.rtl
                           ? TextAlign.right

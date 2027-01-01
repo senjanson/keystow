@@ -136,6 +136,9 @@
   "vaultDraftLossContent": "锁定前您正在编辑一个条目，还没保存。\n解锁后可以接着编辑，现在退出就找不回来了。",
   "vaultDraftLossStay": "先不退出",
   "vaultDraftLossQuit": "仍然退出",
+  "vaultEditLeftoverTitle": "有内容不会保存",
+  "vaultEditLeftoverBody": "换了类型后，这些内容没有地方放，不会保存：",
+  "vaultEditLeftoverSave": "仍然保存",
 
   "vaultEditSaveFailed": "保存失败：{error}",
 
@@ -505,6 +508,7 @@
   "vaultEditAddCustomField": "添加自定义字段",
   "vaultEditCustomFieldNameHint": "字段名",
   "vaultEditCustomFieldValueHint": "内容",
+  "vaultEditCustomFieldHide": "在详情页隐藏",
   "vaultEditExpMonthInvalid": "有效期月份要填 1 到 12",
   "vaultEditExpYearInvalid": "有效期年份要填 2 位或 4 位数字",
   "vaultEditKeyboardNext": "下一项",

@@ -144,6 +144,8 @@ void main() {
     await app.settle();
     await reveal(app);
     await check(tester, desktopDemoPassword);
+    // 验证码密钥也默认遮着，它的眼睛是剩下的第一个
+    await reveal(app);
     await check(tester, 'JBSWY3DPEHPK3PXP');
     await check(tester, 'linyi@example.com', kept: true);
     await app.close();

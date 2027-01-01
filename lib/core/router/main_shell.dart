@@ -282,6 +282,8 @@ Future<void> startDesktopSearch(
       !await goDesktopTab(container, router, shell, '/vault')) {
     return;
   }
+  // 刚切过去时密码库页还没建好，收不到下面的通知；先写上，它一建好就在搜索
+  container.read(vaultSearchQueryProvider.notifier).update((q) => q ?? '');
   container.read(searchActivateProvider.notifier).state++;
 }
 

@@ -24,6 +24,12 @@ class DesktopKeys extends StatefulWidget {
         !editable.textEditingValue.selection.isCollapsed;
   }
 
+  /// 输入法正在选字，还没上屏
+  static bool get _composing {
+    final composing = _editable?.textEditingValue.composing;
+    return composing != null && composing.isValid && !composing.isCollapsed;
+  }
+
   static EditableTextState? get _editable {
     final context = FocusManager.instance.primaryFocus?.context;
     if (context == null) return null;
@@ -42,9 +48,12 @@ class _DesktopKeysState extends State<DesktopKeys> {
 
   static KeyEventResult _handle(KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final composing = DesktopKeys._composing;
     for (final page in _pages.reversed.toList()) {
       if (!page.mounted || !page._onTop) continue;
       for (final MapEntry(:key, :value) in page.widget.bindings.entries) {
+        // 正在选字：Esc 取消候选、上下键翻候选，都是输入法的
+        if (composing && !key.meta && !key.control) continue;
         if (key.accepts(event, HardwareKeyboard.instance) && value()) {
           return KeyEventResult.handled;
         }

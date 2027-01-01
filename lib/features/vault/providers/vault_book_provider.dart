@@ -23,7 +23,13 @@ class OpenedVaultItem extends Notifier<String?> {
     return null;
   }
 
-  void set(String? id) => state = id;
+  /// 是用方向键翻到的，还没点过、也没记过使用
+  bool browsing = false;
+
+  void set(String? id, {bool browsing = false}) {
+    this.browsing = browsing;
+    state = id;
+  }
 }
 
 /// Duo 上详情内容的滚动位置。折叠前后是两个不同的页面，位置记在这里才能接上。
@@ -43,12 +49,13 @@ final vaultDetailScrollMemoryProvider =
 /// 从密码库首页打开一条：展开时翻到右页，其余形态打开单独的详情页。
 ///
 /// 电脑上右页正在编辑时先问要不要放弃，返回 false 是用户选了继续编辑。
-/// [keepFocus]：用上下键从搜索框里选条目时，光标留在搜索框。
+/// [browsing]：用上下键翻到的。光标留在搜索框；也不记使用，否则按最近使用排序时
+/// 它马上排到第一，再按向下又回到原来那条。
 Future<bool> openVaultItem(
   BuildContext context,
   WidgetRef ref,
   String id, {
-  bool keepFocus = false,
+  bool browsing = false,
 }) async {
   if (!DuoLayout.of(context).isBook) {
     context.push('/vault/$id');
@@ -59,9 +66,14 @@ Future<bool> openVaultItem(
     ref.read(vaultEditingProvider.notifier).close();
   }
   // 键盘会盖住右页的下半截
-  if (!keepFocus) FocusManager.instance.primaryFocus?.unfocus();
-  if (ref.read(openedVaultItemProvider) == id) return true;
-  ref.read(openedVaultItemProvider.notifier).set(id);
+  if (!browsing) FocusManager.instance.primaryFocus?.unfocus();
+  final opened = ref.read(openedVaultItemProvider.notifier);
+  if (ref.read(openedVaultItemProvider) == id &&
+      (browsing || !opened.browsing)) {
+    return true;
+  }
+  opened.set(id, browsing: browsing);
+  if (browsing) return true;
   // 单独的详情页打开时自己记；右页没点也会显示第一条，只有点了才算用过
   ref.read(vaultRepositoryProvider)?.recordUsage(id).catchError((_) {});
   return true;

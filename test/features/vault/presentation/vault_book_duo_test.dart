@@ -702,6 +702,117 @@ void main() {
       await _close(app);
     });
 
+    for (final (from, to) in [
+      (DuoPose.closed, DuoPose.open),
+      (DuoPose.open, DuoPose.closed),
+      (DuoPose.open, DuoPose.tall),
+      (DuoPose.closed, DuoPose.closedWide),
+      (DuoPose.closed, DuoPose.closed),
+    ]) {
+      testDuo('删除的确认框开着时从 ${from.name} 换到 ${to.name}，确认后照样删掉', (tester) async {
+        final app = await _pump(tester, from);
+        if (from == DuoPose.open) {
+          await tester.tap(_row('Notion'));
+        } else {
+          app.router.push('/vault/notion');
+        }
+        await _settle(tester);
+        await tester.tap(
+          find
+              .descendant(
+                of: from == DuoPose.open
+                    ? find.byType(VaultListScreen)
+                    : find.byType(VaultItemDetailScreen),
+                matching: find.byIcon(Icons.more_horiz_rounded),
+              )
+              .last,
+        );
+        await _settle(tester);
+        await tester.tap(find.text('删除'));
+        await _settle(tester);
+        await setDuoPose(tester, to);
+        await _settle(tester);
+        await tester.tap(find.text('移入废纸篓').last);
+        await _settle(tester);
+
+        final left = (await tester.runAsync(app.repo.getAll))!;
+        expect(left.map((i) => i.id), isNot(contains('notion')));
+        // 回到首页，不停在已经删掉的那一条上
+        expect(find.byType(VaultItemDetailScreen), findsNothing);
+        expect(find.byType(VaultListScreen), findsOneWidget);
+        expect(_row('Notion'), findsNothing);
+        expect(_row('GitHub'), findsOneWidget);
+        await _close(app);
+      });
+    }
+
+    for (final (from, to) in [
+      (DuoPose.closed, DuoPose.tall),
+      (DuoPose.open, DuoPose.tall),
+      (DuoPose.tall, DuoPose.closed),
+      (DuoPose.closed, DuoPose.open),
+      (DuoPose.closed, DuoPose.closed),
+    ]) {
+      testDuo('左滑删除的确认框开着时从 ${from.name} 换到 ${to.name}，确认后照样删掉',
+          (tester) async {
+        final app = await _pump(tester, from);
+        await tester.drag(_row('Notion'), const Offset(-420, 0));
+        await _settle(tester);
+        await setDuoPose(tester, to);
+        await _settle(tester);
+        await tester.tap(find.text('移入废纸篓').last);
+        await _settle(tester);
+
+        final left = (await tester.runAsync(app.repo.getAll))!;
+        expect(left.map((i) => i.id), isNot(contains('notion')));
+        expect(_row('Notion'), findsNothing);
+        expect(_row('GitHub'), findsOneWidget);
+        await _close(app);
+      });
+    }
+
+    for (final (from, to) in [
+      (DuoPose.closed, DuoPose.tall),
+      (DuoPose.open, DuoPose.tall),
+      (DuoPose.closed, DuoPose.laptop),
+      (DuoPose.tall, DuoPose.closed),
+      (DuoPose.closed, DuoPose.closed),
+    ]) {
+      testDuo('废纸篓彻底删除的确认框开着时从 ${from.name} 换到 ${to.name}，确认后照样删掉',
+          (tester) async {
+        final app = await _pump(tester, from);
+        await tester.runAsync(() => app.repo.delete('notion'));
+        app.router.push('/trash').ignore();
+        await _settle(tester);
+        await tester.tap(find.byIcon(Icons.more_horiz_rounded).last);
+        await _settle(tester);
+        await tester.tap(find.text('彻底删除').last);
+        await _settle(tester);
+        await setDuoPose(tester, to);
+        await _settle(tester);
+        await tester.tap(find.text('删除').last);
+        await _settle(tester);
+
+        expect(tester.takeException(), isNull);
+        expect(
+            await tester.runAsync(() => app.repo.getDetail('notion')), isNull);
+        await _close(app);
+      });
+    }
+
+    testDuo('左滑删除的确认框开着时换形态，取消就不删', (tester) async {
+      final app = await _pump(tester, DuoPose.closed);
+      await tester.drag(_row('Notion'), const Offset(-420, 0));
+      await _settle(tester);
+      await setDuoPose(tester, DuoPose.tall);
+      await _settle(tester);
+      await tester.tap(find.text('取消').last);
+      await _settle(tester);
+      final left = (await tester.runAsync(app.repo.getAll))!;
+      expect(left.map((i) => i.id), contains('notion'));
+      await _close(app);
+    });
+
     testDuo('换遍各形态，搜索词、筛选、滚动位置都在', (tester) async {
       final many = [
         for (var i = 0; i < 60; i++)

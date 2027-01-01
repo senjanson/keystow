@@ -395,6 +395,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get vaultDraftLossQuit => '그래도 종료';
 
   @override
+  String get vaultEditLeftoverTitle => '저장되지 않는 내용이 있어요';
+
+  @override
+  String get vaultEditLeftoverBody => '유형을 변경해서 다음 내용은 넣을 곳이 없어 저장되지 않아요:';
+
+  @override
+  String get vaultEditLeftoverSave => '그래도 저장';
+
+  @override
   String vaultEditSaveFailed(String error) {
     return '저장 실패: $error';
   }
@@ -1439,6 +1448,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get vaultEditCustomFieldValueHint => '값';
+
+  @override
+  String get vaultEditCustomFieldHide => '상세 화면에서 숨기기';
 
   @override
   String get vaultEditExpMonthInvalid => '만료 월은 1에서 12 사이여야 해요';

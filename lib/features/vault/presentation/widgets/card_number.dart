@@ -20,6 +20,28 @@ String ungroupCardNumber(String text) {
   return trimmed.replaceAll(' ', '');
 }
 
+/// 全角、阿拉伯语和波斯语键盘打出来的数字换成普通数字的字符码，不是数字时为 null
+int? _asciiDigit(int code) {
+  for (final zero in const [0x30, 0xFF10, 0x0660, 0x06F0]) {
+    if (code >= zero && code <= zero + 9) return 0x30 + code - zero;
+  }
+  return null;
+}
+
+/// 有效期、CVV：只留数字，最多 [maxLength] 位
+List<TextInputFormatter> digitFormatters(int maxLength) => [
+      TextInputFormatter.withFunction(
+        // 一个换一个，光标位置不用动
+        (_, value) => value.copyWith(
+          text: String.fromCharCodes([
+            for (final code in value.text.codeUnits) _asciiDigit(code) ?? code,
+          ]),
+        ),
+      ),
+      FilteringTextInputFormatter.digitsOnly,
+      LengthLimitingTextInputFormatter(maxLength),
+    ];
+
 /// 卡号输入时只留数字（最多 19 位），每 4 位自动加空格。
 class CardNumberFormatter extends TextInputFormatter {
   static const _maxDigits = 19;
@@ -33,8 +55,8 @@ class CardNumberFormatter extends TextInputFormatter {
     final cursor = newValue.selection.end.clamp(0, newValue.text.length);
     final digits = StringBuffer();
     for (var i = 0; i < newValue.text.length; i++) {
-      final code = newValue.text.codeUnitAt(i);
-      if (code < 0x30 || code > 0x39) continue;
+      final code = _asciiDigit(newValue.text.codeUnitAt(i));
+      if (code == null) continue;
       if (digits.length >= _maxDigits) break;
       digits.writeCharCode(code);
       if (i < cursor) digitsBeforeCursor++;

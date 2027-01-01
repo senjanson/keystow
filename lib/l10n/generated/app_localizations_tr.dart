@@ -402,6 +402,16 @@ class AppLocalizationsTr extends AppLocalizations {
   String get vaultDraftLossQuit => 'Yine de çık';
 
   @override
+  String get vaultEditLeftoverTitle => 'Bazı içerikler kaydedilmeyecek';
+
+  @override
+  String get vaultEditLeftoverBody =>
+      'Tür değiştiği için bu içeriklerin yeri kalmadı; kaydedilmeyecekler:';
+
+  @override
+  String get vaultEditLeftoverSave => 'Yine de kaydet';
+
+  @override
   String vaultEditSaveFailed(String error) {
     return 'Kaydedilemedi: $error';
   }
@@ -1468,6 +1478,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get vaultEditCustomFieldValueHint => 'Değer';
+
+  @override
+  String get vaultEditCustomFieldHide => 'Ayrıntılarda gizle';
 
   @override
   String get vaultEditExpMonthInvalid =>

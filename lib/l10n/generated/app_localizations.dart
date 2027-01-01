@@ -800,6 +800,24 @@ abstract class AppLocalizations {
   /// **'Quit anyway'**
   String get vaultDraftLossQuit;
 
+  /// No description provided for @vaultEditLeftoverTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Some content won’t be saved'**
+  String get vaultEditLeftoverTitle;
+
+  /// No description provided for @vaultEditLeftoverBody.
+  ///
+  /// In en, this message translates to:
+  /// **'After changing the type there’s no place for these, so they won’t be saved:'**
+  String get vaultEditLeftoverBody;
+
+  /// No description provided for @vaultEditLeftoverSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save anyway'**
+  String get vaultEditLeftoverSave;
+
   /// No description provided for @vaultEditSaveFailed.
   ///
   /// In en, this message translates to:
@@ -2631,6 +2649,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Value'**
   String get vaultEditCustomFieldValueHint;
+
+  /// No description provided for @vaultEditCustomFieldHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide on the details page'**
+  String get vaultEditCustomFieldHide;
 
   /// No description provided for @vaultEditExpMonthInvalid.
   ///

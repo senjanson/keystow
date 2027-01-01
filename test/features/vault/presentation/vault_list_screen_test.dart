@@ -9,16 +9,34 @@ import 'package:go_router/go_router.dart';
 import 'package:password_vault/core/crypto/totp.dart';
 import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/security/clipboard_service.dart';
+import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/core/theme/keys/key_art.dart';
+import 'package:password_vault/features/auth/providers/auth_provider.dart';
 import 'package:password_vault/features/categories/data/category_repository.dart';
 import 'package:password_vault/features/categories/domain/category_model.dart';
 import 'package:password_vault/features/categories/providers/category_provider.dart';
+import 'package:password_vault/features/settings/presentation/restore_screen.dart';
 import 'package:password_vault/features/vault/data/vault_repository.dart';
 import 'package:password_vault/features/vault/domain/vault_item_model.dart';
 import 'package:password_vault/features/vault/presentation/vault_list_screen.dart';
 import 'package:password_vault/features/vault/providers/password_health_provider.dart';
 import 'package:password_vault/features/vault/providers/vault_providers.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
+
+import '../../../support/desktop_app.dart';
+
+/// 打开过的密码库坏了：库文件读不到
+class _DamagedSession extends FakeSession {
+  _DamagedSession() : super(VaultStatus.unlocked);
+
+  final _db = AppDatabase(NativeDatabase.memory());
+
+  @override
+  AppDatabase? get database => _db;
+
+  @override
+  bool takeDatabaseLost() => true;
+}
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -120,58 +138,111 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     await tester.runAsync(db.close);
   });
-  testWidgets('搜索时按返回键先退出搜索', (tester) async {
-    final db = AppDatabase(NativeDatabase.memory());
-    final repo = VaultRepository(
-      db: db,
-      fieldKey: Uint8List.fromList(List<int>.filled(32, 4)),
+  group('Android 返回键', () {
+    Future<bool> back(DesktopApp app) async {
+      final handled = await app.tester.binding.handlePopRoute();
+      await app.settle();
+      return handled;
+    }
+
+    Future<DesktopApp> search(WidgetTester tester) async {
+      final app = await pumpDesktopApp(tester, phone: true);
+      await tester.tap(find.bySemanticsLabel('搜索'));
+      await app.settle();
+      await tester.enterText(find.byType(TextField), 'git');
+      await app.settle();
+      return app;
+    }
+
+    testWidgets('搜索时先退出搜索，再按才退出 App', (tester) async {
+      final app = await search(tester);
+      expect(await back(app), isTrue);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.byType(VaultListScreen), findsOneWidget);
+      expect(app.container.read(vaultSearchQueryProvider), isNull);
+      expect(await back(app), isFalse);
+
+      // 再打开搜索，上次的词不在了
+      await tester.tap(find.bySemanticsLabel('搜索'));
+      await app.settle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        isEmpty,
+      );
+      await app.close();
+    });
+
+    testWidgets('从搜索结果打开的详情先关详情，搜索还在', (tester) async {
+      final app = await search(tester);
+      app.router.push('/vault/github').ignore();
+      await app.settle();
+      expect(await back(app), isTrue);
+      expect(app.path, '/vault');
+      expect(app.container.read(vaultSearchQueryProvider), 'git');
+      expect(find.byType(TextField), findsOneWidget);
+      await app.close();
+    });
+
+    testWidgets('搜索开着切到别的页签，返回键不管搜索', (tester) async {
+      final app = await search(tester);
+      await app.go('/generator');
+      expect(await back(app), isFalse);
+      expect(app.container.read(vaultSearchQueryProvider), 'git');
+      await app.close();
+    });
+
+    // Android 16 先看 App 说没说要自己处理返回键，没说就直接退到后台，
+    // 上面的 handlePopRoute 根本不会被调用
+    testWidgets('搜索时告诉系统返回键归 App 管，切走页签再回来也一样', (tester) async {
+      bool? handles;
+      final app = await pumpDesktopApp(tester, phone: true);
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'SystemNavigator.setFrameworkHandlesBack') {
+          handles = call.arguments as bool;
+        }
+        return null;
+      });
+      // 测试里默认没有生命周期状态，框架这时不通知系统
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.tap(find.bySemanticsLabel('搜索'));
+      await app.settle();
+      await tester.enterText(find.byType(TextField), 'git');
+      await app.settle();
+      expect(handles, isTrue);
+
+      await app.go('/settings');
+      expect(handles, isFalse, reason: '别的页签上没有要先退的');
+      await app.go('/vault');
+      expect(app.container.read(vaultSearchQueryProvider), 'git');
+      expect(handles, isTrue);
+
+      app.router.push('/vault/github').ignore();
+      await app.settle();
+      expect(handles, isTrue);
+      await back(app);
+      expect(handles, isTrue);
+
+      await back(app);
+      expect(app.container.read(vaultSearchQueryProvider), isNull);
+      expect(handles, isFalse, reason: '不在搜索，返回键交还系统');
+      await app.close();
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  });
+
+  testWidgets('密码库损坏时点“去恢复备份”，直接打开恢复页', (tester) async {
+    final app = await pumpDesktopApp(
+      tester,
+      phone: true,
+      overrides: [
+        sessionManagerProvider.overrideWithValue(_DamagedSession()),
+      ],
     );
-    // 空密码库不显示搜索框，先放一条
-    await tester.runAsync(() => repo.create(
-          const VaultItemModel(
-            id: 'a',
-            type: VaultItemType.login,
-            title: 'GitHub',
-            isFavorite: false,
-            createdAt: 1,
-            updatedAt: 1,
-            useCount: 0,
-          ),
-          '{}',
-        ));
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          vaultRepositoryProvider.overrideWithValue(repo),
-          categoryRepositoryProvider.overrideWithValue(
-            CategoryRepository(db: db),
-          ),
-          healthOverride,
-        ],
-        child: const MaterialApp(
-          locale: Locale('en'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: VaultListScreen(),
-        ),
-      ),
-    );
-    await settle(tester);
-
-    await tester.tap(find.bySemanticsLabel('Search'));
-    await settle(tester);
-    expect(find.byType(TextField), findsOneWidget);
-
-    // 系统返回键：不能退出页面，只退出搜索
-    final handled = await tester.binding.handlePopRoute();
-    await settle(tester);
-    expect(handled, isTrue);
-    expect(find.byType(TextField), findsNothing);
-    expect(find.byType(VaultListScreen), findsOneWidget);
-
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(const Duration(seconds: 1));
-    await tester.runAsync(db.close);
+    final loc = lookupAppLocalizations(const Locale('zh'));
+    await tester.tap(find.text(loc.vaultListDbIntegrityRestore));
+    await app.settle();
+    expect(find.byType(RestoreScreen), findsOneWidget);
+    await app.close();
   });
   group('列表状态', () {
     late AppDatabase db;

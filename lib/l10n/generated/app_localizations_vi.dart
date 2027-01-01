@@ -401,6 +401,16 @@ class AppLocalizationsVi extends AppLocalizations {
   String get vaultDraftLossQuit => 'Vẫn thoát';
 
   @override
+  String get vaultEditLeftoverTitle => 'Một số nội dung sẽ không được lưu';
+
+  @override
+  String get vaultEditLeftoverBody =>
+      'Sau khi đổi loại, không còn chỗ cho những nội dung này nên chúng sẽ không được lưu:';
+
+  @override
+  String get vaultEditLeftoverSave => 'Vẫn lưu';
+
+  @override
   String vaultEditSaveFailed(String error) {
     return 'Lưu thất bại: $error';
   }
@@ -1468,6 +1478,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get vaultEditCustomFieldValueHint => 'Giá trị';
+
+  @override
+  String get vaultEditCustomFieldHide => 'Ẩn ở trang chi tiết';
 
   @override
   String get vaultEditExpMonthInvalid => 'Tháng hết hạn phải từ 1 đến 12';

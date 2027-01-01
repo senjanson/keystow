@@ -73,6 +73,7 @@ void main() {
   late String sourceImagePath;
   late int pickCalls;
   late int cropCalls;
+  Map<Object?, Object?>? cropArgs;
   Completer<void>? pickGate;
 
   setUpAll(() async {
@@ -90,8 +91,9 @@ void main() {
       await pickGate?.future;
       return sourceImagePath;
     });
-    messenger.setMockMethodCallHandler(cropperChannel, (_) async {
+    messenger.setMockMethodCallHandler(cropperChannel, (call) async {
       cropCalls++;
+      cropArgs = call.arguments as Map<Object?, Object?>?;
       return sourceImagePath;
     });
   });
@@ -259,6 +261,15 @@ void main() {
       await tester.runAsync(() async {
         expect(await iconFiles(), isEmpty);
       });
+      await disposeAll(tester);
+      await tester.runAsync(db.close);
+    });
+
+    testWidgets('裁剪输出 PNG，透明背景才留得住', (tester) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      await pumpEdit(tester, db, newRepo(db));
+      await uploadIcon(tester);
+      expect(cropArgs?['compress_format'], 'png');
       await disposeAll(tester);
       await tester.runAsync(db.close);
     });
@@ -509,7 +520,10 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byIcon(Icons.visibility_outlined));
+    // 密码和 TOTP 密钥各有一个眼睛
+    await tester.tap(find.byIcon(Icons.visibility_outlined).first);
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.visibility_outlined).first);
     await tester.pump();
 
     EditableText field(String text) => tester
@@ -1005,8 +1019,10 @@ void main() {
     // 点图标上方 16 处（图标外面）也能切换显隐
     await tester.tapAt(glyph.center + const Offset(0, -16));
     await tester.pump();
-    expect(find.bySemanticsLabel(loc.vaultA11yHide), findsOneWidget);
-    expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
+    // 新建时验证码密钥本来就看得见，它的眼睛也是“隐藏”
+    expect(find.bySemanticsLabel(loc.vaultA11yShow), findsNothing);
+    expect(find.bySemanticsLabel(loc.vaultA11yHide), findsNWidgets(2));
+    expect(find.byIcon(Icons.visibility_off_outlined), findsNWidgets(2));
 
     await disposeAll(tester);
     await tester.runAsync(db.close);
