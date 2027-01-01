@@ -94,7 +94,8 @@ enum PasswordUnlockOutcome {
 
 enum BiometricUnlockOutcome {
   case unlocked(UnlockedVault)
-  /// 主 App 没开面容解锁（钥匙串里没有密钥）、开启后又新录过指纹或面容，或者设备不能用面容。
+  /// 主 App 没开面容解锁（钥匙串里没有密钥）、开启后又新录过指纹或面容、还没用主密码确认过，
+  /// 或者设备不能用面容。
   case unavailable
   /// 用户取消、点了“使用主密码”，或者没认出来。
   case cancelled
@@ -111,6 +112,7 @@ enum BiometricUnlockOutcome {
 ///   对不上算输错一次，对上了清掉失败记录；
 /// - 面容：不受等待时间限制；通过后读钥匙串里的密钥并用验证块核对，
 ///   对上了同样清掉失败记录；对不上回到主密码，扩展不删主 App 的钥匙串条目；
+/// - 开了面容解锁后第一次在扩展里用，多半要先输一次主密码，见 `BiometricEnrollmentCheck`；
 /// - 每次解锁都重新读密钥记录，主 App 期间可能改过主密码。
 final class VaultUnlocker {
   static let knownPlaintext = "vault_ok"
@@ -133,7 +135,8 @@ final class VaultUnlocker {
   ) {
     self.files = files
     self.biometricKeys = BiometricKeyStore(keychain: keychain)
-    self.enrollment = BiometricEnrollmentCheck(fileURL: files.biometricEnrollment)
+    self.enrollment = BiometricEnrollmentCheck(
+      fileURL: files.biometricEnrollment, keys: biometricKeys)
     self.authenticator = authenticator
     self.throttle = UnlockThrottle(store: UnlockThrottleStore(fileURL: files.unlockThrottle), now: now)
     self.deriveKeys = deriveKeys
@@ -156,14 +159,20 @@ final class VaultUnlocker {
     throttle.waitRemaining()
   }
 
-  /// 要不要显示面容按钮：设备能用，主 App 开过面容解锁，之后录入的指纹、面容没变过。
+  /// 要不要显示面容按钮：设备能用，主 App 开过面容解锁，确认过之后录入的指纹、面容没变。
   func canUseBiometrics() -> Bool {
     authenticator.isAvailable() && hasUsableBiometricKeys()
   }
 
+  /// 开过面容解锁，但要先输一次主密码才能在这里用：见 `BiometricEnrollmentCheck`。
+  func needsPasswordBeforeBiometrics() -> Bool {
+    authenticator.isAvailable() && biometricKeys.hasKeys()
+      && enrollment.trust(current: authenticator.enrollmentState()) == .unconfirmed
+  }
+
   private func hasUsableBiometricKeys() -> Bool {
     biometricKeys.hasKeys()
-      && !enrollment.hasChanged(current: authenticator.enrollmentState())
+      && enrollment.trust(current: authenticator.enrollmentState()) == .trusted
   }
 
   var biometryType: LABiometryType { authenticator.biometryType }
@@ -195,6 +204,9 @@ final class VaultUnlocker {
     switch verify(keys.fieldKey, against: record) {
     case .match:
       throttle.recordSuccess()
+      if biometricKeys.hasKeys() {
+        enrollment.confirm(current: authenticator.enrollmentState())
+      }
       return .unlocked(UnlockedVault(databaseURL: files.database, keys: keys, method: .password))
     case .mismatch:
       keys.wipe()

@@ -396,6 +396,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get vaultEditDiscardConfirm => 'Verwerfen';
 
   @override
+  String get vaultDraftLossTitle => 'Nicht gespeicherte Änderungen';
+
+  @override
+  String get vaultDraftLossContent =>
+      'Du hast vor dem Sperren einen Eintrag bearbeitet und nicht gespeichert.\nNach dem Entsperren kannst du weiter bearbeiten. Wenn du jetzt beendest, gehen die Änderungen verloren.';
+
+  @override
+  String get vaultDraftLossStay => 'Nicht beenden';
+
+  @override
+  String get vaultDraftLossQuit => 'Trotzdem beenden';
+
+  @override
   String vaultEditSaveFailed(String error) {
     return 'Speichern fehlgeschlagen: $error';
   }
@@ -1576,12 +1589,32 @@ class AppLocalizationsDe extends AppLocalizations {
       'Nur du kennst dein Master-Passwort. Die App speichert es nicht und lädt es nicht hoch, und der Entwickler kann es weder sehen noch zurücksetzen. Ohne dieses Passwort lässt sich der Tresor auf diesem Gerät nicht öffnen.';
 
   @override
+  String lockForgotBiometricBody(String item) {
+    return 'Wenn du Keystow noch mit Gesicht oder Fingerabdruck entsperren kannst, entsperre es zuerst und wähle dann in den Einstellungen „$item“. Diese Datei kannst du in einen neuen Tresor importieren. Verwende kein verschlüsseltes Backup, denn dafür brauchst du das vergessene Master-Passwort.';
+  }
+
+  @override
   String get lockForgotRestoreTitle =>
       'Du kannst die Daten löschen und ein Backup wiederherstellen';
 
   @override
   String get lockForgotRestoreBody =>
       'Wenn du ein Backup erstellt hast, lösche die Daten auf diesem Gerät (App deinstallieren und neu installieren; unter Android kannst du auch die App-Daten in den Systemeinstellungen löschen), erstelle einen neuen Tresor und stelle dann das Backup wieder her. Alles auf diesem Gerät, was nicht gesichert wurde, geht verloren.';
+
+  @override
+  String get lockForgotRestoreIosBody =>
+      'Wenn dein Backup im Keystow-Ordner in der App „Dateien“ liegt, verschiebe es zuerst an einen anderen Ort. Beim Deinstallieren der App wird dieser Ordner mitgelöscht.';
+
+  @override
+  String get lockForgotDesktopTitle =>
+      'Du kannst einen neuen Tresor erstellen und ein Backup wiederherstellen';
+
+  @override
+  String get lockForgotDesktopBody =>
+      'Auf diesem Computer bleiben deine Daten erhalten, wenn du die App deinstallierst. Wenn du ein Backup erstellt hast, beende Keystow vollständig, benenne den Ordner unten um und behalte ihn. Lösche ihn nicht. Öffne Keystow wieder, erstelle einen neuen Tresor und stelle dann das Backup wieder her. Alles, was nicht gesichert wurde, bleibt im umbenannten Ordner, falls dir das Master-Passwort wieder einfällt.';
+
+  @override
+  String get lockForgotDesktopFolder => 'Datenordner';
 
   @override
   String get lockForgotBackupTitle =>
@@ -1803,6 +1836,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Biometrisches Entsperren deaktiviert';
 
   @override
+  String get settingsBiometricWeakFace =>
+      'Die Gesichtserkennung dieses Smartphones hat eine niedrige Sicherheitsstufe und kann nicht zum Entsperren oder automatischen Ausfüllen verwendet werden. Füge in den Systemeinstellungen einen Fingerabdruck hinzu.';
+
+  @override
   String get settingsAllowScreenshots => 'Bildschirmfotos erlauben';
 
   @override
@@ -1860,6 +1897,17 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsExportBackupContinue => 'Exportieren';
+
+  @override
+  String get settingsBackupInAppFolderTitle =>
+      'Dein Backup liegt im Keystow-Ordner';
+
+  @override
+  String get settingsBackupInAppFolderContent =>
+      'Beim Deinstallieren der App wird dieser Ordner mitgelöscht. Verschiebe das Backup in der App „Dateien“ an einen anderen Ort.';
+
+  @override
+  String get settingsBackupInAppFolderOk => 'OK';
 
   @override
   String get settingsChangePwdSuccessOldBackups =>

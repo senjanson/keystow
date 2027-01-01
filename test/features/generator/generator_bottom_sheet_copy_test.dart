@@ -63,6 +63,57 @@ void main() {
     await tester.pump(const Duration(seconds: 31));
   });
 
+  testWidgets('选中整个密码再复制也写进生成历史，只选一段不写', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (_) async => null,
+    );
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    final history = _RecordingHistory();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [generatorHistoryProvider.overrideWith((_) => history)],
+        child: MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(body: GeneratorBottomSheet()),
+        ),
+      ),
+    );
+    await tester.pump();
+    final field = tester
+        .stateList<EditableTextState>(find.byType(EditableText))
+        .firstWhere((s) => s.widget.readOnly);
+    field.widget.focusNode.requestFocus();
+    await tester.pump();
+
+    Future<void> copy(int end) async {
+      field.userUpdateTextEditingValue(
+        field.textEditingValue.copyWith(
+          selection: TextSelection(baseOffset: 0, extentOffset: end),
+        ),
+        SelectionChangedCause.keyboard,
+      );
+      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump();
+    }
+
+    await copy(3);
+    expect(history.added, isEmpty);
+    final password = field.textEditingValue.text;
+    await copy(password.length);
+    expect(history.added, [password]);
+    await tester.pump(const Duration(seconds: 31));
+  });
+
   testWidgets('复制的密码也写进生成历史', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final copied = <String>[];

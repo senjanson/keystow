@@ -1,12 +1,42 @@
-import Flutter
 import UIKit
 import XCTest
 
-class RunnerTests: XCTestCase {
+@testable import Runner
 
-  func testExample() {
-    // If you add code to the Runner application, consider adding tests here.
-    // See https://developer.apple.com/documentation/xctest for more information about using XCTest.
+/// 复制的密码：清的时候只比较变化计数，不读内容
+class RunnerTests: XCTestCase {
+  private var board: UIPasteboard!
+
+  override func setUp() {
+    board = UIPasteboard.withUniqueName()
   }
 
+  override func tearDown() {
+    UIPasteboard.remove(withName: board.name)
+  }
+
+  func testClearsOwnText() {
+    let sensitive = SensitivePasteboard(board)
+    sensitive.write("secret", expireSeconds: 30)
+    XCTAssertEqual(board.string, "secret")
+    sensitive.clearOwned()
+    XCTAssertFalse(board.hasStrings)
+  }
+
+  func testKeepsTextCopiedLater() {
+    let sensitive = SensitivePasteboard(board)
+    sensitive.write("secret", expireSeconds: 30)
+    board.string = "from another app"
+    sensitive.clearOwned()
+    XCTAssertEqual(board.string, "from another app")
+  }
+
+  func testClearsOnlyOnce() {
+    let sensitive = SensitivePasteboard(board)
+    sensitive.write("secret", expireSeconds: 30)
+    sensitive.clearOwned()
+    board.string = "later"
+    sensitive.clearOwned()
+    XCTAssertEqual(board.string, "later")
+  }
 }

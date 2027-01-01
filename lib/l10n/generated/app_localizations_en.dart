@@ -392,6 +392,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultEditDiscardConfirm => 'Discard';
 
   @override
+  String get vaultDraftLossTitle => 'You have unsaved changes';
+
+  @override
+  String get vaultDraftLossContent =>
+      'You were editing an item when Keystow locked, and it wasn\'t saved.\nUnlock to keep editing. If you quit now, the changes are lost.';
+
+  @override
+  String get vaultDraftLossStay => 'Don\'t quit';
+
+  @override
+  String get vaultDraftLossQuit => 'Quit anyway';
+
+  @override
   String vaultEditSaveFailed(String error) {
     return 'Save failed: $error';
   }
@@ -1555,12 +1568,32 @@ class AppLocalizationsEn extends AppLocalizations {
       'Only you know your master password. The app doesn\'t store or upload it, and the developer can\'t see or reset it. Without it, the vault on this device can\'t be opened.';
 
   @override
+  String lockForgotBiometricBody(String item) {
+    return 'If your face or fingerprint still unlocks Keystow, unlock it first, then choose “$item” in Settings. You can import that file into a new vault. Don\'t use an encrypted backup: it needs the master password you forgot.';
+  }
+
+  @override
   String get lockForgotRestoreTitle =>
       'You can erase the data and restore from a backup';
 
   @override
   String get lockForgotRestoreBody =>
       'If you made a backup, erase the data on this device (uninstall and reinstall the app; on Android you can also clear the app\'s data in system settings), create a new vault, then restore from the backup. Anything on this device that wasn\'t backed up will be lost.';
+
+  @override
+  String get lockForgotRestoreIosBody =>
+      'If your backup is in the Keystow folder in the Files app, move it somewhere else first. Uninstalling the app deletes that folder too.';
+
+  @override
+  String get lockForgotDesktopTitle =>
+      'You can create a new vault and restore from a backup';
+
+  @override
+  String get lockForgotDesktopBody =>
+      'On this computer, uninstalling the app doesn\'t remove your data. If you made a backup, quit Keystow completely, then rename the folder below and keep it. Don\'t delete it. Open Keystow again, create a new vault, then restore from the backup. Anything that wasn\'t backed up stays in the renamed folder, in case you remember the master password.';
+
+  @override
+  String get lockForgotDesktopFolder => 'Data folder';
 
   @override
   String get lockForgotBackupTitle =>
@@ -1780,6 +1813,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsBiometricDisabled => 'Biometric unlock turned off';
 
   @override
+  String get settingsBiometricWeakFace =>
+      'Face recognition on this phone has a low security level, so it can\'t be used for unlocking or autofill. Add a fingerprint in system settings.';
+
+  @override
   String get settingsAllowScreenshots => 'Allow screenshots';
 
   @override
@@ -1837,6 +1874,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsExportBackupContinue => 'Export';
+
+  @override
+  String get settingsBackupInAppFolderTitle =>
+      'Your backup is in the Keystow folder';
+
+  @override
+  String get settingsBackupInAppFolderContent =>
+      'Uninstalling the app deletes this folder too. Move the backup somewhere else in the Files app.';
+
+  @override
+  String get settingsBackupInAppFolderOk => 'OK';
 
   @override
   String get settingsChangePwdSuccessOldBackups =>

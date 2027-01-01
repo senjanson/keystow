@@ -20,6 +20,7 @@ import 'core/security/clipboard_service.dart';
 import 'core/security/lock_timeout.dart';
 import 'core/security/privacy_shield.dart';
 import 'core/security/session_manager.dart';
+import 'core/security/typing_activity.dart';
 import 'core/theme/app_skin.dart';
 import 'core/theme/app_text.dart';
 import 'core/theme/app_theme.dart';
@@ -29,6 +30,7 @@ import 'core/theme/screen_adapter.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/settings/data/auto_backup_service.dart';
 import 'features/settings/data/plaintext_share.dart';
+import 'features/vault/presentation/draft_loss_dialog.dart';
 import 'features/vault/providers/password_health_provider.dart';
 import 'features/vault/providers/vault_editor_provider.dart';
 import 'features/vault/providers/vault_providers.dart';
@@ -89,6 +91,13 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
   /// 离开期间在主窗口解锁的：触控 ID 弹窗会让 App 失去前台，人其实没走
   bool _unlockedWhileAway = false;
 
+  /// 离开期间关掉了系统选择器、触控 ID 弹窗。结果比回到前台的通知先到，等一等再按
+  /// 平常的规则算；没回来就是真的走了，放宽到此为止。
+  bool _holdEndedAway = false;
+  static const _holdEndedGrace = Duration(seconds: 2);
+
+  late final TypingActivity _typing;
+
   /// 小窗里点“打开主窗口”时先关小窗再切到前台，中间别锁
   static const _panelClosedGrace = Duration(milliseconds: 500);
 
@@ -100,7 +109,10 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     // 启动时清理上次进程被 kill 时残留的备份临时文件
     // fire-and-forget：不阻塞 UI，失败只记日志
     AutoBackupService.cleanupStaleTempFiles();
-    AutoLockHold.changes.addListener(_onUserActivity);
+    _typing = TypingActivity(() {
+      if (_inForeground) _onUserActivity();
+    });
+    AutoLockHold.changes.addListener(_onHoldChanged);
     if (_isDesktop) _awayWatch.start();
     DesktopPresence.activity.addListener(_onUserActivity);
     DesktopPresence.panelOpen.addListener(_onPanelChanged);
@@ -115,7 +127,8 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_onKeyEvent);
-    AutoLockHold.changes.removeListener(_onUserActivity);
+    _typing.dispose();
+    AutoLockHold.changes.removeListener(_onHoldChanged);
     DesktopPresence.activity.removeListener(_onUserActivity);
     DesktopPresence.panelOpen.removeListener(_onPanelChanged);
     _idleTimer?.cancel();
@@ -171,8 +184,17 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     if (mounted) read(vaultTitleSortKeysProvider);
   }
 
-  /// 有操作：清零无操作时间，从现在起重新计。打开和关掉系统选择器也算：选择器
-  /// 里的触摸到不了这里，关掉后要从头计，不能一回来就锁。
+  /// 打开和关掉系统选择器也算操作：选择器里的触摸到不了这里，关掉后要从头计，
+  /// 不能一回来就锁。
+  void _onHoldChanged() {
+    if (_isDesktop && !_inForeground && !AutoLockHold.active) {
+      _heldAtPause = false;
+      _holdEndedAway = true;
+    }
+    _onUserActivity();
+  }
+
+  /// 有操作：清零无操作时间，从现在起重新计。
   void _onUserActivity() {
     _idleElapsed = Duration.zero;
     if (_idleTimer != null) _scheduleIdleTick();
@@ -230,7 +252,9 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
       // 人还在用小窗，或者刚在系统弹窗里验证完：等一等，但不能一直不锁
       limit = DesktopPresence.panelOpen.value || _unlockedWhileAway
           ? _idlePollInterval
-          : Duration.zero;
+          : _holdEndedAway
+              ? _holdEndedGrace
+              : Duration.zero;
     } else {
       limit = Duration(seconds: timeout);
     }
@@ -299,6 +323,10 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
         ref.read(vaultEditingProvider.notifier).close();
       }
       await ref.read(vaultStatusProvider.notifier).lock();
+    } else if (!await confirmDraftLoss(
+      ProviderScope.containerOf(context, listen: false),
+    )) {
+      return AppExitResponse.cancel;
     }
     // 自动锁定不清剪贴板，所以已经锁着也要清
     await ClipboardService.clearBeforeExit();
@@ -391,6 +419,7 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     final held = _heldAtPause;
     _heldAtPause = false;
     _unlockedWhileAway = false;
+    _holdEndedAway = false;
     // 系统时间被改早时墙上时钟偏小甚至为负，单调时钟仍然准
     final elapsed =
         wallElapsed > monotonicElapsed ? wallElapsed : monotonicElapsed;

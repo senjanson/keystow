@@ -403,6 +403,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get vaultEditDiscardConfirm => 'تجاهل';
 
   @override
+  String get vaultDraftLossTitle => 'لديك تغييرات غير محفوظة';
+
+  @override
+  String get vaultDraftLossContent =>
+      'كنت تعدّل عنصرًا قبل القفل ولم يُحفظ.\nافتح القفل لمتابعة التعديل. إذا أنهيت التطبيق الآن فستضيع التغييرات.';
+
+  @override
+  String get vaultDraftLossStay => 'عدم الإنهاء';
+
+  @override
+  String get vaultDraftLossQuit => 'الإنهاء على أي حال';
+
+  @override
   String vaultEditSaveFailed(String error) {
     return 'تعذّر الحفظ: $error';
   }
@@ -1609,12 +1622,32 @@ class AppLocalizationsAr extends AppLocalizations {
       'أنت وحدك تعرف كلمة المرور الرئيسية. لا يخزّنها التطبيق ولا يرفعها، ولا يستطيع المطوّر رؤيتها أو إعادة تعيينها. وبدونها لا يمكن فتح الخزنة على هذا الجهاز.';
 
   @override
+  String lockForgotBiometricBody(String item) {
+    return 'إذا كان وجهك أو بصمتك لا يزال يفتح قفل Keystow، فافتح القفل أولًا ثم اختر «$item» في الإعدادات. يمكنك استيراد هذا الملف إلى خزنة جديدة. لا تستخدم نسخة احتياطية مشفّرة، فهي تحتاج إلى كلمة المرور الرئيسية التي نسيتها.';
+  }
+
+  @override
   String get lockForgotRestoreTitle =>
       'يمكنك مسح البيانات والاستعادة من نسخة احتياطية';
 
   @override
   String get lockForgotRestoreBody =>
       'إذا كنت قد أنشأت نسخة احتياطية، فامسح البيانات على هذا الجهاز (ألغِ تثبيت التطبيق وأعد تثبيته؛ وفي Android يمكنك أيضًا مسح بيانات التطبيق من إعدادات النظام)، ثم أنشئ خزنة جديدة واستعد النسخة الاحتياطية. أي شيء على هذا الجهاز لم يُنسخ احتياطيًا سيضيع.';
+
+  @override
+  String get lockForgotRestoreIosBody =>
+      'إذا كانت النسخة الاحتياطية في مجلد Keystow داخل تطبيق «الملفات»، فانقلها أولًا إلى مكان آخر. إلغاء تثبيت التطبيق يحذف هذا المجلد أيضًا.';
+
+  @override
+  String get lockForgotDesktopTitle =>
+      'يمكنك إنشاء خزنة جديدة والاستعادة من نسخة احتياطية';
+
+  @override
+  String get lockForgotDesktopBody =>
+      'على هذا الكمبيوتر، لا يؤدي إلغاء تثبيت التطبيق إلى مسح بياناتك. إذا كنت قد أنشأت نسخة احتياطية، فأنهِ Keystow تمامًا، ثم غيّر اسم المجلد أدناه واحتفظ به. لا تحذفه. افتح Keystow من جديد وأنشئ خزنة جديدة ثم استعد النسخة الاحتياطية. يبقى كل ما لم يُنسخ احتياطيًا في المجلد الذي غيّرت اسمه، فقد تتذكر كلمة المرور الرئيسية لاحقًا.';
+
+  @override
+  String get lockForgotDesktopFolder => 'مجلد البيانات';
 
   @override
   String get lockForgotBackupTitle =>
@@ -1837,6 +1870,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'تم إيقاف فتح القفل بالقياسات الحيوية';
 
   @override
+  String get settingsBiometricWeakFace =>
+      'مستوى أمان التعرّف على الوجه في هذا الهاتف منخفض، لذا لا يمكن استخدامه لفتح القفل أو الملء التلقائي. أضف بصمة إصبع في إعدادات النظام.';
+
+  @override
   String get settingsAllowScreenshots => 'السماح بلقطات الشاشة';
 
   @override
@@ -1895,6 +1932,17 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsExportBackupContinue => 'تصدير';
+
+  @override
+  String get settingsBackupInAppFolderTitle =>
+      'نسختك الاحتياطية في مجلد Keystow';
+
+  @override
+  String get settingsBackupInAppFolderContent =>
+      'إلغاء تثبيت التطبيق يحذف هذا المجلد أيضًا. انقل النسخة الاحتياطية إلى مكان آخر في تطبيق «الملفات».';
+
+  @override
+  String get settingsBackupInAppFolderOk => 'حسنًا';
 
   @override
   String get settingsChangePwdSuccessOldBackups =>

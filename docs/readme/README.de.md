@@ -89,6 +89,7 @@ Die App ist in Flutter geschrieben. Das automatische Ausfüllen, das Schnellfens
 
 - Unter macOS gibt es außerdem ein Schnellfenster in der Menüleiste mit globalem Tastaturkurzbefehl; der Tresor wird gesperrt, wenn der Mac in den Ruhezustand geht.
 - Die Versionen für Windows und Linux werden mit automatischen UI-Tests auf GitHub Actions geprüft. Ein Symbol im Infobereich, ein globaler Tastaturkurzbefehl und ein Installationsprogramm fehlen noch. Das Koppeln zweier Apps auf demselben System ist dort getestet, die Synchronisierung mit einem echten Handy oder Mac noch nicht.
+- Unter Linux startet die App nicht ohne libsecret. Installiere es zuerst: `sudo apt install libsecret-1-0` unter Debian und Ubuntu, `sudo dnf install libsecret` unter Fedora, `sudo pacman -S libsecret` unter Arch.
 - Unter Linux braucht die Synchronisierung einen System-Schlüsselbund (GNOME Keyring oder KWallet) und Avahi für die Gerätesuche.
 
 ## Bildschirmfotos
@@ -141,13 +142,13 @@ Keystow wurde nicht von Dritten geprüft. Dieser Abschnitt beschreibt, was der C
 - Jede Verbindung verwendet das [Noise-Protokoll](https://noiseprotocol.org/) mit Curve25519, ChaCha20-Poly1305 und SHA-256. Die Implementierung steht in [`noise.dart`](../../lib/features/sync/transport/noise.dart) und wird mit veröffentlichten Testvektoren geprüft.
 - Das Koppeln per QR-Code verwendet den Handshake `XKpsk3`; der Code enthält den öffentlichen Schlüssel des anderen Geräts und ein einmaliges Geheimnis. Zwei Computer verwenden `XX`, und du vergleichst eine 6-stellige Zahl auf beiden Bildschirmen.
 - Spätere Verbindungen verwenden `IK`: Beide Seiten kennen den öffentlichen Schlüssel der anderen bereits, und nicht gekoppelte Geräte werden abgewiesen.
-- Geräte synchronisieren sich nur, solange beide Tresore entsperrt sind. Die Synchronisierung der Zwischenablage kann weiterlaufen, während ein Computer gesperrt ist.
+- Geräte synchronisieren sich nur, solange beide Tresore entsperrt sind. Auf einem Computer läuft die Synchronisierung der Zwischenablage weiter, wenn nur der Tresor gesperrt ist; sie pausiert, solange der Sperrbildschirm des Systems aktiv ist.
 
 ### Backups
 
 - Eine `.pvbak`-Datei ist ein ZIP mit dem Salt für die Schlüsselableitung und einem mit AES-256-GCM verschlüsselten Datenblock, der deine Einträge, Kategorien und eigenen Symbole enthält. Sie wird verschlüsselt, bevor sie die App verlässt, und lässt sich mit dem Master-Passwort öffnen, das du beim Erstellen hattest.
 - Automatische Backups behalten die 3 neuesten Dateien und dazu je eine für die letzten 7 Tage, an denen es ein Backup gibt.
-- Die Anmeldung bei Google wird nur verwendet, wenn du das Google Drive-Backup einschaltest.
+- Die Anmeldung bei Google wird nur verwendet, wenn du in Google Drive sicherst oder daraus wiederherstellst.
 
 Wenn du eine Sicherheitslücke melden möchtest, folge bitte [SECURITY.md](../../SECURITY.md) und eröffne kein öffentliches Issue.
 

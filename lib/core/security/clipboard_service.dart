@@ -20,7 +20,7 @@ import 'package:flutter/services.dart';
 /// 留着，下次回到前台或锁定时再试。
 class ClipboardService {
   /// 原生写入敏感内容（A2）：Android 标记 EXTRA_IS_SENSITIVE，系统的剪贴板预览不显示明文；
-  /// iOS 只留在本机（不经通用剪贴板同步）并设到期时间；macOS 标记为隐藏内容，同样只留在
+  /// iOS 只留在本机（不经通用剪贴板同步）并设到期时间，由系统清掉；macOS 标记为隐藏内容，同样只留在
   /// 本机，到期由原生端清空；Windows 不进剪贴板历史（Win+V）和云剪贴板；Linux 带上
   /// KDE 等剪贴板工具认的密码标记，不进历史。
   static const sensitiveChannel = MethodChannel('com.sen.password_vault/clipboard');
@@ -50,9 +50,9 @@ class ClipboardService {
   static String? _owned;
   static int _ownedGeneration = 0;
 
-  /// 最近一次是 macOS 原生端写的：清除时由它比较变化计数，不用读剪贴板
+  /// 最近一次是 iOS、macOS 原生端写的：清除时由它比较变化计数，不用读剪贴板
   /// （读到别的 App 的内容，系统会弹窗问用户）
-  static bool _ownedByMac = false;
+  static bool _ownedNatively = false;
 
   /// 每次发起复制加一。读剪贴板是异步的，期间发起过复制的话，读到的结果和要写的
   /// 清除都可能跟新复制交错，这次检查作废。
@@ -96,7 +96,9 @@ class ClipboardService {
     _cancelTimer();
     _owned = text;
     _ownedGeneration = generation;
-    _ownedByMac = native && defaultTargetPlatform == TargetPlatform.macOS;
+    _ownedNatively = native &&
+        (defaultTargetPlatform == TargetPlatform.macOS ||
+            defaultTargetPlatform == TargetPlatform.iOS);
     if (clearAfterSeconds > 0) {
       final delay = Duration(seconds: clearAfterSeconds);
       _clearAt = DateTime.now().add(delay);
@@ -241,7 +243,7 @@ class ClipboardService {
     if (owned == null) return;
     final ownedGeneration = _ownedGeneration;
     try {
-      if (_ownedByMac) {
+      if (_ownedNatively) {
         await sensitiveChannel.invokeMethod<void>('clearOwned');
         _release(ownedGeneration);
         return;

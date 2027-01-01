@@ -7,6 +7,7 @@ import UIKit
 /// 进来时如果主 App 开过面容解锁，会自动弹一次面容；取消或失败后留在主密码。
 /// 面容拿到的密钥打不开库时，流程会带着说明重新进来，这时不自动弹面容，免得反复弹。
 /// 输错太多次时显示倒计时，倒计时结束前不能再试主密码，面容不受限制。
+/// 第一次在这里用面容要先输一次主密码，说明里会写清楚。
 /// 点了取消之后，还在跑的解锁结束时直接清零密钥，不再回调 `onUnlock`。
 final class UnlockViewController: UIViewController, UITextFieldDelegate {
   var onUnlock: ((UnlockedVault) -> Void)?
@@ -113,7 +114,6 @@ final class UnlockViewController: UIViewController, UITextFieldDelegate {
 
     KeywallStyle.style(
       messageLabel, font: KeywallFont.scaled(17, .semibold, .body), color: KeywallColors.lockInk)
-    messageLabel.text = AutofillStrings.unlockMessage
 
     buildPasswordField()
     buildBiometricButton()
@@ -307,6 +307,9 @@ final class UnlockViewController: UIViewController, UITextFieldDelegate {
     }
     blockedByMainApp = false
     biometricButton.isHidden = !unlocker.canUseBiometrics()
+    messageLabel.text =
+      unlocker.needsPasswordBeforeBiometrics()
+      ? AutofillStrings.unlockFirstTimeMessage : AutofillStrings.unlockMessage
     if let wait = unlocker.passwordWaitRemaining() {
       startWaitCountdown(wait)
     } else {

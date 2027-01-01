@@ -2771,6 +2771,7 @@ class _CustomFieldRowState extends State<_CustomFieldRow> {
                     focusNode: _valueFocus,
                     contextMenuBuilder: SecretCopy.menu,
                     obscureText: obscure,
+                    autofillHints: null,
                     maxLines: obscure ? 1 : null,
                     autocorrect: false,
                     enableSuggestions: false,

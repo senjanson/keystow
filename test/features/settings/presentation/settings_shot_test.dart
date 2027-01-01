@@ -14,6 +14,7 @@ import 'package:password_vault/core/crypto/key_derivation.dart';
 import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/platform/autofill_status_service.dart';
 import 'package:password_vault/core/platform/screen_security_service.dart';
+import 'package:password_vault/core/security/biometric_service.dart';
 import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/core/theme/glass_dialog.dart';
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
@@ -30,6 +31,7 @@ import 'package:password_vault/features/vault/data/vault_repository.dart';
 import 'package:password_vault/features/vault/domain/vault_item_model.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
 
+import '../../../support/biometrics.dart';
 import '../../../support/shot.dart';
 
 class _Session extends SessionManager {
@@ -50,7 +52,8 @@ class _Session extends SessionManager {
   Future<void> initialize() async {}
 
   @override
-  Future<bool> hasBiometricKey() async => true;
+  Future<bool> hasBiometricKey() async =>
+      !await BiometricService.isWeakFaceOnly();
 }
 
 class _Picker extends FilePicker {
@@ -104,6 +107,7 @@ void main() {
   late AppDatabase db;
 
   setUp(() async {
+    mockAndroidBiometrics();
     AutoBackupService.debugIsMacOverride = false;
     tmp = Directory.systemTemp.createTempSync('settings_shot');
     final backups = Directory('${tmp.path}/PasswordVault Backups')
@@ -230,6 +234,14 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text(loc.settingsLicenses).hitTestable(), findsOneWidget);
         await shot(tester, 'bottom');
+      });
+
+      testWidgets('只录入了低等级的人脸', (tester) async {
+        mockAndroidBiometrics(level: 'WEAK_ONLY');
+        await pump(tester, const SettingsScreen());
+        await settle(tester);
+        expect(find.text(loc.settingsBiometricWeakFace), findsOneWidget);
+        await shot(tester, 'weak_face');
       });
 
       testWidgets('自动锁定、语言、修改主密码', (tester) async {

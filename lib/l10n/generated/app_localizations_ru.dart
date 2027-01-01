@@ -401,6 +401,19 @@ class AppLocalizationsRu extends AppLocalizations {
   String get vaultEditDiscardConfirm => 'Отбросить';
 
   @override
+  String get vaultDraftLossTitle => 'Есть несохранённые изменения';
+
+  @override
+  String get vaultDraftLossContent =>
+      'Перед блокировкой вы редактировали запись и не сохранили её.\nРазблокируйте хранилище, чтобы продолжить. Если выйти сейчас, изменения будут потеряны.';
+
+  @override
+  String get vaultDraftLossStay => 'Не выходить';
+
+  @override
+  String get vaultDraftLossQuit => 'Всё равно выйти';
+
+  @override
   String vaultEditSaveFailed(String error) {
     return 'Не удалось сохранить: $error';
   }
@@ -1580,12 +1593,32 @@ class AppLocalizationsRu extends AppLocalizations {
       'Мастер-пароль знаете только вы. Приложение не хранит и не выгружает его, а разработчик не может ни увидеть, ни сбросить его. Без него хранилище на этом устройстве открыть невозможно.';
 
   @override
+  String lockForgotBiometricBody(String item) {
+    return 'Если Keystow ещё открывается по лицу или отпечатку, сначала разблокируйте его, затем выберите в настройках «$item». Этот файл можно импортировать в новое хранилище. Не используйте зашифрованную копию: для неё нужен забытый мастер-пароль.';
+  }
+
+  @override
   String get lockForgotRestoreTitle =>
       'Можно стереть данные и восстановить их из резервной копии';
 
   @override
   String get lockForgotRestoreBody =>
       'Если у вас есть резервная копия, сотрите данные на этом устройстве (удалите и заново установите приложение; на Android можно также очистить данные приложения в настройках системы), создайте новое хранилище, а затем восстановите резервную копию. Всё, что есть на этом устройстве, но не попало в резервную копию, будет потеряно.';
+
+  @override
+  String get lockForgotRestoreIosBody =>
+      'Если резервная копия лежит в папке Keystow в приложении «Файлы», сначала переместите её в другое место. При удалении приложения эта папка тоже удаляется.';
+
+  @override
+  String get lockForgotDesktopTitle =>
+      'Можно создать новое хранилище и восстановить данные из резервной копии';
+
+  @override
+  String get lockForgotDesktopBody =>
+      'На этом компьютере удаление приложения не стирает данные. Если у вас есть резервная копия, полностью закройте Keystow, переименуйте папку ниже и сохраните её. Не удаляйте её. Снова откройте Keystow, создайте новое хранилище и восстановите резервную копию. Всё, что не попало в копию, останется в переименованной папке на случай, если вы вспомните мастер-пароль.';
+
+  @override
+  String get lockForgotDesktopFolder => 'Папка с данными';
 
   @override
   String get lockForgotBackupTitle =>
@@ -1809,6 +1842,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Биометрическая разблокировка выключена';
 
   @override
+  String get settingsBiometricWeakFace =>
+      'Распознавание лица на этом телефоне имеет низкий уровень защиты, поэтому его нельзя использовать для разблокировки и автозаполнения. Добавьте отпечаток пальца в настройках системы.';
+
+  @override
   String get settingsAllowScreenshots => 'Разрешить снимки экрана';
 
   @override
@@ -1867,6 +1904,17 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsExportBackupContinue => 'Экспортировать';
+
+  @override
+  String get settingsBackupInAppFolderTitle =>
+      'Резервная копия лежит в папке Keystow';
+
+  @override
+  String get settingsBackupInAppFolderContent =>
+      'При удалении приложения эта папка тоже удаляется. Переместите копию в другое место в приложении «Файлы».';
+
+  @override
+  String get settingsBackupInAppFolderOk => 'ОК';
 
   @override
   String get settingsChangePwdSuccessOldBackups =>

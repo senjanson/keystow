@@ -1,6 +1,7 @@
 /* es：自动填充扩展的文案。键名和英文默认值在 AutofillStrings.swift。 */
 "autofill.unlock.title" = "Desbloquear Keystow";
 "autofill.unlock.message" = "Introduce tu contraseña maestra para usar el autorrelleno.";
+"autofill.unlock.firstTimeMessage" = "La primera vez, introduce tu contraseña maestra. Después, cualquier rostro o huella registrados en este dispositivo podrán desbloquear el autorrelleno.";
 "autofill.unlock.passwordPlaceholder" = "Contraseña maestra";
 "autofill.unlock.unlockButton" = "Desbloquear";
 "autofill.unlock.useFaceID" = "Usar Face ID";

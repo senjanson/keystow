@@ -417,6 +417,12 @@ class AutoBackupService {
     }
   }
 
+  /// 有改动要备份，但现在没法排：解锁后据 [hasUnbackedChanges] 补做。
+  static Future<void> markUnbackedChanges() {
+    _changeSeq++;
+    return _setUnbackedChanges(true);
+  }
+
   // ── 触发 ──────────────────────────────────────────────────────────
 
   /// 调度一次自动备份（5 秒防抖，批量操作只触发一次）
@@ -434,8 +440,7 @@ class AutoBackupService {
     CategoryRepository categoryRepo,
     Uint8List fieldKey,
   ) {
-    _changeSeq++;
-    _setUnbackedChanges(true).ignore();
+    markUnbackedChanges().ignore();
     if (_currentBackup != null) {
       _pending = _PendingBackup(repo, categoryRepo, fieldKey);
       return;
@@ -539,8 +544,7 @@ class AutoBackupService {
     }
     // 先当作没备份，这一次成功才清掉：失败、被锁定或被杀掉时，解锁后会补做。在途的
     // 那次开始得早，不知道刚开的新位置，它成功了也不能清
-    _changeSeq++;
-    await _setUnbackedChanges(true);
+    await markUnbackedChanges();
     cancelPendingBackup();
     // 连点时多个调用都在等同一个备份，它结束后不能一起启动：先结束的那个会把
     // _currentBackup 清空，waitForIdle 就看不到还在跑的另一个了。

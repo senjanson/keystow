@@ -1,6 +1,7 @@
 /* ko：自动填充扩展的文案。键名和英文默认值在 AutofillStrings.swift。 */
 "autofill.unlock.title" = "Keystow 잠금 해제";
 "autofill.unlock.message" = "자동 완성을 사용하려면 마스터 비밀번호를 입력하세요.";
+"autofill.unlock.firstTimeMessage" = "처음에는 마스터 비밀번호를 입력하세요. 그다음부터는 이 기기에 등록된 모든 얼굴과 지문으로 자동 완성을 잠금 해제할 수 있습니다.";
 "autofill.unlock.passwordPlaceholder" = "마스터 비밀번호";
 "autofill.unlock.unlockButton" = "잠금 해제";
 "autofill.unlock.useFaceID" = "Face ID 사용";

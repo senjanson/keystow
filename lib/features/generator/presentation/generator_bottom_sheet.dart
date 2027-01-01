@@ -79,7 +79,7 @@ class _GeneratorBottomSheetState extends ConsumerState<GeneratorBottomSheet> {
     final history = ref.read(generatorHistoryProvider.notifier);
     final ok = await ClipboardService.copyWithAutoClear(copying);
     // 复制出去多半是拿去注册了，关掉弹窗后还得找得回来，所以和“使用”一样写历史
-    if (ok) _remember(history, copying);
+    if (ok) history.remember(copying);
     // 复制期间刷新过的话，现在显示的已经不是剪贴板里那个
     if (!mounted || !ok || _password != copying) return;
     setState(() => _copied = true);
@@ -112,16 +112,9 @@ class _GeneratorBottomSheetState extends ConsumerState<GeneratorBottomSheet> {
     final used = _password;
     // 历史只是附带功能，放到后面写：等它的话，期间刷新、取消都还能点，拿回表单的
     // 就不是点“使用”时的那个，或者把下面的编辑页也关掉
-    _remember(ref.read(generatorHistoryProvider.notifier), used);
+    ref.read(generatorHistoryProvider.notifier).remember(used);
     Navigator.of(context).pop(used);
   }
-
-  static void _remember(GeneratorHistoryNotifier history, String password) =>
-      unawaited(
-        history.add(password).catchError((Object e) {
-          debugPrint('Save generator history failed: ${e.runtimeType}');
-        }),
-      );
 
   @override
   Widget build(BuildContext context) {

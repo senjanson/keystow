@@ -382,6 +382,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get vaultEditDiscardConfirm => '破棄';
 
   @override
+  String get vaultDraftLossTitle => '保存していない変更があります';
+
+  @override
+  String get vaultDraftLossContent =>
+      'ロックされる前に編集していた項目が、まだ保存されていません。\nロックを解除すると編集を続けられます。今終了すると元に戻せません。';
+
+  @override
+  String get vaultDraftLossStay => '終了しない';
+
+  @override
+  String get vaultDraftLossQuit => 'このまま終了';
+
+  @override
   String vaultEditSaveFailed(String error) {
     return '保存できませんでした：$error';
   }
@@ -1502,11 +1515,30 @@ class AppLocalizationsJa extends AppLocalizations {
       'マスターパスワードを知っているのはあなただけです。App はマスターパスワードを保存もアップロードもせず、開発者も確認やリセットはできません。マスターパスワードがなければ、このデバイスの保管庫は開けません。';
 
   @override
+  String lockForgotBiometricBody(String item) {
+    return '顔または指紋でまだロックを解除できる場合は、先に解除してから、設定で「$item」を選択してください。書き出したファイルは新しい保管庫に読み込めます。暗号化されたバックアップは使わないでください。忘れたマスターパスワードが必要になります。';
+  }
+
+  @override
   String get lockForgotRestoreTitle => 'データを消去してバックアップから復元できます';
 
   @override
   String get lockForgotRestoreBody =>
       'バックアップがある場合は、このデバイスのデータを消去し（App を削除して再インストールします。Android ではシステム設定で App のデータを消去することもできます）、新しい保管庫を作成してから、バックアップから復元します。このデバイス上のバックアップされていないデータはすべて失われます。';
+
+  @override
+  String get lockForgotRestoreIosBody =>
+      'バックアップが「ファイル」App の Keystow フォルダにある場合は、先に別の場所へ移動してください。App を削除すると、このフォルダも一緒に削除されます。';
+
+  @override
+  String get lockForgotDesktopTitle => '新しい保管庫を作成してバックアップから復元できます';
+
+  @override
+  String get lockForgotDesktopBody =>
+      'このコンピュータでは、App を削除してもデータは消えません。バックアップがある場合は、Keystow を完全に終了し、下のフォルダの名前を変更して残しておきます（削除しないでください）。もう一度 Keystow を開いて新しい保管庫を作成し、バックアップから復元します。バックアップしていない内容は、名前を変更したフォルダに残っているので、マスターパスワードを思い出したときに役立ちます。';
+
+  @override
+  String get lockForgotDesktopFolder => 'データフォルダ';
 
   @override
   String get lockForgotBackupTitle => 'バックアップの復元には作成時のマスターパスワードが必要です';
@@ -1723,6 +1755,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsBiometricDisabled => '生体認証でのロック解除をオフにしました';
 
   @override
+  String get settingsBiometricWeakFace =>
+      'このスマートフォンの顔認証はセキュリティレベルが低いため、ロック解除と自動入力には使えません。システム設定で指紋を追加してください。';
+
+  @override
   String get settingsAllowScreenshots => 'スクリーンショットを許可';
 
   @override
@@ -1779,6 +1815,16 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsExportBackupContinue => '書き出す';
+
+  @override
+  String get settingsBackupInAppFolderTitle => 'バックアップが Keystow フォルダにあります';
+
+  @override
+  String get settingsBackupInAppFolderContent =>
+      'App を削除すると、このフォルダも一緒に削除されます。「ファイル」App でバックアップを別の場所に移動してください。';
+
+  @override
+  String get settingsBackupInAppFolderOk => 'OK';
 
   @override
   String get settingsChangePwdSuccessOldBackups =>

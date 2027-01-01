@@ -1,6 +1,7 @@
 /* ja：自动填充扩展的文案。键名和英文默认值在 AutofillStrings.swift。 */
 "autofill.unlock.title" = "Keystow のロックを解除";
 "autofill.unlock.message" = "自動入力を使用するには、マスターパスワードを入力してください。";
+"autofill.unlock.firstTimeMessage" = "初回はマスターパスワードを入力してください。その後は、このデバイスに登録されているすべての顔と指紋で自動入力のロックを解除できます。";
 "autofill.unlock.passwordPlaceholder" = "マスターパスワード";
 "autofill.unlock.unlockButton" = "ロック解除";
 "autofill.unlock.useFaceID" = "Face ID を使用";

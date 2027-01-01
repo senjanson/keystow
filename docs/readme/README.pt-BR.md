@@ -89,6 +89,7 @@ Ele é escrito em Flutter, com código nativo para o preenchimento automático, 
 
 - No macOS há também uma janela rápida na barra de menus com um atalho global, e o cofre é bloqueado quando o Mac entra em repouso.
 - As versões para Windows e Linux são verificadas por testes de interface automatizados no GitHub Actions. Elas ainda não têm ícone na bandeja, atalho global nem instalador. O emparelhamento entre dois apps no mesmo sistema já foi testado ali; a sincronização com um celular ou Mac de verdade ainda não.
+- No Linux, o app não abre sem a libsecret. Instale-a antes: `sudo apt install libsecret-1-0` no Debian e no Ubuntu, `sudo dnf install libsecret` no Fedora, `sudo pacman -S libsecret` no Arch.
 - No Linux, a sincronização precisa de um chaveiro do sistema (GNOME Keyring ou KWallet) e do Avahi para encontrar dispositivos.
 
 ## Capturas de tela
@@ -141,13 +142,13 @@ O Keystow não passou por auditoria de terceiros. Esta seção descreve o que o 
 - Toda conexão usa o [protocolo Noise](https://noiseprotocol.org/) com Curve25519, ChaCha20-Poly1305 e SHA-256. A implementação está em [`noise.dart`](../../lib/features/sync/transport/noise.dart) e é testada com vetores de teste publicados.
 - O emparelhamento por código QR usa o handshake `XKpsk3`; o código contém a chave pública do outro dispositivo e um segredo de uso único. Dois computadores usam `XX`, e você compara um número de 6 dígitos nas duas telas.
 - As conexões seguintes usam `IK`: cada lado já conhece a chave pública do outro, e dispositivos não emparelhados são recusados.
-- Os dispositivos só sincronizam enquanto os dois cofres estão desbloqueados. A sincronização da Área de Transferência pode continuar enquanto um computador está bloqueado.
+- Os dispositivos só sincronizam enquanto os dois cofres estão desbloqueados. Em um computador, a sincronização da Área de Transferência continua quando só o cofre está bloqueado e para enquanto a tela de bloqueio do sistema está ativa.
 
 ### Backups
 
 - Um arquivo `.pvbak` é um ZIP que contém o salt da derivação de chaves e um bloco de dados AES-256-GCM com seus itens, categorias e ícones personalizados. Ele é criptografado antes de sair do app e abre com a senha mestra que você usava quando ele foi criado.
 - Os backups automáticos mantêm os 3 arquivos mais recentes, mais um para cada um dos últimos 7 dias que tenham backup.
-- O login do Google só é usado se você ativar o backup no Google Drive.
+- O login do Google só é usado para fazer backup no Google Drive ou restaurar a partir dele.
 
 Para relatar uma vulnerabilidade, siga o [SECURITY.md](../../SECURITY.md) e não abra uma issue pública.
 

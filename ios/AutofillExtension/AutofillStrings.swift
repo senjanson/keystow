@@ -14,6 +14,13 @@ enum AutofillStrings {
       comment: "Explanation under the AutoFill unlock title")
   }
 
+  static var unlockFirstTimeMessage: String {
+    NSLocalizedString(
+      "autofill.unlock.firstTimeMessage",
+      value: "The first time, enter your master password. After that, any face or fingerprint set up on this device can unlock AutoFill.",
+      comment: "Replaces the explanation under the title before biometrics may be used here for the first time")
+  }
+
   static var passwordPlaceholder: String {
     NSLocalizedString(
       "autofill.unlock.passwordPlaceholder", value: "Master password",

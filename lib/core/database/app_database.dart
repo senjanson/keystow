@@ -352,7 +352,7 @@ Future<void> restoreEncryptedDatabaseSnapshot() async {
 }
 
 /// 删掉 iOS 自动填充扩展记的指纹、面容录入状态（ios/AutofillExtension/BiometricKeys.swift），
-/// 让它按现在的重新记。
+/// 让它重新确认。
 Future<void> deleteAutofillEnrollment() async {
   final file = File('${await _encryptedDatabasePath()}.biometry');
   if (await file.exists()) await file.delete();

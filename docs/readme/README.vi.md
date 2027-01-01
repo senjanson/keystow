@@ -89,6 +89,7 @@ Keystow lưu thông tin đăng nhập, thẻ, danh tính và ghi chú bảo mậ
 
 - macOS còn có cửa sổ nhanh trên thanh menu với phím tắt toàn cục, và kho mật khẩu sẽ khóa khi máy Mac chuyển sang chế độ ngủ.
 - Bản Windows và Linux được kiểm tra bằng kiểm thử giao diện tự động trên GitHub Actions. Chúng chưa có biểu tượng ở khay hệ thống, phím tắt toàn cục và trình cài đặt. Việc ghép đôi hai ứng dụng trên cùng một hệ thống đã được thử ở đó; việc đồng bộ với điện thoại hoặc máy Mac thật thì chưa.
+- Trên Linux, ứng dụng không mở được nếu thiếu libsecret. Hãy cài đặt trước: `sudo apt install libsecret-1-0` trên Debian và Ubuntu, `sudo dnf install libsecret` trên Fedora, `sudo pacman -S libsecret` trên Arch.
 - Trên Linux, tính năng đồng bộ cần chùm khóa hệ thống (GNOME Keyring hoặc KWallet) và Avahi để tìm thiết bị.
 
 ## Ảnh chụp màn hình
@@ -141,13 +142,13 @@ Keystow chưa được bên thứ ba kiểm toán. Phần này mô tả những 
 - Mọi kết nối đều dùng [giao thức Noise](https://noiseprotocol.org/) với Curve25519, ChaCha20-Poly1305 và SHA-256. Phần triển khai nằm trong [`noise.dart`](../../lib/features/sync/transport/noise.dart) và được kiểm thử bằng các vector thử đã công bố.
 - Ghép đôi bằng mã QR dùng quá trình bắt tay `XKpsk3`; mã chứa khóa công khai của thiết bị kia và một bí mật dùng một lần. Hai máy tính dùng `XX`, và bạn so sánh một số có 6 chữ số trên cả hai màn hình.
 - Các kết nối sau đó dùng `IK`: mỗi bên đã biết khóa công khai của bên kia, và thiết bị chưa ghép đôi sẽ bị từ chối.
-- Các thiết bị chỉ đồng bộ khi cả hai kho mật khẩu đều đang mở khóa. Đồng bộ bảng nhớ tạm có thể tiếp tục khi máy tính bị khóa.
+- Các thiết bị chỉ đồng bộ khi cả hai kho mật khẩu đều đang mở khóa. Trên máy tính, đồng bộ bảng nhớ tạm vẫn tiếp tục khi chỉ kho mật khẩu bị khóa và dừng lại khi màn hình khóa của hệ thống đang bật.
 
 ### Bản sao lưu
 
 - Tệp `.pvbak` là một tệp ZIP chứa salt dùng để dẫn xuất khóa và một khối dữ liệu AES-256-GCM gồm các mục, danh mục và biểu tượng tùy chỉnh của bạn. Tệp được mã hóa trước khi rời ứng dụng và mở được bằng mật khẩu chính của bạn tại thời điểm tạo.
 - Sao lưu tự động giữ 3 tệp mới nhất, cộng thêm một tệp cho mỗi ngày trong 7 ngày gần nhất có bản sao lưu.
-- Đăng nhập Google chỉ được dùng nếu bạn bật sao lưu Google Drive.
+- Đăng nhập Google chỉ được dùng khi sao lưu lên Google Drive hoặc khôi phục từ đó.
 
 Để báo cáo lỗ hổng bảo mật, vui lòng làm theo [SECURITY.md](../../SECURITY.md) và không tạo issue công khai.
 

@@ -9,6 +9,7 @@ import 'package:password_vault/features/auth/presentation/setup_master_password_
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
 
+import '../../../support/biometrics.dart';
 import '../../../support/duo.dart';
 import '../../../support/shot.dart';
 
@@ -26,6 +27,7 @@ void main() {
   const authChannel = MethodChannel('plugins.flutter.io/local_auth');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  setUp(mockAndroidBiometrics);
   setUp(
     () => messenger.setMockMethodCallHandler(
       authChannel,

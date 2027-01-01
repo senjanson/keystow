@@ -11,6 +11,7 @@ import 'package:password_vault/features/auth/presentation/lock_screen.dart';
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
 
+import '../../../support/biometrics.dart';
 import '../../../support/shot.dart';
 
 class _FakeSessionManager extends SessionManager {
@@ -54,6 +55,7 @@ void main() {
   late _FakeSessionManager manager;
 
   setUp(() {
+    mockAndroidBiometrics();
     manager = _FakeSessionManager();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(

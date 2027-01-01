@@ -85,6 +85,13 @@ void main() {
         'Iloveyou!1',
         'Woaini1314!',
         'aaaaaaaaaaaa',
+        // 常见词后面再接一串连续数字、年份，还是很容易猜
+        'Password123456!',
+        'Qwerty123456!',
+        'P@ssw0rd1234567890',
+        'Dragon19981998!',
+        'AdminWelcome2024!',
+        'Monkey987654321#',
       ]) {
         expect(
           PasswordGenerator.evaluate(pwd),
@@ -102,6 +109,62 @@ void main() {
       expect(
         PasswordGenerator.evaluate('k8#Vd2!mQz9@Lp'),
         isNot(PasswordStrength.weak),
+      );
+      // 去掉常见词和年份后还剩 9 个字符
+      expect(
+        PasswordGenerator.evaluate('k8#Vd2!mQz-admin2024'),
+        PasswordStrength.veryStrong,
+      );
+      // 只有年份、没有常见词的不归这条管
+      expect(PasswordGenerator.isCommonPassword('Kz7#Qm9x2024'), isFalse);
+    });
+
+    test('重复的字母用分隔符隔开，不当成助记词', () {
+      for (final pwd in [
+        'a-a-a-a-a-a-a-a',
+        'aaaa aaaa aaaa aaaa',
+        'aaaa-aaaa-aaaa-aaaa-aaaa',
+        'zzzz-zzzz-zzzz-zzzz-zzzz-zzzz-zzzz',
+      ]) {
+        expect(
+          PasswordGenerator.evaluate(pwd),
+          PasswordStrength.weak,
+          reason: pwd,
+        );
+      }
+      expect(
+        PasswordGenerator.evaluate('a-b-c-d-e-f-g-h'),
+        isNot(PasswordStrength.veryStrong),
+      );
+    });
+
+    test('助记词存进条目后，评分和生成器里一样', () {
+      for (var words = 3; words <= 8; words++) {
+        for (final separator in ['-', '_', '.', ' ']) {
+          final passphrase = PasswordGenerator.generatePassphrase(
+            PassphraseOptions(wordCount: words, separator: separator),
+          );
+          expect(
+            PasswordGenerator.evaluate(passphrase),
+            PasswordGenerator.evaluateGenerated(passphrase),
+            reason: passphrase,
+          );
+        }
+      }
+      expect(
+        PasswordGenerator.evaluate('correct-horse-planet'),
+        PasswordStrength.weak,
+      );
+      expect(
+        PasswordGenerator.evaluate('correct-horse-battery-staple'),
+        PasswordStrength.fair,
+      );
+    });
+
+    test('中间有分隔符的随机小写字母不当成助记词', () {
+      expect(
+        PasswordGenerator.evaluate('xkqzvbwjtrpm-wqzjxkvbnrtd'),
+        PasswordStrength.strong,
       );
     });
   });

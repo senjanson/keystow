@@ -91,6 +91,17 @@ final class AutofillUnlockScreenTests: AutofillTestCase {
     attachScreenshot("unlock-light")
   }
 
+  func testFirstUseExplainsWhyPasswordIsNeeded() throws {
+    keychain.storeBiometricKeys()
+    authenticator.enrollment = "someone-added"
+    let unlock = try show()
+    XCTAssertEqual(authenticator.prompts, 0)
+    XCTAssertTrue(
+      visibleLabels(in: unlock.view).contains(AutofillStrings.unlockFirstTimeMessage))
+    XCTAssertFalse(visibleLabels(in: unlock.view).contains(AutofillStrings.useFaceID))
+    attachScreenshot("unlock-first-time")
+  }
+
   func testThrottledDisablesPassword() throws {
     let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
     try UnlockThrottleStore(fileURL: files.unlockThrottle)

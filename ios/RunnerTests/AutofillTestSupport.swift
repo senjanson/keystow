@@ -83,12 +83,14 @@ class AutofillTestCase: XCTestCase {
 final class FakeKeychain: KeychainStringReading {
   var items: [String: String] = [:]
   var error: KeychainError?
+  /// 读了几次密钥
   private(set) var readCount = 0
 
-  /// 主 App 开过面容解锁：两把密钥都在。值只求存在，打不开测试库。
+  /// 主 App 开过面容解锁：两把密钥都在，之后没有新录过。值只求存在，打不开测试库。
   func storeBiometricKeys() {
     items[BiometricKeyStore.fieldAccount] = Data(count: 32).base64EncodedString()
     items[BiometricKeyStore.dbAccount] = String(repeating: "0", count: 64)
+    items[BiometricKeyStore.enrollmentAccount] = FakeAuthenticator.initialEnrollment
   }
 
   func contains(account: String) throws -> Bool {
@@ -98,7 +100,7 @@ final class FakeKeychain: KeychainStringReading {
 
   func string(account: String) throws -> String? {
     if let error = error { throw error }
-    readCount += 1
+    if account != BiometricKeyStore.enrollmentAccount { readCount += 1 }
     return items[account]
   }
 }
@@ -107,7 +109,8 @@ final class FakeAuthenticator: BiometricAuthenticating {
   var available = true
   var result: BiometricAuthResult = .success
   var biometryType: LABiometryType = .faceID
-  var enrollment: String?
+  static let initialEnrollment = "enrolled"
+  var enrollment: String? = FakeAuthenticator.initialEnrollment
   private(set) var prompts = 0
 
   func isAvailable() -> Bool { available }

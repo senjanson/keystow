@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/crypto/password_generator.dart';
 import '../../../../core/layout/desktop_keys.dart';
@@ -9,6 +10,7 @@ import '../../../../core/security/secret_copy.dart';
 import '../../../../core/theme/glass.dart';
 import '../../../../core/theme/keys/key_art.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../providers/generator_providers.dart';
 
 /// 卡片的配色和钥匙。**只由模式和长度设置决定**，绝不能用生成出来的密码算，
 /// 否则等于把密码的特征画在屏幕上。
@@ -443,7 +445,7 @@ class GeneratorActions extends StatelessWidget {
 ///
 /// 至少占两行的高度，长密码缩小字号塞进同样的高度：否则拖长度滑块时
 /// 卡片忽高忽低，手指下面的滑块跟着跑。
-class _PasswordText extends StatelessWidget {
+class _PasswordText extends ConsumerWidget {
   final String password;
   final Color ink;
   final bool large;
@@ -480,7 +482,9 @@ class _PasswordText extends StatelessWidget {
   static const _largeBoxHeight = 97.0;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // 先拿到：复制完这张卡片可能已经不在了
+    final history = ref.read(generatorHistoryProvider.notifier);
     final words = PasswordGenerator.passphraseWordCount(password) != null;
     // 纯数字没有东西要区分，不上色
     final plain = words || !password.contains(RegExp(r'[^0-9]'));
@@ -532,6 +536,10 @@ class _PasswordText extends StatelessWidget {
           alignment: AlignmentDirectional.bottomStart,
           heightFactor: 1,
           child: SecretCopy(
+            // 整个复制出去多半是拿去注册了，和点“复制”一样写历史
+            onCopied: (copied) {
+              if (copied == password) history.remember(copied);
+            },
             child: SelectableText.rich(
               TextSpan(
                 style: style,

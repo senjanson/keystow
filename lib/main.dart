@@ -42,7 +42,14 @@ Future<void> main() async {
 
   await setAsideBrokenSettings();
   // 密码库是加密的，但也不必让同一台电脑的其他用户拿到
-  if (Platform.isLinux) await makePrivate(await vaultDataDirectory());
+  if (Platform.isLinux) {
+    try {
+      await makePrivate(await vaultDataDirectory());
+    } catch (e) {
+      // 改不了权限也要能启动；文件夹建不出来的话，后面会有提示
+      debugPrint('Protecting the data folder failed: ${e.runtimeType}');
+    }
+  }
 
   // 首帧前确定会话状态。失败也不拦启动，VaultStatusNotifier 还会再初始化一次。
   final sessionManager = SessionManager();

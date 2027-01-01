@@ -1,6 +1,7 @@
 /* fr：自动填充扩展的文案。键名和英文默认值在 AutofillStrings.swift。 */
 "autofill.unlock.title" = "Déverrouiller Keystow";
 "autofill.unlock.message" = "Saisissez votre mot de passe principal pour utiliser le remplissage automatique.";
+"autofill.unlock.firstTimeMessage" = "La première fois, saisissez votre mot de passe principal. Ensuite, tout visage ou toute empreinte enregistrés sur cet appareil pourront déverrouiller le remplissage automatique.";
 "autofill.unlock.passwordPlaceholder" = "Mot de passe principal";
 "autofill.unlock.unlockButton" = "Déverrouiller";
 "autofill.unlock.useFaceID" = "Utiliser Face ID";

@@ -320,18 +320,45 @@ extension AppDelegate {
           result(FlutterError(code: "invalid_args", message: "text missing", details: nil))
           return
         }
-        let expireSeconds = (args["expireSeconds"] as? Int) ?? 0
-        var options: [UIPasteboard.OptionsKey: Any] = [.localOnly: true]
-        if expireSeconds > 0 {
-          options[.expirationDate] = Date().addingTimeInterval(TimeInterval(expireSeconds))
-        }
-        // Flutter 的 Clipboard.getData 读的是 UIPasteboard.string，也就是这个类型
-        UIPasteboard.general.setItems([["public.utf8-plain-text": text]], options: options)
+        SensitivePasteboard.shared.write(text, expireSeconds: (args["expireSeconds"] as? Int) ?? 0)
         result(true)
+      case "clearOwned":
+        SensitivePasteboard.shared.clearOwned()
+        result(nil)
       default:
         result(FlutterMethodNotImplemented)
       }
     }
+  }
+}
+
+/// 复制的密码。记下写完时剪贴板的变化计数，清的时候只比较计数：读别的 App 的内容，
+/// 系统会问用户允不允许粘贴。
+final class SensitivePasteboard {
+  static let shared = SensitivePasteboard(.general)
+
+  private let board: UIPasteboard
+  private var owned: Int?
+
+  init(_ board: UIPasteboard) {
+    self.board = board
+  }
+
+  func write(_ text: String, expireSeconds: Int) {
+    var options: [UIPasteboard.OptionsKey: Any] = [.localOnly: true]
+    if expireSeconds > 0 {
+      options[.expirationDate] = Date().addingTimeInterval(TimeInterval(expireSeconds))
+    }
+    // Flutter 的 Clipboard.getData 读的是 UIPasteboard.string，也就是这个类型
+    board.setItems([["public.utf8-plain-text": text]], options: options)
+    owned = board.changeCount
+  }
+
+  /// 剪贴板里还是自己写的就清空
+  func clearOwned() {
+    guard let count = owned else { return }
+    owned = nil
+    if board.changeCount == count { board.items = [] }
   }
 }
 

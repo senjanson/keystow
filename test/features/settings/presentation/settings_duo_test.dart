@@ -35,6 +35,7 @@ import 'package:password_vault/features/settings/data/backup_service.dart';
 import 'package:password_vault/features/vault/data/vault_repository.dart';
 import 'package:password_vault/features/vault/domain/vault_item_model.dart';
 
+import '../../../support/biometrics.dart';
 import '../../../support/duo.dart';
 import '../../../support/shot.dart';
 
@@ -102,6 +103,7 @@ void main() {
   late AppDatabase db;
 
   setUp(() async {
+    mockAndroidBiometrics();
     AutoBackupService.debugIsMacOverride = false;
     tmp = Directory.systemTemp.createTempSync('settings_duo');
     final backups = Directory('${tmp.path}/PasswordVault Backups')

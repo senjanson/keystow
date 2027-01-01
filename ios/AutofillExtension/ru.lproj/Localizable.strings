@@ -1,6 +1,7 @@
 /* ru：自动填充扩展的文案。键名和英文默认值在 AutofillStrings.swift。 */
 "autofill.unlock.title" = "Разблокировка Keystow";
 "autofill.unlock.message" = "Введите мастер-пароль, чтобы использовать автозаполнение.";
+"autofill.unlock.firstTimeMessage" = "В первый раз введите мастер-пароль. После этого автозаполнение можно будет разблокировать любым лицом или отпечатком, добавленным на этом устройстве.";
 "autofill.unlock.passwordPlaceholder" = "Мастер-пароль";
 "autofill.unlock.unlockButton" = "Разблокировать";
 "autofill.unlock.useFaceID" = "Использовать Face ID";

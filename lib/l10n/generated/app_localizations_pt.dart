@@ -394,6 +394,19 @@ class AppLocalizationsPt extends AppLocalizations {
   String get vaultEditDiscardConfirm => 'Descartar';
 
   @override
+  String get vaultDraftLossTitle => 'Você tem alterações não salvas';
+
+  @override
+  String get vaultDraftLossContent =>
+      'Você estava editando um item antes do bloqueio e ele não foi salvo.\nDesbloqueie para continuar editando. Se sair agora, as alterações serão perdidas.';
+
+  @override
+  String get vaultDraftLossStay => 'Não sair';
+
+  @override
+  String get vaultDraftLossQuit => 'Sair mesmo assim';
+
+  @override
   String vaultEditSaveFailed(String error) {
     return 'Falha ao salvar: $error';
   }
@@ -1565,12 +1578,32 @@ class AppLocalizationsPt extends AppLocalizations {
       'Só você sabe sua senha mestra. O app não a armazena nem a envia, e o desenvolvedor não pode vê-la nem redefini-la. Sem ela, o cofre neste dispositivo não pode ser aberto.';
 
   @override
+  String lockForgotBiometricBody(String item) {
+    return 'Se o seu rosto ou a sua impressão digital ainda desbloqueia o Keystow, desbloqueie primeiro e escolha “$item” nos Ajustes. Você poderá importar esse arquivo em um novo cofre. Não use um backup criptografado: ele precisa da senha mestra que você esqueceu.';
+  }
+
+  @override
   String get lockForgotRestoreTitle =>
       'Você pode apagar os dados e restaurar a partir de um backup';
 
   @override
   String get lockForgotRestoreBody =>
       'Se você fez um backup, apague os dados deste dispositivo (desinstale e reinstale o app; no Android, você também pode limpar os dados do app nas configurações do sistema), crie um novo cofre e restaure a partir do backup. Tudo o que estiver neste dispositivo e não tiver backup será perdido.';
+
+  @override
+  String get lockForgotRestoreIosBody =>
+      'Se o backup estiver na pasta Keystow do app Arquivos, mova-o antes para outro lugar. Desinstalar o app também apaga essa pasta.';
+
+  @override
+  String get lockForgotDesktopTitle =>
+      'Você pode criar um novo cofre e restaurar a partir de um backup';
+
+  @override
+  String get lockForgotDesktopBody =>
+      'Neste computador, desinstalar o app não apaga seus dados. Se você fez um backup, encerre o Keystow por completo, renomeie a pasta abaixo e guarde-a. Não a apague. Abra o Keystow novamente, crie um novo cofre e restaure a partir do backup. O que não tiver backup continua na pasta renomeada, caso você se lembre da senha mestra.';
+
+  @override
+  String get lockForgotDesktopFolder => 'Pasta de dados';
 
   @override
   String get lockForgotBackupTitle =>
@@ -1792,6 +1825,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get settingsBiometricDisabled => 'Desbloqueio biométrico desativado';
 
   @override
+  String get settingsBiometricWeakFace =>
+      'O reconhecimento facial deste telefone tem um nível de segurança baixo e não pode ser usado para desbloquear nem para preencher automaticamente. Adicione uma impressão digital nas configurações do sistema.';
+
+  @override
   String get settingsAllowScreenshots => 'Permitir capturas de tela';
 
   @override
@@ -1851,6 +1888,16 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get settingsExportBackupContinue => 'Exportar';
+
+  @override
+  String get settingsBackupInAppFolderTitle => 'O backup está na pasta Keystow';
+
+  @override
+  String get settingsBackupInAppFolderContent =>
+      'Desinstalar o app também apaga esta pasta. Mova o backup para outro lugar no app Arquivos.';
+
+  @override
+  String get settingsBackupInAppFolderOk => 'OK';
 
   @override
   String get settingsChangePwdSuccessOldBackups =>

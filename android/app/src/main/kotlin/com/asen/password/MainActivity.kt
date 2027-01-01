@@ -13,7 +13,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.IOException
 
-// local_auth 要求 FragmentActivity，用 FlutterActivity 时生物识别一律失败
+// 生物识别弹窗要求 FragmentActivity，用 FlutterActivity 时一律失败
 class MainActivity : FlutterFragmentActivity() {
     /**
      * 前台是否禁止截屏和录屏（FLAG_SECURE）。默认禁止；用户在设置里允许截屏后，解锁时由
@@ -119,8 +119,10 @@ class MainActivity : FlutterFragmentActivity() {
     private fun registerSecurityChannels(flutterEngine: FlutterEngine) {
         val messenger = flutterEngine.dartExecutor.binaryMessenger
 
+        val biometrics = StrongBiometrics(this)
         MethodChannel(messenger, biometricEnrollmentChannelName)
             .setMethodCallHandler { call, result ->
+                if (biometrics.handle(call, result)) return@setMethodCallHandler
                 if (call.method != "state") {
                     result.notImplemented()
                     return@setMethodCallHandler

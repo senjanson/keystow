@@ -89,6 +89,7 @@ L’app est écrite en Flutter, avec du code natif pour le remplissage automatiq
 
 - Sur macOS, une fenêtre rapide est aussi accessible depuis la barre des menus avec un raccourci global, et le coffre-fort se verrouille quand le Mac se met en veille.
 - Les versions Windows et Linux sont vérifiées par des tests d’interface automatisés sur GitHub Actions. Elles n’ont pas encore d’icône dans la zone de notification, de raccourci global ni de programme d’installation. Le jumelage entre deux apps sur le même système y a été testé ; la synchronisation avec un vrai téléphone ou un Mac ne l’a pas encore été.
+- Sous Linux, l’app ne démarre pas sans libsecret. Installez-le d’abord : `sudo apt install libsecret-1-0` sous Debian et Ubuntu, `sudo dnf install libsecret` sous Fedora, `sudo pacman -S libsecret` sous Arch.
 - Sous Linux, la synchronisation nécessite un trousseau système (GNOME Keyring ou KWallet) et Avahi pour la recherche d’appareils.
 
 ## Captures d’écran
@@ -141,13 +142,13 @@ Keystow n’a pas été audité par un tiers. Cette section décrit ce que fait 
 - Chaque connexion utilise le [protocole Noise](https://noiseprotocol.org/) avec Curve25519, ChaCha20-Poly1305 et SHA-256. L’implémentation se trouve dans [`noise.dart`](../../lib/features/sync/transport/noise.dart) et est testée avec des vecteurs de test publiés.
 - Le jumelage par QR code utilise la négociation `XKpsk3` ; le code contient la clé publique de l’autre appareil et un secret à usage unique. Deux ordinateurs utilisent `XX`, et vous comparez un nombre à 6 chiffres sur les deux écrans.
 - Les connexions suivantes utilisent `IK` : chaque côté connaît déjà la clé publique de l’autre, et les appareils non jumelés sont refusés.
-- Les appareils ne se synchronisent que lorsque les deux coffres-forts sont déverrouillés. La synchronisation du presse-papiers peut continuer pendant qu’un ordinateur est verrouillé.
+- Les appareils ne se synchronisent que lorsque les deux coffres-forts sont déverrouillés. Sur un ordinateur, la synchronisation du presse-papiers continue si seul le coffre-fort est verrouillé et s’arrête tant que l’écran de verrouillage du système est affiché.
 
 ### Sauvegardes
 
 - Un fichier `.pvbak` est un ZIP qui contient le sel de dérivation de clé et un bloc de données AES-256-GCM avec vos éléments, catégories et icônes personnalisées. Il est chiffré avant de quitter l’app et s’ouvre avec le mot de passe principal que vous aviez au moment de sa création.
 - Les sauvegardes automatiques conservent les 3 fichiers les plus récents, plus un pour chacun des 7 derniers jours comportant une sauvegarde.
-- La connexion à Google n’est utilisée que si vous activez la sauvegarde Google Drive.
+- La connexion à Google n’est utilisée que pour sauvegarder sur Google Drive ou restaurer depuis celui-ci.
 
 Pour signaler une vulnérabilité, suivez [SECURITY.md](../../SECURITY.md) et n’ouvrez pas d’issue publique.
 

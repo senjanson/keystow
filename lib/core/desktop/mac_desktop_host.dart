@@ -15,6 +15,7 @@ import '../../features/sync/providers/sync_providers.dart';
 import '../../features/sync/service/lan_sync_service.dart';
 import '../../features/vault/data/icon_storage.dart';
 import '../../features/vault/domain/vault_item_model.dart';
+import '../../features/vault/presentation/draft_loss_dialog.dart';
 import '../../features/vault/presentation/widgets/vault_home_extras.dart'
     show vaultKeyPalette;
 import '../../features/vault/providers/vault_book_provider.dart';
@@ -129,13 +130,14 @@ class MacDesktopHost with WidgetsBindingObserver {
     switch (call.method) {
       case 'systemLocked':
         _setScreenLocked(true);
+        BiometricService.cancelPending();
         AwayClear.systemLocks.value++;
         // 睡眠、系统锁屏时一定锁，和自动锁定的设置无关
         if (_unlocked) await _lock(auto: true);
       case 'systemUnlocked':
         _setScreenLocked(false);
       case 'confirmLeave':
-        return _confirmLeave();
+        return _confirmLeave(quitting: call.arguments == true);
       case 'windowShown':
         await _uncover();
       case 'menu':
@@ -172,7 +174,15 @@ class MacDesktopHost with WidgetsBindingObserver {
     return null;
   }
 
-  Future<bool> _confirmLeave() async {
+  /// [quitting] 为 false 时只是把窗口藏起来，锁定时暂存的草稿还在
+  Future<bool> _confirmLeave({required bool quitting}) async {
+    if (!_unlocked && quitting) {
+      if (!await _container.read(editDraftStoreProvider).hasDraft()) {
+        return true;
+      }
+      await _shell.showMainWindow();
+      return confirmDraftLoss(_container);
+    }
     final edits = _container.read(unsavedEditsProvider);
     if (!_unlocked || !edits.hasUnsaved) return true;
     // 窗口藏着时看不到弹窗

@@ -90,6 +90,7 @@ struct FlutterSecureStorageKeychain: KeychainStringReading {
 struct BiometricKeyStore {
   static let fieldAccount = "vault_master_key.field"
   static let dbAccount = "vault_master_key.db"
+  static let enrollmentAccount = "vault_master_key.enrollment"
 
   let keychain: KeychainStringReading
 
@@ -101,6 +102,11 @@ struct BiometricKeyStore {
     } catch {
       return false
     }
+  }
+
+  /// 主 App 开启面容解锁时取到的录入状态。没记或读不出时返回 nil。
+  func enrollmentWhenEnabled() -> String? {
+    (try? keychain.string(account: Self.enrollmentAccount)) ?? nil
   }
 
   /// 读出两把密钥。缺一把或格式不对时返回 nil（按没开面容处理，回到主密码）；
@@ -146,23 +152,51 @@ struct BiometricKeyStore {
 
 // MARK: - 录入有没有变过
 
+/// 现在录入的指纹、面容能不能信。
+enum BiometricEnrollmentTrust {
+  /// 和记下的一样。
+  case trusted
+  /// 还没有记录，说不准主 App 开启面容解锁之后有没有人新录过。
+  case unconfirmed
+  /// 记录之后变过，要回主 App 重新开启。
+  case changed
+}
+
 /// 知道锁屏密码的人可以在系统设置里新录一个自己的指纹或面容，不能让它解锁密码库。
 ///
-/// 系统没保证扩展取到的录入状态和主 App 的一样，不能和主 App 记在钥匙串里的比，所以扩展
-/// 自己记一份：第一次用时记下，主 App 重新开启面容解锁时会删掉这个文件，跟着重新记。
+/// 系统没保证扩展取到的录入状态和主 App 的一样，所以扩展自己记一份；主 App 重新开启
+/// 面容解锁时会删掉这个文件。还没有记录时：现在的和主 App 开启时记在钥匙串里的正好一样，
+/// 就是没变过；不一样说明不了什么，要先用一次主密码，再由 `confirm` 记下。
+///
 /// 变了只是不给用面容，回到主密码；密钥由主 App 下次打开时删，扩展不动钥匙串。
 struct BiometricEnrollmentCheck {
   let fileURL: URL
+  let keys: BiometricKeyStore
 
-  /// `current` 是扩展现在取到的录入状态，取不到（nil）时按没变处理。
-  func hasChanged(current: String?) -> Bool {
-    guard let current = current else { return false }
-    if let saved = try? String(contentsOf: fileURL, encoding: .utf8) {
-      return saved != current
+  /// `current` 是扩展现在取到的录入状态，取不到时是 nil。
+  func trust(current: String?) -> BiometricEnrollmentTrust {
+    if let saved = saved {
+      // 已经确认过，取不到按没变处理
+      return current == nil || saved == current ? .trusted : .changed
     }
-    // 写不进去也不拦，下次再记
-    try? current.write(to: fileURL, atomically: true, encoding: .utf8)
-    return false
+    guard let current = current, keys.enrollmentWhenEnabled() == current else {
+      return .unconfirmed
+    }
+    // 写不进去也不要紧，下次再比一次
+    record(current)
+    return .trusted
+  }
+
+  /// 刚用主密码解锁过：本人认可现在录入的这些。变过的不在这里认可。
+  func confirm(current: String?) {
+    guard let current = current, saved == nil else { return }
+    record(current)
+  }
+
+  private var saved: String? { try? String(contentsOf: fileURL, encoding: .utf8) }
+
+  private func record(_ state: String) {
+    try? state.write(to: fileURL, atomically: true, encoding: .utf8)
   }
 }
 

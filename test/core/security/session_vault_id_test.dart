@@ -10,6 +10,8 @@ import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/features/settings/data/vault_id.dart';
 
+import '../../support/biometrics.dart';
+
 const _password = 'master-password';
 const _slow = Timeout(Duration(minutes: 3));
 
@@ -20,7 +22,6 @@ void main() {
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   const pathChannel = MethodChannel('plugins.flutter.io/path_provider');
-  const authChannel = MethodChannel('plugins.flutter.io/local_auth');
 
   late Directory dir;
 
@@ -35,7 +36,6 @@ void main() {
 
   tearDown(() async {
     messenger.setMockMethodCallHandler(pathChannel, null);
-    messenger.setMockMethodCallHandler(authChannel, null);
     debugAllowPlainSqlite = false;
     await dir.delete(recursive: true);
   });
@@ -73,7 +73,7 @@ void main() {
   }, timeout: _slow);
 
   test('生物识别解锁也会补生成', () async {
-    messenger.setMockMethodCallHandler(authChannel, (_) async => true);
+    mockAndroidBiometrics();
     final manager = SessionManager();
     await manager.initialize();
     await manager.setupMasterPassword(_password);

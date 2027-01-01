@@ -128,6 +128,13 @@ class PasswordGenerator {
   /// 评估密码强度
   static PasswordStrength evaluate(String password) {
     if (password.length < 8) return PasswordStrength.weak;
+    final words = _words(password);
+    if (words != null) {
+      // 词表外的词是用户自己想的，按 EFF 词表的大小算
+      return words.every(_legacyWords.contains)
+          ? evaluateGenerated(password)
+          : evaluatePassphrase(words.length);
+    }
     if (isCommonPassword(password)) return PasswordStrength.weak;
 
     int score = 0;
@@ -145,32 +152,65 @@ class PasswordGenerator {
     return PasswordStrength.veryStrong;
   }
 
-  /// 按熵评估助记词强度。
-  ///
-  /// [evaluate] 只看字符类别和长度，5 个小写单词就够“强”，实际只有约 44 bit。
   /// 常见密码换个大小写、把字母换成形近的数字或符号、前后加几位：`Passw0rd!`、
-  /// `P@ssw0rd123`、`Qwerty2024!`。只看字符类别和长度的话它们都是“强”，实际上
-  /// 都在字典攻击的前几千个里。
+  /// `P@ssw0rd123`、`Qwerty2024!`、`Password123456!`。只看字符类别和长度的话它们
+  /// 都是“强”，实际上都在字典攻击的前几千个里。
   static bool isCommonPassword(String password) {
     const leet = {
       '0': 'o', '1': 'i', '!': 'i', '|': 'i', '3': 'e', '4': 'a', '@': 'a',
       '5': 's', r'$': 's', '7': 't', '+': 't', '8': 'b', '9': 'g',
     };
     final lower = password.toLowerCase();
-    // 两种读法：数字按形近字母读（p4ssw0rd），或者数字就是数字（qwerty123）
+    // 整串只有一两种字符反复
+    if (lower.split('').toSet().length <= 2) return true;
+
+    // 两种读法：数字按形近字母读（p4ssw0rd），或者数字就是数字（qwerty123）。
+    // 换字母是一个换一个，两种读法里的位置对得上
     final asLetters = lower.split('').map((c) => leet[c] ?? c).join();
+    final guessable = List.filled(lower.length, false);
     for (final base in _commonPasswordBases) {
-      for (final candidate in [asLetters, lower]) {
-        final at = candidate.indexOf(base);
-        if (at < 0) continue;
-        // 去掉常见词之后只剩一点点（四位年份加一个符号）才算
-        final rest = candidate.length - base.length;
-        if (rest <= 5) return true;
+      for (final reading in [asLetters, lower]) {
+        for (final m in base.allMatches(reading)) {
+          guessable.fillRange(m.start, m.end, true);
+        }
       }
     }
-    // 整串只有一两种字符反复，或者是连续的键位/数字
-    if (lower.split('').toSet().length <= 2) return true;
-    return false;
+    if (!guessable.contains(true)) return false;
+
+    // 常见词旁边的年份和连续数字（123456、9876、000）也不增加多少难度
+    for (final m in RegExp(r'(?:19|20)\d\d').allMatches(lower)) {
+      guessable.fillRange(m.start, m.end, true);
+    }
+    for (final (start, end) in _digitRuns(lower)) {
+      guessable.fillRange(start, end, true);
+    }
+    // 剩下的只有一点点才算
+    return guessable.where((g) => !g).length <= 5;
+  }
+
+  /// 三位以上连着递增、递减或者相同的数字，9 后面接 0 也算。
+  static Iterable<(int, int)> _digitRuns(String text) sync* {
+    final codes = text.codeUnits;
+    bool isDigit(int i) => codes[i] >= 0x30 && codes[i] <= 0x39;
+    var start = 0;
+    while (start < codes.length) {
+      if (!isDigit(start)) {
+        start++;
+        continue;
+      }
+      var end = start + 1;
+      int? step;
+      while (end < codes.length && isDigit(end)) {
+        final next = (codes[end] - codes[end - 1]) % 10;
+        if (next != 0 && next != 1 && next != 9) break;
+        if (step != null && next != step) break;
+        step = next;
+        end++;
+      }
+      if (end - start >= 3) yield (start, end);
+      // 一段的最后一位可以是下一段的开头（12321）
+      start = end - start >= 2 ? end - 1 : end;
+    }
   }
 
   static const _commonPasswordBases = [
@@ -183,6 +223,9 @@ class PasswordGenerator {
     'woaini', 'aini1314', '5201314', '1qaz2wsx', 'qazwsx', '1q2w3e4r',
   ];
 
+  /// 按熵评估助记词强度。
+  ///
+  /// 只看字符类别和长度的话，5 个小写单词就够“强”，用旧词表时实际只有约 44 bit。
   static PasswordStrength evaluatePassphrase(int wordCount) =>
       strengthForBits(wordCount * (log(wordListSize) / ln2));
 
@@ -204,6 +247,19 @@ class PasswordGenerator {
   static int? passphraseWordCount(String password) {
     final separator = _passphrasePattern.firstMatch(password)?.group(1);
     return separator == null ? null : password.split(separator).length;
+  }
+
+  /// 用户输入的密码是一串小写单词时拆成词，不是时返回 null。[passphraseWordCount] 只看
+  /// 有没有分隔符；这里再看长度，比词表里最长的词（9 个字母）还长的多半是随机字母。
+  /// 多数是重复的、或者同一个字母连着打的（`aaaa-aaaa`）也不算：词表里有 t-shirt、
+  /// yo-yo 这样的词，所以允许有几个。
+  static List<String>? _words(String password) {
+    final separator = _passphrasePattern.firstMatch(password)?.group(1);
+    if (separator == null) return null;
+    final words = password.split(separator);
+    if (words.any((w) => w.length > 9)) return null;
+    final real = words.toSet().where((w) => w.split('').toSet().length > 1);
+    return real.length * 2 > words.length ? words : null;
   }
 
   /// 估算生成器产出的密码有多少 bit 熵。

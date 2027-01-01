@@ -9,6 +9,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:password_vault/features/settings/data/app_links.dart';
@@ -17,6 +19,7 @@ import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/platform/autofill_status_service.dart';
 import 'package:password_vault/core/platform/screen_security_service.dart';
 import 'package:password_vault/core/router/main_shell.dart';
+import 'package:password_vault/core/security/auto_lock_hold.dart';
 import 'package:password_vault/core/security/post_unlock_notice.dart';
 import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/core/theme/app_theme.dart';
@@ -35,6 +38,8 @@ import 'package:password_vault/features/settings/presentation/settings_duo.dart'
 import 'package:password_vault/features/settings/presentation/settings_screen.dart';
 import 'package:password_vault/features/settings/presentation/settings_widgets.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
+
+import '../../../support/biometrics.dart';
 
 const _pathProvider = MethodChannel('plugins.flutter.io/path_provider');
 const _packageInfo = MethodChannel('dev.fluttercommunity.plus/package_info');
@@ -1184,53 +1189,73 @@ void main() {
     expect(find.text(loc.settingsBiometricDisabled), findsOneWidget);
   });
 
-  // local_auth 的约定：getAvailableBiometrics 返回 'undefined' 表示有硬件但没录入；
-  // isDeviceSupported 在 iOS 要求设了锁屏密码，在 Android 要求设了安全锁屏或已录入。
   group('生物识别开关的显示规则', () {
     const localAuth = MethodChannel('plugins.flutter.io/local_auth');
     tearDown(() => messenger.setMockMethodCallHandler(localAuth, null));
 
-    void mockLocalAuth({
-      required List<String> biometrics,
-      required bool deviceSupported,
-    }) {
-      messenger.setMockMethodCallHandler(
-        localAuth,
-        (call) async => switch (call.method) {
-          'getAvailableBiometrics' => biometrics,
-          'isDeviceSupported' => deviceSupported,
-          _ => null,
+    // local_auth 的约定：getAvailableBiometrics 返回 'undefined' 表示有硬件但没录入；
+    // isDeviceSupported 在 iOS 要求设了锁屏密码。
+    for (final (name, biometrics, supported, shown) in [
+      ('有硬件但没录入、设了锁屏：显示开关（点了由系统提示去录入）', ['undefined'], true, true),
+      ('已录入：显示开关', ['fingerprint'], true, true),
+      ('没设安全锁屏：不显示（这时系统也不让录入生物识别）', ['undefined'], false, false),
+      ('没有硬件：不显示', <String>[], true, false),
+    ]) {
+      testWidgets(
+        'iPhone $name',
+        (tester) async {
+          messenger.setMockMethodCallHandler(
+            localAuth,
+            (call) async => switch (call.method) {
+              'getAvailableBiometrics' => biometrics,
+              'isDeviceSupported' => supported,
+              _ => null,
+            },
+          );
+          await pumpSettings(tester);
+          expect(
+            find.text(loc.settingsBiometricUnlock),
+            shown ? findsOneWidget : findsNothing,
+          );
         },
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
       );
     }
 
-    testWidgets('有硬件但没录入、设了锁屏：显示开关（点了由系统提示去录入）', (tester) async {
-      mockLocalAuth(biometrics: ['undefined'], deviceSupported: true);
-      await pumpSettings(tester);
-      expect(find.text(loc.settingsBiometricUnlock), findsOneWidget);
-    });
+    for (final (level, shown) in [
+      ('STRONG', true),
+      ('NOT_ENROLLED', true),
+      ('NONE', false),
+    ]) {
+      testWidgets('Android $level：${shown ? '显示' : '不显示'}', (tester) async {
+        mockAndroidBiometrics(level: level);
+        await pumpSettings(tester);
+        expect(
+          find.text(loc.settingsBiometricUnlock),
+          shown ? findsOneWidget : findsNothing,
+        );
+        expect(find.text(loc.settingsBiometricWeakFace), findsNothing);
+      });
+    }
 
-    testWidgets('已录入：显示开关', (tester) async {
-      mockLocalAuth(biometrics: ['fingerprint'], deviceSupported: true);
+    testWidgets('Android 只录入了低等级的人脸：说明原因，开关不能开', (tester) async {
+      mockAndroidBiometrics(level: 'WEAK_ONLY');
       await pumpSettings(tester);
-      expect(find.text(loc.settingsBiometricUnlock), findsOneWidget);
-    });
-
-    testWidgets('没设安全锁屏：不显示（这时系统也不让录入生物识别）', (tester) async {
-      mockLocalAuth(biometrics: ['undefined'], deviceSupported: false);
-      await pumpSettings(tester);
-      expect(find.text(loc.settingsBiometricUnlock), findsNothing);
-    });
-
-    testWidgets('没有硬件：不显示', (tester) async {
-      mockLocalAuth(biometrics: [], deviceSupported: true);
-      await pumpSettings(tester);
-      expect(find.text(loc.settingsBiometricUnlock), findsNothing);
+      expect(find.text(loc.settingsBiometricWeakFace), findsOneWidget);
+      final row = tester.widget<SettingsRow>(
+        find.ancestor(
+          of: find.text(loc.settingsBiometricWeakFace),
+          matching: find.byType(SettingsRow),
+        ),
+      );
+      expect(row.switchValue, isFalse);
+      expect(row.onSwitch, isNull);
+      expect(row.switchUnavailable, isTrue);
     });
 
     testWidgets('已开启但现在不可用：仍显示，好让用户关掉', (tester) async {
       manager.biometricKey = true;
-      mockLocalAuth(biometrics: [], deviceSupported: false);
+      mockAndroidBiometrics(level: 'NONE');
       await pumpSettings(tester);
       expect(find.text(loc.settingsBiometricUnlock), findsOneWidget);
     });
@@ -1558,6 +1583,46 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
       await tester.pumpAndSettle();
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+  }
+
+  for (final inAppFolder in [true, false]) {
+    testWidgets('加密备份存${inAppFolder ? '进 Keystow 文件夹：提醒卸载会一起删掉' : '到别处：不提醒'}',
+        (tester) async {
+      messenger.setMockMethodCallHandler(_share, (call) async {
+        // 在“文件”里找位置很容易超过 30 秒，锁了就弹不出提醒
+        expect(AutoLockHold.active, isTrue);
+        final path = ((call.arguments as Map)['paths'] as List).single as String;
+        if (inAppFolder) {
+          // 用户在分享面板里选了“存储到文件”，还改了名字
+          final docs = await getApplicationDocumentsDirectory();
+          final sub = Directory(p.join(docs.path, '我的备份'));
+          await sub.create(recursive: true);
+          await File(path).copy(p.join(sub.path, '改了名.pvbak'));
+        }
+        return 'com.apple.DocumentManagerUICore.SaveToFiles';
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(_share, null));
+
+      await pumpSettings(tester, size: const Size(402, 2400));
+      await openDataTransfer(tester);
+      await tester.tap(find.text(loc.settingsExportEncryptedBackup));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(loc.settingsExportBackupContinue));
+      final title = find.text(loc.settingsBackupInAppFolderTitle);
+      for (var i = 0; i < 60 && title.evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      await tester.pumpAndSettle();
+      expect(title, inAppFolder ? findsOneWidget : findsNothing);
+      if (inAppFolder) {
+        await tester.tap(find.text(loc.settingsBackupInAppFolderOk));
+        await tester.pumpAndSettle();
+        expect(title, findsNothing);
+      }
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
   }
 

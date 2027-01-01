@@ -396,6 +396,19 @@ class AppLocalizationsFr extends AppLocalizations {
   String get vaultEditDiscardConfirm => 'Abandonner';
 
   @override
+  String get vaultDraftLossTitle => 'Modifications non enregistrées';
+
+  @override
+  String get vaultDraftLossContent =>
+      'Vous modifiiez un élément avant le verrouillage, et il n’a pas été enregistré.\nDéverrouillez pour continuer. Si vous quittez maintenant, les modifications seront perdues.';
+
+  @override
+  String get vaultDraftLossStay => 'Ne pas quitter';
+
+  @override
+  String get vaultDraftLossQuit => 'Quitter quand même';
+
+  @override
   String vaultEditSaveFailed(String error) {
     return 'Échec de l’enregistrement : $error';
   }
@@ -1576,12 +1589,32 @@ class AppLocalizationsFr extends AppLocalizations {
       'Vous seul connaissez votre mot de passe principal. L’app ne le stocke pas et ne l’envoie nulle part, et le développeur ne peut ni le voir ni le réinitialiser. Sans lui, le coffre-fort de cet appareil ne peut pas être ouvert.';
 
   @override
+  String lockForgotBiometricBody(String item) {
+    return 'Si votre visage ou votre empreinte déverrouille encore Keystow, déverrouillez-le d’abord, puis choisissez « $item » dans les réglages. Vous pourrez importer ce fichier dans un nouveau coffre-fort. N’utilisez pas de sauvegarde chiffrée : elle demande le mot de passe principal que vous avez oublié.';
+  }
+
+  @override
   String get lockForgotRestoreTitle =>
       'Vous pouvez effacer les données et restaurer une sauvegarde';
 
   @override
   String get lockForgotRestoreBody =>
       'Si vous avez fait une sauvegarde, effacez les données de cet appareil (désinstallez puis réinstallez l’app ; sur Android, vous pouvez aussi effacer les données de l’app dans les paramètres du système), créez un nouveau coffre-fort, puis restaurez la sauvegarde. Tout ce qui n’a pas été sauvegardé sur cet appareil sera perdu.';
+
+  @override
+  String get lockForgotRestoreIosBody =>
+      'Si votre sauvegarde se trouve dans le dossier Keystow de l’app Fichiers, déplacez-la d’abord ailleurs. Désinstaller l’app supprime aussi ce dossier.';
+
+  @override
+  String get lockForgotDesktopTitle =>
+      'Vous pouvez créer un nouveau coffre-fort et restaurer une sauvegarde';
+
+  @override
+  String get lockForgotDesktopBody =>
+      'Sur cet ordinateur, désinstaller l’app n’efface pas vos données. Si vous avez fait une sauvegarde, quittez complètement Keystow, puis renommez le dossier ci-dessous et gardez-le. Ne le supprimez pas. Rouvrez Keystow, créez un nouveau coffre-fort, puis restaurez la sauvegarde. Ce qui n’a pas été sauvegardé reste dans le dossier renommé, au cas où vous retrouveriez le mot de passe principal.';
+
+  @override
+  String get lockForgotDesktopFolder => 'Dossier des données';
 
   @override
   String get lockForgotBackupTitle =>
@@ -1804,6 +1837,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Déverrouillage biométrique désactivé';
 
   @override
+  String get settingsBiometricWeakFace =>
+      'La reconnaissance faciale de ce téléphone a un niveau de sécurité faible. Elle ne peut pas servir au déverrouillage ni au remplissage automatique. Ajoutez une empreinte digitale dans les paramètres du système.';
+
+  @override
   String get settingsAllowScreenshots => 'Autoriser les captures d’écran';
 
   @override
@@ -1863,6 +1900,17 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsExportBackupContinue => 'Exporter';
+
+  @override
+  String get settingsBackupInAppFolderTitle =>
+      'Votre sauvegarde est dans le dossier Keystow';
+
+  @override
+  String get settingsBackupInAppFolderContent =>
+      'Désinstaller l’app supprime aussi ce dossier. Déplacez la sauvegarde ailleurs dans l’app Fichiers.';
+
+  @override
+  String get settingsBackupInAppFolderOk => 'OK';
 
   @override
   String get settingsChangePwdSuccessOldBackups =>

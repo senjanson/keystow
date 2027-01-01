@@ -39,15 +39,22 @@ class RestoreScreen extends ConsumerWidget {
     final unlocked = status == VaultStatus.unlocked;
     void leave() => _leave(context, unlocked);
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: GlassBackground(
-        child: unlocked
-            ? _RestoreList(onBack: leave)
-            : _NoVaultView(
-                onBack: leave,
-                onSetup: () => context.go('/setup?next=restore'),
-              ),
+    return PopScope(
+      // 首次恢复时下面没有上一页，系统返回会直接退出 App，改走和返回箭头一样的路
+      canPop: ModalRoute.canPopOf(context) ?? true,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) leave();
+      },
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: GlassBackground(
+          child: unlocked
+              ? _RestoreList(onBack: leave)
+              : _NoVaultView(
+                  onBack: leave,
+                  onSetup: () => context.go('/setup?next=restore'),
+                ),
+        ),
       ),
     );
   }

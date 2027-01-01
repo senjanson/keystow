@@ -86,6 +86,7 @@ It is written in Flutter, with native code for autofill, the macOS quick panel a
 
 - macOS also has a menu bar quick panel with a global shortcut, and locks when the Mac sleeps.
 - Windows and Linux builds are checked by automated UI tests on GitHub Actions. They do not have a tray icon, a global shortcut or an installer yet. Pairing between two apps on the same system has been tested there; syncing with a real phone or Mac has not.
+- On Linux, the app does not start without libsecret. Install it first: `sudo apt install libsecret-1-0` on Debian and Ubuntu, `sudo dnf install libsecret` on Fedora, `sudo pacman -S libsecret` on Arch.
 - On Linux, sync needs a system keyring (GNOME Keyring or KWallet) and Avahi for discovery.
 
 ## Screenshots
@@ -138,13 +139,13 @@ Keystow has not been audited by a third party. This section describes what the c
 - Every connection uses the [Noise protocol](https://noiseprotocol.org/) with Curve25519, ChaCha20-Poly1305 and SHA-256. The implementation is in [`noise.dart`](lib/features/sync/transport/noise.dart) and is tested against published test vectors.
 - Pairing by QR code uses the `XKpsk3` handshake; the code carries the other device's public key and a one-time secret. Two computers use `XX`, and you compare a 6-digit number on both screens.
 - Later connections use `IK`: each side already knows the other's public key, and unpaired devices are refused.
-- Devices sync only while both vaults are unlocked. Clipboard sync can keep running while a computer is locked.
+- Devices sync only while both vaults are unlocked. On a computer, clipboard sync keeps running when only the vault is locked, and stops while the system's lock screen is on.
 
 ### Backups
 
 - A `.pvbak` file is a ZIP that holds the key derivation salt and one AES-256-GCM payload with your items, categories and custom icons. It is encrypted before it leaves the app, and opens with the master password you had when it was made.
 - Automatic backups keep the 3 newest files, plus one for each of the last 7 days that have a backup.
-- Google sign-in is only used if you turn on Google Drive backup.
+- Google sign-in is only used when you back up to Google Drive or restore from it.
 
 To report a vulnerability, please follow [SECURITY.md](SECURITY.md) and do not open a public issue.
 

@@ -776,6 +776,30 @@ abstract class AppLocalizations {
   /// **'Discard'**
   String get vaultEditDiscardConfirm;
 
+  /// No description provided for @vaultDraftLossTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You have unsaved changes'**
+  String get vaultDraftLossTitle;
+
+  /// No description provided for @vaultDraftLossContent.
+  ///
+  /// In en, this message translates to:
+  /// **'You were editing an item when Keystow locked, and it wasn\'t saved.\nUnlock to keep editing. If you quit now, the changes are lost.'**
+  String get vaultDraftLossContent;
+
+  /// No description provided for @vaultDraftLossStay.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t quit'**
+  String get vaultDraftLossStay;
+
+  /// No description provided for @vaultDraftLossQuit.
+  ///
+  /// In en, this message translates to:
+  /// **'Quit anyway'**
+  String get vaultDraftLossQuit;
+
   /// No description provided for @vaultEditSaveFailed.
   ///
   /// In en, this message translates to:
@@ -2740,6 +2764,12 @@ abstract class AppLocalizations {
   /// **'Only you know your master password. The app doesn\'t store or upload it, and the developer can\'t see or reset it. Without it, the vault on this device can\'t be opened.'**
   String get lockForgotNoRecoveryBody;
 
+  /// No description provided for @lockForgotBiometricBody.
+  ///
+  /// In en, this message translates to:
+  /// **'If your face or fingerprint still unlocks Keystow, unlock it first, then choose “{item}” in Settings. You can import that file into a new vault. Don\'t use an encrypted backup: it needs the master password you forgot.'**
+  String lockForgotBiometricBody(String item);
+
   /// No description provided for @lockForgotRestoreTitle.
   ///
   /// In en, this message translates to:
@@ -2751,6 +2781,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'If you made a backup, erase the data on this device (uninstall and reinstall the app; on Android you can also clear the app\'s data in system settings), create a new vault, then restore from the backup. Anything on this device that wasn\'t backed up will be lost.'**
   String get lockForgotRestoreBody;
+
+  /// No description provided for @lockForgotRestoreIosBody.
+  ///
+  /// In en, this message translates to:
+  /// **'If your backup is in the Keystow folder in the Files app, move it somewhere else first. Uninstalling the app deletes that folder too.'**
+  String get lockForgotRestoreIosBody;
+
+  /// No description provided for @lockForgotDesktopTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You can create a new vault and restore from a backup'**
+  String get lockForgotDesktopTitle;
+
+  /// No description provided for @lockForgotDesktopBody.
+  ///
+  /// In en, this message translates to:
+  /// **'On this computer, uninstalling the app doesn\'t remove your data. If you made a backup, quit Keystow completely, then rename the folder below and keep it. Don\'t delete it. Open Keystow again, create a new vault, then restore from the backup. Anything that wasn\'t backed up stays in the renamed folder, in case you remember the master password.'**
+  String get lockForgotDesktopBody;
+
+  /// No description provided for @lockForgotDesktopFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Data folder'**
+  String get lockForgotDesktopFolder;
 
   /// No description provided for @lockForgotBackupTitle.
   ///
@@ -3130,6 +3184,12 @@ abstract class AppLocalizations {
   /// **'Biometric unlock turned off'**
   String get settingsBiometricDisabled;
 
+  /// No description provided for @settingsBiometricWeakFace.
+  ///
+  /// In en, this message translates to:
+  /// **'Face recognition on this phone has a low security level, so it can\'t be used for unlocking or autofill. Add a fingerprint in system settings.'**
+  String get settingsBiometricWeakFace;
+
   /// No description provided for @settingsAllowScreenshots.
   ///
   /// In en, this message translates to:
@@ -3231,6 +3291,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Export'**
   String get settingsExportBackupContinue;
+
+  /// No description provided for @settingsBackupInAppFolderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your backup is in the Keystow folder'**
+  String get settingsBackupInAppFolderTitle;
+
+  /// No description provided for @settingsBackupInAppFolderContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Uninstalling the app deletes this folder too. Move the backup somewhere else in the Files app.'**
+  String get settingsBackupInAppFolderContent;
+
+  /// No description provided for @settingsBackupInAppFolderOk.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get settingsBackupInAppFolderOk;
 
   /// No description provided for @settingsChangePwdSuccessOldBackups.
   ///

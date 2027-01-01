@@ -1,16 +1,22 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/layout/duo_cover.dart';
 import '../../../core/layout/duo_layout.dart';
+import '../../../core/security/biometric_service.dart';
+import '../../../core/storage/vault_data_directory.dart';
 import '../../../core/theme/glass.dart';
 import '../../../core/theme/keys/key_art.dart';
+import '../../../core/theme/screen_adapter.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'widgets/fade_bottom.dart';
 
 /// 锁屏「忘记主密码？」的说明页（B4）：无法找回、可以抹掉数据后从备份恢复、
 /// 备份也需要当时的主密码。只是说明，不在这里抹掉任何数据。
+///
+/// 电脑上卸载不会清数据，改成教用户给数据文件夹改名，并给出它的位置。
 class ForgotMasterPasswordScreen extends StatelessWidget {
   const ForgotMasterPasswordScreen({super.key});
 
@@ -101,15 +107,39 @@ class ForgotMasterPasswordScreen extends StatelessWidget {
     double titleSize = 17,
   }) =>
       [
-        for (final (title, body) in [
-          (loc.lockForgotNoRecoveryTitle, loc.lockForgotNoRecoveryBody),
-          (loc.lockForgotRestoreTitle, loc.lockForgotRestoreBody),
-          (loc.lockForgotBackupTitle, loc.lockForgotBackupBody),
+        for (final (title, body, extra) in [
+          (
+            loc.lockForgotNoRecoveryTitle,
+            [
+              loc.lockForgotNoRecoveryBody,
+              if (BiometricService.isSupported)
+                loc.lockForgotBiometricBody(loc.settingsExportJson),
+            ],
+            null,
+          ),
+          if (ScreenAdapter.isDesktop)
+            (
+              loc.lockForgotDesktopTitle,
+              [loc.lockForgotDesktopBody],
+              _DataFolder(colors: colors),
+            )
+          else
+            (
+              loc.lockForgotRestoreTitle,
+              [
+                loc.lockForgotRestoreBody,
+                if (defaultTargetPlatform == TargetPlatform.iOS)
+                  loc.lockForgotRestoreIosBody,
+              ],
+              null,
+            ),
+          (loc.lockForgotBackupTitle, [loc.lockForgotBackupBody], null),
         ])
           _Section(
             colors: colors,
             title: title,
             body: body,
+            extra: extra,
             titleSize: titleSize,
           ),
       ];
@@ -194,6 +224,13 @@ class _ForgotColors {
     required this.button,
     required this.onButton,
   });
+
+  TextStyle get bodyStyle => TextStyle(
+        fontSize: 14,
+        height: 1.5,
+        fontWeight: FontWeight.w500,
+        color: sub,
+      );
 
   static _ForgotColors of(Brightness b) =>
       b == Brightness.dark ? _dark : _light;
@@ -321,13 +358,17 @@ class _HeaderPainter extends CustomPainter {
 class _Section extends StatelessWidget {
   final _ForgotColors colors;
   final String title;
-  final String body;
+
+  /// 一项一段
+  final List<String> body;
+  final Widget? extra;
   final double titleSize;
 
   const _Section({
     required this.colors,
     required this.title,
     required this.body,
+    this.extra,
     this.titleSize = 17,
   });
 
@@ -358,17 +399,68 @@ class _Section extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 3),
-          Text(
-            body,
-            style: TextStyle(
-              fontSize: 14,
-              height: 1.5,
-              fontWeight: FontWeight.w500,
-              color: colors.sub,
-            ),
-          ),
+          for (final (i, text) in body.indexed) ...[
+            if (i > 0) const SizedBox(height: 8),
+            Text(text, style: colors.bodyStyle),
+          ],
+          if (extra case final extra?) ...[const SizedBox(height: 8), extra],
         ],
       ),
+    );
+  }
+}
+
+/// 这台电脑上数据文件夹的位置，可以选中复制
+class _DataFolder extends StatefulWidget {
+  final _ForgotColors colors;
+  const _DataFolder({required this.colors});
+
+  @override
+  State<_DataFolder> createState() => _DataFolderState();
+}
+
+class _DataFolderState extends State<_DataFolder> {
+  String? _path;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final dir = await vaultDataDirectory();
+      if (mounted) setState(() => _path = dir.path);
+    } catch (e) {
+      debugPrint('Locate data folder failed: ${e.runtimeType}');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final path = _path;
+    if (path == null) return const SizedBox.shrink();
+    final style = widget.colors.bodyStyle;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          AppLocalizations.of(context).lockForgotDesktopFolder,
+          style: style.copyWith(
+            fontWeight: FontWeight.w700,
+            color: widget.colors.ink,
+          ),
+        ),
+        SelectableText(
+          path,
+          textDirection: TextDirection.ltr,
+          textAlign: Directionality.of(context) == TextDirection.rtl
+              ? TextAlign.right
+              : TextAlign.left,
+          style: style.copyWith(color: widget.colors.ink),
+        ),
+      ],
     );
   }
 }

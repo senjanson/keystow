@@ -110,6 +110,25 @@ void main() {
       expect(location(), '/vault');
     });
 
+    testWidgets('恢复页下面没有上一页时，系统返回和页面上的返回箭头走同一条路', (tester) async {
+      await pumpRouter(tester, VaultStatus.uninitialized);
+      // 首次恢复：设好主密码后路由直接换成恢复页
+      container.read(routerProvider).go('/restore');
+      await pumpTransition(tester);
+
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await pumpTransition(tester);
+      expect(location(), '/setup');
+
+      // 从建库页推进来的照常退回去
+      container.read(routerProvider).push('/restore');
+      await pumpTransition(tester);
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await pumpTransition(tester);
+      expect(find.byType(RestoreScreen), findsNothing);
+      expect(find.byType(SetupMasterPasswordScreen), findsOneWidget);
+    });
+
     testWidgets('未初始化时可以打开恢复页，页面说明先建库并能回到建库页', (tester) async {
       await pumpRouter(tester, VaultStatus.uninitialized);
       final loc = lookupAppLocalizations(const Locale('en'));

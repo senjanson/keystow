@@ -89,6 +89,7 @@ Uygulama Flutter ile yazılmıştır; otomatik doldurma, macOS hızlı paneli ve
 
 - macOS’te ayrıca genel bir kestirmeyle açılan menü çubuğu hızlı paneli vardır ve Mac uyku durumuna geçtiğinde kasa kilitlenir.
 - Windows ve Linux sürümleri GitHub Actions üzerindeki otomatik arayüz testleriyle denetlenir. Henüz tepsi simgeleri, genel kestirmeleri ve yükleyicileri yoktur. Aynı sistemdeki iki uygulamanın eşlenmesi orada test edildi; gerçek bir telefon veya Mac ile eşzamanlama henüz test edilmedi.
+- Linux’ta libsecret olmadan uygulama açılmaz. Önce yükleyin: Debian ve Ubuntu’da `sudo apt install libsecret-1-0`, Fedora’da `sudo dnf install libsecret`, Arch’ta `sudo pacman -S libsecret`.
 - Linux’ta eşzamanlama için bir sistem anahtarlığı (GNOME Keyring veya KWallet) ve aygıt bulma için Avahi gerekir.
 
 ## Ekran görüntüleri
@@ -141,13 +142,13 @@ Keystow üçüncü bir tarafça denetlenmemiştir. Bu bölüm kodun bugün ne ya
 - Her bağlantı Curve25519, ChaCha20-Poly1305 ve SHA-256 ile [Noise protokolünü](https://noiseprotocol.org/) kullanır. Uygulaması [`noise.dart`](../../lib/features/sync/transport/noise.dart) dosyasındadır ve yayımlanmış test vektörleriyle sınanır.
 - QR koduyla eşleme `XKpsk3` el sıkışmasını kullanır; kodda diğer aygıtın açık anahtarı ve tek kullanımlık bir gizli değer bulunur. İki bilgisayar `XX` kullanır ve siz iki ekrandaki 6 haneli sayıyı karşılaştırırsınız.
 - Sonraki bağlantılar `IK` kullanır: iki taraf da diğerinin açık anahtarını zaten bilir ve eşlenmemiş aygıtlar reddedilir.
-- Aygıtlar yalnızca iki kasanın da kilidi açıkken eşzamanlanır. Pano eşzamanlama, bilgisayar kilitliyken de sürebilir.
+- Aygıtlar yalnızca iki kasanın da kilidi açıkken eşzamanlanır. Bilgisayarda yalnızca kasa kilitliyken pano eşzamanlama sürer; sistemin kilit ekranı açıkken durur.
 
 ### Yedekler
 
 - `.pvbak` dosyası, anahtar türetme tuzunu ve öğelerinizi, kategorilerinizi ve özel simgelerinizi içeren tek bir AES-256-GCM veri bloğunu barındıran bir ZIP’tir. Uygulamadan çıkmadan önce şifrelenir ve oluşturulduğu sıradaki ana parolanızla açılır.
 - Otomatik yedekleme en yeni 3 dosyayı, ayrıca yedeği bulunan son 7 günün her biri için birer dosyayı saklar.
-- Google ile giriş yalnızca Google Drive yedeklemesini açarsanız kullanılır.
+- Google ile giriş yalnızca Google Drive’a yedeklerken veya oradan geri yüklerken kullanılır.
 
 Güvenlik açığı bildirmek için lütfen [SECURITY.md](../../SECURITY.md) dosyasını izleyin ve herkese açık bir issue açmayın.
 

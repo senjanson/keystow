@@ -1,6 +1,7 @@
 /* zh-Hant：自动填充扩展的文案。键名和英文默认值在 AutofillStrings.swift。 */
 "autofill.unlock.title" = "解鎖 Keystow";
 "autofill.unlock.message" = "輸入主密碼以使用自動填寫。";
+"autofill.unlock.firstTimeMessage" = "第一次使用請輸入主密碼。之後，這台裝置上加入的所有臉孔和指紋都能解鎖自動填寫。";
 "autofill.unlock.passwordPlaceholder" = "主密碼";
 "autofill.unlock.unlockButton" = "解鎖";
 "autofill.unlock.useFaceID" = "使用 Face ID";

@@ -1,6 +1,7 @@
 /* 自动填充扩展的简体中文文案。键名和英文默认值在 AutofillStrings.swift。 */
 "autofill.unlock.title" = "解锁 Keystow";
 "autofill.unlock.message" = "输入主密码后自动填充。";
+"autofill.unlock.firstTimeMessage" = "第一次用请输入主密码。之后，这台设备上录入的所有面容和指纹都能解锁自动填充。";
 "autofill.unlock.passwordPlaceholder" = "主密码";
 "autofill.unlock.unlockButton" = "解锁";
 "autofill.unlock.useFaceID" = "使用面容 ID";

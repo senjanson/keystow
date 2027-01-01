@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/crypto/field_encryptor.dart';
 import '../../../core/crypto/key_derivation.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/security/auto_lock_hold.dart';
 import '../../../core/security/session_manager.dart';
 import '../../categories/data/category_repository.dart';
 import '../../sync/data/sync_pause.dart';
@@ -214,7 +215,9 @@ class BackupService {
   /// [shareSubjectPrefix] 是分享对话框 subject 的本地化前缀（如 "Keystow Backup"），
   /// 调用方从 `AppLocalizations` 取，service 内部把时间戳拼到后面。
   /// [sharePositionOrigin] 是 iPad 分享弹窗的锚点，iPad 上不传会直接报错。
-  static Future<void> export(
+  ///
+  /// 返回 true 表示 iPhone 上存进了 Keystow 自己的文件夹：卸载时会一起删掉，界面要提醒。
+  static Future<bool> export(
     VaultRepository vaultRepo,
     CategoryRepository categoryRepo,
     Uint8List fieldKey, {
@@ -238,14 +241,38 @@ class BackupService {
     );
     await file.writeAsBytes(zipBytes);
 
+    final before = await _backupsInAppFolder();
+    Future<void> share() => Share.shareXFiles(
+      [XFile(file.path, mimeType: 'application/octet-stream')],
+      subject: '$shareSubjectPrefix $ts',
+      sharePositionOrigin: sharePositionOrigin,
+    );
+
     try {
-      await Share.shareXFiles(
-        [XFile(file.path, mimeType: 'application/octet-stream')],
-        subject: '$shareSubjectPrefix $ts',
-        sharePositionOrigin: sharePositionOrigin,
-      );
+      // iPhone 的分享面板开着时触摸到不了 App，照常计时的话 30 秒就锁了，后面的
+      // 提醒也弹不出来
+      await (defaultTargetPlatform == TargetPlatform.iOS
+          ? AutoLockHold.during(share)
+          : share());
     } finally {
       if (await file.exists()) await file.delete();
+    }
+    return (await _backupsInAppFolder()).difference(before).isNotEmpty;
+  }
+
+  /// “文件”App 里 Keystow 文件夹中的备份。分享面板不说存到了哪里，存的时候还能改
+  /// 名字，只能前后各看一次。其他系统上没有这个文件夹，是空的。
+  static Future<Set<String>> _backupsInAppFolder() async {
+    if (defaultTargetPlatform != TargetPlatform.iOS) return const {};
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      return {
+        await for (final entity in dir.list(recursive: true))
+          if (entity is File && entity.path.endsWith('.pvbak')) entity.path,
+      };
+    } catch (e) {
+      debugPrint('Look for backups in app folder failed: ${e.runtimeType}');
+      return const {};
     }
   }
 

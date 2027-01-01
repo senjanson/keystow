@@ -471,7 +471,8 @@ Future<bool> showGlassConfirm({
   required String title,
   required String content,
   String? subtitle,
-  required String cancelLabel,
+  // 不给就只有一个按钮
+  String? cancelLabel,
   required String confirmLabel,
   bool destructive = false,
   GlassDialogIcon? icon,
@@ -503,10 +504,11 @@ Future<bool> showGlassConfirm({
         ),
       ),
       actions: [
-        GlassDialogAction(
-          label: cancelLabel,
-          onPressed: () => Navigator.of(ctx).pop(false),
-        ),
+        if (cancelLabel != null)
+          GlassDialogAction(
+            label: cancelLabel,
+            onPressed: () => Navigator.of(ctx).pop(false),
+          ),
         GlassDialogAction(
           label: confirmLabel,
           emphasized: true,

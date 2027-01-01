@@ -24,6 +24,8 @@ import 'package:password_vault/features/vault/providers/password_health_provider
 import 'package:password_vault/features/vault/providers/vault_providers.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
 
+import '../../support/biometrics.dart';
+
 /// 浅色、深色下，主要页面都能正常画出来、没有溢出；文字和底色对比度够用。
 class _LockedSession extends SessionManager {
   @override
@@ -68,6 +70,7 @@ void main() {
   const authChannel = MethodChannel('plugins.flutter.io/local_auth');
 
   setUp(() {
+    mockAndroidBiometrics();
     messenger.setMockMethodCallHandler(authChannel, (call) async {
       return switch (call.method) {
         'getAvailableBiometrics' => <String>['face'],

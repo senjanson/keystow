@@ -165,18 +165,20 @@ void main() {
       'ITSL-z|wdZ*Ie8G;wV+s.Ac[fa}s.LCL=7-Y1PW8qMVKkooIsA8eDFXs?C90WAW4',
     ]) {
       await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('zh'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: GeneratorCard(
-                password: password,
-                look: GeneratorCardLook.random(64),
-                onCopy: () {},
-                onRefresh: () {},
+        ProviderScope(
+          child: MaterialApp(
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: GeneratorCard(
+                  password: password,
+                  look: GeneratorCardLook.random(64),
+                  onCopy: () {},
+                  onRefresh: () {},
+                ),
               ),
             ),
           ),

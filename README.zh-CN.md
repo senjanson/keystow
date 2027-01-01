@@ -86,6 +86,7 @@ Keystow 把登录、银行卡、身份信息和安全笔记存在你设备上的
 
 - macOS 版还有菜单栏小窗和全局快捷键，Mac 睡眠时自动锁定。
 - Windows 和 Linux 版在 GitHub Actions 上做自动界面测试，还没有托盘图标、全局快捷键和安装包。同一个系统里两个 App 互相配对测过，和真实的手机、Mac 同步没有测过。
+- 在 Linux 上没装 libsecret 就打不开，要先装好：Debian、Ubuntu 用 `sudo apt install libsecret-1-0`，Fedora 用 `sudo dnf install libsecret`，Arch 用 `sudo pacman -S libsecret`。
 - 在 Linux 上同步要有系统密钥环（GNOME 密钥环或 KWallet），发现设备要有 Avahi。
 
 ## 截图
@@ -138,13 +139,13 @@ Keystow 没有做过第三方安全审计。下面写的是代码现在的做法
 - 每个连接都用 [Noise 协议](https://noiseprotocol.org/)加密，算法是 Curve25519、ChaCha20-Poly1305、SHA-256。实现见 [`noise.dart`](lib/features/sync/transport/noise.dart)，用公开的测试向量核对过。
 - 扫码配对用 `XKpsk3` 握手，二维码里有对方的公钥和一次性密钥。两台电脑之间用 `XX`，由你核对两边屏幕上的 6 位数字。
 - 以后重连用 `IK`：双方都已经存着对方的公钥，没配对过的设备会被拒绝。
-- 两边的密码库都解锁时才同步。电脑锁定时，剪贴板同步可以继续。
+- 两边的密码库都解锁时才同步。在电脑上，只锁了密码库时剪贴板同步会继续；系统锁屏时停止。
 
 ### 备份
 
 - `.pvbak` 是一个 ZIP，里面有派生密钥用的盐和一份 AES-256-GCM 加密的内容，包括条目、分类和自定义图标。离开 App 之前就已经加密，要用做备份时的主密码打开。
 - 自动备份保留最近 3 份，再加最近 7 个有备份的日子各 1 份。
-- 只有打开 Google Drive 备份时才会用到 Google 登录。
+- 只有使用 Google Drive 备份或恢复时才会用到 Google 登录。
 
 发现漏洞请按 [SECURITY.md](SECURITY.md#安全策略) 报告，不要发公开的 issue。
 

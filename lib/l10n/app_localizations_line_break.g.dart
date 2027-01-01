@@ -326,6 +326,18 @@ class LineBreakAppLocalizations extends AppLocalizations {
   String get vaultEditDiscardConfirm => _f(base.vaultEditDiscardConfirm);
 
   @override
+  String get vaultDraftLossTitle => _f(base.vaultDraftLossTitle);
+
+  @override
+  String get vaultDraftLossContent => _f(base.vaultDraftLossContent);
+
+  @override
+  String get vaultDraftLossStay => _f(base.vaultDraftLossStay);
+
+  @override
+  String get vaultDraftLossQuit => _f(base.vaultDraftLossQuit);
+
+  @override
   String get vaultEditFieldTitle => _f(base.vaultEditFieldTitle);
 
   @override
@@ -1274,6 +1286,18 @@ class LineBreakAppLocalizations extends AppLocalizations {
   String get lockForgotRestoreBody => _f(base.lockForgotRestoreBody);
 
   @override
+  String get lockForgotRestoreIosBody => _f(base.lockForgotRestoreIosBody);
+
+  @override
+  String get lockForgotDesktopTitle => _f(base.lockForgotDesktopTitle);
+
+  @override
+  String get lockForgotDesktopBody => _f(base.lockForgotDesktopBody);
+
+  @override
+  String get lockForgotDesktopFolder => _f(base.lockForgotDesktopFolder);
+
+  @override
   String get lockForgotBackupTitle => _f(base.lockForgotBackupTitle);
 
   @override
@@ -1447,6 +1471,9 @@ class LineBreakAppLocalizations extends AppLocalizations {
   String get settingsBiometricDisabled => _f(base.settingsBiometricDisabled);
 
   @override
+  String get settingsBiometricWeakFace => _f(base.settingsBiometricWeakFace);
+
+  @override
   String get settingsAllowScreenshots => _f(base.settingsAllowScreenshots);
 
   @override
@@ -1505,6 +1532,18 @@ class LineBreakAppLocalizations extends AppLocalizations {
   @override
   String get settingsExportBackupContinue =>
       _f(base.settingsExportBackupContinue);
+
+  @override
+  String get settingsBackupInAppFolderTitle =>
+      _f(base.settingsBackupInAppFolderTitle);
+
+  @override
+  String get settingsBackupInAppFolderContent =>
+      _f(base.settingsBackupInAppFolderContent);
+
+  @override
+  String get settingsBackupInAppFolderOk =>
+      _f(base.settingsBackupInAppFolderOk);
 
   @override
   String get settingsChangePwdSuccessOldBackups =>
@@ -2870,6 +2909,10 @@ class LineBreakAppLocalizations extends AppLocalizations {
   @override
   String settingsImportInterrupted(int imported, int total) =>
       _f(base.settingsImportInterrupted(imported, total));
+
+  @override
+  String lockForgotBiometricBody(String item) =>
+      _f.withArgs(base.lockForgotBiometricBody(_a(0)), [item]);
 
   @override
   String settingsBackupAfterSetup(String setting, String result) => _f

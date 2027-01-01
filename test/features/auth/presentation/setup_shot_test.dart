@@ -11,6 +11,8 @@ import 'package:password_vault/features/auth/presentation/setup_master_password_
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
 
+import '../../../support/biometrics.dart';
+import '../../../support/desktop.dart';
 import '../../../support/shot.dart';
 
 class _FakeSessionManager extends SessionManager {
@@ -29,6 +31,7 @@ void main() {
   final zh = lookupAppLocalizations(const Locale('zh'));
 
   setUp(() {
+    mockAndroidBiometrics();
     messenger.setMockMethodCallHandler(
       authChannel,
       (call) async => switch (call.method) {
@@ -227,6 +230,52 @@ void main() {
       expect(tester.takeException(), isNull);
       await saveShot(tester, 'forgot_en');
     });
+
+    testWidgets(
+      'iPhone：说明还能用面容取回，和先移走 Keystow 文件夹里的备份',
+      (tester) async {
+        useDesignScreen(tester, size: const Size(402, 1100));
+        await pump(tester, home: home);
+        expect(
+          find.text(zh.lockForgotBiometricBody(zh.settingsExportJson)),
+          findsOneWidget,
+        );
+        expect(find.text(zh.lockForgotRestoreIosBody), findsOneWidget);
+        expect(find.text(zh.lockForgotDesktopBody), findsNothing);
+        await saveShot(tester, 'forgot_ios');
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+
+    for (final platform in [
+      TargetPlatform.macOS,
+      TargetPlatform.windows,
+      TargetPlatform.linux,
+    ]) {
+      testDesktop('电脑：教改文件夹名，给出位置 ${platform.name}', platform: platform,
+          (tester) async {
+        const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+        const folder = '/Users/me/Library/Application Support/keystow';
+        messenger.setMockMethodCallHandler(pathProvider, (_) async => folder);
+        addTearDown(
+          () => messenger.setMockMethodCallHandler(pathProvider, null),
+        );
+        await setDesktopWindow(tester, kDesktopWindow);
+        await pump(tester, home: home);
+        await tester.pumpAndSettle();
+        await saveShot(tester, 'forgot_${platform.name}');
+        expect(find.text(zh.lockForgotDesktopBody), findsOneWidget);
+        expect(
+          tester.widget<SelectableText>(find.byType(SelectableText)).data,
+          folder,
+        );
+        expect(find.text(zh.lockForgotRestoreBody), findsNothing);
+        expect(
+          find.text(zh.lockForgotBiometricBody(zh.settingsExportJson)),
+          platform == TargetPlatform.macOS ? findsOneWidget : findsNothing,
+        );
+      });
+    }
 
     testWidgets('从右往左', (tester) async {
       useDesignScreen(tester);

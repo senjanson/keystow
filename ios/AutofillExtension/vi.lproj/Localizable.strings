@@ -1,6 +1,7 @@
 /* vi：自动填充扩展的文案。键名和英文默认值在 AutofillStrings.swift。 */
 "autofill.unlock.title" = "Mở khóa Keystow";
 "autofill.unlock.message" = "Nhập mật khẩu chính để dùng Tự động điền.";
+"autofill.unlock.firstTimeMessage" = "Lần đầu, hãy nhập mật khẩu chính. Sau đó, mọi khuôn mặt và vân tay đã thiết lập trên thiết bị này đều có thể mở khóa Tự động điền.";
 "autofill.unlock.passwordPlaceholder" = "Mật khẩu chính";
 "autofill.unlock.unlockButton" = "Mở khóa";
 "autofill.unlock.useFaceID" = "Dùng Face ID";

@@ -46,13 +46,18 @@ final class AutofillShotTests: AutofillTestCase {
     host.tearDown()
   }
 
-  private func unlockScreen(biometrics: Bool, message: String? = nil) -> UIViewController {
+  private func unlockScreen(
+    biometrics: Bool, firstTime: Bool = false, message: String? = nil
+  ) -> UIViewController {
     let keychain = FakeKeychain()
     if biometrics {
       keychain.storeBiometricKeys()
     }
     let authenticator = FakeAuthenticator()
     authenticator.result = .cancelled
+    // 前一张截图会记下录入状态
+    try? FileManager.default.removeItem(at: files.biometricEnrollment)
+    if firstTime { authenticator.enrollment = "other" }
     return UnlockViewController(
       unlocker: VaultUnlocker(files: files, keychain: keychain, authenticator: authenticator),
       initialMessage: message, allowsAutomaticBiometrics: false)
@@ -84,6 +89,7 @@ final class AutofillShotTests: AutofillTestCase {
   func testUnlockShots() throws {
     try shoot(unlockScreen(biometrics: true), "unlock_light")
     try shoot(unlockScreen(biometrics: true), "unlock_dark", style: .dark)
+    try shoot(unlockScreen(biometrics: true, firstTime: true), "unlock_first_time")
     try shoot(
       unlockScreen(biometrics: false, message: AutofillStrings.wrongPassword), "unlock_error")
     try shoot(unlockScreen(biometrics: true), "unlock_rtl", rightToLeft: true)

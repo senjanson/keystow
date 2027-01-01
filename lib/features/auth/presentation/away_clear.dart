@@ -4,6 +4,18 @@ import 'package:flutter/widgets.dart';
 
 import '../../../core/theme/screen_adapter.dart';
 
+/// 换一个空的输入框控制器。
+///
+/// 只清文字的话，撤销记录还在，按一下 Ctrl/⌘+Z 或摇一摇，密码就回来了。换了控制器，
+/// 输入框会丢掉撤销记录，焦点和键盘不受影响。在 setState 里调用，用返回的那个。
+TextEditingController replaceSecretController(TextEditingController old) {
+  // 撤销记录隔 500 毫秒才写一次，换控制器取消不了还没写的那次。先清空，让它写空的
+  old.clear();
+  // 这一帧的输入框还在用旧的
+  WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+  return TextEditingController();
+}
+
 /// 输了一半的主密码不能一直留在输入框里：离开 App 后清掉，否则别人拿到设备点一下
 /// “显示”就能看到。
 ///

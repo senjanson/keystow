@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -153,6 +154,97 @@ void main() {
       go(tester, [AppLifecycleState.inactive, AppLifecycleState.resumed]);
       await tester.pump();
       expect(texts(tester), ['']);
+      await close(tester);
+    });
+  }
+
+  /// 清空后撤销，密码不能回来；之后还能接着输入
+  Future<void> expectNoUndo(
+    WidgetTester tester,
+    Future<void> Function() undo,
+  ) async {
+    final count = texts(tester).length;
+    final last = find.byType(EditableText).last;
+    await tester.showKeyboard(last);
+    // 输入框隔 500 毫秒才写一次撤销记录，刚打完就清空时那一次还没写
+    for (final typedAgo in const [
+      Duration(seconds: 1),
+      Duration(milliseconds: 100),
+    ]) {
+      await tester.enterText(last, 'my-master-password');
+      await tester.pump(typedAgo);
+      AwayClear.systemLocks.value++;
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await undo();
+      await tester.pump();
+      expect(texts(tester), List.filled(count, ''));
+      expect(
+        tester.state<EditableTextState>(last).widget.focusNode.hasFocus,
+        isTrue,
+      );
+
+      await tester.enterText(last, 'x');
+      await tester.pump(const Duration(seconds: 1));
+      await undo();
+      await tester.pump();
+      expect(texts(tester).last, isNot(contains('master')));
+    }
+    await tester.enterText(last, 'again');
+    await tester.pump();
+    expect(texts(tester).last, 'again');
+  }
+
+  for (final page in [const LockScreen(), const SetupMasterPasswordScreen()]) {
+    for (final platform in [
+      TargetPlatform.macOS,
+      TargetPlatform.windows,
+      TargetPlatform.linux,
+    ]) {
+      testDesktop('${platform.name}：$page 清空后按撤销，主密码不会回来', platform: platform,
+          (tester) async {
+        tester.view
+          ..physicalSize = const Size(1200, 1600)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await pump(tester, page);
+        if (page is SetupMasterPasswordScreen &&
+            find.byType(EditableText).evaluate().isEmpty) {
+          await tester.tap(find.text(loc.desktopEntryNew).first);
+          await tester.pump(const Duration(seconds: 1));
+        }
+        await expectNoUndo(tester, () async {
+          final mod = platform == TargetPlatform.macOS
+              ? LogicalKeyboardKey.metaLeft
+              : LogicalKeyboardKey.controlLeft;
+          await tester.sendKeyDownEvent(mod);
+          await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+          await tester.sendKeyUpEvent(mod);
+        });
+        await close(tester);
+      });
+    }
+
+    testWidgets(
+      'iPhone：$page 清空后摇一摇撤销，主密码不会回来',
+      (tester) async {
+        await pump(tester, page);
+        await expectNoUndo(
+          tester,
+          () async =>
+              UndoManager.client?.handlePlatformUndo(UndoDirection.undo),
+        );
+        await close(tester);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+
+    testWidgets('$page 的主密码框不参加系统自动填充', (tester) async {
+      await pump(tester, page);
+      for (final field
+          in tester.widgetList<EditableText>(find.byType(EditableText))) {
+        expect(field.autofillHints, isNull);
+      }
       await close(tester);
     });
   }

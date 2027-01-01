@@ -18,13 +18,14 @@ import 'package:shared_preferences_platform_interface/shared_preferences_platfor
 
 import 'package:password_vault/core/crypto/field_encryptor.dart';
 import 'package:password_vault/core/database/app_database.dart';
-import 'package:password_vault/core/security/biometric_service.dart';
 import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/core/security/unlock_throttle_store.dart';
 import 'package:password_vault/features/categories/data/category_repository.dart';
 import 'package:password_vault/features/settings/data/auto_backup_service.dart';
 import 'package:password_vault/features/vault/data/vault_repository.dart';
 import 'package:password_vault/features/vault/domain/vault_item_model.dart';
+
+import '../../support/biometrics.dart';
 
 /// 写 salt 时平台报错。SharedPreferences 在调用平台前已经改了缓存。
 class _FailingSaltStore extends InMemorySharedPreferencesStore {
@@ -105,7 +106,6 @@ void main() {
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   const pathChannel = MethodChannel('plugins.flutter.io/path_provider');
-  const authChannel = MethodChannel('plugins.flutter.io/local_auth');
 
   late Directory dir;
 
@@ -152,6 +152,7 @@ void main() {
   }
 
   setUp(() async {
+    mockAndroidBiometrics();
     dir = await Directory.systemTemp.createTemp('pv_session_test');
     messenger.setMockMethodCallHandler(pathChannel, (_) async => dir.path);
     SharedPreferences.setMockInitialValues({});
@@ -163,7 +164,6 @@ void main() {
 
   tearDown(() async {
     messenger.setMockMethodCallHandler(pathChannel, null);
-    messenger.setMockMethodCallHandler(authChannel, null);
     SessionManager.debugChangePasswordFaultHook = null;
     debugAllowPlainSqlite = false;
     await dir.delete(recursive: true);
@@ -393,7 +393,6 @@ void main() {
     }, timeout: _slow);
 
     test('等备份超时后，不取消重新解锁后排队的备份', () async {
-      messenger.setMockMethodCallHandler(authChannel, (_) async => true);
       final manager = await newVaultWithItem();
       await manager.saveMasterKeyForBiometrics();
 
@@ -420,7 +419,6 @@ void main() {
     }, timeout: _slow);
 
     test('等备份期间解锁又锁定，先前那次锁定超时后不取消新会话排队的备份', () async {
-      messenger.setMockMethodCallHandler(authChannel, (_) async => true);
       final manager = await newVaultWithItem();
       await manager.saveMasterKeyForBiometrics();
 
@@ -472,6 +470,19 @@ void main() {
       expect(await readItem(manager), _plainJson);
 
       await manager.lock();
+    }, timeout: _slow);
+
+    test('途中被自动锁定：记下要重新备份，下次解锁后补做', () async {
+      final manager = await newVaultWithItem();
+      expect(await AutoBackupService.hasUnbackedChanges(), isFalse);
+      SessionManager.debugChangePasswordFaultHook = (current) async {
+        if (current == 'rekey') await manager.lock();
+      };
+
+      await manager.changeMasterPassword(_oldPassword, _newPassword);
+
+      expect(manager.status, VaultStatus.locked);
+      expect(await AutoBackupService.hasUnbackedChanges(), isTrue);
     }, timeout: _slow);
 
     test('成功后只能用新密码解锁，数据可读，不留恢复文件', () async {
@@ -941,7 +952,6 @@ void main() {
     });
 
     test('已启用生物识别时更新为新密钥，仍能解锁', () async {
-      messenger.setMockMethodCallHandler(authChannel, (_) async => true);
       final manager = await newVaultWithItem();
       await manager.saveMasterKeyForBiometrics();
 
@@ -955,15 +965,17 @@ void main() {
     }, timeout: _slow);
 
     test('开启生物识别时正好自动锁定，存下的密钥仍能解锁', () async {
-      messenger.setMockMethodCallHandler(authChannel, (_) async => true);
       final manager = await newVaultWithItem();
-      const channel = BiometricService.enrollmentChannel;
-      messenger.setMockMethodCallHandler(channel, (_) async {
-        messenger.setMockMethodCallHandler(channel, (_) async => 'now');
-        await manager.lock();
-        return 'now';
-      });
-      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      var locked = false;
+      mockAndroidBiometrics(
+        enrollment: () async {
+          if (!locked) {
+            locked = true;
+            await manager.lock();
+          }
+          return 'now';
+        },
+      );
 
       await manager.saveMasterKeyForBiometrics();
 
@@ -975,7 +987,6 @@ void main() {
     }, timeout: _slow);
 
     test('修改途中被自动锁定，已启用的生物识别也换成新密钥', () async {
-      messenger.setMockMethodCallHandler(authChannel, (_) async => true);
       final manager = await newVaultWithItem();
       await manager.saveMasterKeyForBiometrics();
       SessionManager.debugChangePasswordFaultHook = (current) async {
@@ -1000,7 +1011,6 @@ void main() {
         };
 
     test('密钥对不上当前密码库时不解锁，并清除', () async {
-      messenger.setMockMethodCallHandler(authChannel, (_) async => true);
       final manager = await newVaultWithItem();
       await manager.lock();
       FlutterSecureStorage.setMockInitialValues(staleKeys());
@@ -1014,7 +1024,6 @@ void main() {
 
     for (final missing in ['field', 'db']) {
       test('只剩一把密钥（缺 $missing）：不算开启，清掉剩下的', () async {
-        messenger.setMockMethodCallHandler(authChannel, (_) async => true);
         final manager = await newVaultWithItem();
         await manager.saveMasterKeyForBiometrics();
         await manager.lock();
@@ -1070,7 +1079,6 @@ void main() {
     });
 
     test('启动时的恢复没成功：生物识别解锁前也要恢复，不能打开半写状态的数据库', () async {
-      messenger.setMockMethodCallHandler(authChannel, (_) async => true);
       final manager = await newVaultWithItem();
       await manager.saveMasterKeyForBiometrics();
       final database = manager.database!;
@@ -1104,14 +1112,8 @@ void main() {
 
     setUp(() {
       enrollment = 'mine';
-      messenger.setMockMethodCallHandler(authChannel, (_) async => true);
-      messenger.setMockMethodCallHandler(
-        BiometricService.enrollmentChannel,
-        (call) async => call.method == 'state' ? enrollment : null,
-      );
+      mockAndroidBiometrics(enrollment: () => enrollment);
     });
-    tearDown(() => messenger.setMockMethodCallHandler(
-        BiometricService.enrollmentChannel, null));
 
     test('没变时照常解锁', () async {
       final manager = await newVaultWithItem();
@@ -1176,19 +1178,39 @@ void main() {
       expect(await manager.hasBiometricKey(), isFalse);
     }, timeout: _slow);
 
-    test('取不到录入状态时不删，也不改记录', () async {
+    test('取不到录入状态时这一次用主密码，不删，也不改记录', () async {
       final manager = await newVaultWithItem();
       await manager.saveMasterKeyForBiometrics();
       await manager.lock();
 
       enrollment = null;
-      expect(await manager.unlockWithBiometrics(reason: 'test'), isTrue);
+      expect(await manager.unlockWithBiometrics(reason: 'test'), isFalse);
+      expect(manager.status, VaultStatus.locked);
       expect(await storage.read(key: enrollmentKey), 'mine');
+
+      mockAndroidBiometrics(
+        enrollment: () => throw PlatformException(code: 'failed'),
+      );
+      expect(await manager.hasBiometricKey(), isTrue);
+
+      enrollment = 'mine';
+      mockAndroidBiometrics(enrollment: () => enrollment);
+      expect(await manager.unlockWithBiometrics(reason: 'test'), isTrue);
+      await manager.lock();
+    }, timeout: _slow);
+
+    test('以前用低等级的人脸开启的：自动关掉，回到主密码', () async {
+      final manager = await newVaultWithItem();
+      enrollment = null;
+      await manager.saveMasterKeyForBiometrics();
       await manager.lock();
 
-      messenger.setMockMethodCallHandler(BiometricService.enrollmentChannel,
-          (_) async => throw PlatformException(code: 'failed'));
-      expect(await manager.hasBiometricKey(), isTrue);
+      mockAndroidBiometrics(level: 'WEAK_ONLY', enrollment: () => null);
+      expect(await manager.unlockWithBiometrics(reason: 'test'), isFalse);
+      expect(await storage.readAll(), isEmpty);
+      expect(manager.takeBiometricsChanged(), isFalse);
+      expect(await manager.unlockWithPassword(_oldPassword), isTrue);
+      await manager.lock();
     }, timeout: _slow);
 
     test('修改主密码后仍按开启时的录入判断', () async {
@@ -1298,7 +1320,6 @@ void main() {
     }, timeout: _slow);
 
     test('自动填充扩展记下的失败次数主 App 也要认，刷脸成功后清零', () async {
-      messenger.setMockMethodCallHandler(authChannel, (_) async => true);
       final manager = await newVaultWithItem();
       await manager.saveMasterKeyForBiometrics();
       await manager.lock();
@@ -1326,10 +1347,7 @@ void main() {
   group('旧版明文库和生物识别', () {
     test('数据库还是明文时不用生物识别迁移，刷脸前就要求主密码', () async {
       var prompted = false;
-      messenger.setMockMethodCallHandler(authChannel, (_) async {
-        prompted = true;
-        return true;
-      });
+      mockAndroidBiometrics(authenticate: () => prompted = true);
       // 测试环境没有 SQLCipher，建出来的库就是明文的
       final manager = await newVaultWithItem();
       await manager.saveMasterKeyForBiometrics();
@@ -1360,7 +1378,6 @@ void main() {
     }, timeout: _slow);
 
     test('保存的数据库密钥打不开数据库时不解锁，并清除生物识别密钥', () async {
-      messenger.setMockMethodCallHandler(authChannel, (_) async => true);
       final manager = await newVaultWithItem();
       await manager.saveMasterKeyForBiometrics();
       await manager.lock();
@@ -1375,10 +1392,52 @@ void main() {
     }, timeout: _slow);
   });
 
+  group('Mac 上把数据文件夹改了名', () {
+    setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.macOS);
+    tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    test('重新打开是首次设置，能建新库；改回原名后旧库用旧密码照常打开', () async {
+      final old = await newVaultWithItem();
+      await old.lock();
+      final aside = Directory('${dir.path}-old');
+      addTearDown(() async {
+        if (await aside.exists()) await aside.delete(recursive: true);
+      });
+      await dir.rename(aside.path);
+      await dir.create();
+
+      final fresh = SessionManager();
+      await fresh.initialize();
+      expect(fresh.status, VaultStatus.uninitialized);
+      expect(await recordFile().exists(), isFalse);
+      await fresh.setupMasterPassword(_newPassword);
+      await fresh.lock();
+      expect(await fresh.unlockWithPassword(_newPassword), isTrue);
+      await fresh.lock();
+
+      await dir.delete(recursive: true);
+      await aside.rename(dir.path);
+      final back = SessionManager();
+      await back.initialize();
+      expect(await back.unlockWithPassword(_oldPassword), isTrue);
+      expect(await readItem(back), _plainJson);
+      await back.lock();
+    }, timeout: _slow);
+
+    test('只丢了数据库、密钥记录还在：不算改名，仍是锁定', () async {
+      final manager = await newVaultWithItem();
+      await manager.lock();
+      await File(p.join(dir.path, 'vault.db')).delete();
+
+      final restarted = SessionManager();
+      await restarted.initialize();
+      expect(restarted.status, VaultStatus.locked);
+    }, timeout: _slow);
+  });
+
   group('设置主密码', () {
     test('旧版本建的库验证块没落盘：不当成未初始化删库，用主密码解锁后补回验证块和密钥记录',
         () async {
-      messenger.setMockMethodCallHandler(authChannel, (_) async => true);
       final manager = await newVaultWithItem();
       await manager.saveMasterKeyForBiometrics();
       final salt =

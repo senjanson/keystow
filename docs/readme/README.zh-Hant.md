@@ -89,6 +89,7 @@ Keystow 把登入資料、卡片、身分和安全備註存放在你裝置上的
 
 - macOS 另有選單列小視窗和全域快速鍵，並會在 Mac 進入睡眠時鎖定。
 - Windows 和 Linux 版由 GitHub Actions 上的自動化介面測試檢查，目前還沒有系統匣圖示、全域快速鍵和安裝程式。在同一系統上兩個 App 之間的配對已測試過；與真實手機或 Mac 的同步尚未測試。
+- 在 Linux 上沒有安裝 libsecret 就無法開啟，請先安裝：Debian、Ubuntu 用 `sudo apt install libsecret-1-0`，Fedora 用 `sudo dnf install libsecret`，Arch 用 `sudo pacman -S libsecret`。
 - 在 Linux 上，同步需要系統鑰匙圈（GNOME Keyring 或 KWallet），搜尋裝置需要 Avahi。
 
 ## 截圖
@@ -141,13 +142,13 @@ Keystow 沒有經過第三方稽核。這一節說明程式碼目前的實際做
 - 每個連線都使用 [Noise 協定](https://noiseprotocol.org/)，搭配 Curve25519、ChaCha20-Poly1305 和 SHA-256。實作在 [`noise.dart`](../../lib/features/sync/transport/noise.dart)，並以公開的測試向量驗證。
 - 掃描 QR 碼配對使用 `XKpsk3` 交握；QR 碼裡有對方裝置的公鑰和一次性密鑰。兩部電腦之間使用 `XX`，由你比對兩邊螢幕上的 6 位數字。
 - 之後的連線使用 `IK`：雙方已知道對方的公鑰，未配對的裝置會被拒絕。
-- 只有兩邊的密碼庫都解鎖時才會同步。電腦鎖定時，剪貼板同步可以繼續執行。
+- 只有兩邊的密碼庫都解鎖時才會同步。在電腦上，只鎖定密碼庫時剪貼板同步會繼續執行；系統鎖定畫面開啟時會停止。
 
 ### 備份
 
 - `.pvbak` 檔案是一個 ZIP，內含金鑰衍生用的鹽值，以及一份以 AES-256-GCM 加密的資料，包括你的項目、分類和自訂圖示。它在離開 App 之前就已加密，要用建立備份時的主密碼才能打開。
 - 自動備份會保留最新的 3 個檔案，並在最近 7 個有備份的日子裡各保留一個。
-- 只有開啟 Google Drive 備份時才會用到 Google 登入。
+- 只有使用 Google Drive 備份或還原時才會用到 Google 登入。
 
 回報安全漏洞請依照 [SECURITY.md](../../SECURITY.md)，不要建立公開的 issue。
 

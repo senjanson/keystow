@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:password_vault/core/security/clipboard_service.dart';
@@ -14,6 +15,8 @@ void main() {
 
   late List<String?> flutterWrites;
   late List<Map<Object?, Object?>> nativeWrites;
+  late int nativeClears;
+  late int reads;
   String? clipboard;
   // null：原生通道没注册；true / false：返回值；'throw'：抛 PlatformException
   Object? nativeBehavior;
@@ -21,6 +24,8 @@ void main() {
   setUp(() {
     flutterWrites = [];
     nativeWrites = [];
+    nativeClears = 0;
+    reads = 0;
     clipboard = null;
     nativeBehavior = true;
     messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -30,6 +35,7 @@ void main() {
           flutterWrites.add(text);
           clipboard = text;
         case 'Clipboard.getData':
+          reads++;
           return clipboard == null ? null : {'text': clipboard};
       }
       return null;
@@ -38,6 +44,10 @@ void main() {
       if (nativeBehavior == null) throw MissingPluginException();
       if (nativeBehavior == 'throw') {
         throw PlatformException(code: 'copy_failed');
+      }
+      if (call.method == 'clearOwned') {
+        nativeClears++;
+        return null;
       }
       expect(call.method, 'setSensitiveText');
       final args = call.arguments as Map<Object?, Object?>;
@@ -73,8 +83,8 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
-  testWidgets('原生写入后计时清除照常：到期确认还是自己那条再清', (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+  testWidgets('Android 原生写入后计时清除照常：到期确认还是自己那条再清', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
     ClipboardService.debugUseNativeOverride = true;
 
     await ClipboardService.copyWithAutoClear('secret');
@@ -85,6 +95,28 @@ void main() {
     expect(flutterWrites, [' ', '']);
     expect(clipboard, '');
     await ClipboardService.clear();
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('iPhone 到期、锁定时交给原生端比较计数，不读剪贴板（读了系统会问允不允许粘贴）', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    ClipboardService.debugUseNativeOverride = true;
+
+    // 切走后在别的 App 又复制了东西，到期后才回来
+    await ClipboardService.copyWithAutoClear('secret');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    clipboard = 'from another app';
+    await tester.pump(const Duration(seconds: 31));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await ClipboardService.onAppResumed();
+    expect(nativeClears, 1);
+
+    await ClipboardService.copyWithAutoClear('secret');
+    await ClipboardService.clear();
+    expect(nativeClears, 2);
+
+    expect(reads, 0);
+    expect(flutterWrites, isEmpty);
     debugDefaultTargetPlatformOverride = null;
   });
 

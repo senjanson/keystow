@@ -388,6 +388,19 @@ class AppLocalizationsVi extends AppLocalizations {
   String get vaultEditDiscardConfirm => 'Bỏ thay đổi';
 
   @override
+  String get vaultDraftLossTitle => 'Bạn có thay đổi chưa lưu';
+
+  @override
+  String get vaultDraftLossContent =>
+      'Bạn đang sửa một mục trước khi khóa và mục đó chưa được lưu.\nMở khóa để tiếp tục sửa. Nếu thoát bây giờ, các thay đổi sẽ bị mất.';
+
+  @override
+  String get vaultDraftLossStay => 'Không thoát';
+
+  @override
+  String get vaultDraftLossQuit => 'Vẫn thoát';
+
+  @override
   String vaultEditSaveFailed(String error) {
     return 'Lưu thất bại: $error';
   }
@@ -1530,12 +1543,32 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chỉ bạn biết mật khẩu chính của mình. Ứng dụng không lưu trữ hay tải lên mật khẩu này, và nhà phát triển không thể xem hay đặt lại nó. Không có nó, kho mật khẩu trên thiết bị này không thể mở được.';
 
   @override
+  String lockForgotBiometricBody(String item) {
+    return 'Nếu khuôn mặt hoặc vân tay vẫn mở khóa được Keystow, hãy mở khóa trước, rồi chọn “$item” trong Cài đặt. Bạn có thể nhập tệp đó vào kho mật khẩu mới. Đừng dùng bản sao lưu được mã hóa: bản đó cần mật khẩu chính mà bạn đã quên.';
+  }
+
+  @override
   String get lockForgotRestoreTitle =>
       'Bạn có thể xóa dữ liệu và khôi phục từ bản sao lưu';
 
   @override
   String get lockForgotRestoreBody =>
       'Nếu đã sao lưu, hãy xóa dữ liệu trên thiết bị này (gỡ cài đặt rồi cài đặt lại ứng dụng; trên Android, bạn cũng có thể xóa dữ liệu của ứng dụng trong cài đặt hệ thống), tạo kho mật khẩu mới, rồi khôi phục từ bản sao lưu. Mọi thứ trên thiết bị này chưa được sao lưu sẽ bị mất.';
+
+  @override
+  String get lockForgotRestoreIosBody =>
+      'Nếu bản sao lưu nằm trong thư mục Keystow của ứng dụng Tệp, hãy chuyển sang nơi khác trước. Gỡ cài đặt ứng dụng sẽ xóa luôn thư mục đó.';
+
+  @override
+  String get lockForgotDesktopTitle =>
+      'Bạn có thể tạo kho mật khẩu mới và khôi phục từ bản sao lưu';
+
+  @override
+  String get lockForgotDesktopBody =>
+      'Trên máy tính này, gỡ cài đặt ứng dụng không xóa dữ liệu. Nếu đã sao lưu, hãy thoát hẳn Keystow, đổi tên thư mục bên dưới và giữ lại. Đừng xóa thư mục đó. Mở lại Keystow, tạo kho mật khẩu mới, rồi khôi phục từ bản sao lưu. Những gì chưa sao lưu vẫn nằm trong thư mục đã đổi tên, phòng khi bạn nhớ ra mật khẩu chính.';
+
+  @override
+  String get lockForgotDesktopFolder => 'Thư mục dữ liệu';
 
   @override
   String get lockForgotBackupTitle =>
@@ -1756,6 +1789,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsBiometricDisabled => 'Đã tắt mở khóa bằng sinh trắc học';
 
   @override
+  String get settingsBiometricWeakFace =>
+      'Nhận diện khuôn mặt trên điện thoại này có mức bảo mật thấp nên không thể dùng để mở khóa hay tự động điền. Hãy thêm vân tay trong cài đặt hệ thống.';
+
+  @override
   String get settingsAllowScreenshots => 'Cho phép chụp màn hình';
 
   @override
@@ -1814,6 +1851,17 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsExportBackupContinue => 'Xuất';
+
+  @override
+  String get settingsBackupInAppFolderTitle =>
+      'Bản sao lưu nằm trong thư mục Keystow';
+
+  @override
+  String get settingsBackupInAppFolderContent =>
+      'Gỡ cài đặt ứng dụng sẽ xóa luôn thư mục này. Hãy chuyển bản sao lưu sang nơi khác trong ứng dụng Tệp.';
+
+  @override
+  String get settingsBackupInAppFolderOk => 'OK';
 
   @override
   String get settingsChangePwdSuccessOldBackups =>

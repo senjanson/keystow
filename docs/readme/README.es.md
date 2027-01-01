@@ -89,6 +89,7 @@ Está escrito en Flutter, con código nativo para el autorrelleno, la ventana r�
 
 - En macOS hay además una ventana rápida en la barra de menús con un atajo global, y la caja fuerte se bloquea cuando el Mac entra en reposo.
 - Las versiones de Windows y Linux se comprueban con pruebas de interfaz automáticas en GitHub Actions. Todavía no tienen icono en la bandeja del sistema, atajo global ni instalador. Allí se ha probado el enlace entre dos apps en el mismo sistema; la sincronización con un teléfono o un Mac reales, todavía no.
+- En Linux, la app no se abre sin libsecret. Instálalo antes: `sudo apt install libsecret-1-0` en Debian y Ubuntu, `sudo dnf install libsecret` en Fedora, `sudo pacman -S libsecret` en Arch.
 - En Linux, la sincronización necesita un depósito de claves del sistema (GNOME Keyring o KWallet) y Avahi para buscar dispositivos.
 
 ## Capturas de pantalla
@@ -141,13 +142,13 @@ Keystow no ha sido auditado por terceros. Esta sección describe lo que hace el 
 - Todas las conexiones usan el [protocolo Noise](https://noiseprotocol.org/) con Curve25519, ChaCha20-Poly1305 y SHA-256. La implementación está en [`noise.dart`](../../lib/features/sync/transport/noise.dart) y se comprueba con vectores de prueba publicados.
 - El enlace por código QR usa la negociación `XKpsk3`; el código contiene la clave pública del otro dispositivo y un secreto de un solo uso. Dos ordenadores usan `XX`, y tú comparas un número de 6 dígitos en ambas pantallas.
 - Las conexiones posteriores usan `IK`: cada lado ya conoce la clave pública del otro, y los dispositivos no enlazados se rechazan.
-- Los dispositivos solo se sincronizan mientras ambas cajas fuertes están desbloqueadas. La sincronización del portapapeles puede seguir funcionando con el ordenador bloqueado.
+- Los dispositivos solo se sincronizan mientras ambas cajas fuertes están desbloqueadas. En un ordenador, la sincronización del portapapeles continúa si solo está bloqueada la caja fuerte y se detiene mientras está activa la pantalla de bloqueo del sistema.
 
 ### Copias de seguridad
 
 - Un archivo `.pvbak` es un ZIP que contiene la sal de derivación de claves y un bloque de datos AES-256-GCM con tus elementos, categorías e iconos personalizados. Se cifra antes de salir de la app y se abre con la contraseña maestra que tenías cuando se creó.
 - Las copias automáticas conservan los 3 archivos más recientes, más uno por cada uno de los últimos 7 días que tengan copia.
-- El inicio de sesión de Google solo se usa si activas la copia en Google Drive.
+- El inicio de sesión de Google solo se usa al hacer copias en Google Drive o restaurar desde allí.
 
 Para informar de una vulnerabilidad, sigue [SECURITY.md](../../SECURITY.md) y no abras una issue pública.
 

@@ -44,8 +44,8 @@ class SetupMasterPasswordScreen extends ConsumerStatefulWidget {
 class _SetupMasterPasswordScreenState
     extends ConsumerState<SetupMasterPasswordScreen>
     with WidgetsBindingObserver {
-  final _passwordCtrl = TextEditingController();
-  final _confirmCtrl = TextEditingController();
+  late var _passwordCtrl = _watch(TextEditingController());
+  late var _confirmCtrl = _watch(TextEditingController());
   late final AwayClear _awayClear;
   final _formKey = GlobalKey<FormState>();
   final _confirmFocus = FocusNode();
@@ -72,18 +72,23 @@ class _SetupMasterPasswordScreenState
   @override
   void initState() {
     super.initState();
-    _awayClear = AwayClear(() {
-      _passwordCtrl.clear();
-      _confirmCtrl.clear();
-    });
+    _awayClear = AwayClear(
+      () => setState(() {
+        _passwordCtrl = _watch(replaceSecretController(_passwordCtrl));
+        _confirmCtrl = _watch(replaceSecretController(_confirmCtrl));
+      }),
+    );
     WidgetsBinding.instance.addObserver(this);
-    _passwordCtrl.addListener(() => setState(() {}));
-    // 两次一致时确认框行尾要打勾
-    _confirmCtrl.addListener(() => setState(() {}));
     BiometricService.isAvailable().then((v) {
       if (mounted) setState(() => _biometricAvailable = v);
     });
   }
+
+  /// 强度跟着输入变，两次一致时确认框行尾要打勾
+  TextEditingController _watch(TextEditingController controller) =>
+      controller..addListener(_changed);
+
+  void _changed() => setState(() {});
 
   /// 未解锁时没有隐私遮罩。主密码正以明文显示时离开前台，会被拍进任务切换器的快照。
   @override

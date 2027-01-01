@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -120,6 +121,13 @@ class GeneratorHistoryNotifier extends StateNotifier<List<String>> {
         state = updated;
         await _save(db, fieldKey, updated);
       });
+
+  /// [add]，不等它写完，出错只记日志
+  void remember(String password) => unawaited(
+        add(password).catchError((Object e) {
+          debugPrint('Save generator history failed: ${e.runtimeType}');
+        }),
+      );
 
   Future<void> clear() => _enqueue(() async {
         final db = _manager.database;

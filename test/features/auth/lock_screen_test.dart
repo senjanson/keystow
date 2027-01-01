@@ -10,6 +10,8 @@ import 'package:password_vault/features/auth/presentation/lock_screen.dart';
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
 
+import '../../support/biometrics.dart';
+
 class _FakeSessionManager extends SessionManager {
   int biometricAttempts = 0;
   bool hasKey = true;
@@ -68,6 +70,7 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
   setUp(() {
+    mockAndroidBiometrics();
     messenger.setMockMethodCallHandler(authChannel, (call) async {
       return switch (call.method) {
         'getAvailableBiometrics' => <String>['face'],

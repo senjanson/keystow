@@ -46,6 +46,7 @@ void main() {
     WidgetTester tester,
     String timeout, {
     Map<String, String> settings = const {},
+    Widget page = const SizedBox.expand(),
   }) async {
     SharedPreferences.setMockInitialValues({});
     db = AppDatabase(NativeDatabase.memory());
@@ -62,7 +63,7 @@ void main() {
         routerProvider.overrideWithValue(
           GoRouter(
             routes: [
-              GoRoute(path: '/', builder: (_, __) => const SizedBox.expand()),
+              GoRoute(path: '/', builder: (_, __) => page),
             ],
           ),
         ),
@@ -126,6 +127,33 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
     await tester.pump(const Duration(seconds: 40));
     expect(status(), VaultStatus.unlocked);
+
+    await cleanUp(tester);
+  });
+
+  testWidgets('软键盘打字也算操作，停下来照常锁', (tester) async {
+    await pumpApp(
+      tester,
+      '$kDefaultLockTimeoutSeconds',
+      page: const Scaffold(body: TextField()),
+    );
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    // 软键盘的字走输入法通道，没有触摸和按键事件
+    var text = '';
+    for (var i = 0; i < 90; i++) {
+      text += 'a';
+      tester.testTextInput.updateEditingValue(
+        TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: text.length),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      expect(status(), VaultStatus.unlocked, reason: '第 $i 秒');
+    }
+    await tester.pump(const Duration(seconds: 31));
+    expect(status(), VaultStatus.locked);
 
     await cleanUp(tester);
   });

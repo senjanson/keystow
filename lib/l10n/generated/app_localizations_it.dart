@@ -394,6 +394,19 @@ class AppLocalizationsIt extends AppLocalizations {
   String get vaultEditDiscardConfirm => 'Scarta';
 
   @override
+  String get vaultDraftLossTitle => 'Hai modifiche non salvate';
+
+  @override
+  String get vaultDraftLossContent =>
+      'Stavi modificando un elemento prima del blocco e non è stato salvato.\nSblocca per continuare a modificare. Se esci ora, le modifiche andranno perse.';
+
+  @override
+  String get vaultDraftLossStay => 'Non uscire';
+
+  @override
+  String get vaultDraftLossQuit => 'Esci comunque';
+
+  @override
   String vaultEditSaveFailed(String error) {
     return 'Salvataggio non riuscito: $error';
   }
@@ -1567,12 +1580,32 @@ class AppLocalizationsIt extends AppLocalizations {
       'Solo tu conosci la tua password principale. L’app non la memorizza né la carica, e lo sviluppatore non può vederla né reimpostarla. Senza di essa, la cassaforte su questo dispositivo non può essere aperta.';
 
   @override
+  String lockForgotBiometricBody(String item) {
+    return 'Se il volto o l’impronta sbloccano ancora Keystow, sbloccalo prima, poi scegli “$item” nelle impostazioni. Potrai importare quel file in una nuova cassaforte. Non usare un backup crittografato: richiede la password principale che hai dimenticato.';
+  }
+
+  @override
   String get lockForgotRestoreTitle =>
       'Puoi cancellare i dati e ripristinare da un backup';
 
   @override
   String get lockForgotRestoreBody =>
       'Se hai fatto un backup, cancella i dati su questo dispositivo (disinstalla e reinstalla l’app; su Android puoi anche cancellare i dati dell’app nelle impostazioni di sistema), crea una nuova cassaforte, poi ripristina dal backup. Tutto ciò che su questo dispositivo non era incluso in un backup andrà perso.';
+
+  @override
+  String get lockForgotRestoreIosBody =>
+      'Se il backup si trova nella cartella Keystow dell’app File, prima spostalo altrove. Disinstallando l’app viene eliminata anche quella cartella.';
+
+  @override
+  String get lockForgotDesktopTitle =>
+      'Puoi creare una nuova cassaforte e ripristinare da un backup';
+
+  @override
+  String get lockForgotDesktopBody =>
+      'Su questo computer, disinstallare l’app non cancella i tuoi dati. Se hai fatto un backup, esci completamente da Keystow, poi rinomina la cartella qui sotto e conservala. Non eliminarla. Riapri Keystow, crea una nuova cassaforte, poi ripristina dal backup. Ciò che non era incluso in un backup resta nella cartella rinominata, nel caso ricordassi la password principale.';
+
+  @override
+  String get lockForgotDesktopFolder => 'Cartella dei dati';
 
   @override
   String get lockForgotBackupTitle =>
@@ -1794,6 +1827,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get settingsBiometricDisabled => 'Sblocco biometrico disattivato';
 
   @override
+  String get settingsBiometricWeakFace =>
+      'Il riconoscimento del volto di questo telefono ha un livello di sicurezza basso e non può essere usato per lo sblocco né per il riempimento automatico. Aggiungi un’impronta nelle impostazioni di sistema.';
+
+  @override
   String get settingsAllowScreenshots => 'Consenti istantanee dello schermo';
 
   @override
@@ -1852,6 +1889,17 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get settingsExportBackupContinue => 'Esporta';
+
+  @override
+  String get settingsBackupInAppFolderTitle =>
+      'Il backup è nella cartella Keystow';
+
+  @override
+  String get settingsBackupInAppFolderContent =>
+      'Disinstallando l’app viene eliminata anche questa cartella. Sposta il backup altrove nell’app File.';
+
+  @override
+  String get settingsBackupInAppFolderOk => 'OK';
 
   @override
   String get settingsChangePwdSuccessOldBackups =>

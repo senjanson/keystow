@@ -100,6 +100,12 @@ class EditDraftStore {
     }();
   }
 
+  /// 还有没取走的草稿。它只在内存里，退出 App 就没了。
+  Future<bool> hasDraft() async {
+    await _encrypting;
+    return _pending != null;
+  }
+
   /// 解锁后列表页调用：有草稿就返回要打开的编辑页路由，只返回一次。
   Future<String?> takeRouteToRestore() async {
     await _encrypting;

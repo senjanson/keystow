@@ -87,6 +87,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     with BackupRestoreFlow, WidgetsBindingObserver {
   bool _biometricAvailable = false;
 
+  /// 只录入了安全等级低的人脸识别：说明原因，开关不能开
+  bool _biometricWeakFace = false;
+
   /// 生物识别解锁是否开启（保存了密钥）。null 表示还在读。
   bool? _biometricEnabled;
   bool _biometricBusy = false;
@@ -123,6 +126,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         ('$kLockTimeoutNever', loc.settingsTimeoutNever),
       ];
 
+  bool get _showBiometricRow =>
+      _biometricAvailable || _biometricShowAnyway || _biometricWeakFace;
+
   @override
   void initState() {
     super.initState();
@@ -132,6 +138,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     BackupStatusStore.revision.addListener(_refreshICloudUpload);
     BiometricService.isAvailable().then(
       (v) => mounted ? setState(() => _biometricAvailable = v) : null,
+    );
+    BiometricService.isWeakFaceOnly().then(
+      (v) => mounted ? setState(() => _biometricWeakFace = v) : null,
     );
     _loadBiometricEnabled();
     _loadScreenshotSetting();
@@ -917,12 +926,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         if (saved) _showSnack(loc.settingsBackupSuccess);
         return;
       }
-      await BackupService.export(
+      final inAppFolder = await BackupService.export(
         repo,
         categoryRepo,
         fieldKey,
         shareSubjectPrefix: subject,
         sharePositionOrigin: _shareOrigin(),
+      );
+      if (!inAppFolder || !mounted) return;
+      await showGlassConfirm(
+        context: context,
+        title: loc.settingsBackupInAppFolderTitle,
+        content: loc.settingsBackupInAppFolderContent,
+        confirmLabel: loc.settingsBackupInAppFolderOk,
+        icon: GlassDialogIcon.warn,
       );
     } catch (e) {
       if (mounted) _showSnack(localizeVaultError(loc, e));
@@ -1486,14 +1503,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       color: Color(0xFF2EB872),
                     ),
                   ),
-                if (_biometricAvailable || _biometricShowAnyway)
+                if (_showBiometricRow)
                   SettingsRow(
                     icon: _icon(Icons.fingerprint_rounded),
                     label: _desktop
                         ? loc.desktopTouchIdUnlock
                         : loc.settingsBiometricUnlock,
+                    subtitle: _biometricWeakFace
+                        ? loc.settingsBiometricWeakFace
+                        : null,
                     switchValue: _biometricEnabled ?? false,
-                    onSwitch: _biometricEnabled == null || _biometricBusy
+                    switchUnavailable: _biometricWeakFace,
+                    onSwitch: _biometricEnabled == null ||
+                            _biometricBusy ||
+                            _biometricWeakFace
                         ? null
                         : _toggleBiometric,
                   ),
@@ -1898,7 +1921,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         ],
       SettingsGroup.security => [
           loc.settingsAutoLock,
-          if (_biometricAvailable || _biometricShowAnyway)
+          if (_showBiometricRow)
             _desktop ? loc.authLockTouchId : loc.settingsBiometricUnlock,
           loc.settingsChangeMasterPassword,
           if (SettingsScreen.autofillSupported()) loc.settingsAutofill,

@@ -89,6 +89,7 @@ Keystow conserva login, carte, identità e note sicure in un database crittograf
 
 - Su macOS c’è anche una finestra rapida nella barra dei menu con una scorciatoia globale, e la cassaforte si blocca quando il Mac va in stop.
 - Le versioni per Windows e Linux sono controllate da test automatici dell’interfaccia su GitHub Actions. Non hanno ancora un’icona nell’area di notifica, una scorciatoia globale o un programma di installazione. Lì è stato provato l’abbinamento tra due app sullo stesso sistema; la sincronizzazione con un telefono o un Mac reale non ancora.
+- Su Linux l’app non si avvia senza libsecret. Installalo prima: `sudo apt install libsecret-1-0` su Debian e Ubuntu, `sudo dnf install libsecret` su Fedora, `sudo pacman -S libsecret` su Arch.
 - Su Linux la sincronizzazione richiede un portachiavi di sistema (GNOME Keyring o KWallet) e Avahi per trovare i dispositivi.
 
 ## Istantanee dello schermo
@@ -141,13 +142,13 @@ Keystow non è stata sottoposta a revisione da parte di terzi. Questa sezione de
 - Ogni connessione usa il [protocollo Noise](https://noiseprotocol.org/) con Curve25519, ChaCha20-Poly1305 e SHA-256. L’implementazione è in [`noise.dart`](../../lib/features/sync/transport/noise.dart) ed è verificata con vettori di test pubblicati.
 - L’abbinamento tramite codice QR usa l’handshake `XKpsk3`; il codice contiene la chiave pubblica dell’altro dispositivo e un segreto monouso. Due computer usano `XX`, e tu confronti un numero di 6 cifre sui due schermi.
 - Le connessioni successive usano `IK`: ogni lato conosce già la chiave pubblica dell’altro, e i dispositivi non abbinati vengono rifiutati.
-- I dispositivi si sincronizzano solo mentre entrambe le casseforti sono sbloccate. La sincronizzazione degli appunti può continuare anche mentre un computer è bloccato.
+- I dispositivi si sincronizzano solo mentre entrambe le casseforti sono sbloccate. Su un computer, la sincronizzazione degli appunti continua se è bloccata solo la cassaforte e si ferma mentre è attiva la schermata di blocco del sistema.
 
 ### Backup
 
 - Un file `.pvbak` è uno ZIP che contiene il salt per la derivazione della chiave e un blocco di dati AES-256-GCM con i tuoi elementi, le categorie e le icone personalizzate. Viene crittografato prima di uscire dall’app e si apre con la password principale che avevi quando è stato creato.
 - I backup automatici conservano i 3 file più recenti, più uno per ciascuno degli ultimi 7 giorni in cui esiste un backup.
-- L’accesso a Google viene usato solo se attivi il backup su Google Drive.
+- L’accesso a Google viene usato solo per eseguire il backup su Google Drive o ripristinare da lì.
 
 Per segnalare una vulnerabilità, segui [SECURITY.md](../../SECURITY.md) e non aprire una issue pubblica.
 

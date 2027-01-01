@@ -26,6 +26,7 @@ import 'package:password_vault/features/vault/providers/vault_providers.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
 
 import '../features/sync/fake_sync_service.dart';
+import 'biometrics.dart';
 import 'desktop.dart';
 import 'duo.dart';
 import 'shot.dart';
@@ -314,6 +315,7 @@ Future<DesktopApp> pumpDesktopApp(
     );
 
   if (phone) {
+    mockAndroidBiometrics(level: biometric ? 'STRONG' : 'NONE');
     tester.view
       ..devicePixelRatio = 3
       ..physicalSize = const Size(402, 874) * 3

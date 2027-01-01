@@ -343,6 +343,18 @@ class PseudoLocalizations extends AppLocalizationsEn {
   String get vaultEditDiscardConfirm =>
       _real(_long(super.vaultEditDiscardConfirm, original.vaultEditDiscardConfirm), (l) => l.vaultEditDiscardConfirm);
   @override
+  String get vaultDraftLossTitle =>
+      _real(_long(super.vaultDraftLossTitle, original.vaultDraftLossTitle), (l) => l.vaultDraftLossTitle);
+  @override
+  String get vaultDraftLossContent =>
+      _real(_long(super.vaultDraftLossContent, original.vaultDraftLossContent), (l) => l.vaultDraftLossContent);
+  @override
+  String get vaultDraftLossStay =>
+      _real(_long(super.vaultDraftLossStay, original.vaultDraftLossStay), (l) => l.vaultDraftLossStay);
+  @override
+  String get vaultDraftLossQuit =>
+      _real(_long(super.vaultDraftLossQuit, original.vaultDraftLossQuit), (l) => l.vaultDraftLossQuit);
+  @override
   String get vaultEditFieldTitle =>
       _real(_long(super.vaultEditFieldTitle, original.vaultEditFieldTitle), (l) => l.vaultEditFieldTitle);
   @override
@@ -1225,6 +1237,18 @@ class PseudoLocalizations extends AppLocalizationsEn {
   String get lockForgotRestoreBody =>
       _real(_long(super.lockForgotRestoreBody, original.lockForgotRestoreBody), (l) => l.lockForgotRestoreBody);
   @override
+  String get lockForgotRestoreIosBody =>
+      _real(_long(super.lockForgotRestoreIosBody, original.lockForgotRestoreIosBody), (l) => l.lockForgotRestoreIosBody);
+  @override
+  String get lockForgotDesktopTitle =>
+      _real(_long(super.lockForgotDesktopTitle, original.lockForgotDesktopTitle), (l) => l.lockForgotDesktopTitle);
+  @override
+  String get lockForgotDesktopBody =>
+      _real(_long(super.lockForgotDesktopBody, original.lockForgotDesktopBody), (l) => l.lockForgotDesktopBody);
+  @override
+  String get lockForgotDesktopFolder =>
+      _real(_long(super.lockForgotDesktopFolder, original.lockForgotDesktopFolder), (l) => l.lockForgotDesktopFolder);
+  @override
   String get lockForgotBackupTitle =>
       _real(_long(super.lockForgotBackupTitle, original.lockForgotBackupTitle), (l) => l.lockForgotBackupTitle);
   @override
@@ -1396,6 +1420,9 @@ class PseudoLocalizations extends AppLocalizationsEn {
   String get settingsBiometricDisabled =>
       _real(_long(super.settingsBiometricDisabled, original.settingsBiometricDisabled), (l) => l.settingsBiometricDisabled);
   @override
+  String get settingsBiometricWeakFace =>
+      _real(_long(super.settingsBiometricWeakFace, original.settingsBiometricWeakFace), (l) => l.settingsBiometricWeakFace);
+  @override
   String get settingsAllowScreenshots =>
       _real(_long(super.settingsAllowScreenshots, original.settingsAllowScreenshots), (l) => l.settingsAllowScreenshots);
   @override
@@ -1446,6 +1473,15 @@ class PseudoLocalizations extends AppLocalizationsEn {
   @override
   String get settingsExportBackupContinue =>
       _real(_long(super.settingsExportBackupContinue, original.settingsExportBackupContinue), (l) => l.settingsExportBackupContinue);
+  @override
+  String get settingsBackupInAppFolderTitle =>
+      _real(_long(super.settingsBackupInAppFolderTitle, original.settingsBackupInAppFolderTitle), (l) => l.settingsBackupInAppFolderTitle);
+  @override
+  String get settingsBackupInAppFolderContent =>
+      _real(_long(super.settingsBackupInAppFolderContent, original.settingsBackupInAppFolderContent), (l) => l.settingsBackupInAppFolderContent);
+  @override
+  String get settingsBackupInAppFolderOk =>
+      _real(_long(super.settingsBackupInAppFolderOk, original.settingsBackupInAppFolderOk), (l) => l.settingsBackupInAppFolderOk);
   @override
   String get settingsChangePwdSuccessOldBackups =>
       _real(_long(super.settingsChangePwdSuccessOldBackups, original.settingsChangePwdSuccessOldBackups), (l) => l.settingsChangePwdSuccessOldBackups);
@@ -2783,6 +2819,10 @@ class PseudoLocalizations extends AppLocalizationsEn {
   String settingsImportInterrupted(int imported, int total) =>
       _real(_long(super.settingsImportInterrupted(imported, total), original.settingsImportInterrupted(imported, total)),
           (l) => l.settingsImportInterrupted(imported, total));
+  @override
+  String lockForgotBiometricBody(String item) =>
+      _real(_long(super.lockForgotBiometricBody(item), original.lockForgotBiometricBody(item)),
+          (l) => l.lockForgotBiometricBody(item));
   @override
   String settingsBackupAfterSetup(String setting, String result) =>
       _real(_long(super.settingsBackupAfterSetup(setting, result), original.settingsBackupAfterSetup(setting, result)),

@@ -165,7 +165,8 @@ final class DesktopShell: NSObject, NSWindowDelegate, NSMenuItemValidation {
   func windowWillExitFullScreen(_ notification: Notification) { window.toolbar?.isVisible = true }
 
   func windowShouldClose(_ sender: NSWindow) -> Bool {
-    confirmLeave { [weak self] ok in
+    // 没有菜单栏图标时，关窗口就是退出
+    confirmLeave(quitting: statusItem == nil) { [weak self] ok in
       guard let self, ok else { return }
       if self.statusItem == nil {
         self.terminating = true
@@ -178,14 +179,14 @@ final class DesktopShell: NSObject, NSWindowDelegate, NSMenuItemValidation {
   }
 
   /// 有没保存的内容时先问用户
-  private func confirmLeave(_ done: @escaping (Bool) -> Void) {
+  private func confirmLeave(quitting: Bool, _ done: @escaping (Bool) -> Void) {
     guard ready else { return done(true) }
-    channel.invokeMethod("confirmLeave", arguments: nil) { done($0 as? Bool ?? true) }
+    channel.invokeMethod("confirmLeave", arguments: quitting) { done($0 as? Bool ?? true) }
   }
 
   func shouldTerminate() -> NSApplication.TerminateReply {
     if terminating || !ready { return .terminateNow }
-    confirmLeave { NSApp.reply(toApplicationShouldTerminate: $0) }
+    confirmLeave(quitting: true) { NSApp.reply(toApplicationShouldTerminate: $0) }
     return .terminateLater
   }
 

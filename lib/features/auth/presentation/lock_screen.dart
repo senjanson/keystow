@@ -34,7 +34,7 @@ class LockScreen extends ConsumerStatefulWidget {
 
 class _LockScreenState extends ConsumerState<LockScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  final _passwordCtrl = TextEditingController();
+  var _passwordCtrl = TextEditingController();
   late final AwayClear _awayClear;
   bool _obscure = true;
   bool _loading = false;
@@ -66,11 +66,14 @@ class _LockScreenState extends ConsumerState<LockScreen>
       duration: const Duration(milliseconds: 500),
     )..forward();
     _fadeAnim = CurvedAnimation(parent: _fadeCtrl, curve: Curves.easeOut);
-    _awayClear = AwayClear(_passwordCtrl.clear);
+    _awayClear = AwayClear(() => setState(_clearPassword));
     WidgetsBinding.instance.addObserver(this);
     _initBiometrics();
     _refreshThrottle();
   }
+
+  void _clearPassword() =>
+      _passwordCtrl = replaceSecretController(_passwordCtrl);
 
   /// 未解锁时没有隐私遮罩。主密码正以明文显示时离开前台，会被拍进任务切换器的快照。
   @override
@@ -265,7 +268,7 @@ class _LockScreenState extends ConsumerState<LockScreen>
       setState(() {
         _loading = false;
         _errorText = _errorMessage(loc, e, st, 'password unlock');
-        _passwordCtrl.clear();
+        _clearPassword();
       });
       return;
     }
@@ -273,7 +276,7 @@ class _LockScreenState extends ConsumerState<LockScreen>
     if (!mounted) return;
 
     if (ok) {
-      _passwordCtrl.clear();
+      setState(_clearPassword);
     } else {
       _failCount++;
       setState(() {
@@ -281,7 +284,7 @@ class _LockScreenState extends ConsumerState<LockScreen>
         _errorText = _failCount == 1
             ? loc.authLockWrongPassword
             : loc.authLockWrongPasswordCount(_failCount);
-        _passwordCtrl.clear();
+        _clearPassword();
       });
       // 这次输错可能刚好触发限流，马上显示倒计时，不用等下一次提交被拒
       _refreshThrottle();
@@ -776,6 +779,7 @@ class _LockScreenState extends ConsumerState<LockScreen>
                 controller: _passwordCtrl,
                 contextMenuBuilder: SecretCopy.menu,
                 obscureText: _obscure,
+                autofillHints: null,
                 autocorrect: false,
                 enableSuggestions: false,
                 autofocus: !_biometricAvailable,

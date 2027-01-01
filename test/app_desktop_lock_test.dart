@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show AppExitResponse;
 
 import 'package:drift/native.dart';
@@ -17,6 +18,7 @@ import 'package:password_vault/core/security/clipboard_service.dart';
 import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/features/auth/providers/auth_provider.dart';
 import 'package:password_vault/features/vault/providers/vault_editor_provider.dart';
+import 'package:password_vault/l10n/generated/app_localizations.dart';
 
 import 'support/desktop.dart';
 
@@ -31,6 +33,10 @@ class _FakeSessionManager extends SessionManager {
 
   @override
   AppDatabase? get database => locked ? null : db;
+
+  @override
+  Uint8List? get fieldKey =>
+      locked ? null : Uint8List.fromList(List.filled(32, 7));
 
   @override
   Future<void> initialize() async {}
@@ -150,6 +156,38 @@ void main() {
     await cleanUp(tester);
   });
 
+  testDesktop('「立即」：离开期间系统弹窗关掉了、人没回来，不再放宽', (tester) async {
+    await pumpApp(tester, '-1');
+    final answered = Completer<void>();
+    final asking = AutoLockHold.during(() => answered.future);
+    lifecycle(tester, AppLifecycleState.inactive);
+    await pass(tester, 100);
+    expect(status(), VaultStatus.unlocked);
+
+    answered.complete();
+    await asking;
+    await pass(tester, 300);
+    expect(status(), VaultStatus.unlocked, reason: '回到前台的通知可能晚一点到');
+    await pass(tester, 2000);
+    expect(status(), VaultStatus.locked);
+    await cleanUp(tester);
+  });
+
+  testDesktop('「立即」：系统弹窗关掉后马上回来，不锁', (tester) async {
+    await pumpApp(tester, '-1');
+    final answered = Completer<void>();
+    final asking = AutoLockHold.during(() => answered.future);
+    lifecycle(tester, AppLifecycleState.inactive);
+    await pass(tester, 100);
+    answered.complete();
+    await asking;
+    await pass(tester, 300);
+    lifecycle(tester, AppLifecycleState.resumed);
+    await pass(tester, 2500);
+    expect(status(), VaultStatus.unlocked);
+    await cleanUp(tester);
+  });
+
   testDesktop('关窗口：先问没保存的，放弃后锁定再退出', (tester) async {
     await pumpApp(tester, '0');
     var discard = false;
@@ -165,6 +203,37 @@ void main() {
     expect(status(), VaultStatus.locked);
     await cleanUp(tester);
   }, platform: TargetPlatform.windows);
+
+  for (final platform in [TargetPlatform.windows, TargetPlatform.linux]) {
+    testDesktop('${platform.name}：锁着时关窗口，有暂存的草稿先问', (tester) async {
+      await pumpApp(tester, '0');
+      final loc = AppLocalizations.of(tester.element(find.byType(Navigator)));
+      AppExitResponse? answer;
+      Future<void> quit() async {
+        answer = null;
+        unawaited(
+          tester.binding.handleRequestAppExit().then((v) => answer = v),
+        );
+        await pass(tester, 300);
+      }
+
+      container.read(editDraftStoreProvider).register(
+            () => (itemId: null, form: {'title': '改了一半'}, unsavedIcon: null),
+          );
+      await container.read(vaultStatusProvider.notifier).lock(auto: true);
+      await quit();
+      expect(answer, isNull);
+      await tester.tap(find.text(loc.vaultDraftLossStay));
+      await pass(tester, 300);
+      expect(answer, AppExitResponse.cancel);
+
+      await quit();
+      await tester.tap(find.text(loc.vaultDraftLossQuit));
+      await pass(tester, 300);
+      expect(answer, AppExitResponse.exit);
+      await cleanUp(tester);
+    }, platform: platform);
+  }
 
   for (final locked in [false, true]) {
     testDesktop('退出前清掉复制的密码${locked ? '，已经锁着也清' : ''}', (tester) async {

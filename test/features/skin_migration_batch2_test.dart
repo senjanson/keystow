@@ -36,6 +36,8 @@ import 'package:password_vault/features/vault/providers/password_health_provider
 import 'package:password_vault/features/vault/providers/vault_providers.dart';
 import 'package:password_vault/l10n/generated/app_localizations.dart';
 
+import '../support/biometrics.dart';
+
 /// 阶段 4 第二批迁移（4.12、N4、N5、N7）：建库、忘记主密码、恢复、弹窗、首页、
 /// 编辑、健康页在两套深色和纸感浅色下都能画出来、不溢出；N7 改成 16 的页面再在
 /// 375 宽、中英文、文字放大 1.3 倍下各画一次。
@@ -171,6 +173,7 @@ void main() {
 
   setUp(() {
     // 让建库页显示生物识别那一行（GlassRow + 开关）
+    mockAndroidBiometrics();
     messenger.setMockMethodCallHandler(authChannel, (call) async {
       return switch (call.method) {
         'getAvailableBiometrics' => <String>['face'],

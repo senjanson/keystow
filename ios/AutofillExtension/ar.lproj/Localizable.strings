@@ -1,6 +1,7 @@
 /* ar：自动填充扩展的文案。键名和英文默认值在 AutofillStrings.swift。 */
 "autofill.unlock.title" = "فتح قفل Keystow";
 "autofill.unlock.message" = "أدخل كلمة المرور الرئيسية لاستخدام الملء التلقائي.";
+"autofill.unlock.firstTimeMessage" = "في المرة الأولى، أدخل كلمة المرور الرئيسية. بعد ذلك، يمكن لأي وجه أو بصمة مضافة إلى هذا الجهاز فتح قفل الملء التلقائي.";
 "autofill.unlock.passwordPlaceholder" = "كلمة المرور الرئيسية";
 "autofill.unlock.unlockButton" = "فتح القفل";
 "autofill.unlock.useFaceID" = "استخدام Face ID";

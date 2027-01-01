@@ -372,6 +372,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultEditDiscardConfirm => '放弃';
 
   @override
+  String get vaultDraftLossTitle => '有没保存的内容';
+
+  @override
+  String get vaultDraftLossContent =>
+      '锁定前您正在编辑一个条目，还没保存。\n解锁后可以接着编辑，现在退出就找不回来了。';
+
+  @override
+  String get vaultDraftLossStay => '先不退出';
+
+  @override
+  String get vaultDraftLossQuit => '仍然退出';
+
+  @override
   String vaultEditSaveFailed(String error) {
     return '保存失败：$error';
   }
@@ -1458,11 +1471,30 @@ class AppLocalizationsZh extends AppLocalizations {
       '主密码只有你自己知道：App 不保存、不上传，开发者也无法查看或重置。没有它，这台设备上的密码库就打不开。';
 
   @override
+  String lockForgotBiometricBody(String item) {
+    return '如果现在还能用面容或指纹解锁，先解锁，再到设置里选“$item”，之后可以导入新的密码库。不要用加密备份，它也需要你忘记的主密码。';
+  }
+
+  @override
   String get lockForgotRestoreTitle => '可以抹掉数据，再从备份恢复';
 
   @override
   String get lockForgotRestoreBody =>
       '如果之前做过备份，可以先抹掉本机数据（卸载后重新安装 App；Android 也可以在系统设置里清除本 App 的数据），重新创建密码库，再从备份恢复。抹掉后，本机上没有备份过的内容就找不回了。';
+
+  @override
+  String get lockForgotRestoreIosBody =>
+      '如果备份存在“文件”App 的 Keystow 文件夹里，先把它移到别的地方：卸载 App 会把这个文件夹一起删掉。';
+
+  @override
+  String get lockForgotDesktopTitle => '可以重新创建密码库，再从备份恢复';
+
+  @override
+  String get lockForgotDesktopBody =>
+      '在这台电脑上，卸载 App 不会清掉数据。如果之前做过备份：先完全退出 Keystow，把下面的文件夹改个名字留着，不要删除；再打开 Keystow，创建新的密码库，然后从备份恢复。没有备份过的内容还在改了名的文件夹里，以后想起主密码还用得上。';
+
+  @override
+  String get lockForgotDesktopFolder => '数据文件夹';
 
   @override
   String get lockForgotBackupTitle => '恢复备份也需要当时的主密码';
@@ -1671,6 +1703,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsBiometricDisabled => '已关闭生物识别解锁';
 
   @override
+  String get settingsBiometricWeakFace =>
+      '这台手机的人脸识别安全等级较低，不能用于解锁和自动填充。请在系统设置里添加指纹。';
+
+  @override
   String get settingsAllowScreenshots => '允许截屏';
 
   @override
@@ -1724,6 +1760,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsExportBackupContinue => '导出';
+
+  @override
+  String get settingsBackupInAppFolderTitle => '备份存在 Keystow 文件夹里';
+
+  @override
+  String get settingsBackupInAppFolderContent =>
+      '卸载 App 时，这个文件夹会一起删掉。请在“文件”App 里把备份移到别的地方。';
+
+  @override
+  String get settingsBackupInAppFolderOk => '知道了';
 
   @override
   String get settingsChangePwdSuccessOldBackups => '主密码已修改。之前的备份恢复时仍需要旧密码。';
@@ -3616,6 +3662,19 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get vaultEditDiscardConfirm => '放棄';
 
   @override
+  String get vaultDraftLossTitle => '有未儲存的內容';
+
+  @override
+  String get vaultDraftLossContent =>
+      '鎖定前你正在編輯一個項目，尚未儲存。\n解鎖後可以繼續編輯，現在結束就無法復原了。';
+
+  @override
+  String get vaultDraftLossStay => '先不結束';
+
+  @override
+  String get vaultDraftLossQuit => '仍要結束';
+
+  @override
   String vaultEditSaveFailed(String error) {
     return '儲存失敗：$error';
   }
@@ -4723,11 +4782,30 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       '只有你知道自己的主密碼。App 不會儲存或上傳它，開發者也無法查看或重設。沒有主密碼，就無法打開這部裝置上的密碼庫。';
 
   @override
+  String lockForgotBiometricBody(String item) {
+    return '如果現在還能用臉部或指紋解鎖，請先解鎖，再到設定中選擇「$item」，之後可以匯入新的密碼庫。不要使用加密備份，它同樣需要你忘記的主密碼。';
+  }
+
+  @override
   String get lockForgotRestoreTitle => '你可以清除資料，再從備份回復';
 
   @override
   String get lockForgotRestoreBody =>
       '如果你做過備份，可以先清除這部裝置上的資料（解除安裝後重新安裝 App；Android 也可以在系統設定中清除這個 App 的資料），建立新的密碼庫，再從備份回復。這部裝置上任何沒有備份過的內容都會遺失。';
+
+  @override
+  String get lockForgotRestoreIosBody =>
+      '如果備份存放在「檔案」App 的 Keystow 檔案夾中，請先移到其他位置：解除安裝 App 會一併刪除這個檔案夾。';
+
+  @override
+  String get lockForgotDesktopTitle => '你可以重新建立密碼庫，再從備份回復';
+
+  @override
+  String get lockForgotDesktopBody =>
+      '在這部電腦上，解除安裝 App 不會清除資料。如果你做過備份：先完全結束 Keystow，將下方的檔案夾改名並保留，不要刪除；再打開 Keystow，建立新的密碼庫，然後從備份回復。沒有備份過的內容仍在改名後的檔案夾中，日後想起主密碼時還用得上。';
+
+  @override
+  String get lockForgotDesktopFolder => '資料檔案夾';
 
   @override
   String get lockForgotBackupTitle => '回復備份需要建立備份時的主密碼';
@@ -4938,6 +5016,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsBiometricDisabled => '已關閉生物辨識解鎖';
 
   @override
+  String get settingsBiometricWeakFace =>
+      '這部手機的臉部辨識安全等級較低，無法用於解鎖和自動填入。請在系統設定中新增指紋。';
+
+  @override
   String get settingsAllowScreenshots => '允許截圖';
 
   @override
@@ -4991,6 +5073,16 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsExportBackupContinue => '匯出';
+
+  @override
+  String get settingsBackupInAppFolderTitle => '備份存放在 Keystow 檔案夾中';
+
+  @override
+  String get settingsBackupInAppFolderContent =>
+      '解除安裝 App 時，這個檔案夾會一併刪除。請在「檔案」App 中將備份移到其他位置。';
+
+  @override
+  String get settingsBackupInAppFolderOk => '知道了';
 
   @override
   String get settingsChangePwdSuccessOldBackups =>

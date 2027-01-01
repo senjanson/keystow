@@ -55,6 +55,9 @@ class SettingsRow extends StatelessWidget {
   final bool? switchValue;
   final ValueChanged<bool>? onSwitch;
 
+  /// 这台设备上用不了的开关，画淡一些。正在读、正在处理时不用，免得闪一下
+  final bool switchUnavailable;
+
   /// 单选列表里用：选中的那行打勾。不是单选时传 null
   final bool? selected;
   final bool showChevron;
@@ -72,6 +75,7 @@ class SettingsRow extends StatelessWidget {
     this.trailing,
     this.switchValue,
     this.onSwitch,
+    this.switchUnavailable = false,
     this.selected,
     this.showChevron = false,
     this.inset = kHPadding,
@@ -155,7 +159,10 @@ class SettingsRow extends StatelessWidget {
                   enabled: onSwitch != null,
                   // 整行也能点时开关单独读，要带上名字
                   label: onTap == null ? null : label,
-                  child: GlassSwitch(value: value, onChanged: onSwitch),
+                  child: Opacity(
+                    opacity: switchUnavailable ? .4 : 1,
+                    child: GlassSwitch(value: value, onChanged: onSwitch),
+                  ),
                 ),
               ],
               if (selected == true) ...[
@@ -345,6 +352,7 @@ class DialogPasswordField extends StatelessWidget {
       child: TextField(
         controller: controller,
         obscureText: true,
+        autofillHints: null,
         autofocus: autofocus,
         autocorrect: false,
         enableSuggestions: false,

@@ -33,11 +33,12 @@ final class AutofillUnlockerTests: AutofillTestCase {
     UnlockThrottleStore(fileURL: files.unlockThrottle)
   }
 
-  /// 主 App 开过面容时钥匙串里的两项。
+  /// 主 App 开过面容时钥匙串里的几项。
   private func storeBiometricKeys(fieldKeyHex: String? = nil, dbKeyHex: String? = nil) throws {
     let field = try XCTUnwrap(Data(hex: fieldKeyHex ?? vectors.fieldKeyHex))
     keychain.items[BiometricKeyStore.fieldAccount] = field.base64EncodedString()
     keychain.items[BiometricKeyStore.dbAccount] = dbKeyHex ?? vectors.dbKeyHex
+    keychain.items[BiometricKeyStore.enrollmentAccount] = authenticator.enrollment
   }
 
   // MARK: - 主密码
@@ -187,8 +188,8 @@ final class AutofillUnlockerTests: AutofillTestCase {
   }
 
   func testNewEnrollmentDisablesBiometricsUntilReenabledInApp() async throws {
-    try storeBiometricKeys()
     authenticator.enrollment = "ext-1"
+    try storeBiometricKeys()
     let first = await makeUnlocker().unlockWithBiometrics(reason: "r", fallbackTitle: "f")
     guard case .unlocked = first else { return XCTFail("\(first)") }
 
@@ -196,6 +197,7 @@ final class AutofillUnlockerTests: AutofillTestCase {
     authenticator.enrollment = "ext-2"
     let before = keychain.items
     XCTAssertFalse(makeUnlocker().canUseBiometrics())
+    XCTAssertFalse(makeUnlocker().needsPasswordBeforeBiometrics())
     let second = await makeUnlocker().unlockWithBiometrics(reason: "r", fallbackTitle: "f")
     guard case .unavailable = second else { return XCTFail("\(second)") }
     XCTAssertEqual(authenticator.prompts, 1)
@@ -204,19 +206,62 @@ final class AutofillUnlockerTests: AutofillTestCase {
     guard case .unlocked = password else { return XCTFail("\(password)") }
     XCTAssertFalse(makeUnlocker().canUseBiometrics(), "用主密码解锁不等于认可新录的")
 
-    // 在主 App 里重新开启时会删掉记录
+    // 在主 App 里重新开启：删掉扩展的记录，钥匙串里记下现在的
     try FileManager.default.removeItem(at: files.biometricEnrollment)
+    try storeBiometricKeys()
     XCTAssertTrue(makeUnlocker().canUseBiometrics())
     authenticator.enrollment = "ext-3"
     XCTAssertFalse(makeUnlocker().canUseBiometrics())
   }
 
-  func testUnknownEnrollmentKeepsBiometrics() throws {
+  /// 从没用过自动填充，别人知道锁屏密码、新录了自己的面容：不能直接进来。
+  func testFirstUseWithDifferentEnrollmentNeedsPasswordOnce() async throws {
     try storeBiometricKeys()
-    authenticator.enrollment = "ext-1"
-    XCTAssertTrue(makeUnlocker().canUseBiometrics(), "还没有记录，记下现在的")
+    authenticator.enrollment = "someone-added"
+    let unlocker = makeUnlocker()
+    XCTAssertFalse(unlocker.canUseBiometrics())
+    XCTAssertTrue(unlocker.needsPasswordBeforeBiometrics())
+    let blocked = await unlocker.unlockWithBiometrics(reason: "r", fallbackTitle: "f")
+    guard case .unavailable = blocked else { return XCTFail("\(blocked)") }
+    XCTAssertEqual(authenticator.prompts, 0)
+    XCTAssertFalse(fileExists(files.biometricEnrollment), "不能自己记成可信")
+
+    let wrong = await unlocker.unlock(password: "wrong")
+    guard case .wrongPassword = wrong else { return XCTFail("\(wrong)") }
+    XCTAssertFalse(unlocker.canUseBiometrics(), "密码不对不算确认")
+
+    let right = await unlocker.unlock(password: vectors.password)
+    guard case .unlocked = right else { return XCTFail("\(right)") }
+    XCTAssertTrue(unlocker.canUseBiometrics(), "本人输过主密码，之后可以用面容")
+    XCTAssertFalse(unlocker.needsPasswordBeforeBiometrics())
+    authenticator.enrollment = "another"
+    XCTAssertFalse(unlocker.canUseBiometrics())
+  }
+
+  /// 旧版本开启的，主 App 没记过录入状态。
+  func testFirstUseWithoutAppEnrollmentNeedsPasswordOnce() async throws {
+    try storeBiometricKeys()
+    keychain.items[BiometricKeyStore.enrollmentAccount] = nil
+    XCTAssertTrue(makeUnlocker().needsPasswordBeforeBiometrics())
+    _ = await makeUnlocker().unlock(password: vectors.password)
+    XCTAssertTrue(makeUnlocker().canUseBiometrics())
+  }
+
+  func testPasswordUnlockWithoutBiometricsRecordsNothing() async throws {
+    _ = await makeUnlocker().unlock(password: vectors.password)
+    XCTAssertFalse(fileExists(files.biometricEnrollment), "之后才开启面容的，要重新确认")
+    XCTAssertFalse(makeUnlocker().needsPasswordBeforeBiometrics())
+  }
+
+  func testUnknownEnrollmentKeepsConfirmedBiometrics() throws {
+    try storeBiometricKeys()
+    let enrolled = authenticator.enrollment
     authenticator.enrollment = nil
-    XCTAssertTrue(makeUnlocker().canUseBiometrics(), "取不到不算变过")
+    XCTAssertFalse(makeUnlocker().canUseBiometrics(), "还没确认过，取不到就不能信")
+    authenticator.enrollment = enrolled
+    XCTAssertTrue(makeUnlocker().canUseBiometrics(), "和主 App 开启时的一样，记下")
+    authenticator.enrollment = nil
+    XCTAssertTrue(makeUnlocker().canUseBiometrics(), "确认过的，取不到不算变过")
     authenticator.enrollment = "ext-2"
     XCTAssertFalse(makeUnlocker().canUseBiometrics())
   }
@@ -250,6 +295,7 @@ final class AutofillUnlockerTests: AutofillTestCase {
     ]
     for items in cases {
       keychain.items = items
+      keychain.items[BiometricKeyStore.enrollmentAccount] = authenticator.enrollment
       let outcome = await makeUnlocker().unlockWithBiometrics(reason: "r", fallbackTitle: "f")
       guard case .unavailable = outcome else { return XCTFail("\(items): \(outcome)") }
     }
@@ -292,6 +338,7 @@ final class AutofillUnlockerTests: AutofillTestCase {
     XCTAssertEqual(synced[kSecAttrSynchronizable] as? Bool, true)
     XCTAssertEqual(synced[kSecReturnData] as? Bool, false)
     XCTAssertEqual(BiometricKeyStore.dbAccount, "vault_master_key.db")
+    XCTAssertEqual(BiometricKeyStore.enrollmentAccount, "vault_master_key.enrollment")
   }
 
   func testHexDecoding() {

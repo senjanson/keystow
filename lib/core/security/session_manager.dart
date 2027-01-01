@@ -21,7 +21,8 @@ const _verifyKey = 'vault_verify';
 const _bioKeyAlias = 'vault_master_key';
 
 /// 保存生物识别密钥时系统里录入的指纹、面容（见 [BiometricService.enrollmentState]）。
-/// Android 的 DbHelper.kt 也读它；iOS 扩展另记一份，见 [deleteAutofillEnrollment]
+/// Android 的 DbHelper.kt 也读它；iOS 扩展第一次用时拿它比对，之后另记一份，见
+/// [deleteAutofillEnrollment]
 const _bioEnrollmentKey = '$_bioKeyAlias.enrollment';
 const _knownPlaintext = 'vault_ok';
 
@@ -207,9 +208,21 @@ class SessionManager implements VaultSession {
   Future<bool> isInitialized() async {
     final prefs = await SharedPreferences.getInstance();
     if (!prefs.containsKey(_saltKey)) return false;
+    if (await _vaultMovedAway()) return false;
     if (prefs.containsKey(_verifyKey)) return true;
     return encryptedDatabaseExists();
   }
+
+  /// Mac 上 SharedPreferences 不在数据文件夹里。用户按「忘记主密码」页说的给文件夹
+  /// 改了名之后，salt 和验证块还在，不看文件的话会一直停在锁屏，建不了新库。
+  ///
+  /// 数据库、密钥记录、快照一个都不在才算。密钥记录每次启动都会补写，只丢了数据库
+  /// 的话它还在。
+  Future<bool> _vaultMovedAway() async =>
+      defaultTargetPlatform == TargetPlatform.macOS &&
+      !await encryptedDatabaseExists() &&
+      !await encryptedDatabaseSnapshotExists() &&
+      await readPasswordChangeRecord() == null;
 
   /// 初始化 session 状态
   ///
@@ -516,7 +529,7 @@ class SessionManager implements VaultSession {
       // ② 认证通过后才读取密钥。正在修改主密码时，要等它结束再读，否则读到的是旧密钥
       await _passwordChangeWrite?.future;
       // 锁屏开着的时候也可能去系统设置里新录了指纹
-      if (!await hasBiometricKey()) {
+      if (!await _checkBiometricKey(enrollmentRequired: true)) {
         if (!takeBiometricsChanged()) return false;
         throw const VaultOperationException(VaultErrorKind.biometricsChanged);
       }
@@ -584,15 +597,25 @@ class SessionManager implements VaultSession {
   ///
   /// 密钥缺一把（存到一半出错或被杀），或者录入的指纹、面容变过，都解不了锁，
   /// 清掉后返回 false。
-  Future<bool> hasBiometricKey() async {
+  Future<bool> hasBiometricKey() => _checkBiometricKey();
+
+  /// [enrollmentRequired]：解锁时要求看得到现在录入了哪些。看不到就说不准是不是
+  /// 本人录的，这一次用主密码，保存的密钥留着。
+  Future<bool> _checkBiometricKey({bool enrollmentRequired = false}) async {
     if (!BiometricService.isSupported) return false;
     return _serialBiometricKeys(() async {
       final savedFieldKey = await _storage.read('$_bioKeyAlias.field');
       final savedDbKeyHex = await _storage.read('$_bioKeyAlias.db');
       if (savedFieldKey == null && savedDbKeyHex == null) return false;
-      final changed = await _biometricEnrollmentChanged();
-      if (savedFieldKey != null && savedDbKeyHex != null && !changed) {
-        return true;
+      final enrollment = await BiometricService.enrollmentState();
+      final changed =
+          enrollment != null && await _biometricEnrollmentChanged(enrollment);
+      if (savedFieldKey != null &&
+          savedDbKeyHex != null &&
+          !changed &&
+          // 以前开启的，现在只认安全等级高的
+          !await BiometricService.isWeakFaceOnly()) {
+        return enrollment != null || !enrollmentRequired;
       }
       if (changed) _biometricsChanged = true;
       await _removeBiometricKeys();
@@ -602,10 +625,8 @@ class SessionManager implements VaultSession {
 
   /// 知道锁屏密码的人可以在系统设置里新录一个自己的指纹，不能让它打开密码库。
   ///
-  /// 取不到现在的录入状态时按没变处理。没有记录的是旧版本开启的，记下现在的状态。
-  Future<bool> _biometricEnrollmentChanged() async {
-    final current = await BiometricService.enrollmentState();
-    if (current == null) return false;
+  /// 没有记录的是旧版本开启的，记下现在的状态。
+  Future<bool> _biometricEnrollmentChanged(String current) async {
     final saved = await _storage.read(_bioEnrollmentKey);
     if (saved != null) return saved != current;
     try {
@@ -902,6 +923,10 @@ class SessionManager implements VaultSession {
         );
       }
 
+      // 旧备份只能用旧密码解开。途中被自动锁定的话没人来排新备份，先记下来，
+      // 下次解锁后补做
+      await AutoBackupService.markUnbackedChanges();
+
       // 修改途中可能已被自动锁定，此时不能把新密钥留在内存里
       if (_status == VaultStatus.unlocked) {
         _fieldKey = newKeys.fieldKey;
@@ -1016,6 +1041,7 @@ class SessionManager implements VaultSession {
   ) async {
     final raw = await readPasswordChangeRecord();
     if (raw == null) {
+      if (await _vaultMovedAway()) return;
       // 旧版本把恢复日志放在 SharedPreferences，内容是修改前的 salt 和验证块，
       // 存在就说明修改没提交。必须先按它恢复，否则下面会把唯一的快照删掉。
       final legacy = prefs.getString(_legacyChangeJournalKey);

@@ -382,6 +382,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get vaultEditDiscardConfirm => '버리기';
 
   @override
+  String get vaultDraftLossTitle => '저장하지 않은 내용이 있어요';
+
+  @override
+  String get vaultDraftLossContent =>
+      '잠기기 전에 편집하던 항목이 아직 저장되지 않았어요.\n잠금을 해제하면 이어서 편집할 수 있고, 지금 종료하면 되돌릴 수 없어요.';
+
+  @override
+  String get vaultDraftLossStay => '종료하지 않기';
+
+  @override
+  String get vaultDraftLossQuit => '그래도 종료';
+
+  @override
   String vaultEditSaveFailed(String error) {
     return '저장 실패: $error';
   }
@@ -1498,11 +1511,30 @@ class AppLocalizationsKo extends AppLocalizations {
       '마스터 비밀번호는 나만 알고 있어요. 앱은 이를 저장하거나 업로드하지 않으며, 개발자도 확인하거나 재설정할 수 없어요. 마스터 비밀번호가 없으면 이 기기의 보관함을 열 수 없어요.';
 
   @override
+  String lockForgotBiometricBody(String item) {
+    return '얼굴이나 지문으로 아직 잠금을 해제할 수 있다면 먼저 잠금을 해제한 다음 설정에서 “$item”를 선택하세요. 내보낸 파일은 새 보관함으로 가져올 수 있어요. 암호화된 백업은 잊어버린 마스터 비밀번호가 필요하니 사용하지 마세요.';
+  }
+
+  @override
   String get lockForgotRestoreTitle => '데이터를 지우고 백업에서 복원할 수 있어요';
 
   @override
   String get lockForgotRestoreBody =>
       '백업을 만들어 두었다면 이 기기의 데이터를 지우고(앱을 삭제한 뒤 다시 설치하세요. Android에서는 시스템 설정에서 앱 데이터를 지울 수도 있어요) 새 보관함을 만든 다음 백업에서 복원하세요. 이 기기에서 백업하지 않은 내용은 모두 사라져요.';
+
+  @override
+  String get lockForgotRestoreIosBody =>
+      '백업이 ‘파일’ 앱의 Keystow 폴더에 있다면 먼저 다른 곳으로 옮기세요. 앱을 삭제하면 이 폴더도 함께 삭제돼요.';
+
+  @override
+  String get lockForgotDesktopTitle => '새 보관함을 만들고 백업에서 복원할 수 있어요';
+
+  @override
+  String get lockForgotDesktopBody =>
+      '이 컴퓨터에서는 앱을 제거해도 데이터가 지워지지 않아요. 백업을 만들어 두었다면 Keystow를 완전히 종료한 뒤 아래 폴더의 이름을 바꿔 보관하세요. 삭제하지는 마세요. 그런 다음 Keystow를 다시 열어 새 보관함을 만들고 백업에서 복원하세요. 백업하지 않은 내용은 이름을 바꾼 폴더에 남아 있어서 나중에 마스터 비밀번호가 기억나면 쓸 수 있어요.';
+
+  @override
+  String get lockForgotDesktopFolder => '데이터 폴더';
 
   @override
   String get lockForgotBackupTitle => '백업을 복원하려면 백업을 만들 때의 마스터 비밀번호가 필요해요';
@@ -1716,6 +1748,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsBiometricDisabled => '생체 인증 잠금 해제를 껐어요';
 
   @override
+  String get settingsBiometricWeakFace =>
+      '이 휴대전화의 얼굴 인식은 보안 등급이 낮아 잠금 해제와 자동 완성에 사용할 수 없어요. 시스템 설정에서 지문을 추가하세요.';
+
+  @override
   String get settingsAllowScreenshots => '스크린샷 허용';
 
   @override
@@ -1771,6 +1807,16 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get settingsExportBackupContinue => '내보내기';
+
+  @override
+  String get settingsBackupInAppFolderTitle => '백업이 Keystow 폴더에 있어요';
+
+  @override
+  String get settingsBackupInAppFolderContent =>
+      '앱을 삭제하면 이 폴더도 함께 삭제돼요. ‘파일’ 앱에서 백업을 다른 곳으로 옮기세요.';
+
+  @override
+  String get settingsBackupInAppFolderOk => '확인';
 
   @override
   String get settingsChangePwdSuccessOldBackups =>

@@ -389,6 +389,19 @@ class AppLocalizationsTr extends AppLocalizations {
   String get vaultEditDiscardConfirm => 'Değişiklikleri at';
 
   @override
+  String get vaultDraftLossTitle => 'Kaydedilmemiş değişiklikleriniz var';
+
+  @override
+  String get vaultDraftLossContent =>
+      'Kilitlenmeden önce bir öğeyi düzenliyordunuz ve kaydedilmedi.\nDüzenlemeye devam etmek için kilidi açın. Şimdi çıkarsanız değişiklikler kaybolur.';
+
+  @override
+  String get vaultDraftLossStay => 'Çıkma';
+
+  @override
+  String get vaultDraftLossQuit => 'Yine de çık';
+
+  @override
   String vaultEditSaveFailed(String error) {
     return 'Kaydedilemedi: $error';
   }
@@ -1531,12 +1544,32 @@ class AppLocalizationsTr extends AppLocalizations {
       'Ana parolanızı yalnızca siz bilirsiniz. Uygulama onu saklamaz ve yüklemez; geliştirici de onu göremez ve sıfırlayamaz. O olmadan bu aygıttaki kasa açılamaz.';
 
   @override
+  String lockForgotBiometricBody(String item) {
+    return 'Yüzünüz veya parmak iziniz Keystow\'un kilidini hâlâ açıyorsa önce kilidi açın, ardından Ayarlar\'da “$item” seçeneğini belirleyin. Bu dosyayı yeni bir kasaya aktarabilirsiniz. Şifreli yedek kullanmayın: unuttuğunuz ana parolayı gerektirir.';
+  }
+
+  @override
   String get lockForgotRestoreTitle =>
       'Verileri silip bir yedekten geri yükleyebilirsiniz';
 
   @override
   String get lockForgotRestoreBody =>
       'Yedek aldıysanız bu aygıttaki verileri silin (uygulamayı silip yeniden yükleyin; Android\'de uygulamanın verilerini sistem ayarlarından da temizleyebilirsiniz), yeni bir kasa oluşturun ve ardından yedekten geri yükleyin. Bu aygıtta yedeklenmemiş her şey kaybolur.';
+
+  @override
+  String get lockForgotRestoreIosBody =>
+      'Yedeğiniz Dosyalar uygulamasındaki Keystow klasöründeyse önce başka bir yere taşıyın. Uygulamayı silmek bu klasörü de siler.';
+
+  @override
+  String get lockForgotDesktopTitle =>
+      'Yeni bir kasa oluşturup yedekten geri yükleyebilirsiniz';
+
+  @override
+  String get lockForgotDesktopBody =>
+      'Bu bilgisayarda uygulamayı kaldırmak verilerinizi silmez. Yedek aldıysanız Keystow\'dan tamamen çıkın, aşağıdaki klasörün adını değiştirip saklayın. Klasörü silmeyin. Keystow\'u yeniden açın, yeni bir kasa oluşturun ve ardından yedekten geri yükleyin. Yedeklenmemiş her şey, ana parolayı hatırlamanız ihtimaline karşı adı değiştirilen klasörde kalır.';
+
+  @override
+  String get lockForgotDesktopFolder => 'Veri klasörü';
 
   @override
   String get lockForgotBackupTitle =>
@@ -1758,6 +1791,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get settingsBiometricDisabled => 'Biyometrik kilit açma kapatıldı';
 
   @override
+  String get settingsBiometricWeakFace =>
+      'Bu telefondaki yüz tanımanın güvenlik düzeyi düşük olduğundan kilit açma ve otomatik doldurma için kullanılamaz. Sistem ayarlarından parmak izi ekleyin.';
+
+  @override
   String get settingsAllowScreenshots => 'Ekran görüntüsüne izin ver';
 
   @override
@@ -1816,6 +1853,16 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get settingsExportBackupContinue => 'Dışa aktar';
+
+  @override
+  String get settingsBackupInAppFolderTitle => 'Yedeğiniz Keystow klasöründe';
+
+  @override
+  String get settingsBackupInAppFolderContent =>
+      'Uygulamayı silmek bu klasörü de siler. Yedeği Dosyalar uygulamasında başka bir yere taşıyın.';
+
+  @override
+  String get settingsBackupInAppFolderOk => 'Tamam';
 
   @override
   String get settingsChangePwdSuccessOldBackups =>
