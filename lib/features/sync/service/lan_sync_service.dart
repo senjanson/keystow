@@ -441,7 +441,8 @@ class LanSyncService implements SyncService {
     if (result.orphanedIcons.isNotEmpty) {
       await _deleteUnusedIcons(result.orphanedIcons);
     }
-    if (result.changed > 0) _onVaultChanged?.call();
+    // 没选的那份也在备份里，只有它变了也要重新备份
+    if (result.changed > 0 || result.conflictsChanged) _onVaultChanged?.call();
   }
 
   Future<void> _deleteUnusedIcons(Set<String> names) async {
@@ -1270,11 +1271,18 @@ class LanSyncService implements SyncService {
     ItemConflict conflict,
     ConflictChoice choice,
   ) async {
-    final done = await _vault(
-      (v) => v.conflicts
-          .resolve(conflict.id, conflict.revision, choice, _now()),
-    );
-    if (done) _onVaultChanged?.call();
+    final (done, icons) = await _vault((v) async {
+      final icons = await v.conflicts.iconsOf(conflict.id);
+      return (
+        await v.conflicts
+            .resolve(conflict.id, conflict.revision, choice, _now()),
+        icons,
+      );
+    });
+    if (done) {
+      _onVaultChanged?.call();
+      await _run('delete icons', () => _deleteUnusedIcons(icons));
+    }
     await _refreshVaultState();
     return done;
   }

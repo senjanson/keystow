@@ -41,8 +41,8 @@ class Rogue {
     if (hello) {
       await r.send(
         const Hello(
-          version: 1,
-          minVersion: 1,
+          version: protocolVersion,
+          minVersion: minProtocolVersion,
           name: '坏人',
           platform: 'macos',
         ).toJson(),
@@ -253,7 +253,7 @@ void main() {
       ),
     );
     await toA.send(
-      const Hello(version: 1, minVersion: 1, name: 'B', platform: 'macos')
+      const Hello(version: protocolVersion, minVersion: minProtocolVersion, name: 'B', platform: 'macos')
           .toJson(),
     );
     final toB = await Rogue.connect(portOf(b), NoisePattern.xx, key: key);

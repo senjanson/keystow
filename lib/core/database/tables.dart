@@ -79,7 +79,7 @@ class SyncKinds {
 /// 内容（标题、密码等）和状态（收藏、分类、废纸篓、排序）各有一个版本：一边改密码、
 /// 另一边点收藏，两个改动都能保留，不算冲突。
 ///
-/// 数据被彻底删除后这一行还在，[deleted] 为 1，用来告诉其他设备“已经删了”。
+/// 数据被彻底删除后这一行还在，[deleted] 不是 0，用来告诉其他设备“已经删了”。
 /// 只有随机 ID，没有任何内容。
 class SyncRecords extends Table {
   IntColumn get kind => integer()();
@@ -91,8 +91,10 @@ class SyncRecords extends Table {
   /// 状态的版本向量
   TextColumn get metaVersion => text().withDefault(const Constant('{}'))();
 
-  /// 上次盖版本号之后本机又改过：1 内容，2 状态，3 都改过
+  /// 上次盖版本号之后本机又改过，可以相加：1 内容，2 状态，4 分类被删、跟着变成无分类
   IntColumn get dirty => integer().withDefault(const Constant(0))();
+
+  /// 0 还在，1 删掉了（冲突副本是用户选过了），2 冲突副本跟着条目一起删了
   IntColumn get deleted => integer().withDefault(const Constant(0))();
 
   /// 最后修改内容的设备，冲突页用来写“在 MacBook 上修改”

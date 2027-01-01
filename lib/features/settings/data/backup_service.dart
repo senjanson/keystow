@@ -14,10 +14,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/crypto/field_encryptor.dart';
 import '../../../core/crypto/key_derivation.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/database/tables.dart';
 import '../../../core/security/auto_lock_hold.dart';
 import '../../../core/security/session_manager.dart';
 import '../../categories/data/category_repository.dart';
 import '../../sync/data/sync_pause.dart';
+import '../../sync/service/wire.dart' show isConflictCopy;
 import '../../vault/data/icon_storage.dart';
 import '../../vault/data/vault_repository.dart';
 import '../../vault/domain/vault_item_model.dart';
@@ -50,7 +52,8 @@ const kMaxSupportedBackupVersion = _backupVersion;
 ///   data.json  →  {
 ///     version, createdAt, pbkdf2SaltBase64,
 ///     vaultId            (可选，写入这份备份的密码库 ID，A3),
-///     encryptedPayload   (AES-256-GCM(fieldKey) of {items, categories, icons}),
+///     encryptedPayload   (AES-256-GCM(fieldKey) of
+///                         {items, categories, icons, conflicts}),
 ///   }
 ///   icons/     →  只有旧备份有：明文的自定义图标 PNG。新备份不再写，导入时仍然认
 ///
@@ -58,6 +61,8 @@ const kMaxSupportedBackupVersion = _backupVersion;
 ///   - items 覆盖全部条目（含废纸篓，通过 deletedAt 区分）
 ///   - categories 保留分类元数据，确保导入时外键完整，避免静默丢失带分类的条目
 ///   - icons 是 {文件名: base64(PNG)}，只有用了自定义图标才有这个字段
+///   - conflicts 是“两边都改过”里还没选的那些份，里面可能有唯一的一份密码；没有冲突时
+///     不写这个字段。旧 App 不认识，会忽略
 ///
 /// 导入时用主密码 + salt 重新派生 fieldKey，解密后在单个事务内批量写入：
 /// 先分类、再条目，按原 id 去重（同 id 跳过）。
@@ -90,13 +95,32 @@ class BackupService {
     }
     final macKey = Uint8List.fromList(fieldKey);
 
+    // 读条目前后各读一次冲突：这中间选了冲突或同步来新的冲突，没选的那份也不会漏掉
+    final db = vaultRepo.db;
+    final conflicts = {
+      for (final c in await db.select(db.syncConflicts).get()) c.id: c,
+    };
     // 一次 DB 查询读取所有条目（含废纸篓）并解密，消除 N+1
     final allDetails = await vaultRepo.getAllDetails(includeTrash: true);
+    for (final c in await db.select(db.syncConflicts).get()) {
+      conflicts[c.id] = c;
+    }
     final allCategories = await categoryRepo.getAll();
 
     final itemsPayload = <Map<String, dynamic>>[];
     // 自定义图标跟条目一起加密：图标本身就能看出用户有哪些账号
     final iconsPayload = <String, String>{};
+    Future<void> addIcon(String name) async {
+      try {
+        final iconFile = await IconStorage.getFile(name);
+        if (await iconFile.exists()) {
+          iconsPayload[name] = base64Encode(await iconFile.readAsBytes());
+        }
+      } catch (e) {
+        // 图标文件不存在，跳过；恢复时该条目降级为默认图标
+        debugPrint('[BackupService] 图标读取失败，已跳过: $name ($e)');
+      }
+    }
 
     for (final detail in allDetails) {
       final item = detail.item;
@@ -120,17 +144,32 @@ class BackupService {
 
       // 仅 custom 图标需要打包文件；auto/preset 只存字符串值，不打包文件
       if (item.iconType == VaultIconType.custom && item.iconValue != null) {
-        try {
-          final iconFile = await IconStorage.getFile(item.iconValue!);
-          if (await iconFile.exists()) {
-            iconsPayload[item.iconValue!] =
-                base64Encode(await iconFile.readAsBytes());
-          }
-        } catch (e) {
-          // 图标文件不存在，跳过；恢复时该条目降级为默认图标
-          debugPrint('[BackupService] 图标读取失败，已跳过: ${item.iconValue} ($e)');
-        }
+        await addIcon(item.iconValue!);
       }
+    }
+
+    final itemIds = {for (final d in allDetails) d.item.id};
+    final conflictsPayload = <Map<String, dynamic>>[];
+    for (final id in conflicts.keys.toList()..sort()) {
+      final c = conflicts[id]!;
+      if (!itemIds.contains(c.itemId)) continue;
+      // 坏掉的一份用户也看不到，不能让它拦住整个备份
+      final String content;
+      try {
+        content = await FieldEncryptor.decrypt(c.encryptedData, macKey);
+      } catch (e) {
+        debugPrint('[BackupService] 冲突副本读取失败，已跳过 (${e.runtimeType})');
+        continue;
+      }
+      if (!isConflictCopy(content)) continue;
+      conflictsPayload.add({
+        'id': c.id,
+        'itemId': c.itemId,
+        'updatedAt': c.updatedAt,
+        'editor': c.editor,
+        'content': content,
+      });
+      if (_copyIcon(content) case final icon?) await addIcon(icon);
     }
 
     final categoriesPayload = <Map<String, dynamic>>[];
@@ -145,12 +184,13 @@ class BackupService {
       });
     }
 
-    // 条目、分类、自定义图标一起加密，都受主密码保护。没有自定义图标时不写
-    // icons 字段，payload 和以前一样，指纹不变，升级后不会平白多写一份备份
+    // 条目、分类、自定义图标、没选的冲突一起加密，都受主密码保护。没有自定义图标或
+    // 冲突时不写那个字段，payload 和以前一样，指纹不变，升级后不会平白多写一份备份
     final payloadStr = jsonEncode({
       'items': itemsPayload,
       'categories': categoriesPayload,
       if (iconsPayload.isNotEmpty) 'icons': iconsPayload,
+      if (conflictsPayload.isNotEmpty) 'conflicts': conflictsPayload,
     });
 
     // 读取 PBKDF2 salt（用于 import 时重新派生 fieldKey）
@@ -335,10 +375,11 @@ class BackupService {
       );
     }
 
-    // v1 是 List，v2 兼容 List，v3 是 {items, categories, icons}
+    // v1 是 List，v2 兼容 List，v3 是 {items, categories, icons, conflicts}
     List<dynamic> itemsRaw;
     List<dynamic> categoriesRaw;
     var iconsRaw = const <String, dynamic>{};
+    var conflictsRaw = const <dynamic>[];
     try {
       final decoded = jsonDecode(payloadStr);
       if (decoded is List) {
@@ -349,6 +390,8 @@ class BackupService {
         categoriesRaw = (decoded['categories'] as List<dynamic>?) ?? const [];
         final icons = decoded['icons'];
         if (icons is Map<String, dynamic>) iconsRaw = icons;
+        final conflicts = decoded['conflicts'];
+        if (conflicts is List) conflictsRaw = conflicts;
       } else {
         throw const FormatException('unexpected payload shape');
       }
@@ -364,6 +407,7 @@ class BackupService {
       itemsRaw: itemsRaw,
       categoriesRaw: categoriesRaw,
       iconsRaw: iconsRaw,
+      conflictsRaw: conflictsRaw,
       archive: parsed.archive,
     );
   }
@@ -379,6 +423,7 @@ class BackupService {
       itemsRaw: backup.itemsRaw,
       categoriesRaw: backup.categoriesRaw,
       iconsRaw: backup.iconsRaw,
+      conflictsRaw: backup.conflictsRaw,
       archive: backup.archive,
       vaultRepo: vaultRepo,
       categoryRepo: categoryRepo,
@@ -511,6 +556,59 @@ class BackupService {
     return null;
   }
 
+  /// 冲突副本用的自定义图标。[content] 要先过 [isConflictCopy]
+  static String? _copyIcon(String content) {
+    final copy = jsonDecode(content) as Map<String, dynamic>;
+    return copy['iconType'] == VaultIconType.custom.dbValue
+        ? copy['iconValue'] as String?
+        : null;
+  }
+
+  /// 写回还没选的冲突。[itemIds] 是这次写入的条目，其余的保留当前数据，不动它们。
+  static Future<void> _restoreConflicts(
+    AppDatabase db,
+    Uint8List fieldKey,
+    List<dynamic> conflictsRaw,
+    Set<String> itemIds,
+    Map<String, dynamic> iconsRaw,
+    Set<String> iconsToCleanup,
+  ) async {
+    for (final raw in conflictsRaw) {
+      if (raw
+          case {
+            'id': final String id,
+            'itemId': final String itemId,
+            'updatedAt': final int updatedAt,
+            'content': final String content,
+          }
+          when id.isNotEmpty &&
+              itemIds.contains(itemId) &&
+              isConflictCopy(content)) {
+        final icon = _copyIcon(content);
+        if (icon != null) {
+          iconsToCleanup.remove(icon);
+          final bytes = _backupIconBytes(icon, iconsRaw, null);
+          try {
+            if (bytes != null) await IconStorage.saveImage(bytes, icon);
+          } catch (_) {
+            // 没有图标文件时，选这一份会改用现在的图标
+          }
+        }
+        final editor = raw['editor'];
+        await db.into(db.syncConflicts).insert(
+              SyncConflictsCompanion.insert(
+                id: id,
+                itemId: itemId,
+                encryptedData: await FieldEncryptor.encrypt(content, fieldKey),
+                updatedAt: updatedAt,
+                editor: drift.Value(editor is String ? editor : null),
+              ),
+              mode: drift.InsertMode.insertOrIgnore,
+            );
+      }
+    }
+  }
+
   // ── 统一写入 ──────────────────────────────────────────────────────
   //
   // 在单个事务内：先写分类、再写条目。
@@ -524,6 +622,7 @@ class BackupService {
     required List<dynamic> itemsRaw,
     required List<dynamic> categoriesRaw,
     required Map<String, dynamic> iconsRaw,
+    required List<dynamic> conflictsRaw,
     required Archive? archive,
     required VaultRepository vaultRepo,
     required CategoryRepository categoryRepo,
@@ -559,6 +658,29 @@ class BackupService {
         // 恢复出来的旧内容不能直接推给其他设备，先停下来问用户
         if (mode == BackupImportMode.overwrite) await pauseSyncAfterRestore(db);
 
+        // 和其他设备同步过、后来彻底删除的条目。追加时把它们找回来，也要先停下来问，
+        // 否则旧内容会直接推给其他设备，盖掉那边的“已删”
+        final purged = {
+          for (final r in await (db.select(db.syncRecords)
+                ..where(
+                  (t) =>
+                      t.kind.equals(SyncKinds.item) &
+                      t.deleted.equals(0).not() &
+                      t.contentVersion.equals('{}').not(),
+                ))
+              .get())
+            r.id,
+        };
+        final written = <String>{};
+        // 恢复的都算这台设备新改的，和现在一模一样的也算：用户选了“更新其他设备”的话，
+        // 那边删掉的才会回来
+        Future<void> markChanged(int kind, String id) async {
+          if (mode != BackupImportMode.overwrite) return;
+          await (db.update(db.syncRecords)
+                ..where((t) => t.kind.equals(kind) & t.id.equals(id)))
+              .write(const SyncRecordsCompanion(dirty: drift.Value(3)));
+        }
+
         // 预加载现有条目（含图标信息），用于覆盖判断与旧图标清理
         final existingItems = await db.select(db.vaultItems).get();
         final existingItemMap = {for (final r in existingItems) r.id: r};
@@ -593,6 +715,7 @@ class BackupService {
               await db.insertCategory(companion);
               existingCategoryIds.add(id);
             }
+            await markChanged(SyncKinds.category, id);
             categoriesImported++;
           } catch (e) {
             errors.add('分类 $i: $e');
@@ -716,16 +839,31 @@ class BackupService {
                   .getSingle();
               replaced++;
             } else {
+              // 放在写条目之前：停不下来就不能写进去
+              if (mode == BackupImportMode.merge &&
+                  purged.contains(originalId)) {
+                await pauseSyncAfterRestore(db);
+              }
               await db.insertVaultItem(companion);
               existingItemMap[originalId] = await (db.select(db.vaultItems)
                     ..where((t) => t.id.equals(originalId)))
                   .getSingle();
               imported++;
             }
+            await markChanged(SyncKinds.item, originalId);
+            written.add(originalId);
           } catch (e) {
             itemFailed(i, '$e');
           }
         }
+        await _restoreConflicts(
+          db,
+          fieldKey,
+          conflictsRaw,
+          written,
+          iconsRaw,
+          iconsToCleanup,
+        );
       });
     } finally {
       vaultRepo.onChanged = prevOnChanged;
@@ -800,6 +938,9 @@ class DecryptedBackup {
 
   /// 自定义图标 {文件名: base64(PNG)}；旧备份没有，图标在 [archive] 的 icons/ 下。
   final Map<String, dynamic> iconsRaw;
+
+  /// 还没选的冲突；没有冲突的备份、旧备份是空的。
+  final List<dynamic> conflictsRaw;
   final Archive? archive;
 
   const DecryptedBackup._({
@@ -807,6 +948,7 @@ class DecryptedBackup {
     required this.itemsRaw,
     required this.categoriesRaw,
     required this.iconsRaw,
+    required this.conflictsRaw,
     required this.archive,
   });
 

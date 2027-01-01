@@ -7,6 +7,7 @@ import 'package:sqlite3/sqlite3.dart' show Database, sqlite3;
 
 import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/database/tables.dart';
+import 'package:password_vault/features/categories/data/category_repository.dart';
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -48,11 +49,11 @@ void main() {
     await upgraded.close();
 
     final check = sqlite3.open(file.path);
-    expect(check.userVersion, 4);
+    expect(check.userVersion, 5);
     check.dispose();
   });
 
-  test('v3 的库升级到 v4：触发器生效，之后的改动都记下来', () async {
+  test('v3 的库升级到最新：触发器生效，之后的改动都记下来', () async {
     final file = File('${dir.path}/vault.db');
     final current = AppDatabase(NativeDatabase(file));
     await current.insertCategory(
@@ -69,6 +70,44 @@ void main() {
     final record = await upgraded.select(upgraded.syncRecords).getSingle();
     expect((record.kind, record.id, record.deleted), (SyncKinds.category, 'c', 1));
     await upgraded.close();
+  });
+
+  test('v4 的库升级到 v5：触发器换成新的，数据和版本不变', () async {
+    final file = File('${dir.path}/vault.db');
+    _createV3(file);
+    await _expectUpgraded(AppDatabase(NativeDatabase(file)));
+    // v4 的这两个触发器分不出“跟着分类变的”和“跟着条目删的”
+    sqlite3.open(file.path)
+      ..execute('''
+DROP TRIGGER sync_vault_items_update;
+CREATE TRIGGER sync_vault_items_update AFTER UPDATE OF category_id ON vault_items BEGIN
+  UPDATE sync_records SET dirty = dirty | 2 WHERE kind = 0 AND id = NEW.id;
+END;
+DROP TRIGGER sync_sync_conflicts_delete;
+CREATE TRIGGER sync_sync_conflicts_delete AFTER DELETE ON sync_conflicts BEGIN
+  UPDATE sync_records SET dirty = 3, deleted = 1 WHERE kind = 2 AND id = OLD.id;
+END;
+INSERT INTO sync_conflicts (id, item_id, encrypted_data, updated_at) VALUES ('x', 'a', 'z', 1);
+UPDATE sync_records SET dirty = 0, content_version = '{"m":1}';
+PRAGMA user_version = 4;
+''')
+      ..dispose();
+
+    final upgraded = AppDatabase(NativeDatabase(file));
+    Future<Map<String, (int, int, String)>> records() async => {
+          for (final r in await upgraded.select(upgraded.syncRecords).get())
+            r.id: (r.dirty, r.deleted, r.contentVersion),
+        };
+    const same = (0, 0, '{"m":1}');
+    expect(await records(), {'a': same, 'b': same, 'c': same, 'x': same});
+    await CategoryRepository(db: upgraded).delete('c');
+    expect((await records())['a'], (4, 0, '{"m":1}'));
+    await upgraded.deleteVaultItem('a');
+    expect((await records())['x'], (3, 2, '{"m":1}'));
+    await upgraded.close();
+    final check = sqlite3.open(file.path);
+    expect(check.userVersion, 5);
+    check.dispose();
   });
 
   test('第 3 版的库升级时在任何一步被杀，再打开都能接着升完，数据不丢', () async {
@@ -93,7 +132,7 @@ void main() {
         AppDatabase(NativeDatabase(File('${at.path}/vault.db'))),
       );
       final check = sqlite3.open('${at.path}/vault.db');
-      expect(check.userVersion, 4);
+      expect(check.userVersion, 5);
       check.dispose();
     }
   });
@@ -109,7 +148,7 @@ void main() {
 
       await _expectUpgraded(AppDatabase(NativeDatabase(file)));
       final check = sqlite3.open(file.path);
-      expect(check.userVersion, 4);
+      expect(check.userVersion, 5);
       check.dispose();
     });
   }

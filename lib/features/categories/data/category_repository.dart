@@ -82,11 +82,13 @@ class CategoryRepository {
 
   Future<void> delete(String id) async {
     await _db.transaction(() async {
+      // 先删分类：触发器靠“分类已经不在了”认出下面的改动是跟着变的
+      await _db.customStatement('PRAGMA defer_foreign_keys = ON;');
+      await _db.deleteCategory(id);
       await (_db.update(_db.vaultItems)..where((t) => t.categoryId.equals(id)))
           .write(const VaultItemsCompanion(categoryId: Value(null)));
       await (_db.update(_db.categories)..where((t) => t.parentId.equals(id)))
           .write(const CategoriesCompanion(parentId: Value(null)));
-      await _db.deleteCategory(id);
     });
     onChanged?.call();
   }

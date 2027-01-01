@@ -93,7 +93,11 @@ void main() {
     await tester.runAsync(db.close);
   });
 
-  testWidgets('锁定期间条目被改过，恢复草稿后保存不会盖掉', (tester) async {
+  for (final (name, draft) in [
+    ('锁定期间条目被改过，恢复草稿后保存不会盖掉', 'Draft title'),
+    ('改了又改回去，恢复草稿后保存不算改过', 'old'),
+  ]) {
+    testWidgets(name, (tester) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -155,6 +159,7 @@ void main() {
 
     await pumpEditor(opened);
     await tester.enterText(find.byType(TextFormField).first, 'Draft title');
+    await tester.enterText(find.byType(TextFormField).first, draft);
     await tester.pump();
     container.read(editDraftStoreProvider).captureBeforeLock(_key);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -172,11 +177,18 @@ void main() {
 
     await tester.runAsync(() async {
       final after = (await repo.getDetail('a'))!;
-      expect(after.item.title, 'Draft title');
+      expect(after.item.title, draft);
+      expect(
+        after.item.updatedAt,
+        draft == 'old'
+            ? reopened.item.updatedAt
+            : greaterThan(reopened.item.updatedAt),
+      );
       expect(after.loginData!.password, 'NEW');
     });
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 5));
     await tester.runAsync(db.close);
   });
+  }
 }

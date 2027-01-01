@@ -9,10 +9,25 @@ import '../../domain/sync_models.dart';
 import '../mobile/sync_widgets.dart';
 import '../sync_strings.dart';
 
-/// 默认遮挡的字段，和条目详情一致。
+/// 默认遮挡的字段，和条目详情一致。不认识的也遮住：可能是以后版本新增的 PIN 之类。
 bool isSecretField(String key) =>
-    const {'password', 'totp', 'number', 'cvv'}.contains(key) ||
-    key.startsWith('hidden:');
+    !key.startsWith('custom:') &&
+    !const {
+      'title',
+      'username',
+      'urls',
+      'notes',
+      'cardholderName',
+      'brand',
+      'expMonth',
+      'expYear',
+      'firstName',
+      'lastName',
+      'email',
+      'phone',
+      'address',
+      'icon',
+    }.contains(key);
 
 /// 字段名写成界面上的叫法。
 String conflictFieldLabel(AppLocalizations loc, String key) {

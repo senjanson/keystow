@@ -3,6 +3,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+/// 分类被删、引用它的数据跟着变成无分类时，[device] 用这个名字单独计数。
+String cascadeCounter(String device) => '$device-c';
+
+bool isCascadeCounter(String counter) => counter.endsWith('-c');
+
 enum VersionOrder { equal, before, after, concurrent }
 
 /// 版本向量：每台设备各改过几次。

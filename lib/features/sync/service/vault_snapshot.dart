@@ -45,11 +45,14 @@ class VaultSnapshots {
     await (_db.delete(_db.syncSnapshots)
           ..where((t) => t.createdAt.isSmallerOrEqualValue(cutoff)))
         .go();
-    final row = await _latest();
-    return row == null
+    // 每次刷新都会查，只读这一列：整份快照可能有几十 MB
+    final latest = _db.syncSnapshots.createdAt.max();
+    final row = await (_db.selectOnly(_db.syncSnapshots)..addColumns([latest]))
+        .getSingle();
+    final createdAt = row.read(latest);
+    return createdAt == null
         ? null
-        : DateTime.fromMillisecondsSinceEpoch(row.createdAt)
-            .add(snapshotLifetime);
+        : DateTime.fromMillisecondsSinceEpoch(createdAt).add(snapshotLifetime);
   }
 
   Future<void> clear() => _db.delete(_db.syncSnapshots).go();
@@ -235,7 +238,10 @@ class VaultSnapshots {
               categoryId: meta ? const Value.absent() : Value(saved.categoryId),
               isFavorite: meta ? const Value.absent() : Value(saved.isFavorite),
               sortOrder: meta ? const Value.absent() : Value(saved.sortOrder),
-              deletedAt: meta ? const Value.absent() : Value(saved.deletedAt),
+              // 合并后改过内容的，不能又放回废纸篓
+              deletedAt: meta || (content && saved.deletedAt != null)
+                  ? const Value.absent()
+                  : Value(saved.deletedAt),
             ),
           );
           if (!content && item.iconValue != saved.iconValue) orphan(item);

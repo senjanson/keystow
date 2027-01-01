@@ -289,6 +289,41 @@ void main() {
       expect(await ios.row(ids['甲']!), isNull);
     });
 
+    for (final purge in [false, true]) {
+      lanTest('选了删除的，不再提示“两边都改过”，恢复后还能选（${purge ? '彻底删过' : '在废纸篓里'}）',
+          (w) async {
+        await two(w);
+        final id = await mac.add('A', password: '原来');
+        await w.pairByScan(ios, mac);
+        await w.clash(
+          mac,
+          ios,
+          id,
+          onA: {'password': 'LOSER'},
+          onB: {'password': 'X'},
+        );
+        await ios.service.removePeer(mac.id);
+        await until(() => !mac.knows(ios), '电脑也解除');
+        await ios.items.delete(id);
+        if (purge) await ios.items.deletePermanently(id);
+        final p = await preview(w);
+        expect([for (final r in p.removed) r.id], [id]);
+        await ios.service.confirmMerge(delete: {id});
+        await w.finish(ios, mac);
+        await w.settled(mac, ios);
+        for (final m in [mac, ios]) {
+          expect((await m.row(id))!.deletedAt, isNotNull);
+          expect(await m.service.conflicts(), isEmpty);
+          await until(() => m.service.state.value.conflicts == 0, '不提示');
+        }
+        await mac.items.restore(id);
+        for (final m in [mac, ios]) {
+          await until(() => m.service.state.value.conflicts == 1, '又能选了');
+          expect(await unchosen(m), ['LOSER']);
+        }
+      });
+    }
+
     lanTest('两边都彻底删时，里面还没选的那份密码也不留', (w) async {
       await two(w);
       final id = await mac.add('A', password: '原来');
@@ -573,6 +608,8 @@ void main() {
       await mac.items.deletePermanently(id);
       await mac.service.undoFirstMerge();
       expect((await mac.row(id))!.deletedAt, isNotNull);
+      expect(await unchosen(mac), isEmpty, reason: '废纸篓里的先不问');
+      await mac.items.restore(id);
       expect(await unchosen(mac), ['LOSER']);
     });
 

@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:ui';
 
-import 'package:cryptography/cryptography.dart' show Sha256;
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:uuid/uuid.dart';
@@ -9,7 +8,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/crypto/field_encryptor.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/tables.dart' show SyncKinds;
-import '../../sync/data/sync_merge.dart' show canonicalJson;
+import '../../sync/data/sync_merge.dart' show canonicalJson, conflictIdOf;
 import '../domain/vault_item_edit_merge.dart';
 import '../domain/vault_item_model.dart';
 import 'icon_storage.dart';
@@ -148,12 +147,19 @@ class VaultRepository {
   /// [base] 是打开编辑页时的完整内容。编辑期间条目可能被同步改过，给了 [base] 就只写
   /// 用户改过的地方（见 [mergeVaultItemEdit]）；被移进废纸篓或彻底删除的，保存后又回到
   /// 列表里，和同步时“改过的优先于删除”一致。
-  Future<VaultItemModel> update(
+  ///
+  /// 什么都没改就点保存时不写库，否则会盖掉别的设备上真正的改动、让删掉的又回来；
+  /// 条目已经被彻底删除的话返回 null。
+  ///
+  /// 比较时不算首尾空白，因为表单会自动去掉。[textChanged] 为 true 表示用户自己动过
+  /// 输入框里的文字，只改了空白也要存。
+  Future<VaultItemModel?> update(
     VaultItemModel item,
     String plainJson, {
     VaultItemDetail? base,
+    bool textChanged = false,
   }) async {
-    final (saved, orphan) = await _db.transaction(() async {
+    final (saved, orphan, written) = await _db.transaction(() async {
       final old = await (_db.select(_db.vaultItems)
             ..where((t) => t.id.equals(item.id)))
           .getSingleOrNull();
@@ -170,8 +176,25 @@ class VaultRepository {
           edited: VaultItemDetail.fromDecryptedJson(model, plainJson),
           current: old == null ? base : await _toDetail(old),
           now: now,
+          textChanged: textChanged,
         );
+        if (!merge.contentEdited && !merge.metaEdited) {
+          return (old == null ? null : _toModel(old), null, false);
+        }
         model = await _dropMissingReferences(merge.merged.item, old);
+        if (!merge.contentEdited && old != null) {
+          // 只改了分类或收藏，内容不能算改过：另一台刚改的密码会被这里的旧密码盖掉
+          await _db.patchVaultItem(
+            old.id,
+            VaultItemsCompanion(
+              categoryId: Value(model.categoryId),
+              isFavorite: Value(model.isFavorite ? 1 : 0),
+              deletedAt: const Value(null),
+            ),
+          );
+          return (model, null, true);
+        }
+        model = model.copyWith(updatedAt: updatedAt);
         plain = merge.merged.toEncryptedJson();
         other = merge.other;
       }
@@ -208,10 +231,10 @@ class VaultRepository {
           (model.iconType != VaultIconType.custom ||
               model.iconValue != old.iconValue) &&
           other?.item.iconValue != old.iconValue;
-      return (model, iconGone ? old : null);
+      return (model, iconGone ? old : null, true);
     });
-    if (orphan != null) await _deleteIconFile(orphan);
-    onChanged?.call();
+    if (orphan != null) await _deleteIconFiles(orphan);
+    if (written) onChanged?.call();
     return saved;
   }
 
@@ -237,10 +260,10 @@ class VaultRepository {
   }
 
   /// 保存编辑时两边都改了同一处：把没采用的那份放进“两边都改过”，由用户选。
-  /// 内容和 ID 的格式与 SyncStore 合并时留下的一样。
+  /// 内容的格式与 SyncStore 合并时留下的一样。
   Future<void> _saveConflict(VaultItemDetail other) async {
     final item = other.item;
-    final plain = canonicalJson({
+    final content = {
       'type': item.type.dbValue,
       'title': item.title,
       'subtitle': item.subtitle,
@@ -249,17 +272,16 @@ class VaultRepository {
       'createdAt': item.createdAt,
       'updatedAt': item.updatedAt,
       'plain': canonicalJson(jsonDecode(other.toEncryptedJson())),
-    });
-    final hash = await Sha256().hash(utf8.encode('${item.id}|$plain'));
-    final id = hash.bytes
-        .take(16)
-        .map((b) => b.toRadixString(16).padLeft(2, '0'))
-        .join();
+    };
+    final plain = canonicalJson(content);
+    final id = await conflictIdOf(item.id, content);
     Future<SyncRecord?> record(int kind, String id) =>
         (_db.select(_db.syncRecords)
               ..where((t) => t.kind.equals(kind) & t.id.equals(id)))
             .getSingleOrNull();
-    if (await record(SyncKinds.conflict, id) != null) return;
+    // 跟着条目一起删掉的（2）可以再有，用户选过的（1）不行
+    final known = await record(SyncKinds.conflict, id);
+    if (known != null && known.deleted != 2) return;
     final source = await record(SyncKinds.item, item.id);
     // 还没盖版本号的是本机改的，记录里的设备是更早的那一次
     final editor =
@@ -301,28 +323,56 @@ class VaultRepository {
   /// 彻底删除废纸篓里的一条，同时清理自定义图标文件。确认框开着时可能被另一台设备
   /// 恢复了，已经不在废纸篓里的不删，返回 false。
   Future<bool> deletePermanently(String id) async {
-    final deleted = await _db.transaction(() async {
+    final (deleted, icons) = await _db.transaction(() async {
       final row = await (_db.select(_db.vaultItems)
             ..where((t) => t.id.equals(id) & t.deletedAt.isNotNull()))
           .getSingleOrNull();
-      if (row != null) await _db.deleteVaultItem(id);
-      return row;
+      if (row == null) return (null, const <String>{});
+      final icons = (await _conflictIcons())[id] ?? const <String>{};
+      await _db.deleteVaultItem(id);
+      return (row, icons);
     });
     if (deleted == null) return false;
-    await _deleteIconFile(deleted);
+    await _deleteIconFiles(deleted, icons);
     onChanged?.call();
     return true;
   }
 
-  /// 删除 [row] 的自定义图标文件。文件是附属品，删不掉不能拦住条目本身的操作。
-  Future<void> _deleteIconFile(VaultItem row) async {
-    if (row.iconType != VaultIconType.custom.dbValue || row.iconValue == null) {
-      return;
+  /// 各个条目没选的那几份用的自定义图标。条目彻底删除时它们跟着删掉，要在那之前取
+  Future<Map<String, Set<String>>> _conflictIcons() async {
+    final out = <String, Set<String>>{};
+    for (final c in await _db.select(_db.syncConflicts).get()) {
+      try {
+        final copy = jsonDecode(
+          await FieldEncryptor.decrypt(c.encryptedData, _fieldKey),
+        ) as Map;
+        if (copy['iconType'] == VaultIconType.custom.dbValue) {
+          (out[c.itemId] ??= {}).add(copy['iconValue'] as String);
+        }
+        // 读不出来的一份不能拦住删除。格式不对时抛的可能是 TypeError
+        // ignore: avoid_catches_without_on_clauses
+      } catch (e) {
+        debugPrint('Reading conflict icon failed: ${e.runtimeType}');
+      }
     }
-    try {
-      await IconStorage.delete(row.iconValue!);
-    } catch (e) {
-      debugPrint('Deleting icon file failed: ${e.runtimeType}');
+    return out;
+  }
+
+  /// 删除 [row] 和它没选的那几份（[copies]）的自定义图标文件。文件是附属品，删不掉
+  /// 不能拦住条目本身的操作。
+  Future<void> _deleteIconFiles(
+    VaultItem row, [
+    Set<String> copies = const {},
+  ]) async {
+    final own = row.iconType == VaultIconType.custom.dbValue
+        ? row.iconValue
+        : null;
+    for (final name in {if (own != null) own, ...copies}) {
+      try {
+        await IconStorage.delete(name);
+      } catch (e) {
+        debugPrint('Deleting icon file failed: ${e.runtimeType}');
+      }
     }
   }
 
@@ -336,6 +386,7 @@ class VaultRepository {
           ..where((t) => t.deletedAt.isSmallerThanValue(cutoff)))
         .get();
     if (expired.isEmpty) return 0;
+    final icons = await _conflictIcons();
 
     var purged = 0;
     for (final row in expired) {
@@ -348,14 +399,7 @@ class VaultRepository {
           .go();
       if (deleted == 0) continue;
       purged++;
-      if (row.iconType == VaultIconType.custom.dbValue &&
-          row.iconValue != null) {
-        try {
-          await IconStorage.delete(row.iconValue!);
-        } catch (_) {
-          // 单个图标删除失败不阻塞清理
-        }
-      }
+      await _deleteIconFiles(row, icons[row.id] ?? const {});
     }
     if (purged > 0) onChanged?.call();
     return purged;
@@ -364,15 +408,16 @@ class VaultRepository {
   /// 清空废纸篓（同时清理自定义图标文件，避免明文残留）
   Future<void> emptyTrash() async {
     // 放在一个事务里：查完到删之间被恢复的条目不会被删，它的图标也要留着
-    final trashed = await _db.transaction(() async {
+    final (trashed, icons) = await _db.transaction(() async {
       final rows = await (_db.select(_db.vaultItems)
             ..where((t) => t.deletedAt.isNotNull()))
           .get();
+      final icons = await _conflictIcons();
       await _db.emptyTrash();
-      return rows;
+      return (rows, icons);
     });
     for (final row in trashed) {
-      await _deleteIconFile(row);
+      await _deleteIconFiles(row, icons[row.id] ?? const {});
     }
     onChanged?.call();
   }

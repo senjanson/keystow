@@ -45,13 +45,19 @@ class _GatedRepository extends VaultRepository {
   }
 
   @override
-  Future<VaultItemModel> update(
+  Future<VaultItemModel?> update(
     VaultItemModel item,
     String plainJson, {
     VaultItemDetail? base,
+    bool textChanged = false,
   }) async {
     await gate.future;
-    return super.update(item, plainJson, base: base);
+    return super.update(
+      item,
+      plainJson,
+      base: base,
+      textChanged: textChanged,
+    );
   }
 }
 
@@ -610,6 +616,117 @@ void main() {
       expect(after.item.title, 'renamed');
       expect(after.loginData!.password, 'NEW');
     });
+    await disposeAll(tester);
+    await tester.runAsync(db.close);
+  });
+
+  testWidgets('编辑页开着时条目被彻底删除：没改就保存，直接关掉，条目不回来',
+      (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final repo = newRepo(db);
+    late VaultItemDetail opened;
+    await tester.runAsync(() async {
+      await repo.create(model(VaultItemType.login), '{"password":"old"}');
+      opened = (await repo.getDetail('a'))!;
+    });
+    await pumpEdit(tester, db, repo, existing: opened);
+    await tester.runAsync(() async {
+      await repo.delete('a');
+      await repo.deletePermanently('a');
+    });
+
+    await tester.tap(find.text(loc.vaultEditNavSave));
+    await settle(tester);
+
+    expect(find.byType(VaultItemEditScreen), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
+    await tester.runAsync(
+      () async => expect(await repo.getDetail('a'), isNull),
+    );
+    await disposeAll(tester);
+    await tester.runAsync(db.close);
+  });
+
+  for (final (name, type, plain, from, to, key) in [
+    (
+      '安全备注只加了开头的缩进',
+      VaultItemType.secureNote,
+      {'notes': '第一行\n'},
+      '第一行\n',
+      '  第一行\n',
+      'notes',
+    ),
+    (
+      '用户名只去掉末尾的空格',
+      VaultItemType.login,
+      {'username': 'bob ', 'password': 'p'},
+      'bob ',
+      'bob',
+      'username',
+    ),
+  ]) {
+    testWidgets('$name，也要存下来', (tester) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      final repo = newRepo(db);
+      late VaultItemDetail opened;
+      await tester.runAsync(() async {
+        await repo.create(model(type), jsonEncode(plain));
+        opened = (await repo.getDetail('a'))!;
+      });
+      await pumpEdit(tester, db, repo, existing: opened);
+      await tester.enterText(
+        find.byWidgetPredicate(
+          (w) => w is EditableText && w.controller.text == from,
+        ),
+        to,
+      );
+      await tester.tap(find.text(loc.vaultEditNavSave));
+      await settle(tester);
+      await tester.runAsync(() async {
+        final saved = jsonDecode((await repo.getDetail('a'))!.toEncryptedJson());
+        expect((saved as Map)[key], to);
+      });
+      await disposeAll(tester);
+      await tester.runAsync(db.close);
+    });
+  }
+
+  testWidgets('电脑右页编辑时条目进了废纸篓：没改就保存，不当成刚保存的', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final repo = newRepo(db);
+    late VaultItemDetail opened;
+    await tester.runAsync(() async {
+      await repo.create(model(VaultItemType.login), '{"password":"old"}');
+      opened = (await repo.getDetail('a'))!;
+      await repo.delete('a');
+    });
+    final closed = <VaultItemModel?>[];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          vaultRepositoryProvider.overrideWithValue(repo),
+          categoryRepositoryProvider.overrideWithValue(
+            CategoryRepository(db: db),
+          ),
+        ],
+        child: MaterialApp(
+          locale: locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: VaultItemEditScreen(existing: opened, onClose: closed.add),
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.text(loc.vaultEditNavSave));
+    await settle(tester);
+
+    expect(closed, [null]);
+    await tester.runAsync(
+      () async => expect((await repo.getDetail('a'))!.item.deletedAt, isNotNull),
+    );
     await disposeAll(tester);
     await tester.runAsync(db.close);
   });

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show ComparableExpr, Value;
@@ -7,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
+import 'package:password_vault/core/crypto/field_encryptor.dart';
 import 'package:password_vault/core/database/app_database.dart';
 import 'package:password_vault/core/security/session_manager.dart';
 import 'package:password_vault/features/categories/data/category_repository.dart';
@@ -263,6 +265,49 @@ void main() {
 
       expect(await icon.exists(), isFalse);
     });
+
+    for (final (name, remove) in <(String, Future<void> Function())>[
+      ('彻底删除', () => repo.deletePermanently('a')),
+      ('清空废纸篓', () => repo.emptyTrash()),
+      ('到期清理', () => repo.purgeExpiredTrash(retention: Duration.zero)),
+    ]) {
+      test('$name也清掉没选的那份的图标，坏掉的一份不碍事', () async {
+        final own = await iconFile('own.png');
+        final copy = await iconFile('copy.png');
+        final other = await iconFile('other.png');
+        await withIcon('a', 'own.png');
+        await withIcon('b', 'own-b.png');
+        Future<void> conflict(String id, String itemId, String data) =>
+            db.into(db.syncConflicts).insert(
+                  SyncConflictsCompanion.insert(
+                    id: id,
+                    itemId: itemId,
+                    encryptedData: data,
+                    updatedAt: 1,
+                  ),
+                );
+        Future<String> withCopyIcon(String file) => FieldEncryptor.encrypt(
+              jsonEncode({
+                'iconType': VaultIconType.custom.dbValue,
+                'iconValue': file,
+              }),
+              Uint8List.fromList(List<int>.filled(32, 4)),
+            );
+        await conflict('1', 'a', 'z');
+        await conflict('2', 'a', await withCopyIcon('copy.png'));
+        await conflict('3', 'b', await withCopyIcon('other.png'));
+
+        await repo.delete('a');
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        await remove();
+
+        expect([for (final i in await db.getAllVaultItemsIncludingTrash()) i.id],
+            ['b']);
+        expect(await own.exists(), isFalse);
+        expect(await copy.exists(), isFalse);
+        expect(await other.exists(), isTrue);
+      });
+    }
   });
 
   test('搜索词首尾的空格不参与匹配', () async {

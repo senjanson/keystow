@@ -181,6 +181,78 @@ void main() {
     expect(m.merged.item.subtitle, 'B');
   });
 
+  group('不认识的部分跟着自定义字段走', () {
+    CustomField field(String name, String value, [Object? kind]) => CustomField(
+          name: name,
+          value: value,
+          extra: {if (kind != null) 'kind': kind},
+        );
+    List<(String, String, Object?)> fields(VaultItemDetail d) => [
+          for (final f in d.loginData!.customFields)
+            (f.name, f.value, f.extra['kind']),
+        ];
+
+    test('改名、改值、换顺序、新加', () {
+      final base = _login(
+        customFields: [field('a', '1', 'x'), field('b', '2', 'y'), field('c', '3')],
+      );
+      final m = merge(
+        base,
+        _login(
+          customFields: [
+            field('新', '9'),
+            field('c', '3'),
+            field('b2', '2'),
+            field('a', '5'),
+          ],
+        ),
+        base,
+      );
+      expect(fields(m.merged), [
+        ('新', '9', null),
+        ('c', '3', null),
+        ('b2', '2', 'y'),
+        ('a', '5', 'x'),
+      ]);
+    });
+
+    test('库里只是多了不认识的部分：不算两边都改过', () {
+      final m = merge(
+        _login(customFields: [field('a', '1')]),
+        _login(customFields: [field('a', '2')]),
+        _login(customFields: [field('a', '1', 'x')]),
+      );
+      expect(m.other, isNull);
+      expect(fields(m.merged), [('a', '2', 'x')]);
+    });
+  });
+
+  test('分得清改了内容、只改了分类或收藏、什么都没改', () {
+    (bool, bool) edited(VaultItemDetail form) {
+      final m = merge(
+        _login(notes: ' n '),
+        form,
+        _login(item: _item.copyWith(deletedAt: 9), password: 'NEW'),
+      );
+      return (m.contentEdited, m.metaEdited);
+    }
+
+    expect(edited(_login(notes: 'n')), (false, false));
+    expect(
+      edited(_login(item: _item.copyWith(categoryId: 'c'), notes: 'n')),
+      (false, true),
+    );
+    expect(
+      edited(_login(item: _item.copyWith(isFavorite: true), notes: 'n')),
+      (false, true),
+    );
+    expect(edited(_login(notes: 'm')), (true, false));
+    expect(
+      edited(_login(item: _item.copyWith(iconType: VaultIconType.preset))),
+      (true, false),
+    );
+  });
+
   test('类型被换掉了：用表单的，库里那份整个留着', () {
     final m = merge(
       _login(),

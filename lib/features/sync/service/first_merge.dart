@@ -290,14 +290,22 @@ Future<ApplyResult> applyFirstMerge({
   final seen = previewed ?? plan;
   final own = {for (final s in local) (s.kind, s.id): s};
 
-  final others = {for (final s in remote) (s.kind, s.id): s};
-  // 冲突一边还在、一边没了，多半是在那边选过了，不用再选。但那边如果是把条目彻底删了，
-  // 条目会恢复，里面还没选的那份也要跟着回来
+  // 冲突一边还在、一边没了，是在那边选过了，不用再选。但那边如果是把条目彻底删了，
+  // 条目会恢复，里面还没选的那份也要跟着回来。旧版本的库里没有记下是哪一种，条目也
+  // 删了的就当成没选过：多问一次比丢掉一份密码好
+  final purged = {
+    for (final (side, all) in [(true, local), (false, remote)])
+      side: {
+        for (final s in all)
+          if (s.kind == SyncKinds.item && s.deleted) s.id,
+      },
+  };
   bool resolved(SyncRecordState mine, SyncRecordState theirs) {
     if (theirs.kind != SyncKinds.conflict) return false;
-    final (live, goneSide) = mine.deleted ? (theirs, own) : (mine, others);
-    final item = goneSide[(SyncKinds.item, live.content!['itemId'])];
-    return !(item?.deleted ?? false);
+    final gone = mine.deleted ? mine : theirs;
+    final live = mine.deleted ? theirs : mine;
+    return !gone.withItem &&
+        !purged[mine.deleted]!.contains(live.content?['itemId']);
   }
 
   final buried = <String>{};
@@ -326,6 +334,7 @@ Future<ApplyResult> applyFirstMerge({
   final result = await store.apply(normal);
   result
     ..changed += revived.changed
+    ..conflictsChanged |= revived.conflictsChanged
     ..missingIcons.addAll(revived.missingIcons)
     ..orphanedIcons.addAll(revived.orphanedIcons);
 
@@ -478,30 +487,4 @@ Future<void> _mergePair(
       drop.iconValue != null) {
     result.orphanedIcons.add(drop.iconValue!);
   }
-}
-
-/// 两份密码历史合在一起：同一个密码只留最近的一次，最新的在前。
-List<Map<String, Object?>> mergePasswordHistory(
-  Map<String, Object?> a,
-  Map<String, Object?> b,
-) {
-  final latest = <String, int>{};
-  for (final plain in [a, b]) {
-    final raw = plain['passwordHistory'];
-    if (raw is! List) continue;
-    for (final e in raw) {
-      final entry = PasswordHistoryEntry.tryFromJson(e);
-      if (entry == null) continue;
-      final known = latest[entry.password];
-      if (known == null || known < entry.changedAt) {
-        latest[entry.password] = entry.changedAt;
-      }
-    }
-  }
-  final sorted = latest.entries.toList()
-    ..sort((x, y) => y.value.compareTo(x.value));
-  return [
-    for (final e in sorted.take(kPasswordHistoryLimit))
-      {'password': e.key, 'changedAt': e.value},
-  ];
 }

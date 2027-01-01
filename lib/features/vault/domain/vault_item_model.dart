@@ -104,47 +104,98 @@ class VaultItemDetail {
   final IdentityData? identityData;
   final SecureNoteData? secureNoteData;
 
+  /// 这个版本不认识的字段，原样留着。以后的版本加了新字段，在旧版本的设备上改个标题
+  /// 再同步回去，不能把它弄丢
+  final Map<String, Object?> extra;
+
   const VaultItemDetail({
     required this.item,
     this.loginData,
     this.cardData,
     this.identityData,
     this.secureNoteData,
+    this.extra = const {},
   });
 
-  String toEncryptedJson() {
-    switch (item.type) {
-      case VaultItemType.login:
-        return jsonEncode(loginData?.toJson() ?? {});
-      case VaultItemType.card:
-        return jsonEncode(cardData?.toJson() ?? {});
-      case VaultItemType.identity:
-        return jsonEncode(identityData?.toJson() ?? {});
-      case VaultItemType.secureNote:
-        return jsonEncode(secureNoteData?.toJson() ?? {});
-    }
-  }
+  static const _knownKeys = {
+    VaultItemType.login: {
+      'urls',
+      'username',
+      'password',
+      'totp',
+      'notes',
+      'customFields',
+      'passwordHistory',
+    },
+    VaultItemType.card: {
+      'cardholderName',
+      'number',
+      'brand',
+      'expMonth',
+      'expYear',
+      'cvv',
+      'notes',
+      'customFields',
+    },
+    VaultItemType.identity: {
+      'firstName',
+      'lastName',
+      'email',
+      'phone',
+      'address',
+      'notes',
+      'customFields',
+    },
+    VaultItemType.secureNote: {'notes', 'customFields'},
+  };
+
+  String toEncryptedJson() => jsonEncode({
+    ...?switch (item.type) {
+      VaultItemType.login => loginData?.toJson(),
+      VaultItemType.card => cardData?.toJson(),
+      VaultItemType.identity => identityData?.toJson(),
+      VaultItemType.secureNote => secureNoteData?.toJson(),
+    },
+    ...extra,
+  });
 
   static VaultItemDetail fromDecryptedJson(VaultItemModel item, String json) {
     final map = jsonDecode(json) as Map<String, dynamic>;
+    final extra = _unknown(map, _knownKeys[item.type]!);
     switch (item.type) {
       case VaultItemType.login:
-        return VaultItemDetail(item: item, loginData: LoginData.fromJson(map));
+        return VaultItemDetail(
+          item: item,
+          loginData: LoginData.fromJson(map),
+          extra: extra,
+        );
       case VaultItemType.card:
-        return VaultItemDetail(item: item, cardData: CardData.fromJson(map));
+        return VaultItemDetail(
+          item: item,
+          cardData: CardData.fromJson(map),
+          extra: extra,
+        );
       case VaultItemType.identity:
         return VaultItemDetail(
           item: item,
           identityData: IdentityData.fromJson(map),
+          extra: extra,
         );
       case VaultItemType.secureNote:
         return VaultItemDetail(
           item: item,
           secureNoteData: SecureNoteData.fromJson(map),
+          extra: extra,
         );
     }
   }
 }
+
+Map<String, Object?> _unknown(Map<Object?, Object?> json, Set<String> known) =>
+    {
+      for (final e in json.entries)
+        if (e.key case final String key when !known.contains(key)) key: e.value,
+    };
 
 // ── Login ─────────────────────────────────────────────────────────────
 
@@ -153,22 +204,30 @@ class CustomField {
   final String value;
   final bool hidden;
 
+  /// 见 [VaultItemDetail.extra]
+  final Map<String, Object?> extra;
+
   const CustomField({
     required this.name,
     required this.value,
     this.hidden = false,
+    this.extra = const {},
   });
+
+  static const knownKeys = {'name', 'value', 'hidden'};
 
   Map<String, dynamic> toJson() => {
     'name': name,
     'value': value,
     'hidden': hidden,
+    ...extra,
   };
 
   factory CustomField.fromJson(Map<String, dynamic> json) => CustomField(
     name: json['name'] as String? ?? '',
     value: json['value'] as String? ?? '',
     hidden: json['hidden'] as bool? ?? false,
+    extra: _unknown(json, knownKeys),
   );
 }
 
@@ -185,9 +244,20 @@ class PasswordHistoryEntry {
   final String password;
   final int changedAt;
 
-  const PasswordHistoryEntry({required this.password, required this.changedAt});
+  /// 见 [VaultItemDetail.extra]
+  final Map<String, Object?> extra;
 
-  Map<String, dynamic> toJson() => {'password': password, 'changedAt': changedAt};
+  const PasswordHistoryEntry({
+    required this.password,
+    required this.changedAt,
+    this.extra = const {},
+  });
+
+  Map<String, dynamic> toJson() => {
+    'password': password,
+    'changedAt': changedAt,
+    ...extra,
+  };
 
   /// 内容不完整的记录返回 null，读的时候跳过，不能让一条坏记录拖累整个条目。
   static PasswordHistoryEntry? tryFromJson(Object? json) {
@@ -197,7 +267,11 @@ class PasswordHistoryEntry {
     if (password is! String || password.isEmpty || changedAt is! num) {
       return null;
     }
-    return PasswordHistoryEntry(password: password, changedAt: changedAt.toInt());
+    return PasswordHistoryEntry(
+      password: password,
+      changedAt: changedAt.toInt(),
+      extra: _unknown(json, const {'password', 'changedAt'}),
+    );
   }
 }
 

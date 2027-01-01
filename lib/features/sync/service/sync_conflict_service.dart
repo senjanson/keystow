@@ -10,7 +10,6 @@ import '../../../core/database/tables.dart';
 import '../../vault/domain/vault_item_model.dart';
 import '../data/sync_merge.dart';
 import '../domain/sync_models.dart';
-import 'first_merge.dart' show mergePasswordHistory;
 import 'icon_files.dart';
 
 /// 设备标识对应的名字和平台
@@ -41,7 +40,8 @@ class SyncConflictService {
         .get();
     for (final row in rows) {
       final item = await _item(row.itemId);
-      if (item == null) continue;
+      // 废纸篓里的先不问，恢复之后再出现；彻底删除时副本也跟着删掉
+      if (item == null || item.deletedAt != null) continue;
       final content = await _contentOf(item);
       final current = _fields(content);
       final other = _fields(await _copyOf(row));
@@ -120,6 +120,12 @@ class SyncConflictService {
               await _use(item, current, other, now);
             case ConflictChoice.keepBoth:
               await _split(conflictId, item, other, now);
+              // 现在这份也算新选的：另一台可能同时选了“用另一份”，不算的话，这份会被
+              // 那边悄悄盖掉
+              await _db.patchVaultItem(
+                item.id,
+                VaultItemsCompanion(updatedAt: Value(_after(item, now))),
+              );
           }
         }
         // 删除也会同步，其他设备上跟着消失
@@ -183,8 +189,20 @@ class SyncConflictService {
     DateTime now,
   ) async {
     // 由冲突的 ID 推出来：两台设备各点了一次“两份都要”，合起来还是只多一条
-    final id = const Uuid().v5(Namespace.oid.value, conflictId);
-    if (await _item(id) != null) return;
+    var id = const Uuid().v5(Namespace.oid.value, conflictId);
+    // 从备份找回的冲突再选一次时，上次拆出来的那条还在。内容一样就不用再加；
+    // 用户改过的话要另起一条，不然这一份就没了
+    for (var n = 1;; n++) {
+      final existing = await _item(id);
+      if (existing == null) break;
+      final content = await _contentOf(existing);
+      if (content['type'] == other['type'] &&
+          content['title'] == other['title'] &&
+          canonicalJson(_plain(content)) == canonicalJson(_plain(other))) {
+        return;
+      }
+      id = const Uuid().v5(Namespace.oid.value, '$conflictId/$n');
+    }
     final iconGone = await _iconGone(other);
     // 两条不能共用一个图标文件：删掉其中一条时文件会被删
     final sharedIcon = other['iconType'] == VaultIconType.custom.dbValue &&
@@ -262,11 +280,33 @@ class SyncConflictService {
               as Map)
           .cast<String, Object?>();
 
+  /// 选 [conflictId] 之前两份各自用的自定义图标，选完没用上的要清理
+  Future<Set<String>> iconsOf(String conflictId) async {
+    final row = await (_db.select(_db.syncConflicts)
+          ..where((t) => t.id.equals(conflictId)))
+        .getSingleOrNull();
+    if (row == null) return {};
+    final item = await _item(row.itemId);
+    return {
+      for (final c in [await _copyOf(row), if (item != null) await _contentOf(item)])
+        if (c['iconType'] == VaultIconType.custom.dbValue)
+          if (c['iconValue'] case final String name) name,
+    };
+  }
+
   /// 冲突副本里引用的自定义图标，清理图标文件时要留着
-  Future<Set<String>> referencedIcons() async {
+  Future<Set<String>> referencedIcons({bool skipUnreadable = false}) async {
     final out = <String>{};
     for (final row in await _db.select(_db.syncConflicts).get()) {
-      final c = await _copyOf(row);
+      final Fields c;
+      try {
+        c = await _copyOf(row);
+        // 格式不对时抛的可能是 TypeError
+        // ignore: avoid_catches_without_on_clauses
+      } catch (_) {
+        if (skipUnreadable) continue;
+        rethrow;
+      }
       if (c['iconType'] == VaultIconType.custom.dbValue &&
           c['iconValue'] is String) {
         out.add(c['iconValue']! as String);

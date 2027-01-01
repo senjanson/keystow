@@ -359,6 +359,7 @@ class _PeerSession {
             if (i.iconType == VaultIconType.custom.dbValue &&
                 i.iconValue != null)
               i.iconValue!,
+          ...await v.conflicts.referencedIcons(skipUnreadable: true),
         },
       );
 

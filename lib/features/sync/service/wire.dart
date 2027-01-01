@@ -9,10 +9,13 @@ import '../data/version_vector.dart';
 
 /// 应用层协议版本，握手后第一条消息里互相告诉对方。握手本身的格式另有版本号
 /// （secure_channel.dart），不变的话旧版本也能连上，才说得出“请更新”。
-const protocolVersion = 1;
+///
+/// 2：分类被删的联动改动单独计数，合并密码历史、彻底删除的规则也变了。和 1 混用会拒收
+/// 对方的版本号，或者版本相同内容却不同，所以不能一起用。
+const protocolVersion = 2;
 
 /// 还能一起用的最旧版本
-const minProtocolVersion = 1;
+const minProtocolVersion = 2;
 
 /// 对方发来的内容不合格式。不带细节：内容里可能有密码。
 class WireException implements Exception {
@@ -124,6 +127,7 @@ const _maxCounter = 1 << 40;
 const _maxTime = 1 << 52;
 const _maxJsonDepth = 16;
 final _replicaPattern = RegExp(r'^[0-9a-f]{16}(-[0-9a-f]{8})?$');
+final _counterPattern = RegExp(r'^[0-9a-f]{16}(-[0-9a-f]{8})?(-c)?$');
 
 /// 只有版本，没有内容
 List<SyncRecordState> parseVersions(Object? raw) => [
@@ -180,6 +184,10 @@ SyncRecordState _record(Object? raw, {required bool withContent}) {
       (!withContent && content != null)) {
     throw const WireException('bad record');
   }
+  final gone = raw['d'];
+  if (gone != null && (gone != 2 || content != null)) {
+    throw const WireException('bad record');
+  }
   if (editor != null &&
       (editor is! String || !_replicaPattern.hasMatch(editor))) {
     throw const WireException('bad editor');
@@ -192,6 +200,7 @@ SyncRecordState _record(Object? raw, {required bool withContent}) {
     content: content == null ? null : _content(kind, content),
     meta: meta == null ? null : _meta(kind, meta),
     editor: editor as String?,
+    withItem: gone == 2,
   );
 }
 
@@ -204,7 +213,7 @@ VersionVector _version(Object? raw) {
     final device = e.key;
     final count = e.value;
     if (device is! String ||
-        !_replicaPattern.hasMatch(device) ||
+        !_counterPattern.hasMatch(device) ||
         count is! int ||
         count < 1 ||
         count > _maxCounter) {
@@ -288,6 +297,16 @@ String _conflictPlain(String plain) {
   if (copy is! Map) throw const WireException('bad conflict');
   _itemContent(copy);
   return plain;
+}
+
+/// [plain] 是不是一份完整的冲突副本。备份里的也要查：选“用这份”时会写回条目表
+bool isConflictCopy(String plain) {
+  try {
+    _conflictPlain(plain);
+    return true;
+  } on WireException {
+    return false;
+  }
 }
 
 bool isIconName(String name) =>

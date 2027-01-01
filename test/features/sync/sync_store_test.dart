@@ -62,6 +62,8 @@ class Device {
         as Map)['password'] as String;
   }
 
+  Future<String> encrypt(String plain) => FieldEncryptor.encrypt(plain, key);
+
   Future<List<SyncConflict>> conflicts() => db.select(db.syncConflicts).get();
 
   /// 彻底删过

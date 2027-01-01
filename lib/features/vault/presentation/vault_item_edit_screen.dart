@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -230,6 +231,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
       _watchEdits(c);
     }
 
+    _openedText = _formText();
     _draftStore = ref.read(editDraftStoreProvider)..register(_snapshotDraft);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -356,10 +358,30 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
     final iconOwnedByDraft = icon != null && _unsavedIcons.remove(icon);
     return (
       itemId: widget.existing?.item.id,
-      form: _draftForm(),
+      form: {..._draftForm(), 'opened': _openedText},
       unsavedIcon: iconOwnedByDraft ? icon : null,
     );
   }
+
+  /// 打开时输入框里的文字。从草稿恢复的，是锁定前打开时的，和 [_base] 一致
+  late String _openedText;
+
+  /// 分类和收藏不算文字：只改它们不能当成内容改过。多加的空行也不算
+  String _formText() => jsonEncode(
+        _draftForm()
+          ..remove('categoryId')
+          ..remove('favorite')
+          ..remove('base')
+          ..['urls'] = [
+            for (final c in _urlCtrls)
+              if (c.text.isNotEmpty) c.text,
+          ]
+          ..['customFields'] = [
+            for (final f in _customFields)
+              if (f.name.text.isNotEmpty || f.value.text.isNotEmpty)
+                [f.name.text, f.value.text, f.hidden],
+          ],
+      );
 
   /// 表单原样记下来（不 trim），恢复时原样填回。
   Map<String, dynamic> _draftForm() => {
@@ -432,6 +454,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
     }
     setState(() {
       _applyDraft(draft.form);
+      if (draft.form['opened'] case final String text) _openedText = text;
       if (icon != null) _unsavedIcons.add(icon);
       _isDirty = true;
     });
@@ -990,7 +1013,20 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
       if (ex == null) {
         await repo.create(model, plainJson);
       } else {
-        model = await repo.update(model, plainJson, base: _base);
+        final saved = await repo.update(
+          model,
+          plainJson,
+          base: _base,
+          textChanged: _formText() != _openedText,
+        );
+        if (saved == null || saved.deletedAt != null) {
+          // 没改过，条目也已经在别的设备上删掉了：不能当成刚保存的再显示出来
+          _deleteUnsavedIcons();
+          if (!mounted) return;
+          ref.invalidate(vaultItemDetailProvider(model.id));
+          return _close();
+        }
+        model = saved;
       }
       // 要在用 ref 之前：页面已关闭时 ref 会抛异常，finally 会把刚存进条目的图标也删掉
       _unsavedIcons.remove(model.iconValue);

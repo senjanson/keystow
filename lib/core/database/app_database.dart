@@ -32,7 +32,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -66,6 +66,12 @@ class AppDatabase extends _$AppDatabase {
         for (final sql in syncBackfillStatements) {
           await customStatement(sql);
         }
+      }
+      if (from < 5) {
+        for (final sql in syncTriggerDropStatements) {
+          await customStatement(sql);
+        }
+        await _createSyncTriggers();
       }
       await customStatement('PRAGMA user_version = $to');
     }),
