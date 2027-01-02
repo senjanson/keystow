@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -112,6 +113,19 @@ class FakeSession extends SessionManager {
 
   @override
   Future<void> lock() async => _status = VaultStatus.locked;
+
+  /// 解锁要等它完成：算密钥要一会儿
+  Completer<void>? unlocking;
+
+  @override
+  Future<Duration?> unlockWaitRemaining() async => null;
+
+  @override
+  Future<bool> unlockWithPassword(String password) async {
+    await unlocking?.future;
+    _status = VaultStatus.unlocked;
+    return true;
+  }
 
   @override
   Future<bool> hasBiometricKey() async => biometric;

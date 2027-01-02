@@ -57,19 +57,20 @@ enum LoginMatcher {
   /// 只认开头的 scheme：查询参数里可能也有网址（`example.com/login?next=https://…`）。
   /// 不用 `URLComponents`：它遇到空格、中文域名等会整个返回 nil，Android 的 `Uri.parse` 更宽松。
   private static func authorityHost(_ url: String) -> String? {
-    var authority = url[...]
+    // 按码点看，不按字符：分隔符后面跟着组合记号时会并成一个字符，认不出来
+    var authority = url.unicodeScalars[...]
     if let scheme = url.range(
       of: "^[a-zA-Z][a-zA-Z0-9+.\\-]*://", options: .regularExpression)
     {
-      authority = url[scheme.upperBound...]
+      authority = url.unicodeScalars[scheme.upperBound...]
     }
-    if let end = authority.firstIndex(where: { "/\\?#".contains($0) }) {
+    if let end = authority.firstIndex(where: { "/\\?#".unicodeScalars.contains($0) }) {
       authority = authority[..<end]
     }
     if let at = authority.lastIndex(of: "@") {
       authority = authority[authority.index(after: at)...]
     }
-    if authority.hasPrefix("[") {
+    if authority.first == "[" {
       // IPv6 字面量，没有点，规范化时会被丢掉
       guard let close = authority.firstIndex(of: "]") else { return nil }
       return String(authority[authority.index(after: authority.startIndex)..<close])

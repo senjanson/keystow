@@ -8,7 +8,8 @@ import 'package:uuid/uuid.dart';
 import '../../../core/crypto/field_encryptor.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/tables.dart' show SyncKinds;
-import '../../sync/data/sync_merge.dart' show canonicalJson, conflictIdOf;
+import '../../sync/data/sync_merge.dart'
+    show canonicalJson, conflictIdOf, customIconOf;
 import '../domain/vault_item_edit_merge.dart';
 import '../domain/vault_item_model.dart';
 import 'icon_storage.dart';
@@ -226,14 +227,12 @@ class VaultRepository {
         await _db.patchVaultItem(model.id, row);
       }
 
-      // 换图后旧文件不再被引用，留着就是磁盘上的明文残留
-      final iconGone = old != null &&
-          (model.iconType != VaultIconType.custom ||
-              model.iconValue != old.iconValue) &&
-          other?.item.iconValue != old.iconValue;
-      return (model, iconGone ? old : null, true);
+      // 换图后旧文件可能没人用了，留着就是磁盘上的明文残留
+      return (model, old == null ? null : _iconOf(old), true);
     });
-    if (orphan != null) await _deleteIconFiles(orphan);
+    if (orphan != null && orphan != _iconOfModel(saved)) {
+      await deleteUnusedIcons({orphan});
+    }
     if (written) onChanged?.call();
     return saved;
   }
@@ -333,22 +332,27 @@ class VaultRepository {
       return (row, icons);
     });
     if (deleted == null) return false;
-    await _deleteIconFiles(deleted, icons);
+    await deleteUnusedIcons({_iconOf(deleted), ...icons});
     onChanged?.call();
     return true;
   }
+
+  static String? _iconOf(VaultItem row) =>
+      row.iconType == VaultIconType.custom.dbValue ? row.iconValue : null;
+
+  static String? _iconOfModel(VaultItemModel? item) =>
+      item?.iconType == VaultIconType.custom ? item?.iconValue : null;
 
   /// 各个条目没选的那几份用的自定义图标。条目彻底删除时它们跟着删掉，要在那之前取
   Future<Map<String, Set<String>>> _conflictIcons() async {
     final out = <String, Set<String>>{};
     for (final c in await _db.select(_db.syncConflicts).get()) {
       try {
-        final copy = jsonDecode(
-          await FieldEncryptor.decrypt(c.encryptedData, _fieldKey),
-        ) as Map;
-        if (copy['iconType'] == VaultIconType.custom.dbValue) {
-          (out[c.itemId] ??= {}).add(copy['iconValue'] as String);
-        }
+        final icon = customIconOf(
+          jsonDecode(await FieldEncryptor.decrypt(c.encryptedData, _fieldKey))
+              as Map,
+        );
+        if (icon != null) (out[c.itemId] ??= {}).add(icon);
         // 读不出来的一份不能拦住删除。格式不对时抛的可能是 TypeError
         // ignore: avoid_catches_without_on_clauses
       } catch (e) {
@@ -358,16 +362,27 @@ class VaultRepository {
     return out;
   }
 
-  /// 删除 [row] 和它没选的那几份（[copies]）的自定义图标文件。文件是附属品，删不掉
-  /// 不能拦住条目本身的操作。
-  Future<void> _deleteIconFiles(
-    VaultItem row, [
-    Set<String> copies = const {},
-  ]) async {
-    final own = row.iconType == VaultIconType.custom.dbValue
-        ? row.iconValue
-        : null;
-    for (final name in {if (own != null) own, ...copies}) {
+  /// 删除 [names] 里已经没有条目、也没有“没选的那份”在用的图标文件。要在改动提交之后
+  /// 调用。文件是附属品，删不掉不能拦住条目本身的操作。
+  Future<void> deleteUnusedIcons(Set<String?> names) async {
+    final candidates = names.nonNulls.toSet();
+    if (candidates.isEmpty) return;
+    final Set<String> used;
+    try {
+      used = {
+        for (final i in await _db.getAllVaultItemsIncludingTrash())
+          if (_iconOf(i) case final name?) name,
+        for (final icons in (await _conflictIcons()).values) ...icons,
+      };
+      // 锁定时数据库已经关了，抛的是 StateError
+      // ignore: avoid_catches_without_on_clauses
+    } catch (e) {
+      debugPrint('Checking icon use failed: ${e.runtimeType}');
+      return;
+    }
+    // 刚好锁定了：密钥已经清零，副本读不出来，不知道还有没有在用，留着
+    if (_fieldKey.every((b) => b == 0)) return;
+    for (final name in candidates.difference(used)) {
       try {
         await IconStorage.delete(name);
       } catch (e) {
@@ -389,6 +404,7 @@ class VaultRepository {
     final icons = await _conflictIcons();
 
     var purged = 0;
+    final gone = <String?>{};
     for (final row in expired) {
       // 上面查询之后用户可能已恢复这一条，删除时要再判断一次
       final deleted = await (_db.delete(_db.vaultItems)
@@ -399,8 +415,9 @@ class VaultRepository {
           .go();
       if (deleted == 0) continue;
       purged++;
-      await _deleteIconFiles(row, icons[row.id] ?? const {});
+      gone.addAll([_iconOf(row), ...?icons[row.id]]);
     }
+    await deleteUnusedIcons(gone);
     if (purged > 0) onChanged?.call();
     return purged;
   }
@@ -416,9 +433,9 @@ class VaultRepository {
       await _db.emptyTrash();
       return (rows, icons);
     });
-    for (final row in trashed) {
-      await _deleteIconFiles(row, icons[row.id] ?? const {});
-    }
+    await deleteUnusedIcons({
+      for (final row in trashed) ...[_iconOf(row), ...?icons[row.id]],
+    });
     onChanged?.call();
   }
 

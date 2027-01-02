@@ -105,6 +105,8 @@ class SyncConflictService {
         // 在另一台设备上已经选过了
         if (row == null) return true;
         final item = await _item(row.itemId);
+        // 看着的时候条目进了废纸篓：先不选，恢复之后再问
+        if (item?.deletedAt != null) return false;
         if (item != null) {
           final current = await _contentOf(item);
           // “两份都留”不改现在这份，变了也不要紧
@@ -199,6 +201,8 @@ class SyncConflictService {
       if (content['type'] == other['type'] &&
           content['title'] == other['title'] &&
           canonicalJson(_plain(content)) == canonicalJson(_plain(other))) {
+        // 扔进废纸篓的放回来：用户又说要留两份
+        if (existing.deletedAt != null) await _db.restoreVaultItem(id);
         return;
       }
       id = const Uuid().v5(Namespace.oid.value, '$conflictId/$n');
@@ -225,8 +229,6 @@ class SyncConflictService {
         ),
         categoryId: Value(item.categoryId),
         isFavorite: Value(item.isFavorite),
-        // 原来那条在废纸篓里的话，新的也放进去，免得悄悄冒出来
-        deletedAt: Value(item.deletedAt),
       ),
     );
   }
@@ -307,10 +309,7 @@ class SyncConflictService {
         if (skipUnreadable) continue;
         rethrow;
       }
-      if (c['iconType'] == VaultIconType.custom.dbValue &&
-          c['iconValue'] is String) {
-        out.add(c['iconValue']! as String);
-      }
+      if (customIconOf(c) case final name?) out.add(name);
     }
     return out;
   }

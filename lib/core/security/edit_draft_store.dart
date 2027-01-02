@@ -121,7 +121,21 @@ class EditDraftStore {
   Future<({Map<String, dynamic> form, String? unsavedIcon})?> take(
     String? itemId,
     Uint8List? fieldKey,
-  ) async {
+  ) =>
+      _open(itemId, fieldKey, take: true);
+
+  /// 只看不取走：条目已经不在了，要靠草稿里记的原样打开编辑页。
+  Future<Map<String, dynamic>?> peek(
+    String itemId,
+    Uint8List? fieldKey,
+  ) async =>
+      (await _open(itemId, fieldKey, take: false))?.form;
+
+  Future<({Map<String, dynamic> form, String? unsavedIcon})?> _open(
+    String? itemId,
+    Uint8List? fieldKey, {
+    required bool take,
+  }) async {
     final locks = _locks;
     await _encrypting;
     final pending = _pending;
@@ -134,7 +148,7 @@ class EditDraftStore {
     try {
       final plain = await FieldEncryptor.decrypt(pending.ciphertext, fieldKey);
       if (interrupted()) return null;
-      _pending = null;
+      if (take) _pending = null;
       return (
         form: (jsonDecode(plain) as Map).cast<String, dynamic>(),
         unsavedIcon: pending.unsavedIcon,

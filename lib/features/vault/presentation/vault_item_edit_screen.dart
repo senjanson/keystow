@@ -45,6 +45,29 @@ part 'vault_item_edit_desktop.dart';
 
 const _uuid = Uuid();
 
+/// 草稿里记的、当初打开编辑页时的条目。草稿是新建的就没有。
+VaultItemDetail? vaultItemFromDraft(String id, Map<String, dynamic> form) {
+  if (form['base'] case final Map<String, dynamic> m) {
+    return VaultItemDetail.fromDecryptedJson(
+      VaultItemModel(
+        id: id,
+        type: VaultItemType.values.byName(m['type'] as String),
+        title: m['title'] as String,
+        categoryId: m['categoryId'] as String?,
+        iconType: VaultIconType.values.byName(m['iconType'] as String),
+        iconValue: m['iconValue'] as String?,
+        isFavorite: m['favorite'] as bool,
+        createdAt: m['createdAt'] as int,
+        updatedAt: m['updatedAt'] as int,
+        lastUsedAt: m['lastUsedAt'] as int?,
+        useCount: m['useCount'] as int,
+      ),
+      m['plain'] as String,
+    );
+  }
+  return null;
+}
+
 class VaultItemEditScreen extends ConsumerStatefulWidget {
   /// null = 新建；非 null = 编辑
   final VaultItemDetail? existing;
@@ -398,7 +421,12 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
         'loginNotes': _loginNotesCtrl.text,
         'customFields': [
           for (final f in _customFields)
-            {'name': f.name.text, 'value': f.value.text, 'hidden': f.hidden},
+            {
+              'name': f.name.text,
+              'value': f.value.text,
+              'hidden': f.hidden,
+              if (f.extra.isNotEmpty) 'extra': f.extra,
+            },
         ],
         'cardholder': _cardholderCtrl.text,
         'cardNumber': _cardNumberCtrl.text,
@@ -423,22 +451,13 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
             'iconType': base.item.iconType.name,
             'iconValue': base.item.iconValue,
             'favorite': base.item.isFavorite,
+            'createdAt': base.item.createdAt,
+            'updatedAt': base.item.updatedAt,
+            'lastUsedAt': base.item.lastUsedAt,
+            'useCount': base.item.useCount,
             'plain': base.toEncryptedJson(),
           },
       };
-
-  VaultItemDetail _baseFromDraft(VaultItemModel item, Map<String, dynamic> m) =>
-      VaultItemDetail.fromDecryptedJson(
-        item.copyWith(
-          type: VaultItemType.values.byName(m['type'] as String),
-          title: m['title'] as String,
-          categoryId: m['categoryId'] as String?,
-          iconType: VaultIconType.values.byName(m['iconType'] as String),
-          iconValue: m['iconValue'] as String?,
-          isFavorite: m['favorite'] as bool,
-        ),
-        m['plain'] as String,
-      );
 
   Future<void> _restoreDraft() async {
     if (!mounted) return;
@@ -474,8 +493,8 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
     _iconType = VaultIconType.values.asNameMap()[f['iconType']] ?? _iconType;
     _iconValue = f['iconValue'] as String?;
     _favorite = f['favorite'] as bool? ?? _favorite;
-    if ((widget.existing?.item, f['base']) case (final item?, final Map m)) {
-      _base = _baseFromDraft(item, m.cast<String, dynamic>());
+    if (widget.existing?.item.id case final id?) {
+      _base = vaultItemFromDraft(id, f) ?? _base;
     }
 
     for (final c in _urlCtrls) {
@@ -506,6 +525,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
         name: m['name'] as String? ?? '',
         value: m['value'] as String? ?? '',
         hidden: m['hidden'] as bool? ?? false,
+        extra: (m['extra'] as Map?)?.cast<String, Object?>() ?? const {},
       ));
       _watchEdits(draft.name);
       _watchEdits(draft.value);
@@ -714,6 +734,7 @@ class _VaultItemEditScreenState extends ConsumerState<VaultItemEditScreen> {
               name: f.name.text.trim(),
               value: f.value.text,
               hidden: f.hidden,
+              extra: f.extra,
             ),
       ];
 
@@ -2820,15 +2841,20 @@ class _CustomFieldDraft {
   /// 详情页里是否默认隐藏内容
   bool hidden;
 
+  /// 这个版本不认识的部分，原样留着：名称和值都改了的话，保存时就对不上原来那一个了
+  final Map<String, Object?> extra;
+
   _CustomFieldDraft()
       : name = TextEditingController(),
         value = TextEditingController(),
-        hidden = false;
+        hidden = false,
+        extra = const {};
 
   _CustomFieldDraft.from(CustomField field)
       : name = TextEditingController(text: field.name),
         value = TextEditingController(text: field.value),
-        hidden = field.hidden;
+        hidden = field.hidden,
+        extra = field.extra;
 
   void dispose() {
     name.dispose();

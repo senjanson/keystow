@@ -101,8 +101,11 @@ class MacDesktopHost with WidgetsBindingObserver {
     }
   }
 
+  bool _screenLocked = false;
+
   /// 系统锁屏时同步服务不碰剪贴板
   void _setScreenLocked(bool locked) {
+    _screenLocked = locked;
     final sync = _sync;
     if (sync is LanSyncService) sync.setScreenLocked(locked);
   }
@@ -176,19 +179,19 @@ class MacDesktopHost with WidgetsBindingObserver {
 
   /// [quitting] 为 false 时只是把窗口藏起来，锁定时暂存的草稿还在
   Future<bool> _confirmLeave({required bool quitting}) async {
-    if (!_unlocked && quitting) {
-      if (!await _container.read(editDraftStoreProvider).hasDraft()) {
-        return true;
-      }
+    if (_unlocked && _container.read(unsavedEditsProvider).hasUnsaved) {
+      // 窗口藏着时看不到弹窗
       await _shell.showMainWindow();
-      return confirmDraftLoss(_container);
+      // 选了放弃会关掉编辑页：窗口只是藏起来，不关掉的话重开还在
+      if (!await leaveDesktopEditor(_container)) return false;
     }
-    final edits = _container.read(unsavedEditsProvider);
-    if (!_unlocked || !edits.hasUnsaved) return true;
-    // 窗口藏着时看不到弹窗
+    // 刚解锁、编辑页还没把草稿取走时也一样，不只是锁着的时候
+    if (!quitting ||
+        !await _container.read(editDraftStoreProvider).hasDraft()) {
+      return true;
+    }
     await _shell.showMainWindow();
-    // 选了放弃会关掉编辑页：窗口只是藏起来，不关掉的话重开还在
-    return leaveDesktopEditor(_container);
+    return confirmDraftLoss(_container);
   }
 
   /// 窗口藏着时锁定的，露面时盖着一层底色，等锁屏画出来再撤掉
@@ -242,6 +245,8 @@ class MacDesktopHost with WidgetsBindingObserver {
   }
 
   void _onStatusChanged() {
+    // 算密钥的途中系统锁了屏：锁屏时还没解开，没有可锁的，现在补上
+    if (_unlocked && _screenLocked) unawaited(_lock(auto: true));
     _query = '';
     _failCount = 0;
     _clearMessage();

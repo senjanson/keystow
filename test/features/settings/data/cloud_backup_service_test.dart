@@ -706,6 +706,22 @@ void main() {
       expect(await CloudBackupService.downloadDriveBackup('1'), [1, 2, 3]);
     });
 
+    test('查状态时静默登录一直没结果：按断网算，不占着我们的队列', () async {
+      CloudBackupService.stallTimeout = const Duration(milliseconds: 50);
+      addTearDown(() =>
+          CloudBackupService.stallTimeout = const Duration(seconds: 30));
+      CloudBackupService.debugResetGoogleSignIn();
+      signIn['signInSilently'] = () => Completer<Object?>().future;
+      expect(
+        await CloudBackupService.gDriveIssue()
+            .timeout(const Duration(seconds: 5)),
+        GDriveIssue.offline,
+      );
+      // 不碰插件的操作能接着做
+      await CloudBackupService.endRestoreSignIn()
+          .timeout(const Duration(seconds: 5));
+    });
+
     test('取令牌一直没结果：Android 多半在等用户授权，算要重新登录；iOS 算断网', () async {
       CloudBackupService.stallTimeout = const Duration(milliseconds: 50);
       addTearDown(() {

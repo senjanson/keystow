@@ -9,6 +9,7 @@ import '../../vault/domain/vault_item_model.dart';
 import '../data/sync_store.dart';
 import '../data/version_vector.dart';
 import 'icon_files.dart';
+import 'sync_conflict_service.dart';
 
 const snapshotLifetime = Duration(days: 7);
 
@@ -67,14 +68,11 @@ class VaultSnapshots {
     final items = await _db.select(_db.vaultItems).get();
     final icons = <String, String>{};
     var iconBytes = 0;
-    for (final i in items) {
-      if (i.iconType != VaultIconType.custom.dbValue || i.iconValue == null) {
-        continue;
-      }
-      final bytes = await _icons.read(i.iconValue!);
+    for (final name in await _usedIcons()) {
+      final bytes = await _icons.read(name);
       if (bytes == null || iconBytes + bytes.length > _maxIconBytes) continue;
       iconBytes += bytes.length;
-      icons[i.iconValue!] = base64Encode(bytes);
+      icons[name] = base64Encode(bytes);
     }
     final json = jsonEncode({
       'self': selfId,
@@ -127,6 +125,18 @@ class VaultSnapshots {
       ),
     );
   }
+
+  /// 条目和没选的那几份用的自定义图标。条目的排在前面：放不下时先留它们的
+  Future<Set<String>> _usedIcons() async => {
+        for (final i in await _db.select(_db.vaultItems).get())
+          if (i.iconType == VaultIconType.custom.dbValue)
+            if (i.iconValue case final name?) name,
+        ...await SyncConflictService(
+          db: _db,
+          fieldKey: _fieldKey,
+          icons: _icons,
+        ).referencedIcons(skipUnreadable: true),
+      };
 
   Future<_Versions> _versions() async => {
         for (final r in await _db.select(_db.syncRecords).get())
@@ -190,13 +200,7 @@ class VaultSnapshots {
                 SyncConflict.fromJson(c.cast<String, dynamic>()),
         };
         final icons = (json['icons'] as Map).cast<String, String>();
-        final orphans = <String>{};
-        void orphan(VaultItem i) {
-          if (i.iconType == VaultIconType.custom.dbValue &&
-              i.iconValue != null) {
-            orphans.add(i.iconValue!);
-          }
-        }
+        final usedIcons = await _usedIcons();
 
         // 条目
         final nowItems = {
@@ -211,7 +215,6 @@ class VaultSnapshots {
           if (saved == null) {
             if (content || meta) continue;
             await _db.deleteVaultItem(item.id);
-            orphan(item);
             continue;
           }
           await _db.patchVaultItem(
@@ -244,7 +247,6 @@ class VaultSnapshots {
                   : Value(saved.deletedAt),
             ),
           );
-          if (!content && item.iconValue != saved.iconValue) orphan(item);
         }
         for (final saved in savedItems.values) {
           if (nowItems.containsKey(saved.id)) continue;
@@ -327,14 +329,16 @@ class VaultSnapshots {
               );
         }
 
+        // 合并后换掉、选掉的图标已经没人用了，不写回来：以后没有地方再清理它
+        final needed = await _usedIcons();
         for (final e in icons.entries) {
-          if (!await _icons.exists(e.key)) {
+          if (needed.contains(e.key) && !await _icons.exists(e.key)) {
             await _icons.save(e.key, base64Decode(e.value));
           }
         }
         await _store.repairReferences();
         await clear();
         await _store.resetHistory();
-        return orphans;
+        return usedIcons.difference(await _usedIcons());
       });
 }

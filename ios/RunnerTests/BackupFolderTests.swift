@@ -126,6 +126,17 @@ final class BackupFolderTests: XCTestCase {
     XCTAssertEqual(rotation(name(1, 9)).selectToDelete(files), [])
   }
 
+  /// 读不出状态的不能当成已经传上去
+  func testUnreadableUploadStateIsUnknown() throws {
+    XCTAssertNil(BackupFolder.isUploaded(nil))
+    let file = picked.appendingPathComponent(name(1))
+    try Data([1]).write(to: file)
+    XCTAssertEqual(
+      BackupFolder.isUploaded(
+        try file.resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemIsUploadedKey])),
+      true)
+  }
+
   // MARK: - A80 不在主线程上做
 
   func testWorkRunsOffTheMainThreadInOrder() {

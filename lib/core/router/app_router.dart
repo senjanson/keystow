@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -24,6 +25,7 @@ import '../../features/sync/presentation/desktop/devices_screen.dart';
 import '../../features/sync/presentation/mobile/clipboard_screen.dart';
 import '../../features/sync/presentation/mobile/sync_screen.dart';
 import '../../core/layout/duo_layout.dart';
+import '../../core/security/edit_draft_store.dart';
 import '../../core/security/session_manager.dart';
 import '../../core/theme/screen_adapter.dart';
 import '../../l10n/generated/app_localizations.dart';
@@ -38,14 +40,44 @@ class _RouterRefreshNotifier extends ChangeNotifier {
   }
 }
 
+/// 条目在锁定期间被别的设备彻底删了、但有它没保存的草稿时，用草稿里记的原样打开，
+/// 保存后重新建回；否则草稿再也打不开。
+Future<VaultItemDetail?> _itemFromDraft(
+  EditDraftStore drafts,
+  String id,
+  Uint8List? fieldKey,
+) async {
+  final form = await drafts.peek(id, fieldKey);
+  return form == null ? null : vaultItemFromDraft(id, form);
+}
+
+final _editTargetProvider = FutureProvider.autoDispose
+    .family<VaultItemDetail?, String>((ref, id) async {
+  final drafts = ref.read(editDraftStoreProvider);
+  final session = ref.read(sessionManagerProvider);
+  return await ref.watch(vaultItemDetailProvider(id).future) ??
+      await _itemFromDraft(drafts, id, session.fieldKey);
+});
+
 /// extra 丢失时按 id 异步加载详情，再交给 [VaultItemEditScreen]
-class _EditScreenLoader extends ConsumerWidget {
+class _EditScreenLoader extends ConsumerStatefulWidget {
   final String itemId;
   const _EditScreenLoader({required this.itemId});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final detailAsync = ref.watch(vaultItemDetailProvider(itemId));
+  ConsumerState<_EditScreenLoader> createState() => _EditScreenLoaderState();
+}
+
+class _EditScreenLoaderState extends ConsumerState<_EditScreenLoader> {
+  /// 打开后就不再换：草稿已经取走，重新加载会变成“条目不存在”
+  VaultItemDetail? _opened;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_opened case final opened?) {
+      return VaultItemEditScreen(existing: opened);
+    }
+    final detailAsync = ref.watch(_editTargetProvider(widget.itemId));
     return detailAsync.when(
       loading: () => const Scaffold(
         body: Center(child: CircularProgressIndicator()),
@@ -66,7 +98,7 @@ class _EditScreenLoader extends ConsumerWidget {
             ),
           );
         }
-        return VaultItemEditScreen(existing: detail);
+        return VaultItemEditScreen(existing: _opened = detail);
       },
     );
   }
@@ -95,7 +127,10 @@ class _DesktopEditOpenerState extends ConsumerState<_DesktopEditOpener> {
     VaultItemDetail? detail;
     if (id != null) {
       try {
-        detail = await ref.read(vaultRepositoryProvider)?.getDetail(id);
+        final drafts = ref.read(editDraftStoreProvider);
+        final session = ref.read(sessionManagerProvider);
+        detail = await ref.read(vaultRepositoryProvider)?.getDetail(id) ??
+            await _itemFromDraft(drafts, id, session.fieldKey);
       } catch (e) {
         debugPrint('Open item for editing failed: ${e.runtimeType}');
       }

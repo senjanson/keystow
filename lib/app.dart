@@ -317,18 +317,18 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
   /// 用户，再锁定、关好数据库：留到进程收尾时才关，Windows 上会崩溃。
   @override
   Future<AppExitResponse> didRequestAppExit() async {
-    if (ref.read(vaultStatusProvider) == VaultStatus.unlocked) {
+    final container = ProviderScope.containerOf(context, listen: false);
+    bool unlocked() => ref.read(vaultStatusProvider) == VaultStatus.unlocked;
+    if (unlocked()) {
       final edits = ref.read(unsavedEditsProvider);
       if (edits.hasUnsaved) {
         if (!await edits.confirmLeave()) return AppExitResponse.cancel;
         ref.read(vaultEditingProvider.notifier).close();
       }
-      await ref.read(vaultStatusProvider.notifier).lock();
-    } else if (!await confirmDraftLoss(
-      ProviderScope.containerOf(context, listen: false),
-    )) {
-      return AppExitResponse.cancel;
     }
+    // 刚解锁、编辑页还没把草稿取走时也一样，不只是锁着的时候
+    if (!await confirmDraftLoss(container)) return AppExitResponse.cancel;
+    if (unlocked()) await ref.read(vaultStatusProvider.notifier).lock();
     // 自动锁定不清剪贴板，所以已经锁着也要清
     await ClipboardService.clearBeforeExit();
     return AppExitResponse.exit;

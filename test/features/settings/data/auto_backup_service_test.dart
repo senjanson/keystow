@@ -304,6 +304,21 @@ void main() {
     expect(await AutoBackupService.hasUnbackedChanges(), isFalse);
   });
 
+  for (final cleared in [false, true]) {
+    test('备份途中${cleared ? '停用' : '换'}了文件夹：旧文件夹的结果不算数', () async {
+      final running = AutoBackupService.backupNow(repo, categoryRepo, fieldKey);
+      while (repo.active == 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      final other = await Directory('${root.path}/other').create();
+      await AutoBackupService.setBackupDirectory(cleared ? null : other.path);
+      await running;
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(await BackupStatusStore.fingerprint(BackupTarget.local), isNull);
+      expect(await AutoBackupService.hasUnbackedChanges(), isTrue);
+    });
+  }
+
   test('立即备份失败后也留着标记，解锁后补做；成功后清掉', () async {
     await AutoBackupService.setBackupDirectory('${root.path}/gone');
     await AutoBackupService.backupNow(repo, categoryRepo, fieldKey);

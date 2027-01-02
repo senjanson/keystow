@@ -57,6 +57,9 @@ class AutoBackupService {
   /// 每次有改动加一。备份成功时若期间没有新改动，才清掉“有改动没备份”的标记。
   static int _changeSeq = 0;
 
+  /// 换一次本地备份文件夹加一。正在往上一个文件夹写的那份不能记成新文件夹的。
+  static int _localEpoch = 0;
+
   // ── 配置 ──────────────────────────────────────────────────────────
 
   /// 默认备份目录（未手动配置时的 fallback 写入目标）
@@ -236,6 +239,7 @@ class AutoBackupService {
       final name = res['displayName'] as String?;
       if (name == null || name.isEmpty) return null;
       // 新目录里还没有当前内容的备份，下次不能因为内容没变就跳过
+      _localEpoch++;
       await BackupStatusStore.invalidate(BackupTarget.local);
       return name;
     } on PlatformException catch (e) {
@@ -296,13 +300,6 @@ class AutoBackupService {
         return false;
       }
     }
-    if (path == null) {
-      // 之前那个目录失败过几次不再有意义，不能一直在首页提示
-      await BackupStatusStore.clear(BackupTarget.local);
-    } else {
-      // 换了目录，新目录里还没有当前内容的备份，下次不能因为内容没变就跳过
-      await BackupStatusStore.invalidate(BackupTarget.local);
-    }
     if (isIos) {
       if (path == null) {
         try {
@@ -311,13 +308,22 @@ class AutoBackupService {
           debugPrint('[AutoBackup] iOS 清除 bookmark 失败: $e\n$st');
         }
       }
-      return true;
-    }
-    final prefs = await SharedPreferences.getInstance();
-    if (path == null) {
-      await prefs.remove(_backupDirKey);
     } else {
-      await prefs.setString(_backupDirKey, path);
+      final prefs = await SharedPreferences.getInstance();
+      if (path == null) {
+        await prefs.remove(_backupDirKey);
+      } else {
+        await prefs.setString(_backupDirKey, path);
+      }
+    }
+    // 在换好之后：这之前开始的备份写的都可能是旧目录
+    _localEpoch++;
+    if (path == null) {
+      // 之前那个目录失败过几次不再有意义，不能一直在首页提示
+      await BackupStatusStore.clear(BackupTarget.local);
+    } else {
+      // 换了目录，新目录里还没有当前内容的备份，下次不能因为内容没变就跳过
+      await BackupStatusStore.invalidate(BackupTarget.local);
     }
     return true;
   }
@@ -568,12 +574,15 @@ class AutoBackupService {
     bool checkDrive = false,
   }) {
     final seqAtStart = _changeSeq;
+    final epochAtStart = _localEpoch;
     final future = _performBackup(repo, categoryRepo, fieldKey, checkDrive);
     _currentBackup = future;
     future.then((result) {
       // 备份途中又有改动的话，那次改动还没备份，标记留着。云端一直失败时也留着：
       // 解锁后会再试，内容没变时本地不会重复写
-      if (result.ok && _changeSeq == seqAtStart) {
+      if (result.ok &&
+          _changeSeq == seqAtStart &&
+          _localEpoch == epochAtStart) {
         _setUnbackedChanges(false).ignore();
       }
     }, onError: (_) {});
@@ -595,6 +604,7 @@ class AutoBackupService {
     Uint8List fieldKey,
     bool checkDrive,
   ) async {
+    final localEpoch = _localEpoch;
     try {
       if (!await isAutoBackupConfigured()) {
         debugPrint('[AutoBackup] 当前平台未完成安全配置，跳过自动备份');
@@ -649,7 +659,11 @@ class AutoBackupService {
         for (final target in needCloud) {
           outcomes[target] = BackupTargetOutcome.failed;
         }
-        return _record(BackupRunResult(outcomes), prepared.fingerprint);
+        return _record(
+          BackupRunResult(outcomes),
+          prepared.fingerprint,
+          localEpoch: localEpoch,
+        );
       }
 
       // 毫秒 + 自增序号，确保同一毫秒内多次调用也不冲突。
@@ -732,6 +746,7 @@ class AutoBackupService {
       return _record(
         BackupRunResult(outcomes),
         prepared.fingerprint,
+        localEpoch: localEpoch,
         localFileName: fileName,
       );
     } catch (e, st) {
@@ -747,6 +762,7 @@ class AutoBackupService {
           for (final target in cloudTargets) target: BackupTargetOutcome.failed,
         }),
         null,
+        localEpoch: localEpoch,
       );
     }
   }
@@ -754,10 +770,12 @@ class AutoBackupService {
   static Future<BackupRunResult> _record(
     BackupRunResult result,
     String? fingerprint, {
+    required int localEpoch,
     String? localFileName,
   }) async {
     for (final MapEntry(key: target, value: outcome)
         in result.outcomes.entries) {
+      if (target == BackupTarget.local && localEpoch != _localEpoch) continue;
       await BackupStatusStore.record(
         target,
         outcome,

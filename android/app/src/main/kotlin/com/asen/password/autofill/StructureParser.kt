@@ -86,7 +86,7 @@ fun AssistStructure.windowRoots(): List<FormNode<AutofillId>> =
  * 文档区分，同一网站开在两个 WebView 里也分得开）。不知道是哪个时，也不把两处的框配成一对。同一网页里的多个表单目前不区分
  * （AssistStructure 没有可靠的表单边界；Chrome 一般只交出当前表单）。
  *
- * 标成新密码（new-password）的框一律不用，看不见的框也不用。
+ * 标成新密码（new-password）、新账号（new-username）的框一律不用，看不见的框也不用。
  *
  * 标成一次性验证码（one-time-code / smsOTPCode）的框不会当成用户名或密码；用户点的就是它时
  * 改填验证码。只认明确标注的，不按名称猜；拆成一格一个数字的填不了，跳过。
@@ -285,6 +285,8 @@ class StructureParser<Id : Any>(
             firstNewPasswordOrder.putIfAbsent(scope.id, fields.size)
             return
         }
+        // 注册、改账号时的新账号框：填已保存的账号没有用
+        if ("newusername" in keys) return
         if (keys.any { it in otpKeys }) {
             val maxLength = htmlAttribute(node, "maxlength")?.toIntOrNull() ?: node.maxTextLength
             // Flutter 做的界面不报控件类名，只说能按文字填充

@@ -93,6 +93,32 @@ class StructureParserTest {
         assertEquals("old", form.passwordId)
     }
 
+    /** 注册页的新账号框：不能填已保存的账号，也不能当成登录账号 */
+    @Test
+    fun newUsernameFieldIsNeverFilled() {
+        for (hint in listOf("new-username", "newUsername")) {
+            val form = parse(
+                "user",
+                window(
+                    Node("user", hints = listOf(hint)),
+                    Node("pass", inputType = masked),
+                ),
+            )
+            assertNull(form.usernameId)
+            assertEquals("pass", form.passwordId)
+        }
+        // 改账号的页面：旧账号照常填
+        val form = parse(
+            "old",
+            window(
+                Node("old", hints = listOf("username")),
+                Node("new", hints = listOf("newUsername"), inputType = shown),
+            ),
+        )
+        assertEquals("old", form.usernameId)
+        assertNull(form.passwordId)
+    }
+
     // ── 弹窗（A71） ──
 
     private val page = window(Node("pageUser"), Node("pagePass", inputType = masked))

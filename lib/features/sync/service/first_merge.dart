@@ -29,8 +29,8 @@ class MergePlan {
   /// 一边删过、另一边还在，但删的那边另有一条完全一样的：还在用，不用问，合成一条
   final Set<String> kept;
 
-  /// 一边彻底删了、另一边还在废纸篓里：两边都不要了
-  final Set<String> buried;
+  /// 一边彻底删了、另一边还在废纸篓里：两边都不要了。值是算计划时两边是哪一版
+  final Map<String, String> buried;
 
   /// 本机还在用、对方删过的，算计划时是哪一版
   final Map<String, String> versions;
@@ -196,7 +196,7 @@ MergePlan planFirstMerge(
                 s.deleted != other.deleted &&
                 !_live(s) &&
                 !_live(other))
-          s.id,
+          s.id: '${_version(s)}|${_version(other)}',
     },
     versions: {
       for (final r in removed)
@@ -318,9 +318,9 @@ Future<ApplyResult> applyFirstMerge({
         resolved(mine, theirs)) {
       normal.add(theirs);
     } else if (theirs.kind == SyncKinds.item &&
-        plan.buried.contains(theirs.id) &&
-        seen.buried.contains(theirs.id)) {
-      // 看着预览时才扔进废纸篓的不算，它还能找回
+        plan.buried.containsKey(theirs.id) &&
+        plan.buried[theirs.id] == seen.buried[theirs.id]) {
+      // 看着预览时才扔进废纸篓、或者找回来改过又扔掉的不算，它还能找回
       buried.add(theirs.id);
       await (mine.deleted
           ? store.bury(theirs, mine, revived)

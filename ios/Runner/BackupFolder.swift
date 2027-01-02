@@ -131,17 +131,21 @@ final class BackupFolder {
     }
   }
 
+  /// 读不出状态时是 nil（不知道，轮转时不删）。不在网盘里的文件写好就算数。
+  static func isUploaded(_ values: URLResourceValues?) -> Bool? {
+    guard let values = values else { return nil }
+    return values.isUbiquitousItem == true ? values.ubiquitousItemIsUploaded : true
+  }
+
   private func rotate(_ folder: URL, _ rotation: BackupRotation) {
     let keys: [URLResourceKey] = [.isUbiquitousItemKey, .ubiquitousItemIsUploadedKey]
     let files =
       (try? FileManager.default.contentsOfDirectory(
         at: folder, includingPropertiesForKeys: keys)) ?? []
-    let states = files.map { file -> BackupRotation.File in
-      let values = try? file.resourceValues(forKeys: Set(keys))
-      return BackupRotation.File(
+    let states = files.map { file in
+      BackupRotation.File(
         name: file.lastPathComponent,
-        // 不在网盘里的文件写好就算数
-        isUploaded: values?.isUbiquitousItem == true ? values?.ubiquitousItemIsUploaded : true)
+        isUploaded: Self.isUploaded(try? file.resourceValues(forKeys: Set(keys))))
     }
     let toDelete = Set(rotation.selectToDelete(states))
     for file in files where toDelete.contains(file.lastPathComponent) {

@@ -65,7 +65,10 @@ extension _ClipboardSync on LanSyncService {
 
   void _clearRecent() {
     _recent.clear();
-    _lastShared = null;
+    // 用户马上再复制同一段要照样发；从系统的通用剪贴板回来的还得认得出
+    if (_lastShared case (final length, final hash, _)?) {
+      _lastShared = (length, hash, _uptime.elapsed - _timing.echo);
+    }
     _updateClipboard();
   }
 

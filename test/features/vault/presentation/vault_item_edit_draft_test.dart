@@ -116,7 +116,8 @@ void main() {
           updatedAt: 1,
           useCount: 0,
         ),
-        '{"password":"old"}',
+        '{"password":"old","customFields":'
+        '[{"name":"n","value":"v","hidden":false,"kind":"x"}]}',
       );
       opened = (await repo.getDetail('a'))!;
     });
@@ -160,6 +161,15 @@ void main() {
     await pumpEditor(opened);
     await tester.enterText(find.byType(TextFormField).first, 'Draft title');
     await tester.enterText(find.byType(TextFormField).first, draft);
+    Finder box(String text) => find.byWidgetPredicate(
+          (w) => w is EditableText && w.controller.text == text,
+          skipOffstage: false,
+        );
+    if (draft != 'old') {
+      // 名称和值都改了，保存时对不上原来那一个
+      tester.widget<EditableText>(box('n')).controller.text = 'n2';
+      tester.widget<EditableText>(box('v')).controller.text = 'v2';
+    }
     await tester.pump();
     container.read(editDraftStoreProvider).captureBeforeLock(_key);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -167,7 +177,10 @@ void main() {
 
     late VaultItemDetail reopened;
     await tester.runAsync(() async {
-      await repo.update(opened.item, '{"password":"NEW"}');
+      await repo.update(
+        opened.item,
+        opened.toEncryptedJson().replaceFirst('"old"', '"NEW"'),
+      );
       reopened = (await repo.getDetail('a'))!;
     });
     await pumpEditor(reopened);
@@ -185,6 +198,9 @@ void main() {
             : greaterThan(reopened.item.updatedAt),
       );
       expect(after.loginData!.password, 'NEW');
+      final field = after.loginData!.customFields.single;
+      expect(field.name, draft == 'old' ? 'n' : 'n2');
+      expect(field.extra, {'kind': 'x'});
     });
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 5));

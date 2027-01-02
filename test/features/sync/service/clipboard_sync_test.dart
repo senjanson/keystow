@@ -245,6 +245,20 @@ void main() {
     }
   });
 
+  lanTest('清空记录、锁定以后，从系统的通用剪贴板回来的还是不再发', (w) async {
+    await macAndPhone(w);
+    mac.clipboard.copy('甲');
+    await until(() => recent(ios).contains('甲'), '收到');
+    ios.service.clearClipboardHistory();
+    mac.service.clearClipboardHistory();
+    mac.vault.lock();
+    mac.vault.unlock();
+    mac.clipboard.copy('甲', remote: true);
+    mac.clipboard.copy('乙', remote: true);
+    await until(() => recent(ios).contains('乙'), '别的照常发');
+    expect(recent(ios), ['乙']);
+  });
+
   lanTest('最近记录最多 20 条，重复的移到最前，可以清空', (w) async {
     await macAndPhone(w);
     for (var i = 0; i < 25; i++) {

@@ -149,6 +149,28 @@ void main() {
       await app.close();
     });
 
+    testWidgets('名称和值都改了，不认识的部分也留着', (tester) async {
+      final app = await open(
+        tester,
+        VaultItemDetail(
+          item: _model(VaultItemType.login),
+          loginData: const LoginData(
+            customFields: [
+              CustomField(name: '恢复码', value: 'code-1', extra: {'kind': 'x'}),
+            ],
+          ),
+        ),
+      );
+      await scrollTo(app, box('code-1'));
+      await tester.enterText(box('code-1'), 'code-2');
+      await tester.enterText(box('恢复码'), '新名称');
+      await save(app);
+      final field = await savedField(app);
+      expect((field.name, field.value), ('新名称', 'code-2'));
+      expect(field.extra, {'kind': 'x'});
+      await app.close();
+    });
+
     testWidgets('“在详情页隐藏”开关才决定存成什么', (tester) async {
       final app = await open(tester, withField(hidden: false));
       await scrollTo(app, find.text(_hideLabel));

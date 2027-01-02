@@ -403,6 +403,23 @@ void main() {
       }
     });
 
+    lanTest('看着预览时找回来改过、又扔掉：留在废纸篓，不彻底删', (w) async {
+      final ids = await unpaired(w, ['甲']);
+      final id = ids['甲']!;
+      await mac.items.delete(id);
+      await mac.items.deletePermanently(id);
+      await ios.items.delete(id);
+      await preview(w);
+      await ios.items.restore(id);
+      await ios.edit(id, change: {'password': '刚改的'});
+      await ios.items.delete(id);
+      await merge(w);
+      for (final m in [mac, ios]) {
+        expect((await m.row(id))!.deletedAt, isNotNull);
+        expect((await m.plain(id))['password'], '刚改的');
+      }
+    });
+
     lanTest('只是从废纸篓放回来，也通知密码库变了', (w) async {
       final ids = await unpaired(w, ['甲']);
       await ios.items.delete(ids['甲']!);
@@ -679,5 +696,34 @@ void main() {
     await ios.service.undoFirstMerge();
     expect(ios.icons.files, isEmpty);
     expect(mac.icons.files, hasLength(1));
+  });
+
+  lanTest('合并后换掉的图标，撤销时不再写回来', (w) async {
+    await two(w);
+    final id = await ios.add('换图标');
+    await mac.add('电脑的');
+    const name = 'a1b2c3d4-0000-4000-8000-000000000000.png';
+    ios.icons.files[name] = tinyPng;
+    await ios.patch(
+      id,
+      VaultItemsCompanion(
+        iconType: Value(VaultIconType.custom.dbValue),
+        iconValue: const Value(name),
+      ),
+    );
+    await preview(w);
+    await merge(w);
+    await ios.patch(
+      id,
+      VaultItemsCompanion(
+        iconType: Value(VaultIconType.auto.dbValue),
+        iconValue: const Value(null),
+      ),
+    );
+    ios.icons.files.remove(name);
+
+    await ios.service.undoFirstMerge();
+    expect((await ios.row(id))!.iconValue, isNull);
+    expect(ios.icons.files, isEmpty);
   });
 }

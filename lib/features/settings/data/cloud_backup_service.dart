@@ -757,8 +757,11 @@ class CloudBackupService {
     if (_signingIn || (stored?.needsSignIn ?? false)) return stored;
     try {
       await _ensureGoogleSignInRegistered();
+      // 一直没结果时按断网算，别让恢复页一直转圈。插件自己也排队，这之后登录、登出
+      // 仍要等它有结果
       await _inAccountTurn(
-        () async => _requireGoogleAccount(forBackup: await isGDriveEnabled()),
+        () async => _requireGoogleAccount(forBackup: await isGDriveEnabled())
+            .timeout(stallTimeout),
       );
       return stored;
     } catch (e) {

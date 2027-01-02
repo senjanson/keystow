@@ -22,7 +22,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final loc = lookupAppLocalizations(const Locale('zh'));
 
-  testWidgets('满一周后首页再提醒一次备份', (tester) async {
+  testWidgets('点了稍后再说，满一周后首页再提醒一次，中间没重开过 App 也一样', (tester) async {
     const channel = MethodChannel('com.sen.password_vault/backup_storage');
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -38,17 +38,22 @@ void main() {
       CloudBackupService.debugICloudUsableOverride = null;
     });
     SharedPreferences.setMockInitialValues({});
-    await IosBackupGuide.postpone(
-      itemCount: () async => 0,
-      now: DateTime.now().subtract(const Duration(days: 8)),
-    );
 
     final db = AppDatabase(NativeDatabase.memory());
     final repo = VaultRepository(
       db: db,
       fieldKey: Uint8List.fromList(List<int>.filled(32, 4)),
     );
-    await tester.pumpWidget(
+    Future<void> settle() async {
+      for (var i = 0; i < 12; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 30)),
+        );
+        await tester.pump(const Duration(milliseconds: 60));
+      }
+    }
+
+    Future<void> open() => tester.pumpWidget(
       ProviderScope(
         overrides: [
           vaultRepositoryProvider.overrideWithValue(repo),
@@ -66,16 +71,29 @@ void main() {
         ),
       ),
     );
-    Future<void> settle() async {
-      for (var i = 0; i < 12; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 30)),
-        );
-        await tester.pump(const Duration(milliseconds: 60));
-      }
+    await open();
+    await settle();
+    expect(find.text(loc.vaultListIosBackupTitle), findsOneWidget);
+    await tester.tap(find.text(loc.vaultListIosBackupLater));
+    await settle();
+
+    // 锁定再解锁会重建首页
+    Future<void> reopen() async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+      await open();
+      await settle();
     }
 
-    await settle();
+    await reopen();
+    expect(find.text(loc.vaultListIosBackupTitle), findsNothing);
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(
+      'ios_backup_guide_later_at',
+      DateTime.now().subtract(const Duration(days: 8)).millisecondsSinceEpoch,
+    );
+    await reopen();
     expect(find.text(loc.vaultListIosBackupTitle), findsOneWidget);
 
     await tester.tap(find.text(loc.vaultListIosBackupLater));

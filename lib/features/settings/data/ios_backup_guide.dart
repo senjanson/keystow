@@ -41,6 +41,10 @@ class IosBackupGuide {
     return waited >= remindAfter || reachedCount;
   }
 
+  /// 现在该弹的是“稍后再说”之后的那次提醒，不是第一次。
+  static Future<bool> isReminder() async =>
+      (await SharedPreferences.getInstance()).getBool(shownKey) ?? false;
+
   /// 引导就要弹出来了。是再提醒的那次就不再有下次，不管用户接着选什么。
   static Future<void> willShow() async {
     final prefs = await SharedPreferences.getInstance();

@@ -14,8 +14,10 @@ import 'package:password_vault/features/categories/domain/category_model.dart';
 import 'package:password_vault/features/settings/data/backup_service.dart';
 import 'package:password_vault/features/settings/data/bitwarden_importer.dart'
     show BackupImportMode, ImportResult;
+import 'package:password_vault/features/sync/data/sync_merge.dart';
 import 'package:password_vault/features/sync/data/sync_pause.dart';
 import 'package:password_vault/features/sync/data/sync_store.dart';
+import 'package:password_vault/features/sync/data/version_vector.dart';
 import 'package:password_vault/features/sync/domain/sync_models.dart';
 import 'package:password_vault/features/sync/presentation/conflict/conflict_widgets.dart';
 import 'package:password_vault/features/sync/service/sync_conflict_service.dart';
@@ -83,6 +85,28 @@ Future<String> _note(Device d, String text) async => (await d.items.create(
       jsonEncode({'notes': text}),
     ))
         .id;
+
+/// [itemId] 有一份没选的，用的是自定义图标 [icon]
+Future<void> _insertCopy(Device d, String itemId, String icon) async =>
+    d.db.into(d.db.syncConflicts).insert(
+          SyncConflictsCompanion.insert(
+            id: 'copy-$icon',
+            itemId: itemId,
+            encryptedData: await d.encrypt(
+              jsonEncode({
+                'type': 0,
+                'title': 'A',
+                'subtitle': null,
+                'iconType': VaultIconType.custom.dbValue,
+                'iconValue': icon,
+                'createdAt': 1,
+                'updatedAt': 1,
+                'plain': '{"password":"另一个"}',
+              }),
+            ),
+            updatedAt: 1,
+          ),
+        );
 
 Future<void> _purge(Device d, String id) async {
   await d.items.delete(id);
@@ -625,6 +649,19 @@ void main() {
 
   group('备份和恢复', () {
     final salt = base64Encode(List.filled(16, 7));
+    // 图标目录只取一次，整组共用一个
+    const pathChannel = MethodChannel('plugins.flutter.io/path_provider');
+    late Directory iconDir;
+    setUpAll(() async {
+      iconDir = await Directory.systemTemp.createTemp('pv_backup_icons');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(pathChannel, (_) async => iconDir.path);
+    });
+    tearDownAll(() async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(pathChannel, null);
+      await iconDir.delete(recursive: true);
+    });
     setUp(() async {
       SharedPreferences.setMockInitialValues({'vault_salt': salt});
       final keys =
@@ -674,13 +711,6 @@ void main() {
     });
 
     test('C19 没选的那份用的自定义图标也在备份里', () async {
-      final dir = await Directory.systemTemp.createTemp('pv_conflict_icon');
-      addTearDown(() => dir.delete(recursive: true));
-      const channel = MethodChannel('plugins.flutter.io/path_provider');
-      final messenger =
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            ..setMockMethodCallHandler(channel, (_) async => dir.path);
-      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
       await IconStorage.saveImage(
         img.encodePng(img.Image(width: 2, height: 2)),
         'other.png',
@@ -809,6 +839,52 @@ void main() {
       await restore(bytes, mac);
       await _choose(mac, ConflictChoice.keepBoth);
       expect(await notes(), ['丙', '乙', '甲']..sort());
+    });
+
+    test('上次拆出来的那条在废纸篓里，再选一次“两份都留”会放回来', () async {
+      final id = await _note(mac, '原来');
+      await sync(mac, phone);
+      await _save(mac, id, change: {'notes': '乙'});
+      await _gap();
+      await _save(phone, id, change: {'notes': '甲'});
+      await sync(mac, phone);
+      final bytes = await backup();
+      await _choose(mac, ConflictChoice.keepBoth);
+      final split = (await mac.items.getAllDetails())
+          .singleWhere((d) => d.item.id != id)
+          .item
+          .id;
+      await mac.items.delete(split);
+      await restore(bytes, mac);
+      await _choose(mac, ConflictChoice.keepBoth);
+      expect((await mac.row(split))!.deletedAt, isNull);
+      expect(await mac.conflicts(), isEmpty);
+    });
+
+    test('恢复时换掉的图标，没选的那份还在用就不删', () async {
+      for (final name in ['used.png', 'free.png']) {
+        await IconStorage.saveImage(
+          img.encodePng(img.Image(width: 2, height: 2)),
+          name,
+        );
+      }
+      final a = await mac.add('A');
+      final b = await mac.add('B');
+      final bytes = await backup();
+      for (final (id, icon) in [(a, 'used.png'), (b, 'free.png')]) {
+        await mac.db.patchVaultItem(
+          id,
+          VaultItemsCompanion(
+            iconType: Value(VaultIconType.custom.dbValue),
+            iconValue: Value(icon),
+          ),
+        );
+      }
+      await _insertCopy(mac, a, 'used.png');
+      await restore(bytes, mac);
+      expect((await mac.row(a))!.iconValue, isNull);
+      expect(await (await IconStorage.getFile('used.png')).exists(), isTrue);
+      expect(await (await IconStorage.getFile('free.png')).exists(), isFalse);
     });
 
     test('C20 追加的都是没同步过的：不用停', () async {
@@ -949,6 +1025,110 @@ void main() {
         expect(isSecretField(key), isFalse, reason: key);
       }
     });
+  });
+
+  test('看着冲突时条目被扔进废纸篓：不算选过，也不多出一条', () async {
+    for (final choice in ConflictChoice.values) {
+      final id = await mac.add('A', password: '原来');
+      await sync(mac, phone);
+      await mac.edit(id, 'MAC', at: 100);
+      await phone.edit(id, 'PHONE', at: 200);
+      await sync(mac, phone);
+      final shown = (await _listed(mac)).single;
+      final before = (await mac.db.select(mac.db.vaultItems).get()).length;
+      await mac.items.delete(id);
+      expect(
+        await _conflicts(mac)
+            .resolve(shown.id, shown.revision, choice, DateTime.now()),
+        isFalse,
+      );
+      expect(await mac.db.select(mac.db.vaultItems).get(), hasLength(before));
+      await mac.items.restore(id);
+      expect((await _listed(mac)).single.id, shown.id);
+      await _choose(mac, ConflictChoice.keepCurrent);
+    }
+  });
+
+  group('撤销时没选的那份的图标', () {
+    late MemoryIcons icons;
+    late VaultSnapshots snapshots;
+    final now = DateTime.now();
+    setUp(() {
+      icons = MemoryIcons();
+      snapshots = VaultSnapshots(
+        db: mac.db,
+        fieldKey: mac.key,
+        store: mac.store,
+        icons: icons,
+      );
+    });
+    Future<Set<String>> undo() =>
+        snapshots.restore(selfId: 'mac', now: now);
+
+    test('条目和图标都没了，撤销后一起回来', () async {
+      final id = await mac.add('A');
+      await _insertCopy(mac, id, 'copy.png');
+      icons.files['copy.png'] = Uint8List.fromList([1, 2]);
+      await snapshots.take(peerId: 'p', selfId: 'mac', now: now);
+      await snapshots.markMerged();
+      await _purge(mac, id);
+      icons.files.clear();
+      await undo();
+      expect(await mac.conflicts(), hasLength(1));
+      expect(icons.files['copy.png'], [1, 2]);
+    });
+
+    test('合并带进来的那份撤销后没了，图标也交出去清理', () async {
+      final id = await mac.add('A');
+      await snapshots.take(peerId: 'p', selfId: 'mac', now: now);
+      await _insertCopy(mac, id, 'theirs.png');
+      await snapshots.markMerged();
+      expect(await undo(), {'theirs.png'});
+      expect(await mac.conflicts(), isEmpty);
+    });
+  });
+
+  test('三台同一时刻改的：合并的先后不同，最后选中的也一样', () {
+    SyncRecordState state(String device, String title, String password,
+            [List<String> history = const []]) =>
+        SyncRecordState(
+          kind: SyncKinds.item,
+          id: 'x',
+          contentVersion: VersionVector({device: 1}),
+          metaVersion: VersionVector({device: 1}),
+          content: {
+            'type': 0,
+            'title': title,
+            'subtitle': null,
+            'iconType': 0,
+            'iconValue': null,
+            'createdAt': 1,
+            'updatedAt': 5,
+            'plain': canonicalJson({
+              'password': password,
+              if (history.isNotEmpty)
+                'passwordHistory': [
+                  for (final h in history) {'password': h, 'changedAt': 1},
+                ],
+            }),
+          },
+          meta: const {'deletedAt': null},
+          editor: device,
+        );
+    final all = [
+      state('mac', '2', 'z'),
+      state('phone', '1', 'z'),
+      state('pc', '3', 'a', ['旧']),
+    ];
+    final results = {
+      for (final [a, b, c] in const [
+        [0, 1, 2], [0, 2, 1], [1, 2, 0], [2, 1, 0], [1, 0, 2], [2, 0, 1],
+      ])
+        canonicalJson(
+          mergeRecord(mergeRecord(all[a], all[b]).state, all[c]).state.toJson(),
+        ),
+    };
+    expect(results, hasLength(1));
   });
 
   test('D24 看撤销期限时不读整份快照', () async {

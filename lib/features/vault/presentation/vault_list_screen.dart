@@ -109,9 +109,9 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
 
   bool get _searching => ref.read(vaultSearchQueryProvider) != null;
 
-  /// 引导弹过之后，这次启动内不再弹。没配置好就每次解锁都弹的话，自动锁定设成
-  /// 30 秒的用户会被反复打断。
-  static bool _iosBackupGuideShownThisLaunch = false;
+  /// 这次启动里弹过的引导：第一次的（false）、再提醒的（true）各最多一次。没配置好就
+  /// 每次解锁都弹的话，自动锁定设成 30 秒的用户会被反复打断。
+  static final _iosBackupGuidesShown = <bool>{};
 
   @override
   void initState() {
@@ -345,9 +345,8 @@ class _VaultListScreenState extends ConsumerState<VaultListScreen>
     final repo = ref.read(vaultRepositoryProvider);
     Future<int> itemCount() async => (await repo?.getAll())?.length ?? 0;
     if (!await IosBackupGuide.shouldShow(itemCount: itemCount)) return;
-    if (!mounted) return;
-    if (_iosBackupGuideShownThisLaunch) return;
-    _iosBackupGuideShownThisLaunch = true;
+    final reminder = await IosBackupGuide.isReminder();
+    if (!mounted || !_iosBackupGuidesShown.add(reminder)) return;
 
     // 安装包没开通 iCloud 或系统没登录时不推荐 iCloud，只留选择文件夹（A6）
     final iCloudUsable = await CloudBackupService.isICloudUsable();

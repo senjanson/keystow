@@ -227,6 +227,32 @@ void main() {
       expect(await oldIcon.exists(), isFalse);
     });
 
+    test('换下来的图标还有没选的那份在用，不删', () async {
+      final oldIcon = await iconFile('old3.png');
+      final created = await withIcon('a', 'old3.png');
+      await db.into(db.syncConflicts).insert(
+            SyncConflictsCompanion.insert(
+              id: 'c',
+              itemId: 'a',
+              encryptedData: await FieldEncryptor.encrypt(
+                jsonEncode({
+                  'iconType': VaultIconType.custom.dbValue,
+                  'iconValue': 'old3.png',
+                }),
+                Uint8List.fromList(List<int>.filled(32, 4)),
+              ),
+              updatedAt: 1,
+            ),
+          );
+
+      await repo.update(
+        created.copyWith(iconType: VaultIconType.auto, iconValue: null),
+        '{}',
+      );
+
+      expect(await oldIcon.exists(), isTrue);
+    });
+
     test('图标没变时不删文件', () async {
       final icon = await iconFile('same.png');
       final created = await withIcon('a', 'same.png');
@@ -296,6 +322,10 @@ void main() {
         await conflict('1', 'a', 'z');
         await conflict('2', 'a', await withCopyIcon('copy.png'));
         await conflict('3', 'b', await withCopyIcon('other.png'));
+        // 别的条目、别的副本也在用的不能删
+        final ownB = await iconFile('own-b.png');
+        await conflict('4', 'a', await withCopyIcon('own-b.png'));
+        await conflict('5', 'a', await withCopyIcon('other.png'));
 
         await repo.delete('a');
         await Future<void>.delayed(const Duration(milliseconds: 5));
@@ -306,6 +336,7 @@ void main() {
         expect(await own.exists(), isFalse);
         expect(await copy.exists(), isFalse);
         expect(await other.exists(), isTrue);
+        expect(await ownB.exists(), isTrue);
       });
     }
   });

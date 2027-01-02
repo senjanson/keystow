@@ -99,6 +99,12 @@ String contentIdentity(Fields content) => canonicalJson({
               : e.value,
     });
 
+/// 内容里用的自定义图标文件，没有是 null
+String? customIconOf(Map<dynamic, dynamic> content) =>
+    content['iconType'] == VaultIconType.custom.dbValue
+        ? content['iconValue'] as String?
+        : null;
+
 Map<String, Object?> _plain(Fields content) =>
     jsonDecode(content['plain']! as String) as Map<String, Object?>;
 
@@ -249,6 +255,22 @@ bool _onlyCascaded(SyncRecordState alive, SyncRecordState deleted) =>
       (e) => isCascadeCounter(e.key) || e.value <= deleted.metaVersion[e.key],
     );
 
+/// 大的那份留下。历史放在最后比：合并时历史会变，先比它的话，三台设备合并的先后
+/// 不同，选中的就不同，版本却一样
+int _compareContent(SyncRecordState a, SyncRecordState b) {
+  int time(SyncRecordState s, String key) => s.content![key] as int? ?? 0;
+  for (final order in [
+    () => time(a, 'updatedAt').compareTo(time(b, 'updatedAt')),
+    () => contentIdentity(a.content!).compareTo(contentIdentity(b.content!)),
+    () => time(a, 'createdAt').compareTo(time(b, 'createdAt')),
+    () => (a.editor ?? '').compareTo(b.editor ?? ''),
+  ]) {
+    final result = order();
+    if (result != 0) return result;
+  }
+  return canonicalJson(a.content).compareTo(canonicalJson(b.content));
+}
+
 ({SyncRecordState winner, SyncRecordState? loser}) _pickContent(
   SyncRecordState a,
   SyncRecordState b,
@@ -260,11 +282,7 @@ bool _onlyCascaded(SyncRecordState alive, SyncRecordState deleted) =>
     case VersionOrder.before:
       return (winner: b, loser: null);
     case VersionOrder.concurrent:
-      final ta = a.content!['updatedAt']! as int;
-      final tb = b.content!['updatedAt']! as int;
-      final order = ta != tb
-          ? ta.compareTo(tb)
-          : canonicalJson(a.content).compareTo(canonicalJson(b.content));
+      final order = _compareContent(a, b);
       final winner = order >= 0 ? a : b;
       final loser = order >= 0 ? b : a;
       // 分类改名撞上了就用较晚的，不值得让用户选

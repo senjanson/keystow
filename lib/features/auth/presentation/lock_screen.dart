@@ -275,7 +275,11 @@ class _LockScreenState extends ConsumerState<LockScreen>
     if (!mounted) return;
 
     if (ok) {
-      setState(_clearPassword);
+      setState(() {
+        // 这一页不一定会被换掉：途中系统锁了屏，解开后马上又锁上，还要接着用
+        _loading = false;
+        _clearPassword();
+      });
     } else {
       _failCount++;
       setState(() {

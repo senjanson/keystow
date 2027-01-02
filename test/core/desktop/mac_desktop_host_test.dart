@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/native.dart';
@@ -44,8 +45,12 @@ class _FakeSessionManager extends SessionManager {
   Future<Duration?> unlockWaitRemaining() async => wait;
   @override
   Future<bool> hasBiometricKey() async => false;
+
+  /// 解锁要等它完成：算密钥要一会儿
+  Completer<void>? unlocking;
   @override
   Future<bool> unlockWithPassword(String password) async {
+    await unlocking?.future;
     if (password != 'right') return false;
     locked = false;
     return true;
@@ -283,6 +288,20 @@ void main() {
       everyElement(3),
       reason: '还在读的时候不推送空的',
     );
+  });
+
+  test('正在解锁时系统锁了屏：解开后马上又锁上，屏幕解锁后才能用', () async {
+    await native('lock');
+    session.unlocking = Completer();
+    final unlock = native('unlock', 'right');
+    await native('systemLocked');
+    session.unlocking!.complete();
+    await unlock;
+    expect(container.read(vaultStatusProvider), VaultStatus.locked);
+
+    await native('systemUnlocked');
+    await native('unlock', 'right');
+    expect(container.read(vaultStatusProvider), VaultStatus.unlocked);
   });
 
   test('条目带着搜索词，小窗靠它知道列表跟上了没有', () async {

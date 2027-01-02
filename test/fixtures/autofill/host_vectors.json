@@ -21,6 +21,8 @@
     {"url": "https://accounts.example.com\\@other.example.org/", "host": "accounts.example.com"},
     {"url": "accounts.example.com\\@other.example.org", "host": "accounts.example.com"},
     {"url": "https://accounts.example.com:8443\\login", "host": "accounts.example.com"},
+    {"url": "https://accounts.example.com\\\u0301@other.example.org/", "host": "accounts.example.com"},
+    {"url": "https://accounts.example.com/\u0301@other.example.org", "host": "accounts.example.com"},
     {"url": "https://localhost/", "host": null},
     {"url": "https://[::1]:8080/", "host": null},
     {"url": "com", "host": null},

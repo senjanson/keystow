@@ -18,6 +18,7 @@ import '../../../core/database/tables.dart';
 import '../../../core/security/auto_lock_hold.dart';
 import '../../../core/security/session_manager.dart';
 import '../../categories/data/category_repository.dart';
+import '../../sync/data/sync_merge.dart' show customIconOf;
 import '../../sync/data/sync_pause.dart';
 import '../../sync/service/wire.dart' show isConflictCopy;
 import '../../vault/data/icon_storage.dart';
@@ -557,12 +558,8 @@ class BackupService {
   }
 
   /// 冲突副本用的自定义图标。[content] 要先过 [isConflictCopy]
-  static String? _copyIcon(String content) {
-    final copy = jsonDecode(content) as Map<String, dynamic>;
-    return copy['iconType'] == VaultIconType.custom.dbValue
-        ? copy['iconValue'] as String?
-        : null;
-  }
+  static String? _copyIcon(String content) =>
+      customIconOf(jsonDecode(content) as Map<String, dynamic>);
 
   /// 写回还没选的冲突。[itemIds] 是这次写入的条目，其余的保留当前数据，不动它们。
   static Future<void> _restoreConflicts(
@@ -870,13 +867,7 @@ class BackupService {
     }
 
     // 事务提交后再清理被覆盖条目残留的旧自定义图标文件
-    for (final filename in iconsToCleanup) {
-      try {
-        await IconStorage.delete(filename);
-      } catch (_) {
-        // 单个图标删除失败不影响导入结果
-      }
-    }
+    await vaultRepo.deleteUnusedIcons(iconsToCleanup);
 
     // 整库发生变更，手动触发一次 onChanged（由防抖合并为单次自动备份）
     if (imported > 0 || replaced > 0 || categoriesImported > 0) {

@@ -204,8 +204,13 @@ void main() {
     await cleanUp(tester);
   }, platform: TargetPlatform.windows);
 
-  for (final platform in [TargetPlatform.windows, TargetPlatform.linux]) {
-    testDesktop('${platform.name}：锁着时关窗口，有暂存的草稿先问', (tester) async {
+  for (final (platform, locked) in [
+    (TargetPlatform.windows, true),
+    (TargetPlatform.linux, true),
+    (TargetPlatform.windows, false),
+  ]) {
+    testDesktop('${platform.name}：${locked ? '锁着' : '刚解锁'}时关窗口，有暂存的草稿先问',
+        (tester) async {
       await pumpApp(tester, '0');
       final loc = AppLocalizations.of(tester.element(find.byType(Navigator)));
       AppExitResponse? answer;
@@ -220,7 +225,13 @@ void main() {
       container.read(editDraftStoreProvider).register(
             () => (itemId: null, form: {'title': '改了一半'}, unsavedIcon: null),
           );
-      await container.read(vaultStatusProvider.notifier).lock(auto: true);
+      if (locked) {
+        await container.read(vaultStatusProvider.notifier).lock(auto: true);
+      } else {
+        container
+            .read(editDraftStoreProvider)
+            .captureBeforeLock(Uint8List.fromList(List.filled(32, 7)));
+      }
       await quit();
       expect(answer, isNull);
       await tester.tap(find.text(loc.vaultDraftLossStay));
